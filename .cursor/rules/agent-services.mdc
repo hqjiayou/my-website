@@ -21,6 +21,12 @@ alwaysApply: false
 - FastAPI + **Pydantic AI**（`pydantic-ai-slim[mcp]`）；**禁止** LangChain / LiteLLM。
 - 包根 `agent_services/`；internal 入口 `api/internal.py`。
 
+## Harness² 离线（H0a，可选）
+
+- 落点：`evals/harness2/`；**未进生产 chat**。依赖用 `uv run --with git+https://github.com/google-research/harness2@<PINNED_SHA>`（见 `evals/harness2/constants.py`），**禁止**写入 `pyproject.toml` / `uv.lock`，**禁止** `.[bridge]` / LiteLLM。
+- **允许**白名单：`harness2.core.{recursion,tree,context,prompts,ledger,spec}`（及自研 proposer 所需的 `harness2.core.proposer` 之 `Reply`/`ProposerError` 类型）。
+- **禁止**：`harness2.substrate` / `harness2.cli` / `harness2.demo` / `harness2.core.{schedule,selection,library}` / bridge / LiteLLM；禁止上游 CLI proposer；禁止自动改生产 `harness/`。
+
 ## 目录职责
 
 | 路径 | 职责 |
@@ -39,6 +45,7 @@ alwaysApply: false
 | `agent/todo_tools.py` `schemas/todo.py` | 单次 run 内 todo 编排 |
 | `agent/mcp_tools.py` | `MCP_SERVERS_JSON` 解析与注册；health `mcpStatus` |
 | `schemas/` | chat / stream / health / skills / retrieval 请求响应 |
+| `evals/` | 离线答案评测；`evals/harness2/` 为 Harness² Core 离线兼容（不进生产 chat） |
 | `testing/mcp_echo.py` | 平台 MCP smoke（in-process echo/add）；不进 app 装配 |
 | `retrieval/` | 派生向量索引（**非**业务 SoT）。embedding 支持 `openai:`（经 httpx 调兼容端点）与 `google:` / 旧别名 `google-gla:`（走 Pydantic AI Embedder），以 `retrieval/embeddings.py` 为准 |
 
@@ -59,3 +66,4 @@ alwaysApply: false
 - 在 Python 持久化 conversation / prompt / KB 主数据 / 业务实体。
 - 为无 Provider 或 blocked 状态伪造 LIVE 成功响应。
 - 引入 LangChain 或平行 HTTP/Agent 框架。
+- Harness²：装 `.[bridge]` / LiteLLM；调 substrate/cli/demo/schedule/selection/library；同步对话内嵌全量递归；自动改全局生产 `harness/`。

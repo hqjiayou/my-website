@@ -342,3 +342,23 @@ golden 全是正常题、只能测「不误伤」；拦截是否生效要靠故�
   提交信息里注明依据的运行时间戳；任何人不得用未确认的跑分覆盖。
 - 在基线产生之前，`--baseline` 指向缺失文件会按文件错误退出 2，
   这是预期行为，不是故障。
+
+## Harness² 离线兼容（H0a，#257）
+
+`src/agent_services/evals/harness2/` 是 **离线可选** 模块：对接上游
+Harness² Core（固定 SHA，见 `constants.HARNESS2_PINNED_SHA`），经
+`uv run --with` 注入，**不**进 `pyproject.toml` / `uv.lock`，**未进生产
+chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli。
+
+定向测（本机 `.venv` 损坏时用 Docker）：
+
+```bash
+cd services/agent-services
+docker run --rm -v "$PWD:/app" -w /app -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_LINK_MODE=copy \
+  -e DEBIAN_FRONTEND=noninteractive \
+  ghcr.io/astral-sh/uv:python3.13-bookworm-slim sh -c \
+  "apt-get update -qq && apt-get install -y -qq git >/dev/null && \
+   uv sync --frozen --all-extras --no-install-project && uv sync --frozen --all-extras && \
+   uv run --with git+https://github.com/google-research/harness2@6868817518876de8fd170c6a8354daca273b6191 \
+   --frozen --all-extras pytest -q -p no:cacheprovider tests/test_harness2_offline.py"
+```
