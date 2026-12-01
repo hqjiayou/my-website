@@ -1428,9 +1428,11 @@ class _ManyHitStore(FakeStore):
         return list(_CITATION_HITS)
 
 
-def _live_retrieval_client(service: RetrievalService) -> TestClient:
+def _live_retrieval_client(
+    service: RetrievalService, *, output_text: str = "answered"
+) -> TestClient:
     handle = ModelHandle(
-        model=TestModel(custom_output_text="answered"), spec="test:model", blocked_reason=None
+        model=TestModel(custom_output_text=output_text), spec="test:model", blocked_reason=None
     )
     return TestClient(create_app(make_settings(), model_handle=handle, retrieval_service=service))
 
@@ -1446,8 +1448,10 @@ def _done_event_data(body: str) -> dict[str, object]:
 
 
 def test_chat_citations_follow_adopted_chunks_and_cap() -> None:
+    # DONE citations 只交付正文出现的 [cN]；无标签时不硬挂检索噪声。
     client = _live_retrieval_client(
-        RetrievalService(FakeEmbedder(), _ManyHitStore(), score_ratio_floor=0)
+        RetrievalService(FakeEmbedder(), _ManyHitStore(), score_ratio_floor=0),
+        output_text="answered [c1] [c2] [c3]",
     )
     response = client.post(
         "/internal/v1/chat",
@@ -1491,7 +1495,8 @@ def test_chat_omits_citations_without_grounding() -> None:
 
 def test_stream_citations_follow_adopted_chunks_and_cap() -> None:
     client = _live_retrieval_client(
-        RetrievalService(FakeEmbedder(), _ManyHitStore(), score_ratio_floor=0)
+        RetrievalService(FakeEmbedder(), _ManyHitStore(), score_ratio_floor=0),
+        output_text="answered [c1] [c2] [c3]",
     )
     with client.stream(
         "POST",

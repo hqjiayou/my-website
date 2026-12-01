@@ -24,6 +24,7 @@ from agent_services.agent.runtime import (
     _valid_cite_numbers,
     detect_prompt_leak,
     plan_search_grounding,
+    reply_citations,
     run_chat,
     sanitize_citation_labels,
 )
@@ -502,6 +503,78 @@ async def test_r5_integration_invalid_label_stripped_valid_kept() -> None:
     assert "[c1]" in outcome.reply
     assert "[c7]" not in outcome.reply
     assert outcome.citations is not None
+
+
+def test_reply_citations_empty_without_inline_labels() -> None:
+    """无正文 [cN] 时不硬挂检索片段（完善-3：skill 行为面噪声）。"""
+    chunks = [
+        RetrievedChunk("kb:1", 0, "营业时间", 0.9, cite=1),
+        RetrievedChunk("kb:2", 0, "菜单", 0.8, cite=2),
+    ]
+    assert reply_citations(None, None, chunks, reply="周二公休。") is None
+    assert reply_citations(None, None, chunks) is not None  # 未传 reply＝旧口径全挂
+
+
+def test_reply_citations_keeps_only_labels_used_in_reply() -> None:
+    chunks = [
+        RetrievedChunk("kb:1", 0, "营业时间", 0.9, cite=1),
+        RetrievedChunk("kb:2", 0, "菜单", 0.8, cite=2),
+    ]
+    cited = reply_citations(None, None, chunks, reply="周二公休 [c1]。")
+    assert cited is not None
+    assert [item["cite"] for item in cited] == [1]
+    assert cited[0]["sourceId"] == "kb:1"
+
+
+async def test_search_without_cite_label_omits_done_citations() -> None:
+    """检索有命中但正文未贴 [cN] → 同步 DONE citations 为空。"""
+    collector = KnowledgeSearchCollector()
+    toolset = build_knowledge_toolset("1", _StubRetrieval("十月出勤记录"), collector=collector)  # type: ignore[arg-type]
+    outcome = await run_chat(
+        FunctionModel(_search_then("出勤记录已找到，内容如上。")),
+        agent_id="1",
+        message="十月出勤记录的内容是什么",
+        locale="zh-CN",
+        toolsets=[toolset],  # type: ignore[list-item]
+        knowledge_collector=collector,
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=8, tool_calls_limit=8)),
+    )
+    assert isinstance(outcome, ChatReply)
+    assert "出勤" in outcome.reply
+    assert outcome.citations is None
+
+
+async def test_stream_search_without_cite_label_omits_done_citations() -> None:
+    """流式 DONE 与同步同源：无合法 [cN] 不挂 citations。"""
+
+    async def stream_fn(messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[object]:
+        seen_tool = any(
+            type(part).__name__ == "ToolReturnPart"
+            for message in messages
+            for part in message.parts
+        )
+        if seen_tool:
+            yield "出勤记录已找到，内容如上。"
+            return
+        yield {0: DeltaToolCall(name="search_site_knowledge", json_args='{"query": "出勤"}')}
+
+    collector = KnowledgeSearchCollector()
+    toolset = build_knowledge_toolset("1", _StubRetrieval("十月出勤记录"), collector=collector)  # type: ignore[arg-type]
+    events = [
+        event
+        async for event in stream_chat_events(
+            FunctionModel(stream_function=stream_fn),
+            agent_id="1",
+            message="十月出勤记录的内容是什么",
+            locale="zh-CN",
+            toolsets=[toolset],  # type: ignore[list-item]
+            knowledge_collector=collector,
+            budget=RunBudget(usage_limits=UsageLimits(request_limit=8, tool_calls_limit=8)),
+        )
+    ]
+    done = events[-1]
+    assert done.type.value == "DONE"
+    assert "citations" not in done.data
 
 
 async def test_r10_integration_leaked_prompt_is_replaced() -> None:

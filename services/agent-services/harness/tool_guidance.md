@@ -10,6 +10,7 @@ knowledge is not.
   search for each part — one blended query dilutes the rest.
 - Cite a passage inline with its [cN] label in the same place as the fact.
   The label matches the structured citations. Do not invent a label.
+  If you have no passage basis this turn, do not paste [cN].
 - If the result says the search was degraded, tell the user the passages
   are incomplete.
 - A question that needs a total, count, or duration across records cannot

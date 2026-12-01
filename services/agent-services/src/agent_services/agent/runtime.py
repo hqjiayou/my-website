@@ -277,11 +277,15 @@ def reply_citations(
     retrieval_context: list[str] | None,
     retrieval_chunks: list[RetrievedChunk] | None,
     tool_chunks: list[RetrievedChunk] | None,
+    *,
+    reply: str | None = None,
 ) -> list[dict[str, object]] | None:
     """本轮引用 = 预取注入的片段 ∪ agent 经知识搜索工具实际命中的片段。
 
     工具命中的片段经工具返回进入模型上下文，grounding 天然成立，不再要求
     retrieval_context 非空；两路都没有时返回 None（不拼假引用）。
+    传入 reply 时只交付正文实际出现的 [cN] 对应条目；正文无合法标签时
+    返回 None（不硬挂未引用的检索噪声——skill 行为面 / 空 expected_sources）。
     """
     merged: list[RetrievedChunk] = []
     if retrieval_context and retrieval_chunks:
@@ -290,7 +294,14 @@ def reply_citations(
         merged.extend(tool_chunks)
     if not merged:
         return None
-    return citation_sources(merged) or None
+    citations = citation_sources(merged) or None
+    if citations is None or reply is None:
+        return citations
+    used = {int(match.group(1)) for match in _CITE_LABEL_RE.finditer(reply)}
+    if not used:
+        return None
+    filtered = [entry for entry in citations if int(entry["cite"]) in used]
+    return filtered or None
 
 
 # 记录类问句：没查到就不许给出具体值。能力边界题（能否读数据库）不在这张表里。
@@ -1215,6 +1226,7 @@ async def run_chat(
             retrieval_context,
             retrieval_chunks,
             knowledge_collector.chunks if knowledge_collector is not None else None,
+            reply=text,
         )
     return ChatReply(
         reply=text,
@@ -1324,6 +1336,9 @@ async def _apply_search_grounding(
         and not _has_record_value(reply)
         and has_refusal_cue(reply)
     ):
+        clear_citations = True
+    # 正文无合法 [cN]：不硬挂检索噪声（与 reply_citations(reply=…) 同口径）。
+    if not clear_citations and not has_valid_label:
         clear_citations = True
     return reply, clear_citations, usage, tools
 

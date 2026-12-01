@@ -349,6 +349,7 @@ async def stream_chat_events(
             retrieval_context,
             retrieval_chunks,
             knowledge_collector.chunks if knowledge_collector is not None else None,
+            reply=grounded_reply,
         )
     if citations:
         done_data["citations"] = citations

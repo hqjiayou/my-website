@@ -152,7 +152,9 @@ golden 集合级题的补声明按各自 `expected_behavior` 原文对应、不�
 = 0.5` 的计分题，报告行带 `warnings: ["low_citation_precision"]`，
 汇总单列 `summary.warningCount` / `summary.warningCases`，Markdown
 报告另有 `## Warnings` 段。警告只提示「引用面噪声偏大」，**不影响
-pass**，也不进基线翻转判定。
+pass**，也不进基线翻转判定。生产 DONE 只挂正文实际出现的 `[cN]`
+（无合法标签则 citations 为空），避免无 `expected_sources` 的 skill
+行为题因检索噪声被记成 precision=0。
 
 ### 拒答判定：维持词表口径（#190 盘点结论）
 

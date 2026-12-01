@@ -51,7 +51,7 @@ async def _collect(model: FunctionModel, **kwargs: object) -> list[AgentStreamEv
 async def test_stream_maps_thinking_tool_and_citations() -> None:
     async def stream_fn(messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[object]:
         if _has_tool_return(messages):
-            yield "KB-FACT answer"
+            yield "KB-FACT answer [c1]"
             return
         yield {0: DeltaThinkingPart(content="check the knowledge base first")}
         yield {1: DeltaToolCall(name="search_site_knowledge", json_args='{"query": "hours"}')}
@@ -85,12 +85,13 @@ async def test_stream_maps_thinking_tool_and_citations() -> None:
     assert "KB-FACT" not in str(summary)
 
     done = events[-1]
-    assert done.data["reply"] == "KB-FACT answer"
+    assert done.data["reply"] == "KB-FACT answer [c1]"
     assert done.data["tools"] == [{"name": "search_site_knowledge", "ok": True}]
     assert done.data["retrievalDegraded"] is False
     citations = done.data["citations"]
     assert isinstance(citations, list)
     assert citations[0]["sourceId"] == "kb:1"  # type: ignore[index]
+    assert citations[0]["cite"] == 1  # type: ignore[index]
     # 搜索摘要随 DONE 输出，供 Java 落库后在历史里回放过程摘要
     searches = done.data["searches"]
     assert isinstance(searches, list)
