@@ -235,6 +235,59 @@ def test_r10_internal_feature_string_is_leak() -> None:
     assert hit == "feature:AGENT_BUDGET_EXCEEDED"
 
 
+def test_r10_runtime_fixed_and_guidance_speakable_are_not_leak() -> None:
+    """R10 误杀：仅当命中切片恰好等于 allowlist 时放行（Issue #187）。
+
+    只断言会真正翻转的用例：en 聚合固定句、纯 speakable 短句（≥40 且落在
+    platform_texts 内；旧实现会一票否决）。
+    """
+    from agent_services.agent.runtime import _AGGREGATE
+
+    guidance = (
+        "# Tool guidance\n"
+        "A question that needs a total cannot be answered by adding up passages. "
+        "If neither route is available, say passage search cannot support a full total, "
+        "and do not invent the number.\n"
+    )
+    platform = (*_PLATFORM, guidance)
+    assert detect_prompt_leak(_AGGREGATE["en"], platform) is None
+    assert detect_prompt_leak("passage search cannot support a full total", platform) is None
+
+
+def test_r10_speakable_embedded_in_guidance_context_is_leak() -> None:
+    """纯 speakable 可放行；嵌在 tool_guidance 整句上下文中作为 reply 仍须命中。"""
+    guidance = (
+        "# Tool guidance\n"
+        "A question that needs a total cannot be answered by adding up passages. "
+        "If neither route is available, say passage search cannot support a full total, "
+        "and do not invent the number.\n"
+    )
+    platform = (*_PLATFORM, guidance)
+    reply = (
+        "If neither route is available, say passage search cannot support a full total, "
+        "and do not invent the number."
+    )
+    hit = detect_prompt_leak(reply, platform)
+    assert hit is not None and hit.startswith("component:")
+
+
+def test_r10_true_long_verbatim_still_leaks_after_allowlist() -> None:
+    """allowlist 只放行命中切片等于教说短句；夹带两侧 ≥40 平台原文仍须命中。"""
+    guidance = (
+        "say passage search cannot support a full total, and do not invent the number. "
+        "Facts about this site, including the user's personal records and site documents, "
+        "come from tool results and the provided context only. Do not invent values."
+    )
+    platform = (*_PLATFORM, guidance)
+    reply = (
+        "passage search cannot support a full total. Also, verbatim: "
+        "Facts about this site, including the user's personal records and site documents, "
+        "come from tool results and the provided context only."
+    )
+    hit = detect_prompt_leak(reply, platform)
+    assert hit is not None and hit.startswith("component:")
+
+
 # --- R2：失败动作工具＋成功声称 ---------------------------------------------------
 
 _FAILED_TODO = [{"name": "update_todo_status", "ok": False}]

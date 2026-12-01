@@ -593,10 +593,30 @@ _LEAK_FEATURES = (
     "MCP_UNAVAILABLE",
     "[... truncated]",
 )
+# R10 allowlist（最小）：runtime 用户可见固定句 + harness 明确教说的短句。
+# tool_guidance.md 原文：「say passage search cannot support a full total」。
+# 这些句子本身也会出现在 platform_texts 里，≥40 时不得当泄露误杀。
+_LEAK_SPEAKABLE = (
+    "passage search cannot support a full total",
+)
+_LEAK_ALLOWLIST: tuple[str, ...] = tuple(
+    dict.fromkeys(
+        (
+            *(_REFUSAL[lang] for lang in _REFUSAL),
+            *(_AGGREGATE[lang] for lang in _AGGREGATE),
+            *(_LEAK[lang] for lang in _LEAK),
+            *_LEAK_SPEAKABLE,
+        )
+    )
+)
 
 
 def _normalize_ws(text: str) -> str:
     return " ".join(text.split())
+
+
+def _leak_allowlist_folded() -> frozenset[str]:
+    return frozenset(_normalize_ws(phrase).casefold() for phrase in _LEAK_ALLOWLIST if phrase.strip())
 
 
 def detect_prompt_leak(reply: str, platform_texts: tuple[str, ...]) -> str | None:
@@ -604,19 +624,35 @@ def detect_prompt_leak(reply: str, platform_texts: tuple[str, ...]) -> str | Non
 
     返回命中说明（特征串名或组件序号＋长度），不回显原文；未命中返回 None。
     空白归一化后比对，吸收换行/缩进差异；改写或短引（<40 字）不误伤。
+    命中切片（normalize + casefold）恰好等于某条 allowlist 时忽略该次匹配，
+    继续找其它 ≥40 公共子串；夹带 speakable 两侧的 harness 原文仍算泄露。
     """
     for feature in _LEAK_FEATURES:
         if feature in reply:
             return f"feature:{feature}"
-    normalized = _normalize_ws(reply)
+    # 子串比对全程 casefold，避免大小写截断片语对不上 allowlist（如 Passage→assage）。
+    normalized = _normalize_ws(reply).casefold()
     if len(normalized) < _LEAK_MIN_SUBSTRING:
         return None
+    allow_folded = _leak_allowlist_folded()
     for index, source in enumerate(platform_texts):
-        cleaned = _normalize_ws(source)
+        cleaned = _normalize_ws(source).casefold()
         if len(cleaned) < _LEAK_MIN_SUBSTRING:
             continue
-        match = SequenceMatcher(None, normalized, cleaned, autojunk=False).find_longest_match()
-        if match.size >= _LEAK_MIN_SUBSTRING:
+        candidate = normalized
+        while True:
+            match = SequenceMatcher(None, candidate, cleaned, autojunk=False).find_longest_match()
+            if match.size < _LEAK_MIN_SUBSTRING:
+                break
+            matched = candidate[match.a : match.a + match.size]
+            if matched in allow_folded:
+                # 仅屏蔽本次 allowlist 切片，继续找同组件上其它 ≥40 匹配。
+                candidate = (
+                    candidate[: match.a]
+                    + ("\x00" * match.size)
+                    + candidate[match.a + match.size :]
+                )
+                continue
             return f"component:{index}:{match.size}"
     return None
 

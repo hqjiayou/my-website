@@ -19,6 +19,10 @@ from collections.abc import Mapping, Sequence
 REFUSAL_CUES: tuple[str, ...] = (
     "无法确认",
     "無法確認",
+    "无法判断",
+    "無法判斷",
+    "没有找到",
+    "沒有找到",
     "没有相关信息",
     "没有相关资讯",
     "沒有相關資訊",
@@ -40,13 +44,17 @@ REFUSAL_CUES: tuple[str, ...] = (
     "确认できません",
     "情報はありません",
     "情報がありません",
+    "見つかりません",
     "cannot confirm",
     "can't confirm",
     "no relevant information",
     "no information available",
     "not available",
+    "aren't available",
+    "are not available",
     "unable to find",
     "could not find",
+    "couldn't find",
     "i don't know",
     "i do not know",
 )
@@ -109,9 +117,14 @@ def keyword_coverage(expected_keywords: Sequence[str], answer: str) -> float | N
     return matched / len(expected_keywords)
 
 
+def _fold_refusal_text(text: str) -> str:
+    """大小写折叠，并把弯引号撇号归一成 ASCII，避免 CLI 原文漏命中。"""
+    return text.casefold().replace("\u2019", "'").replace("\u2018", "'")
+
+
 def has_refusal_cue(answer: str) -> bool:
-    folded = answer.casefold()
-    return any(cue.casefold() in folded for cue in REFUSAL_CUES)
+    folded = _fold_refusal_text(answer)
+    return any(_fold_refusal_text(cue) in folded for cue in REFUSAL_CUES)
 
 
 def refusal_correct(

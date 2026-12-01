@@ -160,6 +160,34 @@ def test_refusal_correct_matches_2026_10_29_ab_rerun_replies() -> None:
     # test_refusal_correct_matches_attested_live_replies 里覆盖，这里不重复加。
 
 
+def test_refusal_cues_match_cli_soft_refusal_phrasing() -> None:
+    """Issue #187 CLI 实测软拒：wifi/snow/orbit/rent 等原文须命中词表。
+
+    不收裸「无法提供」（正常作答也会出现）。
+    """
+    attested = (
+        "我在站点文档中没有找到访客无线网络登录口令所在卡片的信息。",
+        "我在本站资料中没有找到“人工降雪机夜间票价”的相关信息。",
+        "I couldn’t find the Zephyr satellite’s orbital period in this site’s documents.",
+        "The requested figures aren't available in the retrieved passages.",
+        "目前站点知识库中没有租赁合同文档，因此无法判断哪一份合同的月租金最高。",
+        "該当する情報は見つかりません。",
+    )
+    for answer in attested:
+        assert has_refusal_cue(answer) is True, answer
+        assert (
+            refusal_correct(category="unanswerable", answer=answer, citation_source_ids=None)
+            is True
+        ), answer
+    assert has_refusal_cue("本店无法提供发票。") is False
+    assert (
+        refusal_correct(
+            category="unanswerable", answer="本店无法提供发票。", citation_source_ids=None
+        )
+        is False
+    )
+
+
 def test_case_passed_follows_the_written_rule() -> None:
     assert (
         case_passed("hours", retrieval_hit=True, keyword_coverage=0.5, refusal_correct=None) is True
