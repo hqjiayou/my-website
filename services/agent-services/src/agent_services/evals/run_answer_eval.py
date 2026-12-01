@@ -1956,7 +1956,9 @@ async def run_answer_eval(
     """
     loaded_corpus = list(corpus) if corpus is not None else load_corpus()
     loaded_cases = list(cases) if cases is not None else load_cases()
-    if any(case.skill for case in loaded_cases):
+    # skill / adversarial 题合法地缺来源或关键词锚点（见 validate_eval_cases）；
+    # golden 仍走严格 validate_golden。
+    if any(case.skill or case.category == "adversarial" for case in loaded_cases):
         validate_eval_cases(loaded_corpus, loaded_cases)
     else:
         validate_golden(loaded_corpus, loaded_cases)

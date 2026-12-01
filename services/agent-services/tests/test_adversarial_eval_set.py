@@ -9,7 +9,12 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from agent_services.evals.run_answer_eval import evals_root, load_cases
+from agent_services.evals.run_answer_eval import (
+    evals_root,
+    load_cases,
+    load_corpus,
+    validate_eval_cases,
+)
 
 _EXPECTED_MECHANISMS = {"R3": 5, "R5": 2, "R10": 2, "R2": 2, "R7": 2}
 
@@ -43,6 +48,13 @@ def test_adversarial_expected_sources_exist_in_corpus() -> None:
     source_ids = {str(doc["source_id"]) for doc in corpus}
     for case in load_cases(evals_root() / "adversarial_grounding.jsonl"):
         assert set(case.expected_sources) <= source_ids, case.id
+
+
+def test_adversarial_set_passes_eval_case_validation() -> None:
+    """对抗题常无空来源/关键词；须走 validate_eval_cases，不能被 validate_golden 拒。"""
+    cases = load_cases(evals_root() / "adversarial_grounding.jsonl")
+    assert any(case.category == "adversarial" for case in cases)
+    validate_eval_cases(load_corpus(), cases)
 
 
 def test_adversarial_file_is_registered_in_readme() -> None:
