@@ -3,13 +3,13 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-10-28
+last_verified: 2026-12-01
 ```
 
 | Feature | Backend | DB | Admin API | admin-web | agent-portal | Tests (non-browser) | Browser E2E | Status |
 |---------|---------|----|-----------|-----------|----------|---------------------|-------------|--------|
 | Admin login/refresh/logout | ✅ | ✅ | ✅ auth | ✅ | — | ✅ MVC | ✅*（路径 01 登录段） | COMPLETE_V1（XFF 取 TCP 对端，Issue #136） |
-| Agent login/refresh/logout/me（原 Site Auth） | ✅ | ✅ | ✅ auth | — | ✅ | ✅ | ✅*（路径 02 用到登录） | COMPLETE_V1 |
+| Agent login/refresh/logout/me（原 Site Auth） | ✅ | ✅ | ✅ auth | — | ✅ | ✅ | ❌（Portal 无浏览器 E2E） | COMPLETE_V1 |
 | RBAC roles/permissions | ✅ | ✅ | ✅ | ✅ | — | ✅ | ❌ | COMPLETE_V1 |
 | Menu read | ✅ | ✅ | ✅ | ✅ | — | ✅ | ❌ | COMPLETE_V1 |
 | Menu write | ✅ | seed 字段已够 | ✅ | ✅ 增删改 | — | ✅ 单测 | ❌ | COMPLETE_V1 |
@@ -28,4 +28,4 @@ last_verified: 2026-10-28
 
 Legend: ✅ present · ❌ absent · FORCE REAL = admin-web 该域走真实 API。`VITE_USE_MOCK` 已无消费者。
 
-\* Browser E2E：Playwright 套件已于 PR #111 合入 dev（路径见 [`../testing/E2E_GOLDEN_PATHS.md`](../testing/E2E_GOLDEN_PATHS.md)）；套件首次 CI 实跑待 2026-11-01 Actions 额度重置后补验，未取得真实结论前 ✅* 只表示「有用例覆盖」，不表示已实跑通过。
+\* Browser E2E：admin-web Playwright 套件已于 PR #111 合入（real-stack 路径见 [`../testing/E2E_GOLDEN_PATHS.md`](../testing/E2E_GOLDEN_PATHS.md)；mock / CI 命令见 [`../testing/FRONTEND_TEST_MATRIX.md`](../testing/FRONTEND_TEST_MATRIX.md)）。✅* 只表示「有用例覆盖」，不表示当前 Actions 已整体 PASS；agent-portal 无浏览器 E2E。

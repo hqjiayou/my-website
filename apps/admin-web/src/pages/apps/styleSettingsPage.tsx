@@ -23,6 +23,7 @@ import { cn } from '@/lib/cn'
 import { AgentAppearancePreview } from '@/pages/apps/style/agentAppearancePreview'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 function cloneConfig(config: AppearanceConfigV1): AppearanceConfigV1 {
   return { ...config }
@@ -41,7 +42,7 @@ export function StyleSettingsPage() {
     isError: isSitesError,
     error: sitesError,
   } = useQuery({
-    queryKey: ['sites', listQuery],
+    queryKey: queryKeys.sites.list(listQuery),
     queryFn: () => agentApi.listSites(listQuery),
   })
   const sites = useMemo(() => sitesPage?.records ?? [], [sitesPage?.records])
@@ -55,7 +56,7 @@ export function StyleSettingsPage() {
     isError: isAppearanceError,
     error: appearanceError,
   } = useQuery({
-    queryKey: ['appearances', numericAgentId],
+    queryKey: queryKeys.sites.appearance(numericAgentId),
     queryFn: () => appearanceApi.getAppearance(numericAgentId),
     enabled: Number.isFinite(numericAgentId) && numericAgentId > 0,
   })
@@ -177,13 +178,13 @@ function StyleSettingsWorkspace({
     onSuccess: async (updated) => {
       setDraftConfig(cloneConfig(updated.config))
       setVersion(updated.version)
-      await queryClient.invalidateQueries({ queryKey: ['appearances', agentId] })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.sites.appearance(agentId) })
       toast.success(t('messages.saved'))
     },
     onError: (error: Error) => {
       toast.error(error.message)
       // 乐观锁冲突后刷新 version，避免连点沿用旧 version
-      void queryClient.invalidateQueries({ queryKey: ['appearances', agentId] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.appearance(agentId) })
     },
   })
 

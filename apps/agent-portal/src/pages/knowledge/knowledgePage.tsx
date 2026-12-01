@@ -25,7 +25,20 @@ export function KnowledgePage() {
   const [documentsError, setDocumentsError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [openDocumentId, setOpenDocumentId] = useState<number | null>(null)
+  const [appliedDocParam, setAppliedDocParam] = useState<number | null>(null)
   const [details, setDetails] = useState<Record<number, AgentKnowledgeDocumentDetail | 'loading' | 'error'>>({})
+
+  const deepLinkReady =
+    documents != null &&
+    Number.isInteger(requestedDocumentId) &&
+    requestedDocumentId > 0 &&
+    documents.some((document) => document.id === requestedDocumentId)
+
+  // 深鏈 doc 參數在列表就緒後於 render 期展開（避免 effect 內同步 setOpenDocumentId）
+  if (deepLinkReady && appliedDocParam !== requestedDocumentId) {
+    setAppliedDocParam(requestedDocumentId)
+    setOpenDocumentId(requestedDocumentId)
+  }
 
   useEffect(() => {
     if (!site.ok) return
@@ -45,12 +58,10 @@ export function KnowledgePage() {
   }, [site.ok])
 
   useEffect(() => {
-    if (!site.ok || !Number.isInteger(requestedDocumentId) || requestedDocumentId <= 0) return
-    if (!documents?.some((document) => document.id === requestedDocumentId)) return
-    setOpenDocumentId(requestedDocumentId)
+    if (!site.ok || !deepLinkReady) return
     if (details[requestedDocumentId] !== undefined) return
     let cancelled = false
-    setDetails((current) => ({ ...current, [requestedDocumentId]: 'loading' }))
+    // loading UI 用 details[id] === undefined；勿在 effect 開頭同步 setState
     agentAiApi
       .getKnowledgeDocument(site.agentId, requestedDocumentId)
       .then((detail) => {
@@ -62,9 +73,9 @@ export function KnowledgePage() {
     return () => {
       cancelled = true
     }
-    // 只在深鏈或文件列表變化時展開；details 由本次請求寫入。
+    // 只在深鏈或文件列表變化時拉取；details 由本次請求寫入。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [documents, requestedDocumentId, site.ok])
+  }, [documents, requestedDocumentId, site.ok, deepLinkReady])
 
   useEffect(() => {
     if (!requestedHeading || !Number.isInteger(requestedDocumentId)) return

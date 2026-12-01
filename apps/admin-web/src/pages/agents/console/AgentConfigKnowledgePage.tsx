@@ -5,8 +5,9 @@ import { useOutletContext } from 'react-router-dom'
 import { aiApi } from '@/api/apps/aiApi'
 import { useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { queryKeys } from '@/utils/http/queryKeys'
 
-import { AgentAiKnowledgePanel } from '../agentAiKnowledgePanel'
+import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 import { AgentConfigSectionShell } from './AgentConfigSectionShell'
 import { AgentKnowledgeSubscriptions } from './AgentKnowledgeSubscriptions'
@@ -16,7 +17,7 @@ export function AgentConfigKnowledgePage() {
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
   const allowed = useHasPermission(PERMISSION_CODES.aiKbList)
   const basesQuery = useQuery({
-    queryKey: ['ai-knowledge-bases-all'],
+    queryKey: queryKeys.ai.knowledgeBases,
     queryFn: () => aiApi.listAllKnowledgeBases(),
     enabled: allowed,
   })

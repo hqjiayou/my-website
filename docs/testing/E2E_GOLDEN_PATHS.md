@@ -3,17 +3,19 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-10-28
+last_verified: 2026-12-01
 ```
 
 ## Status
 
 ```text
-BROWSER E2E: IMPLEMENTED (Playwright, Chromium)
+BROWSER E2E (admin-web real-stack): IMPLEMENTED (Playwright, Chromium)
 BROWSER E2E: RUN IN CI (browser-e2e-ci) + LOCALLY VIA e2e/run-e2e.sh
+ADMIN MOCK E2E: separate suite — see FRONTEND_TEST_MATRIX.md (admin-web-ci / pnpm test:e2e:mock)
+PORTAL BROWSER E2E: NOT_IMPLEMENTED
 ```
 
-Tracked in GitHub Issue #2. The suite lives in `apps/admin-web`:
+Tracked in GitHub Issue #2 (closed). The real-stack suite lives in `apps/admin-web`:
 
 | Piece | Location |
 |---|---|

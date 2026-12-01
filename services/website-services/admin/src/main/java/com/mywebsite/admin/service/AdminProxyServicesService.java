@@ -21,4 +21,11 @@ public interface AdminProxyServicesService {
     AdminProxyServicesLoginStatusDto loginStatus(String state);
 
     AdminProxyServicesUsageDto usage();
+
+    /**
+     * CLI 派生同步专用快照（Issue #248）：账号列表或任一可用账号的模型清单
+     * 拉取失败时抛 {@code EXTERNAL_DEPENDENCY_BLOCKED}，不把 fail-silent 空结果
+     * 当成「远端无模型」。管理面展示仍用 {@link #usage()} 的宽松口径。
+     */
+    AdminProxyServicesUsageDto usageSnapshotForSync();
 }

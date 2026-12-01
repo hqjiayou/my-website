@@ -23,7 +23,7 @@ router/
 | 接口 `auth/me` 的 `menus` | 侧栏显示哪些链接 | 不会自动注册 React Router |
 | 接口 `permissions` | 按钮/路由能否访问 | 不决定渲染哪个页面组件 |
 | `routes/appRoutes.tsx` | path → 页面组件映射 | 须手写；新页在 `adminRoutes.tsx` 加 `<Route />` |
-| `permission/constants.ts` | 部分 path → 权限码 | 与接口 permissions 配合校验 |
+| `permission/constants.ts` + `utils.ts` | path / 模式 → ACTION（allOf）；占位仅登录 | 与接口 permissions 配合；矩阵见 `docs/admin-web/ROUTING.md` |
 
 **结论：** 菜单走接口；**页面渲染仍走静态路由表**。后端新增菜单 path 时，在 `routes/adminRoutes.tsx` 增加 `<Route />`，并保证 `config/routePaths.ts` 与种子 path 一致。
 

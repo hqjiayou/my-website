@@ -14,17 +14,22 @@ interface AuthState {
   user: AgentAuthUser | null
   site: SessionSite | null
   status: AuthStatus
+  /** 远端登出失败时的一次性提示；本地态已清除，不表示服务器已成功注销 */
+  logoutNotice: string | null
   bootstrap: () => Promise<void>
   establishSession: (accessToken: string) => Promise<boolean>
   clearAuth: () => void
   logout: () => Promise<void>
 }
 
+const REMOTE_LOGOUT_NOTICE = '遠端登出可能失敗，本地登入狀態已清除'
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   user: null,
   site: null,
   status: 'idle',
+  logoutNotice: null,
 
   bootstrap: async () => {
     const status = get().status
@@ -33,7 +38,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const token = await refreshAccessToken()
       const me = await authApi.me()
-      set({ accessToken: token, user: me.user, site: me.site ?? null, status: 'authenticated' })
+      set({ accessToken: token, user: me.user, site: me.site ?? null, status: 'authenticated', logoutNotice: null })
     } catch {
       get().clearAuth()
     }
@@ -44,7 +49,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ accessToken, status: 'loading' })
     try {
       const me = await authApi.me()
-      set({ user: me.user, site: me.site ?? null, status: 'authenticated' })
+      set({ user: me.user, site: me.site ?? null, status: 'authenticated', logoutNotice: null })
       return true
     } catch {
       get().clearAuth()
@@ -54,12 +59,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearAuth: () => {
     clearAccessToken()
-    set({ accessToken: null, user: null, site: null, status: 'unauthenticated' })
+    set({ accessToken: null, user: null, site: null, status: 'unauthenticated', logoutNotice: null })
   },
 
   logout: async () => {
-    await authApi.logout()
-    get().clearAuth()
+    let remoteFailed = false
+    try {
+      await authApi.logout()
+    } catch {
+      // 远端撤销失败仍清本地态；由 logoutNotice 诚实告知，不虚报服务器已注销
+      remoteFailed = true
+    } finally {
+      get().clearAuth()
+      if (remoteFailed) {
+        set({ logoutNotice: REMOTE_LOGOUT_NOTICE })
+      }
+    }
   },
 }))
 

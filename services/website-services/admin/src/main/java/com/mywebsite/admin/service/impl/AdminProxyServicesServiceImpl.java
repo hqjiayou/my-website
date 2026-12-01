@@ -172,12 +172,33 @@ public class AdminProxyServicesServiceImpl implements AdminProxyServicesService 
     @Override
     public AdminProxyServicesUsageDto usage() {
         String baseUrl = requireBaseUrl();
+        return buildUsage(baseUrl, accounts(baseUrl), false);
+    }
+
+    @Override
+    public AdminProxyServicesUsageDto usageSnapshotForSync() {
+        String baseUrl = requireBaseUrl();
+        return buildUsage(baseUrl, accountsRequired(baseUrl), true);
+    }
+
+    /**
+     * @param requireModels 为 true 时，可用账号的模型清单必须拉成功（Issue #248 同步闸）；
+     *     为 false 时沿用管理面 fail-silent（单账号失败当空模型）。
+     */
+    private AdminProxyServicesUsageDto buildUsage(
+            String baseUrl, List<AdminProxyServicesAccountDto> accountList, boolean requireModels) {
         String apiBaseUrl = baseUrl + "/v1";
         List<AdminProxyServicesPublishedAccountDto> published = new ArrayList<>();
         boolean hasModels = false;
-        for (AdminProxyServicesAccountDto account : accounts(baseUrl)) {
-            List<String> modelIds =
-                    account.disabled() || account.unavailable() ? List.of() : modelsFor(baseUrl, account.name());
+        for (AdminProxyServicesAccountDto account : accountList) {
+            List<String> modelIds;
+            if (account.disabled() || account.unavailable()) {
+                modelIds = List.of();
+            } else if (requireModels) {
+                modelIds = modelsForRequired(baseUrl, account.name());
+            } else {
+                modelIds = modelsFor(baseUrl, account.name());
+            }
             if (!modelIds.isEmpty()) {
                 hasModels = true;
             }
@@ -190,28 +211,48 @@ public class AdminProxyServicesServiceImpl implements AdminProxyServicesService 
 
     private List<String> modelsFor(String baseUrl, String name) {
         try {
-            String url = baseUrl
-                    + "/v8/management/credentials/models?name="
-                    + URLEncoder.encode(name, StandardCharsets.UTF_8);
-            HttpResponse<String> response = send("GET", url, null);
-            if (response.statusCode() != 200 || !StringUtils.hasText(response.body())) {
-                return List.of();
-            }
-            JsonNode models = objectMapper.readTree(response.body()).path("models");
-            if (!models.isArray()) {
-                return List.of();
-            }
-            List<String> ids = new ArrayList<>();
-            for (JsonNode item : models) {
-                String id = text(item, "id");
-                if (StringUtils.hasText(id)) {
-                    ids.add(id);
-                }
-            }
-            return List.copyOf(ids);
+            return readModelIds(baseUrl, name);
+        } catch (BusinessException ex) {
+            return List.of();
         } catch (Exception ex) {
             return List.of();
         }
+    }
+
+    /** 同步闸：非 200／体不可解析／中断一律抛，不返回空列表冒充无模型。 */
+    private List<String> modelsForRequired(String baseUrl, String name) {
+        try {
+            return readModelIds(baseUrl, name);
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw unavailable();
+        } catch (Exception ex) {
+            throw unavailable();
+        }
+    }
+
+    private List<String> readModelIds(String baseUrl, String name) throws Exception {
+        String url = baseUrl
+                + "/v8/management/credentials/models?name="
+                + URLEncoder.encode(name, StandardCharsets.UTF_8);
+        HttpResponse<String> response = send("GET", url, null);
+        if (response.statusCode() != 200 || !StringUtils.hasText(response.body())) {
+            throw unavailable();
+        }
+        JsonNode models = objectMapper.readTree(response.body()).path("models");
+        if (!models.isArray()) {
+            throw unavailable();
+        }
+        List<String> ids = new ArrayList<>();
+        for (JsonNode item : models) {
+            String id = text(item, "id");
+            if (StringUtils.hasText(id)) {
+                ids.add(id);
+            }
+        }
+        return List.copyOf(ids);
     }
 
     private static String normalizeProvider(String provider) {
@@ -255,42 +296,62 @@ public class AdminProxyServicesServiceImpl implements AdminProxyServicesService 
 
     private List<AdminProxyServicesAccountDto> accounts(String baseUrl) {
         try {
-            HttpResponse<String> response = httpClient.send(
-                    request(baseUrl + "/v8/management/credentials", properties.getManagementKey().trim())
-                            .GET()
-                            .build(),
-                    HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                return List.of();
-            }
-            JsonNode files = objectMapper.readTree(response.body()).path("files");
-            if (!files.isArray()) {
-                return List.of();
-            }
-            List<AdminProxyServicesAccountDto> accounts = new ArrayList<>();
-            for (JsonNode file : files) {
-                String name = text(file, "name");
-                if (!StringUtils.hasText(name)) {
-                    continue;
-                }
-                accounts.add(new AdminProxyServicesAccountDto(
-                        name,
-                        text(file, "provider"),
-                        file.path("disabled").asBoolean(false),
-                        file.path("unavailable").asBoolean(false),
-                        blankToNull(text(file, "email")),
-                        file.path("success").asLong(0),
-                        file.path("failed").asLong(0),
-                        usedPercent(file.path("quota").path("signals")),
-                        modelUsedPercent(file.path("model_quotas"))));
-            }
-            return List.copyOf(accounts);
+            return readAccounts(baseUrl);
+        } catch (BusinessException ex) {
+            return List.of();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return List.of();
         } catch (Exception ex) {
             return List.of();
         }
+    }
+
+    /** 同步闸：credentials 非 200／体不可解析／中断一律抛，不返回空列表。 */
+    private List<AdminProxyServicesAccountDto> accountsRequired(String baseUrl) {
+        try {
+            return readAccounts(baseUrl);
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw unavailable();
+        } catch (Exception ex) {
+            throw unavailable();
+        }
+    }
+
+    private List<AdminProxyServicesAccountDto> readAccounts(String baseUrl) throws Exception {
+        HttpResponse<String> response = httpClient.send(
+                request(baseUrl + "/v8/management/credentials", properties.getManagementKey().trim())
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw unavailable();
+        }
+        JsonNode files = objectMapper.readTree(response.body()).path("files");
+        if (!files.isArray()) {
+            throw unavailable();
+        }
+        List<AdminProxyServicesAccountDto> accounts = new ArrayList<>();
+        for (JsonNode file : files) {
+            String name = text(file, "name");
+            if (!StringUtils.hasText(name)) {
+                continue;
+            }
+            accounts.add(new AdminProxyServicesAccountDto(
+                    name,
+                    text(file, "provider"),
+                    file.path("disabled").asBoolean(false),
+                    file.path("unavailable").asBoolean(false),
+                    blankToNull(text(file, "email")),
+                    file.path("success").asLong(0),
+                    file.path("failed").asLong(0),
+                    usedPercent(file.path("quota").path("signals")),
+                    modelUsedPercent(file.path("model_quotas"))));
+        }
+        return List.copyOf(accounts);
     }
 
     /** 读代理管理 API 上的生效 pacing。失败或非 200 时返回 null，页面显示未启用。 */

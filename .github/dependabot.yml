@@ -36,3 +36,13 @@ updates:
       time: '09:00'
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
+
+  # 与 admin-web 分锁文件、独立升级；不要求两端版本对齐。
+  - package-ecosystem: npm
+    directory: /apps/agent-portal
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5

@@ -11,6 +11,8 @@
     "test:boundary": "node scripts/check-agent-platform-default-boundary.mjs",
     "test:table": "node --experimental-strip-types scripts/check-table-foundation.ts",
     "test:sse": "node --experimental-strip-types scripts/check-preview-sse.ts",
+    "test:query-session": "node --experimental-strip-types scripts/check-query-session-isolation.ts",
+    "test:route-permissions": "node --experimental-strip-types scripts/check-route-permissions.ts",
     "test:e2e": "playwright test",
     "test:e2e:mock": "playwright test -c playwright.mock.config.ts"
   },

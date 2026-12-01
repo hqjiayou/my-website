@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { aiApi } from '@/api/apps/aiApi'
 import { AdminPageHeader, DataTable, FilterTabs, StatusTag, type DataTableColumn } from '@/components/admin'
 import type { AiUsageByAgent, AiUsageByModel, AiUsageDaily, AiUsageRecent, AiUsageSource } from '@/types/ai'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 type SourceFilter = 'ALL' | AiUsageSource
 
@@ -28,7 +29,7 @@ export function AiUsagePage() {
   const [days, setDays] = useState<string>('14')
 
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['ai', 'usage', source, days],
+    queryKey: queryKeys.ai.usage(source, Number(days)),
     queryFn: () =>
       aiApi.getAiUsage({
         source: source === 'ALL' ? undefined : source,

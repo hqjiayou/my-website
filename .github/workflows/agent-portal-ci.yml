@@ -1,9 +1,10 @@
 name: agent-portal-ci
 
-# 站点用户端 apps/agent-portal。此前仓库三个 workflow 都不覆盖本应用，
-# 改动只能靠本地验收；本 workflow 补上与 admin-web 同级的 lint + build 门。
+# 站点用户端 apps/agent-portal：lint + unit（vitest）+ build 门禁。
+# 无 Playwright / Browser E2E（不与 admin-web 全套 E2E 对齐）。
 # - pull_request：按指向 dev / main 的整个 PR 改动触发，不只看最后一次 push。
 # - push：仅 dev / main 分支按本次 push 改到的路径触发（功能分支 push 不再触发，避免与 PR 重复跑）。
+# 触发范围不变：仅 apps/agent-portal/** 与本 workflow 文件。
 
 on:
   pull_request:
@@ -26,8 +27,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-and-build:
-    name: agent-portal lint and build
+  lint-test-and-build:
+    name: agent-portal lint, unit, and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -47,5 +48,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: lint
         run: pnpm lint
+      - name: unit test
+        run: pnpm test
       - name: build
         run: pnpm build

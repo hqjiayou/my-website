@@ -15,6 +15,7 @@ import {
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiKnowledgeBase } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 type LinkBatchResult = {
   succeeded: number[]
@@ -34,15 +35,15 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
   const [unlinkTarget, setUnlinkTarget] = useState<AiKnowledgeBase | null>(null)
 
   const basesQuery = useQuery({
-    queryKey: ['ai-knowledge-bases-all'],
+    queryKey: queryKeys.ai.knowledgeBases,
     queryFn: () => aiApi.listAllKnowledgeBases(),
   })
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai-knowledge-bases-all'] })
-    void queryClient.invalidateQueries({ queryKey: ['ai-knowledge-overview'] })
-    void queryClient.invalidateQueries({ queryKey: ['sites', agentId, 'ai', 'knowledge'] })
-    void queryClient.invalidateQueries({ queryKey: ['sites'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeBases })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeOverview })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.knowledge(agentId) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sites.root })
   }
 
   const linkMutation = useMutation({

@@ -4,11 +4,15 @@ import { useNavigate } from 'react-router-dom'
 import { clearAllUnsavedDirtyKeys } from '@/hooks/unsavedDirtyStore'
 import { useAuthStore } from '@/stores/authStore'
 import { setSessionExpiredHandler } from '@/utils/http/axios'
+import {
+  clearAppQueryClientOnIdentityEnd,
+  shouldClearQueryOnAuthExit,
+} from '@/utils/http/queryClient'
 
 import { ROUTES } from './config/routePaths'
 import { AppRoutes } from './routes/appRoutes'
 
-/** 将 HTTP 401 会话过期与路由登出打通。 */
+/** 将 HTTP 401 会话过期与路由登出打通；身份终止时清空 React Query 缓存。 */
 function SessionBridge() {
   const navigate = useNavigate()
   const clearAuth = useAuthStore((state) => state.clearAuth)
@@ -22,6 +26,16 @@ function SessionBridge() {
     })
     return () => setSessionExpiredHandler(null)
   }, [clearAuth, navigate])
+
+  useEffect(() => {
+    let previousStatus = useAuthStore.getState().status
+    return useAuthStore.subscribe((state) => {
+      const previous = previousStatus
+      previousStatus = state.status
+      if (!shouldClearQueryOnAuthExit(previous, state.status)) return
+      clearAppQueryClientOnIdentityEnd()
+    })
+  }, [])
 
   return null
 }

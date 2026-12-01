@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: RUNBOOK
 status: CURRENT
-last_verified: 2026-10-30
+last_verified: 2026-12-01
 ```
 
 当前仓库以本地/开发运行为主。部署时注意：
@@ -63,6 +63,38 @@ Actions 有两种触发（2026-10-28 起，PR #113）。指向 `dev` / `main` �
 |--------|------|------|
 | `.github/workflows/backend-ci.yml` | `services/website-services/**` | Java 快速测试 + PostgreSQL 契约测试 |
 | `.github/workflows/agent-services-ci.yml` | `services/agent-services/**` 或 `services/website-services/agent/**` | pytest，然后 Java 契约 IT 与 docker build 并行 |
-| `.github/workflows/admin-web-ci.yml` | `apps/admin-web/**` | `pnpm lint`、导入检查、`pnpm build` |
-| `.github/workflows/agent-portal-ci.yml` | `apps/agent-portal/**` | `pnpm lint`、`pnpm build` |
-| `.github/workflows/browser-e2e-ci.yml` | `apps/admin-web/**`（E2E 相关路径） | Playwright 浏览器 E2E（PR #111） |
+| `.github/workflows/admin-web-ci.yml` | `apps/admin-web/**` | `pnpm lint`、导入检查、`pnpm build`、boundary/table/SSE/query-session/route-permissions、mock E2E |
+| `.github/workflows/agent-portal-ci.yml` | `apps/agent-portal/**` | `pnpm lint`、`pnpm test`（vitest）、`pnpm build`；**无** Playwright |
+| `.github/workflows/browser-e2e-ci.yml` | `apps/admin-web/**`（E2E 相关路径）等 | Playwright **real-stack** E2E（与 `admin-web-ci` 的 mock 冒烟分工，不重复跑 mock） |
+
+前端门禁命令细则见 [`../testing/FRONTEND_TEST_MATRIX.md`](../testing/FRONTEND_TEST_MATRIX.md)。
+
+## 前端依赖与升级
+
+`apps/admin-web` 与 `apps/agent-portal` **各自**有 `package.json` + `pnpm-lock.yaml`；**不**做根 workspace、**不**强制两端依赖版本一致。Dependabot 按应用目录周更（`.github/dependabot.yml`：`/apps/admin-web`、`/apps/agent-portal`）。
+
+### 当前主要版本差异（记录用，非对齐任务）
+
+| 包 | admin-web | agent-portal |
+|----|-----------|--------------|
+| `react` / `react-dom` | `^19.2.5` | `^19.2.5` |
+| `typescript` | `~6.0.2` | `~6.0.2` |
+| `react-router-dom` | `^7.18.5` | `^7.15.0` |
+| `vite` | `^8.3.5` | `^8.0.10` |
+| `axios` | `^1.20.0` | `^1.16.0` |
+| `zustand` | `^5.0.16` | `^5.0.13` |
+
+以各应用 `package.json` 为准；上表随升级漂移时在依赖 PR 里顺手改即可。
+
+### 按应用独立升级
+
+1. **一次只升一个应用**（或 Dependabot 单目录 PR）；不要为「对齐」顺手改另一端。
+2. **验证**：在该应用目录 `pnpm install`（锁文件一并提交）后跑其 CI 等价命令——admin：`pnpm lint` + 既有 `test:*` 脚本 + `pnpm build`（及触及 UI 时的 mock E2E）；portal：`pnpm lint` + `pnpm test` + `pnpm build`。
+3. **major / 破坏性**：单独 PR；changelog 与失败用例写在 PR 描述；需要时可先只升一端观察。
+4. **避免重复耗时检查**：功能分支 push 不跑 Actions（只对 `dev`/`main` 的 PR/`push`）；同一 concurrency group 取消进行中的旧跑；portal **不**接 Playwright；admin mock E2E 在 `admin-web-ci`，real-stack 只在 `browser-e2e-ci`。
+
+### 回滚
+
+- 前端回滚单元是**单应用**：还原该应用的 `package.json` + `pnpm-lock.yaml`（或 `git revert` 该依赖 PR），再跑上节验证命令。
+- 不要求、也不应牵动另一前端应用或 Java/Python 锁文件。
+- 发版若已合入 `main`，按「分支与 CI」从 `dev` 再开修复／revert PR，勿直接改生产镜像标签以外的旁路。

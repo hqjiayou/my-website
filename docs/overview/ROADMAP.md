@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: REFERENCE
 status: CURRENT
-last_verified: 2026-10-28
+last_verified: 2026-12-01
 ```
 
 未完成工程 / 产品工作以 **GitHub Issues** 为唯一跟踪源。本文只保留 Issue 号 + 短状态，不复制完整 TODO。
@@ -19,7 +19,7 @@ last_verified: 2026-10-28
 
 | 主题 | 状态 | Issue |
 |------|------|-------|
-| Browser golden-path E2E | LANDED（PR #111 合入，Issue 已关闭）；首次 CI 实跑待 2026-11-01 Actions 额度重置后 workflow_dispatch 补跑 | [#2](https://github.com/hqjiayou/my-website/issues/2) |
+| Browser golden-path E2E | LANDED（PR #111 合入，Issue 已关闭）：admin mock E2E 在 `admin-web-ci`；real-stack 在 `browser-e2e-ci` / `e2e/run-e2e.sh`。Portal 仍无浏览器 E2E。命令与覆盖见 [`../testing/FRONTEND_TEST_MATRIX.md`](../testing/FRONTEND_TEST_MATRIX.md)；不以历史「待额度」表述为准 | [#2](https://github.com/hqjiayou/my-website/issues/2) |
 | AI LIVE provider integration | RESOLVED（2026-10-25 本机实证，Issue 已关闭；部署环境各自配 key） | [#5](https://github.com/hqjiayou/my-website/issues/5) |
 
 ## P3 — 技术债

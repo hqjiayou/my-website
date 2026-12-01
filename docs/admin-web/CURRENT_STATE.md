@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-11-11
+last_verified: 2026-12-01
 source_of_truth: apps/admin-web/src
 ```
 
@@ -15,14 +15,14 @@ source_of_truth: apps/admin-web/src
 
 | 域 | 数据源 | 说明 |
 |----|--------|------|
-| Auth | REAL | `authApi` |
-| RBAC / Users / Roles / Menus读 | REAL | `rbacApi` |
+| Auth | REAL | `authApi`；同标签页换账号时由 `SessionBridge` 在身份终止边界 `cancelQueries`＋`clear` React Query 缓存，避免闪现/写回旧账号数据（FE-02）；Agent/平台 Query Key scope 见 [`STATE_AND_QUERY.md`](./STATE_AND_QUERY.md) |
+| RBAC / Users / Roles / Menus读 | REAL | `rbacApi`；进页鉴权矩阵见 [`ROUTING.md`](./ROUTING.md)（FE-10：业务页 ACTION；占位页有意仅登录） |
 | Site Core | FORCE REAL | `siteApi` |
 | Site runtime-status | 由 REAL API 推导 | 非独立端点；访问量 / 当日 AI 会话为 `null`；AI 配置看 prompt profile 是否已落库 |
 | Appearance | FORCE REAL | `heroLayout` |
 | Media | FORCE REAL | |
 | Content | FORCE REAL | |
-| AI 工作台与全局 Prompt / 知识库 / 会话 | FORCE REAL | 工作台概览、对话预览、Prompt、知识库（上传成功后索引后台进行，列表先见 PENDING）、对话、运行状态走 `aiApi`。对话预览按 CLI / API key 选择接入，请求带上浏览器 IANA 时区和用户授予的定位坐标，并可在该模式的生效链里指定下一轮入口；不指定则用该模式的默认入口，只调用这一条；不勾选 skill 则本轮不注入。「正在使用 X / 无可用入口」文案、默认模式初始化与 DONE 回传模型的比对基准，均来自 `GET .../ai/preview/model` 回填（`mode` 缺省拿服务端默认判定，切换 CLI/KEY 带 `mode` 重查），与后端 `previewStream` 同一判定路径；本页不再本地拉全平台入口列表算这条规则。对话预览（调试）以聊天区为主，模式/入口／Skills／本轮执行／MCP／Todo／定位开关收入可收起 Inspector（桌面右侧停靠、窄屏抽屉）；助手回复的引用以正文 `[n]` 角标＋可展开来源卡呈现（引用数据来自 DONE 事件的 citations，Issue #178）。概览读运行状态里的 Harness（平台文件、技能、运行上限、MCP）、Prompt、知识库和会话消息上的用量；会话列表按条展示模型、条数、最近一轮上下文和累计输入输出 token。新的一轮会把请求的模型 spec 记在助手消息上，更早的消息没有这条记录时列表用当前模型名。`pages/ai/settingsPage` 是模型入口，同页有运行配置卡和 MCP 服务器卡；工作台运行状态页可改本智能体的 MCP 选择（继承／关闭／子集），深检按该选择过滤。AI 子页页头不再展示共享备注文案。 |
+| AI 工作台与全局 Prompt / 知识库 / 会话 | FORCE REAL | 工作台概览、对话预览、Prompt、知识库（上传成功后索引后台进行，列表先见 PENDING）、对话、运行状态走 `aiApi`（由 `aiPlatformApi` / `aiKnowledgeApi` / `aiAgentRuntimeApi` 聚合，URL 不变）。跨页知识库 Panel 在 `components/ai/`。对话预览按 CLI / API key 选择接入，请求带上浏览器 IANA 时区和用户授予的定位坐标，并可在该模式的生效链里指定下一轮入口；不指定则用该模式的默认入口，只调用这一条；不勾选 skill 则本轮不注入。「正在使用 X / 无可用入口」文案、默认模式初始化与 DONE 回传模型的比对基准，均来自 `GET .../ai/preview/model` 回填（`mode` 缺省拿服务端默认判定，切换 CLI/KEY 带 `mode` 重查），与后端 `previewStream` 同一判定路径；本页不再本地拉全平台入口列表算这条规则。对话预览（调试）以聊天区为主，模式/入口／Skills／本轮执行／MCP／Todo／定位开关收入可收起 Inspector（桌面右侧停靠、窄屏抽屉）；助手回复的引用以正文 `[n]` 角标＋可展开来源卡呈现（引用数据来自 DONE 事件的 citations，Issue #178）。概览读运行状态里的 Harness（平台文件、技能、运行上限、MCP）、Prompt、知识库和会话消息上的用量；会话列表按条展示模型、条数、最近一轮上下文和累计输入输出 token。新的一轮会把请求的模型 spec 记在助手消息上，更早的消息没有这条记录时列表用当前模型名。`pages/ai/settingsPage` 是模型入口，同页有运行配置卡和 MCP 服务器卡；工作台运行状态页可改本智能体的 MCP 选择（继承／关闭／子集），深检按该选择过滤。AI 子页页头不再展示共享备注文案。 |
 | 占位页 | 无后端 | 域名页已从工作台拿掉，`/domain` 回到基础信息。`ParamsConfigPage`、`AnalyticsPage`、`SystemSettingsPage`、`DeveloperPage` 仍是 `EmptyModulePage` |
 | 运营全局 Contents/Files | REAL | `api/operation/*` 客户端跨站聚合，无单独跨站后端 |
 
@@ -35,6 +35,7 @@ source_of_truth: apps/admin-web/src
 
 命名、路由、样式、列表基建：[`开发规范.md`](./开发规范.md)（SPEC，CURRENT）。
 
-## 已知缺口（Issue 指针）
+## 测试与已关闭跟踪项（指针）
 
-见 [`../overview/ROADMAP.md`](../overview/ROADMAP.md)：Browser E2E [#2](https://github.com/hqjiayou/my-website/issues/2)、AI LIVE [#5](https://github.com/hqjiayou/my-website/issues/5)。
+- 前端命令矩阵：[`../testing/FRONTEND_TEST_MATRIX.md`](../testing/FRONTEND_TEST_MATRIX.md)；本应用 runbook：[`TESTING.md`](./TESTING.md)。
+- Browser E2E [#2](https://github.com/hqjiayou/my-website/issues/2)、AI LIVE [#5](https://github.com/hqjiayou/my-website/issues/5) 均已关闭；开放工作以 [`../overview/ROADMAP.md`](../overview/ROADMAP.md) / GitHub Issues 为准，不在此维护第二套 TODO。

@@ -98,11 +98,13 @@ export interface AiModelEntry {
   derivedSource: string | null
 }
 
-/** CLI 派生条目同步报告（Issue #214 UoW-2）。status: OK / PROXY_UNAVAILABLE / NO_CLIENT_KEY。 */
+/** CLI 派生条目同步报告（#214 UoW-2 / #248）。status: OK / PROXY_UNAVAILABLE / SNAPSHOT_UNAVAILABLE / NO_CLIENT_KEY。 */
 export interface AiCliEntrySyncReport {
   status: string
   proxyReady: boolean
   created: number
+  /** 同 spec 人工 CLI 行原地认领为派生（#248）。 */
+  claimed: number
   reactivated: number
   deactivated: number
   unchanged: number

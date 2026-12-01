@@ -72,13 +72,16 @@ export function ModelEntriesCard({ mode, onModeChange }: ModelEntriesCardProps) 
         void queryClient.invalidateQueries({ queryKey: ['ai', 'model-entries'] })
         if (!report.proxyReady) {
           toast.info(t('modelManagement.syncProxyUnavailable'))
+        } else if (report.status === 'SNAPSHOT_UNAVAILABLE') {
+          toast.info(t('modelManagement.syncSnapshotUnavailable'))
         } else if (
-          report.created + report.reactivated + report.deactivated > 0 ||
+          report.created + report.claimed + report.reactivated + report.deactivated > 0 ||
           report.skippedNoClientKey > 0
         ) {
           toast.success(
             t('modelManagement.syncSummary', {
               created: report.created,
+              claimed: report.claimed,
               reactivated: report.reactivated,
               deactivated: report.deactivated,
               skipped: report.skippedNoClientKey,

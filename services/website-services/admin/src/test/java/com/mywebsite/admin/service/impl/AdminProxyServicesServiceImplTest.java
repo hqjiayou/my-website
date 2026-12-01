@@ -254,6 +254,70 @@ class AdminProxyServicesServiceImplTest {
         }
     }
 
+    /** Issue #248：同步闸在 credentials 失败时抛错，不返回空账号冒充远端无模型。 */
+    @Test
+    void usageSnapshotForSyncThrowsWhenCredentialsFail() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v8/management/config/access/api-keys", exchange -> writeJson(exchange, "[\"client-key-1\"]"));
+        server.createContext("/v8/management/credentials", exchange -> {
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            AdminProxyServicesServiceImpl service = service(server.getAddress().getPort());
+            BusinessException ex =
+                    catchThrowableOfType(BusinessException.class, service::usageSnapshotForSync);
+            assertThat(ex.getMessageKey()).isEqualTo(AdminProxyServicesMessageKeys.UNAVAILABLE);
+            // 管理面 usage 仍 fail-silent 为空，不拖垮页面。
+            assertThat(service.usage().accounts()).isEmpty();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** Issue #248：任一可用账号的模型清单失败即整次快照失败。 */
+    @Test
+    void usageSnapshotForSyncThrowsWhenModelsFail() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v8/management/config/access/api-keys", exchange -> writeJson(exchange, "[\"client-key-1\"]"));
+        server.createContext(
+                "/v8/management/credentials",
+                exchange -> writeJson(
+                        exchange,
+                        "{\"files\":[{\"name\":\"codex.json\",\"provider\":\"codex\",\"disabled\":false,\"unavailable\":false}]}"));
+        server.createContext("/v8/management/credentials/models", exchange -> {
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            AdminProxyServicesServiceImpl service = service(server.getAddress().getPort());
+            BusinessException ex =
+                    catchThrowableOfType(BusinessException.class, service::usageSnapshotForSync);
+            assertThat(ex.getMessageKey()).isEqualTo(AdminProxyServicesMessageKeys.UNAVAILABLE);
+            assertThat(service.usage().accounts()).hasSize(1);
+            assertThat(service.usage().accounts().get(0).modelIds()).isEmpty();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void usageSnapshotForSyncReturnsTrustedEmptyAccounts() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v8/management/config/access/api-keys", exchange -> writeJson(exchange, "[\"client-key-1\"]"));
+        server.createContext("/v8/management/credentials", exchange -> writeJson(exchange, "{\"files\":[]}"));
+        server.start();
+        try {
+            var usage = service(server.getAddress().getPort()).usageSnapshotForSync();
+            assertThat(usage.accounts()).isEmpty();
+            assertThat(usage.callable()).isFalse();
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static AdminProxyServicesServiceImpl service(int port) {
         AdminProxyServicesProperties properties = new AdminProxyServicesProperties();
         properties.setBaseUrl("http://127.0.0.1:" + port);

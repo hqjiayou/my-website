@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { agentApi } from '@/api'
 import { aiApi } from '@/api/apps/aiApi'
+import { queryKeys } from '@/utils/http/queryKeys'
 import {
   AdminPageHeader,
   DataTable,
@@ -21,7 +22,7 @@ import {
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
-import { AgentAiKnowledgePanel } from '@/pages/agents/agentAiKnowledgePanel'
+import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
 import { PermissionGate } from '@/router/permission'
 import type {
   AiKnowledgeAgentStat,
@@ -169,11 +170,11 @@ function KnowledgeBasesAdminSection() {
   const [embeddingBaseId, setEmbeddingBaseId] = useState<number | null>(null)
   const [expandedBaseId, setExpandedBaseId] = useState<number | null>(null)
   const basesQuery = useQuery({
-    queryKey: ['ai-knowledge-bases-all'],
+    queryKey: queryKeys.ai.knowledgeBases,
     queryFn: () => aiApi.listAllKnowledgeBases(),
   })
   const sitesQuery = useQuery({
-    queryKey: ['sites', { pageNum: 1, pageSize: 100 }],
+    queryKey: queryKeys.sites.list({ pageNum: 1, pageSize: 100 }),
     queryFn: () => agentApi.listSites({ pageNum: 1, pageSize: 100 }),
   })
   const sites = sitesQuery.data?.records ?? []
@@ -181,8 +182,8 @@ function KnowledgeBasesAdminSection() {
     sites.find((site) => site.id === agentId)?.agentName ?? `#${agentId}`
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai-knowledge-bases-all'] })
-    void queryClient.invalidateQueries({ queryKey: ['ai-knowledge-overview'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeBases })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeOverview })
   }
   const linkMutation = useMutation({
     mutationFn: (input: { baseId: number; targetAgentId: number }) =>
@@ -392,7 +393,7 @@ function KnowledgeBasesAdminSection() {
 function BaseDocumentsList({ baseId, ownerAgentId }: { baseId: number; ownerAgentId: number }) {
   const { t } = useTranslation('aiAdmin')
   const documentsQuery = useQuery({
-    queryKey: ['ai-knowledge-base-documents', baseId],
+    queryKey: queryKeys.ai.knowledgeDocuments(baseId),
     queryFn: () => aiApi.listKnowledgeDocuments(ownerAgentId, { baseId, pageNum: 1, pageSize: 20 }),
   })
   const items = documentsQuery.data?.records ?? []
@@ -450,7 +451,7 @@ function KnowledgeOverviewSection() {
   const queryClient = useQueryClient()
   const [confirmingRetry, setConfirmingRetry] = useState(false)
   const overviewQuery = useQuery({
-    queryKey: ['ai-knowledge-overview'],
+    queryKey: queryKeys.ai.knowledgeOverview,
     queryFn: () => aiApi.getKnowledgeOverview(),
   })
   const retryMutation = useMutation({
@@ -460,7 +461,7 @@ function KnowledgeOverviewSection() {
       toast.success(
         `${t('knowledgeBases.overview.retryDone')} ${res.succeeded}/${res.attempted}`,
       )
-      void queryClient.invalidateQueries({ queryKey: ['ai-knowledge-overview'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeOverview })
     },
     onError: (error: Error) => toast.error(error.message),
   })

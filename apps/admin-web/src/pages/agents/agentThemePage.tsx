@@ -4,6 +4,7 @@ import { useOutletContext } from 'react-router-dom'
 
 import { appearanceApi } from '@/api'
 import { AgentAppearancePreview } from '@/pages/apps/style/agentAppearancePreview'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
 
@@ -12,7 +13,7 @@ export function AgentThemePage() {
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
 
   const appearanceQuery = useQuery({
-    queryKey: ['appearances', site.id],
+    queryKey: queryKeys.sites.appearance(site.id),
     queryFn: () => appearanceApi.getAppearance(site.id),
   })
 

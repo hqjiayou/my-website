@@ -388,6 +388,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
           status: 'OK',
           proxyReady: true,
           created: 0,
+          claimed: 0,
           reactivated: 0,
           deactivated: 0,
           unchanged: 1,

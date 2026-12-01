@@ -4,7 +4,6 @@ import { BookOpen, House, LogOut, MessageSquare, Moon, PanelLeftClose, PanelLeft
 
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
-import { errorMessage } from '@/utils/http/apiError'
 
 import { SidebarExtraContext } from './sidebarExtra'
 
@@ -52,7 +51,6 @@ export function AppShell() {
   )
   const [extra, setExtraState] = useState<ReactNode>(null)
   const [loggingOut, setLoggingOut] = useState(false)
-  const [logoutError, setLogoutError] = useState<string | null>(null)
 
   const setExtra = useCallback((node: ReactNode) => setExtraState(node), [])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
@@ -78,14 +76,13 @@ export function AppShell() {
   }
 
   async function onLogout() {
+    if (loggingOut) return
     setLoggingOut(true)
-    setLogoutError(null)
     try {
+      // logout() 在远端失败时仍会 clearAuth；提示经 authStore.logoutNotice 带到登录页
       await logout()
+    } finally {
       navigate(ROUTES.login, { replace: true })
-    } catch (error) {
-      setLogoutError(errorMessage(error))
-      setLoggingOut(false)
     }
   }
 
@@ -162,7 +159,6 @@ export function AppShell() {
             <LogOut size={17} strokeWidth={1.8} />
           </button>
         </div>
-        {logoutError ? <p className="px-1 pt-1.5 text-xs text-danger">{logoutError}</p> : null}
         {loggingOut ? <p className="px-1 pt-1.5 text-xs text-gpt-muted">正在登出…</p> : null}
       </footer>
     </div>

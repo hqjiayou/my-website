@@ -4,6 +4,7 @@ import { getAccessToken } from '@/utils/token'
 
 import { ApiError } from './apiError'
 import { refreshAccessToken } from './axios'
+import { SseBufferLimitError, SseIncrementalParser } from './sseIncrementalParser'
 
 const STREAM_TIMEOUT_MS = 130_000
 
@@ -96,25 +97,31 @@ async function consumeSse(response: Response, onEvent: (event: AgentSseEvent) =>
   const reader = response.body?.getReader()
   if (!reader) throw new ApiError('回應沒有可讀內容')
 
-  const decoder = new TextDecoder()
-  let buffer = ''
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    buffer = buffer.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-    let splitAt = buffer.indexOf('\n\n')
-    while (splitAt !== -1) {
-      const raw = buffer.slice(0, splitAt)
-      buffer = buffer.slice(splitAt + 2)
-      const event = parseFrame(raw)
-      if (event) onEvent(event)
-      splitAt = buffer.indexOf('\n\n')
+  const parser = new SseIncrementalParser()
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (value) dispatchFrames(parser.push(value), onEvent)
     }
+    dispatchFrames(parser.finish(), onEvent)
+  } catch (error) {
+    if (error instanceof SseBufferLimitError) {
+      throw new ApiError(error.message)
+    }
+    throw error
   }
 }
 
-function parseFrame(raw: string): AgentSseEvent | null {
+function dispatchFrames(frames: string[], onEvent: (event: AgentSseEvent) => void): void {
+  for (const raw of frames) {
+    const event = parseFrame(raw)
+    if (event) onEvent(event)
+  }
+}
+
+/** 单帧 → AgentSseEvent；供单测与 consumeSse 共用。 */
+export function parseFrame(raw: string): AgentSseEvent | null {
   let eventName = ''
   const dataLines: string[] = []
   for (const line of raw.split('\n')) {

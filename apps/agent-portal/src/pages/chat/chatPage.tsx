@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent as ReactClipboardEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Check, Copy, Download, Ellipsis, FileText, ImagePlus, Mic, Pencil, Plus, RotateCcw, Share2, Square, SquarePen, Trash, Unlink, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Copy, Download, Ellipsis, FileText, ImagePlus, MapPin, Mic, Pencil, Plus, RotateCcw, Share2, Square, SquarePen, Trash, Unlink, Volume2, VolumeX, X } from 'lucide-react'
 
 import { agentAiApi, sseErrorText } from '@/api/agentAiApi'
 import { MarkdownText } from '@/components/markdown'
@@ -8,267 +8,34 @@ import { useSidebarExtra } from '@/components/sidebarExtra'
 import { resolvePortalAgentId } from '@/config/env'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
-import type { AgentAiCitation, AgentAiConversation, AgentAiDocument, AgentAiMessage, AgentAiModelModes } from '@/types/api'
-import { formatSimilarityPercent } from '@/utils/formatSimilarity'
+import type { AgentAiCitation, AgentAiConversation, AgentAiDocument, AgentAiModelModes } from '@/types/api'
 import { ApiError, errorMessage } from '@/utils/http/apiError'
 
+import { DOCUMENT_ACCEPT, formatFileSize, imageSrc } from './chatAttachments'
+import {
+  citationDocumentHref,
+  citationLabel,
+  conversationPath,
+  formatTurnTime,
+  MAX_MESSAGE_CHARS,
+  PROVIDER_STATUS_TEXT,
+  readRouteConversationId,
+  sessionTimeZoneField,
+  speechLang,
+  speechText,
+  SUGGESTIONS,
+  toStoredTurns,
+  type ChatImage,
+  type ChatTurn,
+  type SendFailure,
+  type StoredLoadOptions,
+} from './chatModel'
 import { ConversationSheet } from './conversationSheet'
 import { ProcessTimeline, type ProcessStep } from './processTimeline'
+import { useChatAttachments } from './useChatAttachments'
 import { useKeyboardInset } from './useKeyboardInset'
+import { useSessionLocation } from './useSessionLocation'
 import { useSpeechInput } from './useSpeechInput'
-
-const MAX_MESSAGE_CHARS = 16_000
-
-/** 每次請求現取瀏覽器時區，不緩存。取不到就不帶，由服務端回退 UTC。只用於鐘點。 */
-function sessionTimeZoneField(): { timezone: string } | Record<string, never> {
-  try {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone?.trim()
-    return timezone ? { timezone } : {}
-  } catch {
-    return {}
-  }
-}
-
-/** 發送時向瀏覽器或手機申請定位權限。拒絕或超時就不帶座標，服務端不從時區猜城市。 */
-function sessionLocationField(): Promise<{ latitude: number; longitude: number; accuracyMeters?: number } | Record<string, never>> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return Promise.resolve({})
-  }
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(() => resolve({}), 12_000)
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        window.clearTimeout(timer)
-        const { latitude, longitude, accuracy } = position.coords
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-          resolve({})
-          return
-        }
-        resolve({
-          latitude,
-          longitude,
-          ...(Number.isFinite(accuracy) && accuracy >= 0 ? { accuracyMeters: accuracy } : {}),
-        })
-      },
-      () => {
-        window.clearTimeout(timer)
-        resolve({})
-      },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
-    )
-  })
-}
-const MAX_IMAGES = 3
-const MAX_IMAGE_EDGE = 1600
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024
-const MAX_DOCUMENTS = 3
-const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
-// 与后端 AgentAiServiceImpl.DOCUMENT_MEDIA_TYPES 及知识库支持集合一致（共享转换器可路由的非图片格式）
-const DOCUMENT_EXTENSIONS = [
-  'pdf', 'docx', 'docm', 'doc', 'xlsx', 'xlsm', 'xls', 'pptx', 'pptm', 'ppt',
-  'html', 'htm', 'epub', 'odt', 'ods', 'odp', 'rtf', 'csv', 'tsv',
-  'txt', 'md', 'markdown', 'text', 'rst', 'adoc', 'asciidoc', 'org', 'tex',
-  'json', 'jsonl', 'ndjson', 'xml', 'yaml', 'yml', 'toml', 'ini', 'log',
-  'properties', 'conf', 'cfg', 'env', 'diff', 'patch',
-  'py', 'java', 'js', 'ts', 'tsx', 'jsx', 'css', 'scss', 'sql', 'sh',
-  'bash', 'zsh', 'ps1', 'mjs', 'cjs',
-  'go', 'rs', 'c', 'h', 'cpp', 'hpp', 'cs', 'rb', 'php', 'swift', 'kt', 'kts',
-  'scala', 'pl', 'r', 'lua', 'vue', 'svelte', 'dart', 'groovy', 'gradle',
-  'hs', 'ex', 'exs', 'tf', 'proto',
-]
-const DOCUMENT_ACCEPT = DOCUMENT_EXTENSIONS.map((ext) => `.${ext}`).join(',')
-
-/** PDF 滾到 `## 第 N 页`，表格滾到 `## {sheet}`。表內行號不參與滾動。 */
-function citationHeading(citation: AgentAiCitation): string | null {
-  const page = citation.location?.page
-  if (typeof page === 'number' && page > 0) return `第 ${page} 页`
-  const sheet = citation.location?.sheet
-  return sheet ? sheet : null
-}
-
-function citationDocumentHref(citation: AgentAiCitation): string | null {
-  const match = /^kb:(\d+)$/.exec(citation.sourceId)
-  if (!match) return null
-  const params = new URLSearchParams({ doc: match[1] })
-  const heading = citationHeading(citation)
-  if (heading) params.set('heading', heading)
-  return `${ROUTES.knowledge}?${params.toString()}`
-}
-
-function citationLabel(citation: AgentAiCitation, index: number): string {
-  const parts = [`來源 ${citation.cite ?? index + 1}`]
-  if (citation.title) parts.push(citation.title)
-  const heading = citationHeading(citation)
-  if (heading) parts.push(heading)
-  parts.push(formatSimilarityPercent(citation.score))
-  return parts.join(' · ')
-}
-
-interface ChatImage {
-  mediaType: string
-  data: string
-}
-
-interface PendingImage extends ChatImage {
-  id: string
-}
-
-interface PendingDocument extends AgentAiDocument {
-  id: string
-  sizeBytes: number
-}
-
-/** 訊息裡的文件引用（只有檔名，用於芯片顯示；原文不回傳）。 */
-interface ChatDocumentRef {
-  fileName: string
-}
-
-const SUGGESTIONS = ['這個站點提供哪些服務？', '幫我整理預約需要的資訊', '知識庫裡有什麼相關內容？']
-
-/** provider 狀態的人話文案：原始枚舉只作未知值兜底，不直接糊給用戶。 */
-const PROVIDER_STATUS_TEXT: Record<string, string> = {
-  EXTERNAL_DEPENDENCY_BLOCKED: 'AI 服務暫時不可用（外部服務受阻，請稍後再試）',
-  BLOCKED: 'AI 服務尚未就緒，請稍後再試',
-}
-
-interface ChatTurn {
-  id: string
-  role: string
-  content: string
-  createdAt?: string | null
-  images?: ChatImage[]
-  documents?: ChatDocumentRef[]
-  pending?: boolean
-  providerStatus?: string
-  citations?: AgentAiCitation[]
-  /** 本轮的过程步骤（思考/工具）。只在当次会话内保留，刷新后服务端不回传。 */
-  process?: ProcessStep[]
-  /** 这一轮请求的入口 spec。只标在助手消息上。 */
-  requestedModel?: string | null
-}
-
-interface StoredLoadOptions {
-  silent?: boolean
-  citations?: AgentAiCitation[]
-  providerStatus?: string
-  process?: ProcessStep[]
-}
-
-function conversationPath(id: string) {
-  return `${ROUTES.chat}/${id}`
-}
-
-/** 路徑上的會話 ID 必須是伺服器的正整數主鍵。 */
-function readRouteConversationId(value: string | undefined): string | null {
-  if (!value || !/^[1-9]\d*$/.test(value)) return null
-  return value
-}
-
-/** 历史过程摘要 → 时间线步骤：只有工具步（无思考文本）；搜索摘要按序挂到搜索工具步。 */
-function storedProcessSteps(messageId: string, process: AgentAiMessage['process']): ProcessStep[] {
-  if (!process) return []
-  const steps: ProcessStep[] = []
-  let searchIndex = 0
-  for (const [index, tool] of (process.tools ?? []).entries()) {
-    const isSearch = tool.name === 'search_site_knowledge'
-    const search = isSearch ? process.searches?.[searchIndex] : undefined
-    if (isSearch) searchIndex += 1
-    steps.push({
-      kind: 'tool',
-      id: `hist-${messageId}-${index}`,
-      callId: `hist-${messageId}-${index}`,
-      name: tool.name,
-      status: tool.ok ? 'ok' : 'failed',
-      summary: search ? { query: search.query, hitCount: search.hitCount, sources: [] } : undefined,
-    })
-  }
-  return steps
-}
-
-function toStoredTurns(
-  items: AgentAiMessage[],
-  extra?: Pick<StoredLoadOptions, 'citations' | 'providerStatus' | 'process'>,
-): ChatTurn[] {
-  let lastAssistant = -1
-  const turns: ChatTurn[] = items.map((item, index) => {
-    if (item.role === 'ASSISTANT') lastAssistant = index
-    const storedSteps = item.role === 'ASSISTANT' ? storedProcessSteps(String(item.id), item.process) : []
-    const imageAttachments = item.attachments?.filter(
-      (attachment) => attachment.kind !== 'DOCUMENT' && attachment.data,
-    )
-    const documentAttachments = item.attachments?.filter((attachment) => attachment.kind === 'DOCUMENT')
-    return {
-      id: String(item.id),
-      role: item.role,
-      content: item.content,
-      createdAt: item.createdAt ?? null,
-      images: imageAttachments?.length
-        ? imageAttachments.map((attachment) => ({ mediaType: attachment.mediaType, data: attachment.data ?? '' }))
-        : undefined,
-      documents: documentAttachments?.length
-        ? documentAttachments.map((attachment) => ({ fileName: attachment.fileName ?? '文件' }))
-        : undefined,
-      citations: item.role === 'ASSISTANT' && item.citations?.length ? item.citations : undefined,
-      process: storedSteps.length ? storedSteps : undefined,
-      requestedModel: item.role === 'ASSISTANT' ? item.requestedModel ?? null : undefined,
-    }
-  })
-  // 即時輪的 extra 只覆蓋最後一條 ASSISTANT；沒有 extra citations 時保留該條已存的引用。
-  // process 只存在即時輪：靜默重載回存檔訊息時把它接回去，免得時間線在 DONE 後消失。
-  if (
-    lastAssistant >= 0 &&
-    extra &&
-    (extra.citations?.length || extra.providerStatus !== undefined || extra.process?.length)
-  ) {
-    turns[lastAssistant] = {
-      ...turns[lastAssistant],
-      citations: extra.citations?.length ? extra.citations : turns[lastAssistant].citations,
-      providerStatus: extra.providerStatus,
-      process: extra.process?.length ? extra.process : turns[lastAssistant].process,
-    }
-  }
-  return turns
-}
-
-interface SendFailure {
-  message: string
-  retryText: string
-  retryImages: ChatImage[]
-  retryDocuments: AgentAiDocument[]
-  userId: string
-  assistantId: string
-}
-
-function speechText(markdown: string): string {
-  return markdown
-    .replace(/```[\s\S]*?```/g, '（代碼片段）')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/[*_>~|]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function speechLang(text: string): string {
-  if (/[\u3040-\u30ff]/.test(text)) return 'ja-JP'
-  if (/[\uac00-\ud7af]/.test(text)) return 'ko-KR'
-  return 'zh-TW'
-}
-
-function formatTurnTime(value: string | null | undefined): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  const now = new Date()
-  const time = new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-digit' }).format(date)
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  return sameDay ? time : `${date.getMonth() + 1}/${date.getDate()} ${time}`
-}
 
 export function ChatPage() {
   const navigate = useNavigate()
@@ -293,6 +60,7 @@ export function ChatPage() {
     }
   })
   const [modeNotice, setModeNotice] = useState<string | null>(null)
+  const [modeNoticeForId, setModeNoticeForId] = useState<string | null>(null)
   // 舊全域鍵一次性遷移：讀到後寫進本 agent 的鍵並刪全域鍵，避免存量偏好繼續串擾其他站點
   useEffect(() => {
     try {
@@ -369,23 +137,7 @@ export function ChatPage() {
   const displayName = useAuthStore((state) => state.user?.displayName || state.user?.username || '')
   const { setExtra, closeDrawer } = useSidebarExtra()
   useKeyboardInset()
-
-  const voiceBaseRef = useRef('')
-  const speech = useSpeechInput({
-    onSessionText: (text) => setDraft(voiceBaseRef.current + text),
-    onError: (message) => setAttachError(message),
-  })
-
-  function toggleVoice() {
-    if (speech.listening) {
-      speech.stop()
-      return
-    }
-    const current = draftRef.current?.value ?? draft
-    voiceBaseRef.current = current && !/\s$/.test(current) ? `${current} ` : current
-    setAttachError(null)
-    speech.start()
-  }
+  const sessionLocation = useSessionLocation()
 
   const [conversations, setConversations] = useState<AgentAiConversation[]>([])
   const [listLoading, setListLoading] = useState(site.ok)
@@ -395,10 +147,6 @@ export function ChatPage() {
   const [historyLoading, setHistoryLoading] = useState(routeId != null)
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
-  const [pending, setPending] = useState<PendingImage[]>([])
-  const [pendingDocs, setPendingDocs] = useState<PendingDocument[]>([])
-  const [attachError, setAttachError] = useState<string | null>(null)
-  const [compressing, setCompressing] = useState(false)
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<SendFailure | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -419,10 +167,44 @@ export function ChatPage() {
   const draftRef = useRef<HTMLTextAreaElement | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const docFileRef = useRef<HTMLInputElement | null>(null)
-  const compressingRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
   const generation = useRef(0)
   const sendingRef = useRef(false)
+
+  const attachments = useChatAttachments({ isSendBlocked: () => sendingRef.current })
+  const {
+    pending,
+    pendingDocs,
+    attachError,
+    setAttachError,
+    compressing,
+    compressingRef,
+    onPickFiles,
+    onPickDocuments,
+    onPasteFiles,
+    clearPendingImages,
+    clearPendingDocs,
+    clearAllPending,
+    removePendingImage,
+    removePendingDoc,
+  } = attachments
+
+  const voiceBaseRef = useRef('')
+  const speech = useSpeechInput({
+    onSessionText: (text) => setDraft(voiceBaseRef.current + text),
+    onError: (message) => setAttachError(message),
+  })
+
+  function toggleVoice() {
+    if (speech.listening) {
+      speech.stop()
+      return
+    }
+    const current = draftRef.current?.value ?? draft
+    voiceBaseRef.current = current && !/\s$/.test(current) ? `${current} ` : current
+    setAttachError(null)
+    speech.start()
+  }
 
   const freshChat = !routeId && !sending
   const visibleMessages = freshChat ? [] : messages
@@ -437,10 +219,11 @@ export function ChatPage() {
     if (!routeId) loadToken.current += 1
   }, [routeId])
 
-  // 切換提示只屬於當前對話，換對話即清
-  useEffect(() => {
-    setModeNotice(null)
-  }, [selectedId])
+  // 切換提示只屬於當前對話：換對話時在 render 期對齊並清掉（避免 effect 內同步 setState）
+  if (modeNoticeForId !== selectedId) {
+    setModeNoticeForId(selectedId)
+    if (modeNotice !== null) setModeNotice(null)
+  }
 
   const loadConversations = useCallback(async (agentId: string, isCurrent: () => boolean = () => true) => {
     setListLoading(true)
@@ -668,7 +451,7 @@ export function ChatPage() {
     setHistoryError(null)
     setHistoryLoading(false)
     setFailure(null)
-    setPending([])
+    clearAllPending()
     setAttachError(null)
     closeDrawer()
     if (routeId) navigate(ROUTES.chat)
@@ -709,100 +492,10 @@ export function ChatPage() {
     leaveStreaming()
     setEditingId(null)
     setFailure(null)
-    setPending([])
+    clearAllPending()
     setAttachError(null)
     setHistoryLoading(true)
     navigate(conversationPath(conversationId))
-  }
-
-  async function onPickFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    await takeImages(files)
-  }
-
-  async function takeImages(files: File[]) {
-    if (files.length === 0 || sendingRef.current || compressingRef.current) return
-    if (pending.length >= MAX_IMAGES) {
-      setAttachError('最多附加 3 張圖片')
-      return
-    }
-    compressingRef.current = true
-    setCompressing(true)
-    setAttachError(null)
-    const room = MAX_IMAGES - pending.length
-    const added: PendingImage[] = []
-    let error: string | null = null
-    try {
-      for (const file of files) {
-        if (added.length >= room) {
-          error = '最多附加 3 張圖片'
-          break
-        }
-        try {
-          const image = await compressImageFile(file)
-          if (!image) {
-            if (!error) error = '這張圖片壓縮後仍超過 2MB，無法附加'
-            continue
-          }
-          added.push({ ...image, id: crypto.randomUUID() })
-        } catch {
-          if (!error) error = '無法處理這張圖片'
-        }
-      }
-    } finally {
-      compressingRef.current = false
-      setCompressing(false)
-    }
-    if (added.length > 0) setPending((current) => [...current, ...added].slice(0, MAX_IMAGES))
-    if (error) setAttachError(error)
-  }
-
-  async function onPickDocuments(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    await takeDocuments(files)
-  }
-
-  async function takeDocuments(files: File[]) {
-    if (files.length === 0 || sendingRef.current) return
-    if (pendingDocs.length >= MAX_DOCUMENTS) {
-      setAttachError('最多附加 3 份文件')
-      return
-    }
-    setAttachError(null)
-    const room = MAX_DOCUMENTS - pendingDocs.length
-    const added: PendingDocument[] = []
-    let error: string | null = null
-    for (const file of files) {
-      if (added.length >= room) {
-        error = '最多附加 3 份文件'
-        break
-      }
-      const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-      if (!DOCUMENT_EXTENSIONS.includes(extension)) {
-        if (!error) error = '只支援 PDF、Word、Excel、PPT、txt、md 文件'
-        continue
-      }
-      if (file.size > MAX_DOCUMENT_BYTES) {
-        if (!error) error = '文件超過 10MB，無法附加'
-        continue
-      }
-      try {
-        const data = await blobToBase64(file)
-        added.push({
-          id: crypto.randomUUID(),
-          fileName: file.name,
-          mediaType: file.type || 'application/octet-stream',
-          data,
-          sizeBytes: file.size,
-        })
-      } catch {
-        if (!error) error = '無法讀取這份文件'
-      }
-    }
-    if (added.length > 0) setPendingDocs((current) => [...current, ...added].slice(0, MAX_DOCUMENTS))
-    if (error) setAttachError(error)
   }
 
   async function send(
@@ -825,8 +518,8 @@ export function ChatPage() {
       })
       return
     }
-    if (images.length > 0) setPending([])
-    if (documents.length > 0) setPendingDocs([])
+    if (images.length > 0) clearPendingImages()
+    if (documents.length > 0) clearPendingDocs()
     setAttachError(null)
     speech.stop()
 
@@ -896,7 +589,8 @@ export function ChatPage() {
       )
     }
     try {
-      const location = await sessionLocationField()
+      // 定位默认关闭；仅用户显式开启后才有缓存坐标。发送主链路不 await geolocation。
+      const location = sessionLocation.fieldsForSend()
       await agentAiApi.streamChat(
         site.agentId,
         {
@@ -1109,17 +803,6 @@ export function ChatPage() {
     window.setTimeout(() => setHeaderNotice(null), 3000)
   }
 
-  function onPasteFiles(event: ReactClipboardEvent<HTMLTextAreaElement>) {
-    if (sendingRef.current || compressingRef.current) return
-    const files = Array.from(event.clipboardData?.files ?? [])
-    if (files.length === 0) return
-    const images = files.filter((file) => file.type.startsWith('image/'))
-    const others = files.filter((file) => !file.type.startsWith('image/'))
-    event.preventDefault()
-    if (images.length > 0) void takeImages(images)
-    if (others.length > 0) void takeDocuments(others)
-  }
-
   const [speakingId, setSpeakingId] = useState<string | null>(null)
   const [speechSupported] = useState(
     () => typeof window !== 'undefined' && 'speechSynthesis' in window,
@@ -1220,6 +903,16 @@ export function ChatPage() {
     <form onSubmit={onSubmit} className='w-full'>
       <div className="mx-auto w-full max-w-3xl">
         {attachError ? <p className="mb-2 text-center text-xs text-danger">{attachError}</p> : null}
+        {sessionLocation.status === 'requesting' ? (
+          <p className="mb-2 text-center text-xs text-gpt-muted" role="status">
+            正在取得定位…傳送不會等待
+          </p>
+        ) : null}
+        {sessionLocation.status === 'failed' ? (
+          <p className="mb-2 text-center text-xs text-danger" role="alert">
+            未能取得定位（拒絕、逾時或不可用），對話仍可繼續
+          </p>
+        ) : null}
         {pending.length > 0 ? (
           <ul className="mb-2 flex flex-wrap gap-2">
             {pending.map((image) => (
@@ -1231,10 +924,7 @@ export function ChatPage() {
                   type="button"
                   aria-label="移除圖片"
                   disabled={sending}
-                  onClick={() => {
-                    setPending((current) => current.filter((item) => item.id !== image.id))
-                    setAttachError(null)
-                  }}
+                  onClick={() => removePendingImage(image.id)}
                   className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gpt-ink text-gpt-canvas disabled:opacity-30"
                 >
                   <X size={11} />
@@ -1257,10 +947,7 @@ export function ChatPage() {
                   type="button"
                   aria-label="移除文件"
                   disabled={sending}
-                  onClick={() => {
-                    setPendingDocs((current) => current.filter((item) => item.id !== doc.id))
-                    setAttachError(null)
-                  }}
+                  onClick={() => removePendingDoc(doc.id)}
                   className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-gpt-ink text-gpt-canvas disabled:opacity-30"
                 >
                   <X size={11} />
@@ -1411,6 +1098,37 @@ export function ChatPage() {
           }}
           className="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-base outline-none placeholder:text-gpt-muted"
         />
+        <button
+          type="button"
+          onClick={() => sessionLocation.toggle()}
+          disabled={sending}
+          aria-label={
+            sessionLocation.status === 'on' || sessionLocation.status === 'requesting'
+              ? '關閉定位'
+              : '開啟定位'
+          }
+          title={
+            sessionLocation.status === 'on'
+              ? '定位已開啟，座標隨訊息送出；再點關閉'
+              : sessionLocation.status === 'requesting'
+                ? '正在取得定位…再點可取消'
+                : sessionLocation.status === 'failed'
+                  ? '未能取得定位；可再試或繼續無定位對話'
+                  : '預設關閉。開啟後才請求定位，失敗不影響傳送'
+          }
+          aria-pressed={sessionLocation.status === 'on' || sessionLocation.status === 'requesting'}
+          className={
+            sessionLocation.status === 'requesting'
+              ? 'mb-0.5 flex h-9 w-9 shrink-0 animate-pulse items-center justify-center rounded-full bg-gpt-sidebar text-gpt-ink disabled:opacity-30'
+              : sessionLocation.status === 'on'
+                ? 'mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gpt-ink text-gpt-canvas disabled:opacity-30'
+                : sessionLocation.status === 'failed'
+                  ? 'mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger disabled:opacity-30'
+                  : 'mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gpt-muted transition hover:bg-gpt-hover hover:text-gpt-ink active:scale-95 disabled:opacity-30'
+          }
+        >
+          <MapPin size={18} />
+        </button>
         {speech.supported ? (
           <button
             type="button"
@@ -1885,66 +1603,5 @@ export function ChatPage() {
       ) : null}
     </section>
   )
-}
-
-async function compressImageFile(file: File): Promise<ChatImage | null> {
-  const bitmap = await createImageBitmap(file)
-  try {
-    const longest = Math.max(bitmap.width, bitmap.height)
-    const scale = longest > MAX_IMAGE_EDGE ? MAX_IMAGE_EDGE / longest : 1
-    const width = Math.max(1, Math.round(bitmap.width * scale))
-    const height = Math.max(1, Math.round(bitmap.height * scale))
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('canvas')
-    context.drawImage(bitmap, 0, 0, width, height)
-    const keepPng = file.type === 'image/png' && hasTransparency(context, width, height)
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((result) => resolve(result), keepPng ? 'image/png' : 'image/jpeg', keepPng ? undefined : 0.85)
-    })
-    if (!blob) throw new Error('blob')
-    if (blob.size > MAX_IMAGE_BYTES) return null
-    const data = await blobToBase64(blob)
-    return { mediaType: blob.type || (keepPng ? 'image/png' : 'image/jpeg'), data }
-  } finally {
-    bitmap.close()
-  }
-}
-
-function hasTransparency(context: CanvasRenderingContext2D, width: number, height: number): boolean {
-  try {
-    const pixels = context.getImageData(0, 0, width, height).data
-    for (let index = 3; index < pixels.length; index += 4) {
-      if (pixels[index] < 255) return true
-    }
-    return false
-  } catch {
-    return false
-  }
-}
-
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = String(reader.result ?? '')
-      const comma = result.indexOf(',')
-      resolve(comma >= 0 ? result.slice(comma + 1) : result)
-    }
-    reader.onerror = () => reject(reader.error ?? new Error('read'))
-    reader.readAsDataURL(blob)
-  })
-}
-
-function imageSrc(image: ChatImage): string {
-  return `data:${image.mediaType};base64,${image.data}`
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 

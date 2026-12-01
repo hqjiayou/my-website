@@ -46,15 +46,18 @@ public final class AdminAiModelEntryDtos {
             @Size(max = 64) String alias) {}
 
     /**
-     * CLI 派生条目同步报告（Issue #214 UoW-2）。{@code status} 为 OK /
+     * CLI 派生条目同步报告（Issue #214 UoW-2；Issue #248）。{@code status} 为 OK /
      * PROXY_UNAVAILABLE（代理不可达或管理面未配置，未做任何变更）/
+     * SNAPSHOT_UNAVAILABLE（可达但账号／模型快照不可信，未做任何变更）/
      * NO_CLIENT_KEY（代理就绪但无客户端 key，新模型只能跳过）。
+     * {@code claimed} 是同 spec 人工行原地转为派生的行数（id 不变）；
      * {@code deactivated} 是代理侧已消失模型被停用的派生行数（不硬删）。
      */
     public record AdminAiCliEntrySyncReportDto(
             String status,
             boolean proxyReady,
             int created,
+            int claimed,
             int reactivated,
             int deactivated,
             int unchanged,

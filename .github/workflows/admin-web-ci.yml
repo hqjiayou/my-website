@@ -3,7 +3,8 @@ name: admin-web-ci
 # 后台总控 apps/admin-web。
 # - pull_request：按指向 dev / main 的整个 PR 改动触发，不只看最后一次 push。
 # - push：仅 dev / main 分支按本次 push 改到的路径触发（功能分支 push 不再触发，避免与 PR 重复跑）。
-# lint / 导入检查 / build 不是浏览器 E2E。
+# lint / 导入检查 / build / 静态脚本不是浏览器 E2E；mock E2E 与 browser-e2e-ci（real-stack）分工，不重复跑。
+# 触发范围不变：仅 apps/admin-web/** 与本 workflow 文件。
 
 on:
   pull_request:
@@ -59,6 +60,10 @@ jobs:
         run: pnpm test:table
       - name: check preview SSE
         run: pnpm test:sse
+      - name: check query session isolation
+        run: pnpm test:query-session
+      - name: check route permissions
+        run: pnpm test:route-permissions
       - name: install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: mock E2E

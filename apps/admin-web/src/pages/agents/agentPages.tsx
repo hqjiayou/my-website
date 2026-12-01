@@ -7,7 +7,7 @@ import { PERMISSION_CODES } from '@/types/rbac'
 
 import { AgentAiPromptPanel } from './agentAiPromptPanel'
 import { AgentAiConversationsPanel } from './agentAiConversationsPanel'
-import { AgentAiKnowledgePanel } from './agentAiKnowledgePanel'
+import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
 import { AgentAiPreviewChat } from './agentAiPreviewChat'
 import { AgentAiRuntimePanel } from './agentAiRuntimePanel'
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { aiApi } from '@/api/apps/aiApi'
 import { useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 import { AgentAiChainPresetSection } from '../agentAiChainPresetSection'
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
@@ -16,7 +17,7 @@ export function AgentConfigModelsPage() {
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
   const allowed = useHasPermission(PERMISSION_CODES.aiModelRead)
   const chainQuery = useQuery({
-    queryKey: ['sites', site.id, 'ai', 'chain'],
+    queryKey: queryKeys.sites.ai.chain(site.id),
     queryFn: () => aiApi.getAgentChain(site.id),
     enabled: allowed,
   })

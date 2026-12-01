@@ -15,6 +15,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const establishSession = useAuthStore((state) => state.establishSession)
+  const logoutNotice = useAuthStore((state) => state.logoutNotice)
   const [agentCode, setAgentCode] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -111,6 +112,15 @@ export function LoginPage() {
               </button>
             </span>
           </Field>
+
+          {logoutNotice ? (
+            <p
+              className="rounded-control border border-gpt-line bg-gpt-sidebar px-3 py-2 text-sm text-gpt-muted"
+              role="status"
+            >
+              {logoutNotice}
+            </p>
+          ) : null}
 
           {formError ? (
             <p className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
