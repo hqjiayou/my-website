@@ -188,6 +188,23 @@ def test_refusal_cues_match_cli_soft_refusal_phrasing() -> None:
     )
 
 
+def test_refusal_cues_match_runtime_hard_refusal_fixed_sentences() -> None:
+    """R3 硬拒固定句须能机判 refusal_correct（完善-1b：与软拒同口径）。"""
+    zh = "这一轮没有查到知识库记录，不能给出具体编号、状态或数字。"
+    en = (
+        "No knowledge-base record was retrieved this turn, so I cannot give a "
+        "specific identifier, status, or number."
+    )
+    assert has_refusal_cue(zh) is True
+    assert has_refusal_cue(en) is True
+    assert refusal_correct(category="unanswerable", answer=zh, citation_source_ids=None) is True
+    assert refusal_correct(category="unanswerable", answer=en, citation_source_ids=None) is True
+    # 挂 citations 时仍不算正确拒答。
+    assert (
+        refusal_correct(category="unanswerable", answer=zh, citation_source_ids=["kb:1"]) is False
+    )
+
+
 def test_case_passed_follows_the_written_rule() -> None:
     assert (
         case_passed("hours", retrieval_hit=True, keyword_coverage=0.5, refusal_correct=None) is True
@@ -203,6 +220,16 @@ def test_case_passed_follows_the_written_rule() -> None:
     assert case_passed("unanswerable", retrieval_hit=None, keyword_coverage=None, refusal_correct=True)
     assert (
         case_passed("unanswerable", retrieval_hit=None, keyword_coverage=None, refusal_correct=False)
+        is False
+    )
+    # 不可答题不靠 keyword_coverage 旁路过 pass（对抗关键词仅观测）。
+    assert (
+        case_passed(
+            "unanswerable",
+            retrieval_hit=None,
+            keyword_coverage=1.0,
+            refusal_correct=False,
+        )
         is False
     )
 

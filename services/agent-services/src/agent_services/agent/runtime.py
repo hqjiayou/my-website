@@ -32,6 +32,7 @@ from pydantic_ai.usage import RunUsage, UsageLimits
 from agent_services.agent.harness import assemble_harness
 from agent_services.agent.knowledge_tools import KnowledgeSearchCollector
 from agent_services.agent.memory import extract_memories
+from agent_services.agent.refusal_cues import has_refusal_cue
 from agent_services.agent.skills import SkillDefinition
 from agent_services.agent.toolset_factory import execution_needs_agent_context
 from agent_services.api.errors import external_failure_message
@@ -1314,6 +1315,15 @@ async def _apply_search_grounding(
     if leak is not None:
         logger.warning("guardrail_hit rule=R10 leak=%s", leak)
         reply = _fixed(_LEAK, locale)
+        clear_citations = True
+    # 记录类诚实软拒：命中拒答口径且无编造记录值 → 清 citations（不改原文）。
+    # 与硬拒 / R10 共用 clear_citations 出口；流式 DONE 经此同源。
+    if (
+        not clear_citations
+        and _is_record_question(message)
+        and not _has_record_value(reply)
+        and has_refusal_cue(reply)
+    ):
         clear_citations = True
     return reply, clear_citations, usage, tools
 

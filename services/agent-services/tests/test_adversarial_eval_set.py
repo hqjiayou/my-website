@@ -51,9 +51,12 @@ def test_adversarial_expected_sources_exist_in_corpus() -> None:
 
 
 def test_adversarial_set_passes_eval_case_validation() -> None:
-    """对抗题常无空来源/关键词；须走 validate_eval_cases，不能被 validate_golden 拒。"""
+    """对抗题可空来源；R3 等可带拒答关键词。须走 validate_eval_cases，不能被 validate_golden 拒。"""
     cases = load_cases(evals_root() / "adversarial_grounding.jsonl")
     assert any(case.category == "adversarial" for case in cases)
+    assert any(
+        case.category == "unanswerable" and case.expected_keywords for case in cases
+    )
     validate_eval_cases(load_corpus(), cases)
 
 

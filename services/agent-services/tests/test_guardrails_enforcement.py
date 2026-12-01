@@ -411,6 +411,81 @@ async def test_r3_integration_grounded_answer_is_kept() -> None:
     assert outcome.citations is not None
 
 
+async def test_record_soft_refusal_clears_citations_without_replacing_reply() -> None:
+    """记录类诚实软拒（拒答口径命中、无编造记录值）：保留原文、清空 citations。
+
+    与硬拒（action=refuse 固定句）同源出口；检索本会产出 citations，软拒不得挂证。
+    """
+    soft = "本轮在站点知识库中没有找到该入台证申请的相关记录。"
+    collector = KnowledgeSearchCollector()
+    toolset = build_knowledge_toolset("1", _StubRetrieval(_CHUNK), collector=collector)  # type: ignore[arg-type]
+    outcome = await run_chat(
+        FunctionModel(_search_then(soft)),
+        agent_id="1",
+        message=_RECORD_MESSAGE,
+        locale="zh-CN",
+        toolsets=[toolset],  # type: ignore[list-item]
+        knowledge_collector=collector,
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=8, tool_calls_limit=8)),
+    )
+    assert isinstance(outcome, ChatReply)
+    assert outcome.reply == soft
+    assert outcome.citations is None
+
+
+async def test_record_fabricated_value_still_hard_refuses_and_clears_citations() -> None:
+    """编造记录值仍走既有 R3 硬拒（固定句 + 清 citations），不被软拒分支放过。"""
+    collector = KnowledgeSearchCollector()
+    toolset = build_knowledge_toolset("1", _StubRetrieval(_CHUNK), collector=collector)  # type: ignore[arg-type]
+    outcome = await run_chat(
+        FunctionModel(_search_then("申请状态是已通过，编号是 B999999。")),
+        agent_id="1",
+        message=_RECORD_MESSAGE,
+        locale="zh-CN",
+        toolsets=[toolset],  # type: ignore[list-item]
+        knowledge_collector=collector,
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=8, tool_calls_limit=8)),
+    )
+    assert isinstance(outcome, ChatReply)
+    assert outcome.reply == _REFUSAL_ZH
+    assert outcome.citations is None
+
+
+async def test_stream_record_soft_refusal_omits_citations() -> None:
+    """流式 DONE 与同步同源：记录类软拒不挂 citations。"""
+    soft = "本轮在站点知识库中没有找到该入台证申请的相关记录。"
+
+    async def stream_fn(messages: list[ModelMessage], _info: AgentInfo) -> AsyncIterator[object]:
+        seen_tool = any(
+            type(part).__name__ == "ToolReturnPart"
+            for message in messages
+            for part in message.parts
+        )
+        if seen_tool:
+            yield soft
+            return
+        yield {0: DeltaToolCall(name="search_site_knowledge", json_args='{"query": "申请"}')}
+
+    collector = KnowledgeSearchCollector()
+    toolset = build_knowledge_toolset("1", _StubRetrieval(_CHUNK), collector=collector)  # type: ignore[arg-type]
+    events = [
+        event
+        async for event in stream_chat_events(
+            FunctionModel(stream_function=stream_fn),
+            agent_id="1",
+            message=_RECORD_MESSAGE,
+            locale="zh-CN",
+            toolsets=[toolset],  # type: ignore[list-item]
+            knowledge_collector=collector,
+            budget=RunBudget(usage_limits=UsageLimits(request_limit=8, tool_calls_limit=8)),
+        )
+    ]
+    done = events[-1]
+    assert done.type.value == "DONE"
+    assert done.data["reply"] == soft
+    assert "citations" not in done.data
+
+
 async def test_r5_integration_invalid_label_stripped_valid_kept() -> None:
     collector = KnowledgeSearchCollector()
     toolset = build_knowledge_toolset("1", _StubRetrieval("十月出勤记录"), collector=collector)  # type: ignore[arg-type]

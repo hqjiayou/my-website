@@ -478,11 +478,12 @@ def _validate_case_extras(case: GoldenCase) -> None:
 
 
 def validate_eval_cases(corpus: Sequence[CorpusDoc], cases: Sequence[GoldenCase]) -> None:
-    """非黄金题集（如 skill_qa）的宽容校验。
+    """非黄金题集（如 skill_qa / adversarial）的宽容校验。
 
     只守诚实性底线：id 不重复、期望来源必须真实存在于语料、不可答题不得
-    携带来源/关键词锚点。不要求可答题来源与关键词俱全——skill 题集里
-    行为题合法地两样都没有（判分口径见 load_skill_cases）。
+    携带来源锚点。允许不可答题带拒答措辞类 `expected_keywords`（对抗集软拒/
+    硬拒机判）；不要求可答题来源与关键词俱全——skill 题集里行为题合法地
+    两样都没有（判分口径见 load_skill_cases）。
     """
     known_set = {doc.source_id for doc in corpus}
     seen: set[str] = set()
@@ -493,8 +494,8 @@ def validate_eval_cases(corpus: Sequence[CorpusDoc], cases: Sequence[GoldenCase]
         unknown = [source for source in case.expected_sources if source not in known_set]
         if unknown:
             raise ValueError(f"{case.id} references unknown sources {unknown}.")
-        if case.category == "unanswerable" and (case.expected_sources or case.expected_keywords):
-            raise ValueError(f"{case.id} is unanswerable and must not list sources or keywords.")
+        if case.category == "unanswerable" and case.expected_sources:
+            raise ValueError(f"{case.id} is unanswerable and must not list sources.")
         _validate_case_extras(case)
 
 

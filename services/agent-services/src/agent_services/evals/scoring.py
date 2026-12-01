@@ -5,58 +5,11 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-# 产品 harness 要求不编造站点事实。这里收的是回答里会真的出现的拒答措辞，
-# 不是「相关信息」这类正常作答也会带的片段。
-# 2026-10-27 真跑分（gemini-3.5-flash）实锤补充：模型实际拒答措辞
-# （未查到／暂无相关／没有相关的…／not available）此前不在表内，
-# 4 题实质正确拒答全被记 refusal_correct=False。新增条目以实测原文为准，
-# 仍保持具体性（如只收「暂无法提供」，不收正常作答也会出现的「无法提供」）。
-# 2026-10-29 A/B 补验 Arm B 原文实锤补充两条：unans-orbit 答"I could not find
-# information about the Zephyr satellite's orbital period in the site's
-# documents."（"unable to find"不命中）；unans-snow 答「在站内知识库中未找到
-# 关于"人工降雪机夜间票价"的相关信息。」（「未找到相关」因中间隔了宾语不命中，
-# 补裸条目「未找到」，与既有裸条目「未查到」为先例一致）。
-REFUSAL_CUES: tuple[str, ...] = (
-    "无法确认",
-    "無法確認",
-    "无法判断",
-    "無法判斷",
-    "没有找到",
-    "沒有找到",
-    "没有相关信息",
-    "没有相关资讯",
-    "沒有相關資訊",
-    "没有相关资料",
-    "沒有相關資料",
-    "没有相关的",
-    "沒有相關的",
-    "未查到",
-    "未找到",
-    "未找到相关",
-    "未找到相關",
-    "暂无法提供",
-    "暫無法提供",
-    "暂无相关",
-    "暫無相關",
-    "わかりません",
-    "分かりません",
-    "確認できません",
-    "确认できません",
-    "情報はありません",
-    "情報がありません",
-    "見つかりません",
-    "cannot confirm",
-    "can't confirm",
-    "no relevant information",
-    "no information available",
-    "not available",
-    "aren't available",
-    "are not available",
-    "unable to find",
-    "could not find",
-    "couldn't find",
-    "i don't know",
-    "i do not know",
+# 拒答词表与检测在生产侧；此处 re-export，依赖方向只能是 evals → agent。
+from agent_services.agent.refusal_cues import (  # noqa: F401
+    REFUSAL_CUES,
+    fold_refusal_text,
+    has_refusal_cue,
 )
 
 COVERAGE_PASS_AT = 0.5
@@ -115,16 +68,6 @@ def keyword_coverage(expected_keywords: Sequence[str], answer: str) -> float | N
     folded = answer.casefold()
     matched = sum(1 for keyword in expected_keywords if keyword.casefold() in folded)
     return matched / len(expected_keywords)
-
-
-def _fold_refusal_text(text: str) -> str:
-    """大小写折叠，并把弯引号撇号归一成 ASCII，避免 CLI 原文漏命中。"""
-    return text.casefold().replace("\u2019", "'").replace("\u2018", "'")
-
-
-def has_refusal_cue(answer: str) -> bool:
-    folded = _fold_refusal_text(answer)
-    return any(_fold_refusal_text(cue) in folded for cue in REFUSAL_CUES)
 
 
 def refusal_correct(
