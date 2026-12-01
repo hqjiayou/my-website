@@ -49,6 +49,8 @@ from agent_services.schemas.todo import TodoItem
 
 BUDGET_EXCEEDED = "AGENT_BUDGET_EXCEEDED"
 HISTORY_SUMMARY_MAX_CHARS = 1000
+# Issue #198 默认窗口；与 Settings.agent_stream_window_chars Field 默认保持一致。
+DEFAULT_STREAM_WINDOW_CHARS = 320
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,14 @@ class RunBudget:
     usage_limits: UsageLimits | None = None
     tool_timeout_seconds: float | None = None
     history_max_chars: int | None = None
+    # 流式 TEXT_DELTA 窗口（字元）。None → 用 DEFAULT_STREAM_WINDOW_CHARS；0 → 关闭。
+    stream_window_chars: int | None = None
+
+
+def resolved_stream_window_chars(budget: RunBudget) -> int:
+    if budget.stream_window_chars is None:
+        return DEFAULT_STREAM_WINDOW_CHARS
+    return max(0, budget.stream_window_chars)
 
 
 def run_budget_from_settings(settings: Settings) -> RunBudget:
@@ -76,6 +86,7 @@ def run_budget_from_settings(settings: Settings) -> RunBudget:
         if settings.agent_tool_timeout_seconds > 0
         else None,
         history_max_chars=positive_or_none(settings.agent_history_max_chars),
+        stream_window_chars=max(0, settings.agent_stream_window_chars),
     )
 
 
@@ -128,8 +139,18 @@ async def summary_for_dropped(
     return cleaned or None
 
 
-async def summarize_dropped_history(model: Model, dropped: list[ChatHistoryMessage]) -> str:
-    """用本轮同一个模型压缩被裁掉的前缀。不把入口或进程密钥写进提示。"""
+async def summarize_dropped_history(
+    model: Model,
+    dropped: list[ChatHistoryMessage],
+    *,
+    usage: RunUsage | None = None,
+    usage_limits: UsageLimits | None = None,
+) -> str:
+    """用本轮同一个模型压缩被裁掉的前缀。不把入口或进程密钥写进提示。
+
+    调用计入同一任务 RunUsage / UsageLimits（Issue #198 总账）；由调用方共享
+    usage 对象并入主 run。
+    """
     transcript = "\n".join(f"{item.role}: {item.content}" for item in dropped)
     agent = Agent(
         model,
@@ -138,7 +159,12 @@ async def summarize_dropped_history(model: Model, dropped: list[ChatHistoryMessa
             "Keep names, decisions, and facts. Do not invent anything."
         ),
     )
-    result = await agent.run(transcript)
+    run_kwargs: dict[str, object] = {}
+    if usage is not None:
+        run_kwargs["usage"] = usage
+    if usage_limits is not None:
+        run_kwargs["usage_limits"] = usage_limits
+    result = await agent.run(transcript, **run_kwargs)
     return str(result.output).strip()[:HISTORY_SUMMARY_MAX_CHARS]
 
 
@@ -146,9 +172,14 @@ async def prepare_history_summary(
     model: Model,
     history: list[ChatHistoryMessage] | None,
     max_chars: int | None,
+    *,
+    usage: RunUsage | None = None,
+    usage_limits: UsageLimits | None = None,
 ) -> str | None:
     async def summarize(dropped: list[ChatHistoryMessage]) -> str:
-        return await summarize_dropped_history(model, dropped)
+        return await summarize_dropped_history(
+            model, dropped, usage=usage, usage_limits=usage_limits
+        )
 
     try:
         return await summary_for_dropped(history, max_chars, summarize)
@@ -795,6 +826,7 @@ def remaining_run_budget(
         ),
         tool_timeout_seconds=budget.tool_timeout_seconds,
         history_max_chars=budget.history_max_chars,
+        stream_window_chars=budget.stream_window_chars,
     )
 
 
@@ -1028,8 +1060,14 @@ async def run_chat(
     skill_catalog_exclude_ids: tuple[str, ...] = (),
 ) -> ChatOutcome:
     resolved_budget = budget or RunBudget()
+    # 摘要与主 run 共用 RunUsage，计入同一 AGENT_MAX_* 总账（Issue #198）。
+    run_usage = RunUsage()
     history_summary = await prepare_history_summary(
-        model, history, resolved_budget.history_max_chars
+        model,
+        history,
+        resolved_budget.history_max_chars,
+        usage=run_usage,
+        usage_limits=resolved_budget.usage_limits,
     )
     harness = assemble_harness(
         agent_id=agent_id,
@@ -1059,6 +1097,7 @@ async def run_chat(
         skill_catalog_exclude_ids=skill_catalog_exclude_ids,
     )
     run_kwargs = build_run_kwargs(prompt_profile, list(harness.memory), resolved_budget)
+    run_kwargs["usage"] = run_usage
     user_prompt = build_user_prompt(harness.user_message, attachments, documents)
 
     needs_mcp_context = execution_needs_agent_context(toolsets or [])
@@ -1175,8 +1214,8 @@ async def _apply_search_grounding(
 
     plan 之后还有最终出口两道确定性处理（Issue #191）：R5 剥离越界 [cN]
     标签、R10 泄露一票否决——都挂在这里，覆盖第二轮重试产出的答案。
-    流式路径同样经此函数：替换只作用于最终文本（DONE reply 与落库文本），
-    已发出的 delta 不在此处理范围内（brief 明示的边界）。
+    流式路径同样经此函数：替换作用于最终文本（DONE reply 与落库文本）。
+    Issue #198 窗口缓冲会丢弃尚未下发的尾部；已释放的 TEXT_DELTA 前缀无法收回。
     """
     extra_corpus: list[str] = [
         *[item.content for item in history if item.content],

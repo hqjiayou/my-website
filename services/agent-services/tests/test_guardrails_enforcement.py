@@ -524,7 +524,14 @@ async def test_stream_done_reply_leak_is_replaced() -> None:
     ]
     done = events[-1]
     assert done.type.value == "DONE"
-    # 流式边界：delta 已发出的原文不撤回（brief 明示），但 DONE 最终文本被替换。
+    # Issue #198：默认窗口会兜住整段泄露尾部；未释放部分不到达 TEXT_DELTA。
+    # 已滚动释放的前缀仍无法收回（非绝对防泄露）。DONE 终态被替换。
+    leaked_in_deltas = "".join(
+        str(event.data.get("delta") or "")
+        for event in events
+        if event.type.value == "TEXT_DELTA"
+    )
+    assert "personal records" not in leaked_in_deltas
     assert done.data["reply"] == _LEAK_ZH
     assert "citations" not in done.data
 

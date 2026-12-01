@@ -83,10 +83,10 @@ async def test_over_budget_history_puts_dropped_prefix_summary_in_system_prompt(
 async def test_history_summary_failure_does_not_block_chat(tmp_path, monkeypatch) -> None:
     history = [_h("USER", "DROP-ME"), _h("USER", "KEEP-ME")]
 
-    async def boom(_model, _dropped) -> str:
+    async def boom(_model, _dropped, **_kwargs) -> str:
         raise RuntimeError("summary down")
 
-    async def blank(_model, _dropped) -> str:
+    async def blank(_model, _dropped, **_kwargs) -> str:
         return ""
 
     for summarizer in (boom, blank):
@@ -120,7 +120,7 @@ async def test_history_summary_does_not_rewrite_history_or_reply(tmp_path, monke
     history = [_h("USER", "DROP-ME"), _h("USER", "KEEP-ME")]
     before = [(item.role, item.content) for item in history]
 
-    async def summarize(_model, _dropped) -> str:
+    async def summarize(_model, _dropped, **_kwargs) -> str:
         return "EARLIER SUMMARY"
 
     monkeypatch.setattr("agent_services.agent.runtime.summarize_dropped_history", summarize)

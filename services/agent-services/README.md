@@ -12,7 +12,7 @@
 - `GET /internal/v1/health` — `providerStatus: LIVE|BLOCKED`、`fallbackProviders`、`mcpStatus`/`mcpServers`（仅配置态）、`limits`（生效预算，null = 不限）
 - `GET /internal/v1/mcp/ready` — 对 enabled MCP 短超时 `list_tools`；失败 **503** `MCP_UNAVAILABLE` + `servers` 明细（不含 URL）
 - `POST /internal/v1/chat` — 成功 `{"ok":true,"data":{reply,conversationId,providerStatus:"LIVE",usage,tools,skillsApplied,skillsMissing,todos}}`（`tools` 只有 `{name,ok}`）；本轮采用了检索片段时 `data` 另含 `citations`（`sourceId`/`chunkIndex`/`score`，按 score 降序，最多 5 条；未采用或检索降级时不出现该字段）；错误体为**顶层扁平** `{ok,errorCode,message[,providerStatus]}`；运行预算超限 → **422** `AGENT_BUDGET_EXCEEDED`
-- `POST /internal/v1/chat/stream` — SSE：`START` / `TEXT_DELTA` / `TOOL_START` / `TOOL_RESULT`（`ok`，不含工具返回内容）/ `DONE`（`todos`/`usage`/`tools`，采用检索片段时另含 `citations`）/ `ERROR`（预算超限时无 DONE）
+- `POST /internal/v1/chat/stream` — SSE：`START` / `TEXT_DELTA` / `TOOL_START` / `TOOL_RESULT`（`ok`，不含工具返回内容）/ `DONE`（`todos`/`usage`/`tools`，采用检索片段时另含 `citations`）/ `ERROR`（预算超限时无 DONE）。`TEXT_DELTA` 经窗口缓冲（默认 `AGENT_STREAM_WINDOW_CHARS=320`）：最近 N 字延迟下发，后验护栏通过后释放；命中整答替换时丢弃未下发尾部（非绝对防泄露）
 - `GET /internal/v1/skills` — 技能目录（只元数据）
 - `PUT /internal/v1/retrieval/documents` — 写入派生索引文档（`siteId`、`sourceId`、`title`、`content`）；成功 `{"ok":true,"data":{"chunks"}}`
 - `DELETE /internal/v1/retrieval/documents` — 删除派生索引文档（query `siteId`、`sourceId`）；成功 `{"ok":true,"data":null}`

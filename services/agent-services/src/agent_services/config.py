@@ -185,6 +185,10 @@ class Settings(BaseSettings):
     agent_max_total_tokens: int = Field(default=0, validation_alias="AGENT_MAX_TOTAL_TOKENS")
     agent_tool_timeout_seconds: float = Field(default=30.0, validation_alias="AGENT_TOOL_TIMEOUT_SECONDS")
     agent_history_max_chars: int = Field(default=24000, validation_alias="AGENT_HISTORY_MAX_CHARS")
+    # Issue #198：流式 TEXT_DELTA 窗口缓冲（字元）。最近 N 字元延迟下发，后验护栏
+    # 通过后释放；命中替换时丢弃未下发部分。非绝对防泄露（已释放前缀无法收回）。
+    # <=0 关闭缓冲（透传）。
+    agent_stream_window_chars: int = Field(default=320, validation_alias="AGENT_STREAM_WINDOW_CHARS")
 
     uvicorn_workers: int = Field(default=1, validation_alias="UVICORN_WORKERS")
 

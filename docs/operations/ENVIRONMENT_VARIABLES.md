@@ -132,7 +132,8 @@ last_verified: 2026-10-30
 | `AGENT_MAX_TOOL_CALLS` | 否 | `50` | 单轮最大成功工具调用数；`<=0` 不限 |
 | `AGENT_MAX_TOTAL_TOKENS` | 否 | `0`（不限） | |
 | `AGENT_TOOL_TIMEOUT_SECONDS` | 否 | `30` | todo / MCP 均生效；超时 → 模型收到重试提示 |
-| `AGENT_HISTORY_MAX_CHARS` | 否 | `24000` | 送模历史字符预算；超出时把被裁前缀摘要进本轮系统提示，不回写会话 |
+| `AGENT_HISTORY_MAX_CHARS` | 否 | `24000` | 送模历史字符预算；超出时把被裁前缀摘要进本轮系统提示，不回写会话。摘要模型调用计入同一轮 `AGENT_MAX_*` 总账；摘要失败仍降级为只裁剪 |
+| `AGENT_STREAM_WINDOW_CHARS` | 否 | `320` | 流式 `TEXT_DELTA` 窗口缓冲字元数（Issue #198）：最近 N 字延迟下发，后验护栏通过后释放；命中整答替换时丢弃未下发尾部。非绝对防泄露（已释放前缀无法收回）。`<=0` 关闭缓冲 |
 | `AGENT_OTEL_INCLUDE_CONTENT` | 否 | `false`（`otel.py` 读环境） | `true` 时 Agent span 记录 prompt/completion/工具参数正文（含 PII，仅排障） |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | 空 | 设置后启用 OTLP trace |
 | `OTEL_SERVICE_NAME` | 否 | `agent-services`（`otel.py`） | OTel resource 属性 |

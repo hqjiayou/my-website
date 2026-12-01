@@ -17,6 +17,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResultEvent
+from pydantic_ai.usage import RunUsage
 
 from agent_services.agent.harness import assemble_harness
 from agent_services.agent.knowledge_tools import (
@@ -39,6 +40,7 @@ from agent_services.agent.runtime import (
     model_identity_line,
     prepare_history_summary,
     reply_citations,
+    resolved_stream_window_chars,
     tool_content_text,
     tool_succeeded,
     usage_to_api,
@@ -71,6 +73,47 @@ class _StreamOutput:
     model: str | None = None
     # 本轮工具返回文本，仅供 grounding 的 R3 统一语料（Issue #191），不进事件流。
     tool_texts: list[str] = field(default_factory=list)
+    # Issue #198：尚未作为 TEXT_DELTA 下发的窗口尾部。
+    pending_text: str = ""
+
+
+@dataclass
+class StreamTextWindow:
+    """流式 TEXT_DELTA 窗口缓冲（Issue #198 选型 ②）。
+
+    威胁模型（非绝对防泄露）：
+    - 只延迟最近 ``window_chars`` 字元；超出窗口已下发的前缀无法收回
+    - 后验护栏通过后才 ``flush`` 尾部；命中整答替换时丢弃 ``pending``，使其不到达用户
+    - ``window_chars <= 0`` 关闭缓冲，增量透传
+    """
+
+    window_chars: int
+    _buf: str = field(default="", init=False, repr=False)
+
+    @property
+    def pending(self) -> str:
+        return self._buf
+
+    def push(self, delta: str) -> str:
+        if not delta:
+            return ""
+        if self.window_chars <= 0:
+            return delta
+        self._buf += delta
+        overflow = len(self._buf) - self.window_chars
+        if overflow <= 0:
+            return ""
+        released = self._buf[:overflow]
+        self._buf = self._buf[overflow:]
+        return released
+
+    def flush(self) -> str:
+        out = self._buf
+        self._buf = ""
+        return out
+
+    def discard(self) -> None:
+        self._buf = ""
 
 
 def _error_event(error_code: str, message: str) -> AgentStreamEvent:
@@ -120,8 +163,15 @@ async def stream_chat_events(
     skill_load_collector: SkillLoadCollector | None = None,
 ) -> AsyncIterator[AgentStreamEvent]:
     resolved_budget = budget or RunBudget()
+    window_chars = resolved_stream_window_chars(resolved_budget)
+    # 摘要与主 run 共用 RunUsage，计入同一 AGENT_MAX_* 总账（Issue #198）。
+    run_usage = RunUsage()
     history_summary = await prepare_history_summary(
-        model, history, resolved_budget.history_max_chars
+        model,
+        history,
+        resolved_budget.history_max_chars,
+        usage=run_usage,
+        usage_limits=resolved_budget.usage_limits,
     )
     harness = assemble_harness(
         agent_id=agent_id,
@@ -160,6 +210,7 @@ async def stream_chat_events(
     yield AgentStreamEvent(type=AgentStreamEventType.START, data=start_data)
 
     run_kwargs = build_run_kwargs(prompt_profile, list(harness.memory), resolved_budget)
+    run_kwargs["usage"] = run_usage
     identity = model_identity_line(model)
     agent = build_agent(
         model,
@@ -181,6 +232,7 @@ async def stream_chat_events(
                         run_kwargs,
                         knowledge_collector,
                         visualization_collector,
+                        window_chars=window_chars,
                     ):
                         if isinstance(event, AgentStreamEvent):
                             yield event
@@ -200,7 +252,12 @@ async def stream_chat_events(
                 return
         else:
             async for event in _emit_agent_stream(
-                agent, user_prompt, run_kwargs, knowledge_collector, visualization_collector
+                agent,
+                user_prompt,
+                run_kwargs,
+                knowledge_collector,
+                visualization_collector,
+                window_chars=window_chars,
             ):
                 if isinstance(event, AgentStreamEvent):
                     yield event
@@ -244,6 +301,15 @@ async def stream_chat_events(
         retrieval_context=retrieval_context,
         retrieval_chunks=retrieval_chunks,
     )
+
+    # 窗口尾部：终态与原文一致才释放；护栏整答替换 / 改写则丢弃（#198）。
+    if output.pending_text:
+        if grounded_reply == output.reply:
+            yield AgentStreamEvent(
+                type=AgentStreamEventType.TEXT_DELTA,
+                data={"text": output.pending_text, "delta": output.pending_text},
+            )
+        # else: discard — 不到达用户；已释放前缀无法收回
 
     # grounding 复跑在收尾阶段也可能产卡（同一批 toolsets）：DONE 前把残余卡片
     # 按序补发，不让已记录的卡片丢失。主 run 的卡片已在 TOOL_RESULT 后逐个发出。
@@ -308,14 +374,16 @@ async def _emit_agent_stream(
     run_kwargs: dict[str, object],
     knowledge_collector: KnowledgeSearchCollector | None,
     visualization_collector: VisualizationCollector | None = None,
+    *,
+    window_chars: int = 0,
 ) -> AsyncIterator[AgentStreamEvent | _StreamOutput]:
     """把 Pydantic AI 的 run 事件流映射为应用层事件（单一通道、真实时序）。
 
-    文本增量 → TEXT_DELTA；思考增量 → THINKING（provider 不产出思考片段时
-    自然缺席，不伪造）；工具调用/结果 → TOOL_START / TOOL_RESULT，结果只带
-    执行标记与知识搜索的安全摘要，不带工具返回正文（§21.4）；工具在本轮
-    产出的卡片在该工具的 TOOL_RESULT 之后紧接 VISUALIZATION 发出（卡片是
-    给用户看的呈现，不算工具返回正文）。
+    文本增量 → TEXT_DELTA（经窗口缓冲滚动释放）；思考增量 → THINKING（provider
+    不产出思考片段时自然缺席，不伪造）；工具调用/结果 → TOOL_START /
+    TOOL_RESULT，结果只带执行标记与知识搜索的安全摘要，不带工具返回正文
+    （§21.4）；工具在本轮产出的卡片在该工具的 TOOL_RESULT 之后紧接
+    VISUALIZATION 发出（卡片是给用户看的呈现，不算工具返回正文）。
     """
     text_parts: list[str] = []
     tool_trace: list[dict[str, object]] = []
@@ -324,6 +392,7 @@ async def _emit_agent_stream(
     final_output: str | None = None
     final_usage: dict[str, int] = {}
     final_model: str | None = None
+    text_window = StreamTextWindow(window_chars)
     async with agent.run_stream_events(user_prompt, **run_kwargs) as events:
         async for event in events:
             if isinstance(event, PartStartEvent):
@@ -338,10 +407,12 @@ async def _emit_agent_stream(
                 delta = event.delta
                 if isinstance(delta, TextPartDelta) and delta.content_delta:
                     text_parts.append(delta.content_delta)
-                    yield AgentStreamEvent(
-                        type=AgentStreamEventType.TEXT_DELTA,
-                        data={"text": delta.content_delta, "delta": delta.content_delta},
-                    )
+                    released = text_window.push(delta.content_delta)
+                    if released:
+                        yield AgentStreamEvent(
+                            type=AgentStreamEventType.TEXT_DELTA,
+                            data={"text": released, "delta": released},
+                        )
                 elif isinstance(delta, ThinkingPartDelta) and delta.content_delta:
                     yield AgentStreamEvent(
                         type=AgentStreamEventType.THINKING,
@@ -387,6 +458,20 @@ async def _emit_agent_stream(
                 if isinstance(served, str) and served.strip():
                     final_model = served.strip()
     reply = final_output if final_output is not None else "".join(text_parts).strip()
+    # 部分 provider / FunctionModel 只在终态给出全文、不发 TextPartDelta：
+    # 仍把整段送入窗口，溢出部分立即下发，尾部留给后验后再 flush/discard。
+    if reply and not text_parts:
+        released = text_window.push(reply)
+        if released:
+            yield AgentStreamEvent(
+                type=AgentStreamEventType.TEXT_DELTA,
+                data={"text": released, "delta": released},
+            )
     yield _StreamOutput(
-        reply=reply, usage=final_usage, tools=tool_trace, model=final_model, tool_texts=tool_texts
+        reply=reply,
+        usage=final_usage,
+        tools=tool_trace,
+        model=final_model,
+        tool_texts=tool_texts,
+        pending_text=text_window.pending,
     )
