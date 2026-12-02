@@ -92,6 +92,8 @@ uv run agent-services
 
 入口是 `agent_services.main:run`（`pyproject.toml` 的 `[project.scripts]`），默认端口 `3001`（`PORT` 可改，`UVICORN_WORKERS` 默认 1）。无 `AI_MODEL` 且 Java 也没给模型入口时进程可起，health 为 BLOCKED，chat 返回 503（ADR-0004）。
 
+若 Python 用 Docker、Java 仍在宿主机：`AGENT_BASE_URL=http://127.0.0.1:3001`（宿主机 → 映射端口）即可；业务工具回调地址可用 local 默认的 `http://127.0.0.1:8082`——容器内会改写为 `host.docker.internal`（需 `--add-host=host.docker.internal:host-gateway`，Issue #265）。双方都进根 compose 时用服务名 `http://agent-service:8082`。
+
 ## 4.1 proxy-services
 
 CLI 代理进程，源码直接在 [`services/proxy-services/`](../../services/proxy-services/README.md)。不进 Java。本地：

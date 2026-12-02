@@ -8,6 +8,7 @@ from agent_services.agent.business_tools import build_business_toolset
 from agent_services.tools.business_api import (
     BusinessApiClient,
     BusinessApiError,
+    resolve_business_api_base_url,
 )
 
 
@@ -138,3 +139,28 @@ async def test_get_site_info_presents_site_type_as_neutral_category() -> None:
     assert result == {
         "site": {"id": 7, "siteName": "Demo", "category": "PERSONAL", "description": "d"}
     }
+
+
+def test_resolve_business_api_rewrites_loopback_only_in_docker() -> None:
+    assert resolve_business_api_base_url("http://127.0.0.1:8082", in_docker=False) == (
+        "http://127.0.0.1:8082"
+    )
+    assert resolve_business_api_base_url("http://127.0.0.1:8082/", in_docker=True) == (
+        "http://host.docker.internal:8082"
+    )
+    assert resolve_business_api_base_url("http://localhost:8082", in_docker=True) == (
+        "http://host.docker.internal:8082"
+    )
+    assert resolve_business_api_base_url("http://agent-service:8082", in_docker=True) == (
+        "http://agent-service:8082"
+    )
+    assert resolve_business_api_base_url("", in_docker=True) == ""
+
+
+def test_client_rewrites_loopback_base_url_when_dockerenv_present(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "agent_services.tools.business_api.running_in_docker",
+        lambda: True,
+    )
+    client = BusinessApiClient("http://127.0.0.1:8082", "token")
+    assert client._base_url == "http://host.docker.internal:8082"

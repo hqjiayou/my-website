@@ -67,7 +67,7 @@ last_verified: 2026-10-30
 | 变量 | 必填 | 代码默认 | 说明 |
 |------|------|----------|------|
 | `AGENT_BASE_URL` | 否 | `http://127.0.0.1:3001` | Java → agent-services 根地址 |
-| `AGENT_BUSINESS_API_BASE_URL` | 否 | `http://127.0.0.1:8082`（根 compose 为 `http://agent-service:8082`） | Java 随对话传给 Python 的 agent-app internal 根地址；空则沿用 Python `BUSINESS_API_BASE_URL` |
+| `AGENT_BUSINESS_API_BASE_URL` | 否 | `http://127.0.0.1:8082`（根 compose 为 `http://agent-service:8082`） | Java 随对话传给 Python 的 agent-app internal 根地址；空则沿用 Python `BUSINESS_API_BASE_URL`。Python 在 Docker 内会把 loopback（`127.0.0.1`/`localhost`）改写为 `host.docker.internal`（Issue #265）；也可显式写成该地址 |
 | `AGENT_INTERNAL_SERVICE_TOKEN` | **是** | 本地占位默认 | 与 Python 同名变量必须一致 |
 | `AGENT_CONNECT_TIMEOUT_MS` | 否 | `2000` | HttpAgentClient |
 | `AGENT_READ_TIMEOUT_MS` | 否 | `120000` | 须大于工具超时 30s，并与站点 SSE 120s 对齐；POST 读超时不重试，避免对话副作用执行两次 |
@@ -109,7 +109,7 @@ last_verified: 2026-10-30
 | `RETRIEVAL_RERANK_TIMEOUT_SECONDS` | 否 | `4.0` | |
 | `RETRIEVAL_RERANK_MAX_CANDIDATES` | 否 | `12` | |
 | `RETRIEVAL_RERANK_CUTOFF` | 否 | `true` | |
-| `BUSINESS_API_BASE_URL` | 否 | 空 | Tools 回调 Java agent-app internal（如 `http://127.0.0.1:8082`）；缺失 → 不注册业务工具 |
+| `BUSINESS_API_BASE_URL` | 否 | 空 | Tools 回调 Java agent-app internal（如 `http://127.0.0.1:8082`）；缺失 → 不注册业务工具。容器内对 loopback 的改写同上 |
 | `AGENT_SKILLS_DIR` | 否 | 空（源码 `skills/`） | Docker 默认 `/app/skills`（根 compose） |
 | `AGENT_HARNESS_DIR` | 否 | 空（源码 `harness/`） | 平台 background / guardrails / tool guidance 目录 |
 | `AGENT_DEFAULT_SKILLS` | 否 | `orchestration` | 逗号分隔默认 skill id |

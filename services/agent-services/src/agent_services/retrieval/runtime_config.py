@@ -32,6 +32,7 @@ from agent_services.config import (
     retrieval_not_configured_message,
 )
 from agent_services.retrieval.service import RetrievalService, create_retrieval_service
+from agent_services.tools.business_api import resolve_business_api_base_url
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +266,7 @@ async def sync_runtime_config_from_business_api(
     env 基线继续，绝不阻断启动；后续页面保存推送仍可收敛。
     """
     settings = app.state.settings
-    base_url = settings.business_api_base_url.strip().rstrip("/")
+    base_url = resolve_business_api_base_url(settings.business_api_base_url)
     if not base_url:
         return
     try:

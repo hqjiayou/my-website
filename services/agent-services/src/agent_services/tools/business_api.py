@@ -5,14 +5,47 @@
 """
 
 import logging
+from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import httpx
 
 from agent_services.api.errors import external_failure_message
 
 logger = logging.getLogger(__name__)
+
+_DOCKERENV = Path("/.dockerenv")
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def running_in_docker() -> bool:
+    return _DOCKERENV.is_file()
+
+
+def resolve_business_api_base_url(base_url: str, *, in_docker: bool | None = None) -> str:
+    """容器内把 loopback 改写为 host.docker.internal。
+
+    本地常见拓扑是 Java 在宿主机、agent-services 在 Docker：Java local 默认下发
+    ``http://127.0.0.1:8082``，容器内回环地址打不到宿主机 agent-app（Issue #265）。
+    非 Docker、非 loopback、空串均原样返回。``in_docker`` 仅供单测注入。
+    """
+    value = base_url.strip().rstrip("/")
+    if not value:
+        return value
+    docker = running_in_docker() if in_docker is None else in_docker
+    if not docker:
+        return value
+    parsed = urlsplit(value)
+    host = (parsed.hostname or "").lower()
+    if host not in _LOOPBACK_HOSTS:
+        return value
+    port = parsed.port
+    netloc = f"host.docker.internal:{port}" if port is not None else "host.docker.internal"
+    rewritten = urlunsplit((parsed.scheme, netloc, parsed.path, "", "")).rstrip("/")
+    if rewritten != value:
+        logger.info("Rewrote Business API loopback URL for Docker: %s -> %s", value, rewritten)
+    return rewritten
 
 
 class BusinessApiError(RuntimeError):
@@ -50,7 +83,7 @@ class BusinessApiClient:
         timeout_seconds: float = 10.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._base_url = base_url.rstrip("/")
+        self._base_url = resolve_business_api_base_url(base_url)
         self._token = internal_service_token
         self._timeout = timeout_seconds
         self._transport = transport
