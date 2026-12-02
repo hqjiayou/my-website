@@ -21,12 +21,14 @@ alwaysApply: false
 - FastAPI + **Pydantic AI**（`pydantic-ai-slim[mcp]`）；**禁止** LangChain / LiteLLM。
 - 包根 `agent_services/`；internal 入口 `api/internal.py`。
 
-## Harness² 离线（H0a/H0b，可选）
+## Harness² 离线（C′ 端到端；禁 raw C）
 
-- 落点：`evals/harness2/`；**未进生产 chat**。依赖用 `uv run --with git+https://github.com/google-research/harness2@<PINNED_SHA>`（见 `evals/harness2/constants.py`），**禁止**写入 `pyproject.toml` / `uv.lock`，**禁止** `.[bridge]` / LiteLLM。
-- **允许**白名单：`harness2.core.{recursion,tree,context,prompts,ledger,spec}`（及自研 proposer 所需的 `harness2.core.proposer` 之 `Reply`/`ProposerError` 类型）。
-- **禁止**：`harness2.substrate` / `harness2.cli` / `harness2.demo` / `harness2.core.{schedule,selection,library}` / bridge / LiteLLM；禁止上游 CLI proposer；禁止自动改生产 `harness/`。
-- H0b：`ModelOfflineProposer` + `python -m agent_services.evals.harness2.run_offline`（真模型经 `AI_MODEL=openai:*` + `AI_PROVIDER_*` / CLIProxy）；无模型诚实 BLOCKED。
+- **组装完成 = C′**：H0a 假模型离线 → H0b 真模型离线候选 → H1 人工 `apply_candidate` 写入静态 `harness/`。生产 chat **只读已采纳文件**，永不挂 recursion。
+- **raw C 永久禁止**：同步对话内嵌全量递归 + 自动改全局生产 harness + LiteLLM/`.[bridge]`/写 lock。
+- 落点：`evals/harness2/`；依赖用 `uv run --with git+https://github.com/google-research/harness2@<PINNED_SHA>`（见 `constants.py`），**禁止**写入 `pyproject.toml` / `uv.lock`。
+- **允许**白名单：`harness2.core.{recursion,tree,context,prompts,ledger,spec}`（及 `proposer` 之 `Reply`/`ProposerError` 类型）。
+- **禁止**：`harness2.substrate` / `cli` / `demo` / `core.{schedule,selection,library}` / bridge / LiteLLM；上游 CLI proposer；默认自动写生产。
+- H0b：`run_offline`；H1：`apply_candidate --dry-run` / `--apply --yes`（默认仅 `tool_guidance.md`）。
 
 ## 目录职责
 
