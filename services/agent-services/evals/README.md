@@ -6,6 +6,25 @@
 `tests/test_skill_eval_set.py`、`tests/test_eval_runner_wiring.py`、
 `tests/test_eval_baseline.py`、`tests/test_eval_behavior_cases.py`）。
 
+## 检索分段 profiling（V3-R）
+
+对 `embedding → vector → lexical → fusion → rerank` 分段计时（p50/p95），
+**不**改生产默认检索行为；计时复刻**单类**融合路径（非多类/多空间全量）。
+默认 `--mode mock`（无 PG dry-run）；`--mode live` 缺
+`RETRIEVAL_DATABASE_URL`（或嵌入未配）时打印 `BLOCKED` 并以退出码 2 退出。
+下一优先单变量：先看本 profile 哪段 p95 占主导——embedding 偏高则优先查询
+向量复用；vector/lexical 偏高则有界并发/候选窗口；rerank 偏高则收紧
+max_candidates 或超时。
+
+```bash
+cd services/agent-services
+uv run python -m agent_services.evals.profile_retrieval --mode mock --iterations 20
+uv run python -m agent_services.evals.profile_retrieval --mode mock --format json --out evals/reports/retrieval-profile.json
+uv run python -m agent_services.evals.profile_retrieval --mode live --iterations 10   # 需 RETRIEVAL_DATABASE_URL
+```
+
+单测：`tests/test_profile_retrieval.py`。
+
 ## 资产
 
 | 文件 | 内容 |
@@ -107,14 +126,27 @@ runner **不预选追加**题面 skill，`skillsApplied` 读「预选集＋本�
 `triggered` 即模型有没有自选对 skill；负例题面 skill 仅作监视位，
 判读看 `skillsApplied` 是否为空集。
 
-跑自选场景只需进程 env 开 `AGENT_SKILLS_SELF_SELECT_ENABLED=true`
-（核对结论，#195）：runner 与生产同组装——开关经进程 `Settings` 在
+进程默认 `AGENT_SKILLS_SELF_SELECT_ENABLED=true`（#195 关单后）；
+显式 `false` 可关。runner 与生产同组装——开关经进程 `Settings` 在
 `main` 透传，每题 run 注册与生产 `toolset_factory` 同一組 skill 工具
 （`load_skill` / `read_skill_reference`，经 `agent.skill_tools` 同一
 构造函数）并经 `assemble_harness` 注入同一 catalog 摘要段，不存在
 runner 专用旁路。开关关时自选题照常能跑，但无工具无 catalog，
 `triggered` 恒假、不作信号——自选读数只认开臂报告（报告顶层带
 `skillsSelfSelect: true` 标注）。
+
+### 默认开臂确认（2026-12-02）
+
+CLI 3 题专项（`evals/reports/answer-eval-selfsel-only.json`，
+`openai:gpt-5.6-sol`，`skillsSelfSelect: true`）：
+
+| 题 | triggered | completed | 解读 |
+|---|---|---|---|
+| `selfsel-pos-coauthor-guide` | true | false | 已 load `doc-coauthoring`；无机器完成锚（行为题） |
+| `selfsel-pos-agg-highest` | true | true | 已 load `cross-doc-aggregation` 且答对 |
+| `selfsel-neg-chitchat` | false | — | `skillsApplied` 空集，未误选 |
+
+结论：正例 2/2 触发、负例 0 误触；无需改 skill 正文（本项最小修：无）。
 
 ## 行为判分（#190 UoW-1）
 
