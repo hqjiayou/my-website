@@ -222,6 +222,18 @@ pass**，也不进基线翻转判定。生产 DONE 只挂正文实际出现的 `
 继续按真实跑补词表即可；更强的语义判定只能上模型判官，那是单独
 的额度与口径决策，不在本包范围。
 
+### 基线拒答率重算（#268）
+
+`evals/reports/baseline.json`（2026-12-01）的 `summary.refusal_correct`
+为 0.2（1/5），是**旧词表产物**：生成该报告时词表尚未收录「没有找到 /
+couldn't find / 无法判断」等措辞（其后已按真实跑补入现行
+`agent/refusal_cues.py`）。以现口径回放该报告 5 道不可答题的历史
+`reply`，5/5 均为合理拒答。重算留痕由
+`uv run python -m agent_services.evals.rescore_baseline` 生成到
+`evals/reports/baseline-rescore-2026-12-02.json`（逐题列原判/现判、
+命中 cue 与 citations 有无）；历史报告本体不改写，后续引用基线
+拒答率以留痕文件的现口径重算结果为准。
+
 ## 多轮题与 history 字段（#190 UoW-2）
 
 任意题集的题目可带可选 `history`：先前轮次数组，形状与生产

@@ -784,3 +784,217 @@ def test_run_offline_kept_base_exit_zero(
     assert code == run_offline.OK_EXIT
     assert "kept_base" in captured.out
 
+
+# ---------------------------------------------------------------------------
+# Issue #268：证据预算拆分 / 全局用量 / proposer 调用计数
+# ---------------------------------------------------------------------------
+
+
+def _evidence_ctx(tmp_path: Path) -> Path:
+    ctx = tmp_path / "context"
+    (ctx / "harness").mkdir(parents=True)
+    (ctx / "task.md").write_text(
+        "How to reset the cafe wifi password card for guests?\n", encoding="utf-8"
+    )
+    (ctx / "harness" / "tool_guidance.md").write_text(
+        "# Tool guidance\nbase guidance\n", encoding="utf-8"
+    )
+    (ctx / "harness" / "background.md").write_text("bg\n", encoding="utf-8")
+    (ctx / "harness" / "guardrails.md").write_text("gr\n", encoding="utf-8")
+    return ctx
+
+
+def test_evidence_bundle_library_capped_and_rollouts_kept(tmp_path: Path) -> None:
+    """超大 library 只能用 30% 子预算，本轮轨迹不被挤掉、总长不超限。"""
+    from agent_services.evals.harness2.proposer import (
+        _EVIDENCE_CHAR_BUDGET,
+        _LIBRARY_EVIDENCE_RATIO,
+        ModelOfflineProposer,
+    )
+
+    ctx = _evidence_ctx(tmp_path)
+    roll = ctx / "rollouts" / "base1"
+    roll.mkdir(parents=True)
+    (roll / "trajectory.md").write_text(
+        "ROLLOUT_MARKER " + "x" * 800, encoding="utf-8"
+    )
+    lib = ctx / "library" / "harnesses"
+    for i in range(6):
+        entry = lib / f"entry-{i}"
+        (entry / "harness").mkdir(parents=True)
+        (entry / "EXPERIENCE.md").write_text(
+            f"# entry-{i}\n- **cue**: office printer toner cartridge {i}\n"
+            "- **lesson**: replace on schedule\n",
+            encoding="utf-8",
+        )
+        (entry / "harness" / "tool_guidance.md").write_text(
+            f"LIBGUIDE-{i} " + "y" * 4000, encoding="utf-8"
+        )
+    (ctx / "library" / "INDEX.md").write_text(
+        "# Library index\n" + "".join(f"- entry-{i}\n" for i in range(6)),
+        encoding="utf-8",
+    )
+
+    prop = ModelOfflineProposer(_echo_model())
+    try:
+        bundle = prop._evidence_bundle(ctx)
+    finally:
+        prop.async_runner.close()
+
+    assert "ROLLOUT_MARKER" in bundle
+    assert len(bundle) <= _EVIDENCE_CHAR_BUDGET
+    library_chars = sum(
+        len(chunk)
+        for chunk in bundle.split("\n\n")
+        if chunk.startswith("## library/")
+    )
+    assert 0 < library_chars <= int(_EVIDENCE_CHAR_BUDGET * _LIBRARY_EVIDENCE_RATIO)
+
+
+def test_evidence_bundle_library_relevance_order(tmp_path: Path) -> None:
+    """相关条目优先于无关条目：子预算只容一条时入选的是相关条目。"""
+    from agent_services.evals.harness2.proposer import (
+        ModelOfflineProposer,
+        _library_relevance,
+        _relevance_tokens,
+    )
+
+    ctx = _evidence_ctx(tmp_path)
+    task_tokens = _relevance_tokens(
+        "How to reset the cafe wifi password card for guests?"
+    )
+    relevant_exp = (
+        "# zzz-wifi\n"
+        "- **cue**: guest asks how to reset the cafe wifi password\n"
+        "- **lesson**: " + "lorem ipsum dolor sit amet " * 20 + "\n"
+        "WIFI_EXPERIENCE_MARKER\n"
+    )
+    unrelated_exp = (
+        "# aaa-unrelated\n"
+        "- **cue**: office printer toner cartridge replacement schedule\n"
+        "- **lesson**: " + "lorem ipsum dolor sit amet " * 20 + "\n"
+    )
+    assert _library_relevance(task_tokens, relevant_exp) > 0
+    assert _library_relevance(task_tokens, unrelated_exp) == 0
+
+    lib = ctx / "library" / "harnesses"
+    for name, exp, marker in (
+        ("zzz-wifi", relevant_exp, "RELEVANT_GUIDANCE_END"),
+        ("aaa-unrelated", unrelated_exp, "UNRELATED_GUIDANCE_END"),
+    ):
+        entry = lib / name
+        (entry / "harness").mkdir(parents=True)
+        (entry / "EXPERIENCE.md").write_text(exp, encoding="utf-8")
+        (entry / "harness" / "tool_guidance.md").write_text(
+            "g" * 3000 + f"\n{marker}\n", encoding="utf-8"
+        )
+    (ctx / "library" / "INDEX.md").write_text(
+        "# Library index\n- zzz-wifi\n- aaa-unrelated\n", encoding="utf-8"
+    )
+
+    prop = ModelOfflineProposer(_echo_model())
+    try:
+        bundle = prop._evidence_bundle(ctx)
+    finally:
+        prop.async_runner.close()
+
+    assert "WIFI_EXPERIENCE_MARKER" in bundle
+    assert "RELEVANT_GUIDANCE_END" in bundle
+    assert "UNRELATED_GUIDANCE_END" not in bundle
+    assert bundle.index("zzz-wifi") < bundle.index("aaa-unrelated")
+
+
+def test_usage_summary_from_executions_sums_all_rollouts(tmp_path: Path) -> None:
+    """usage 汇总覆盖 base＋候选＋stage，同流其他题不计入。"""
+    from agent_services.evals.harness2.runner import _usage_summary_from_executions
+
+    root = tmp_path / "offline"
+    executions = root / "executions"
+    prefix = "bench-platform-seq1/guidance-1/"
+
+    def _status(dirname: str, payload: dict) -> None:
+        run_dir = executions / dirname
+        run_dir.mkdir(parents=True)
+        (run_dir / "status.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    _status(
+        "bench-platform-seq1__guidance-1__base1",
+        {
+            "ok": True,
+            "usage": {"requests": 1, "toolCalls": 2, "inputTokens": 100, "outputTokens": 10},
+        },
+    )
+    _status(
+        "bench-platform-seq1__guidance-1__inv1.a1",
+        {
+            "ok": True,
+            "usage": {"requests": 3, "toolCalls": 4, "inputTokens": 300, "outputTokens": 30},
+        },
+    )
+    # 无 usage 的 status（blocked 先于记账）按 0 计，不炸。
+    _status(
+        "bench-platform-seq1__guidance-1__c1",
+        {"ok": False, "error_code": "EXTERNAL_DEPENDENCY_BLOCKED"},
+    )
+    _status(
+        "bench-platform-seq1__other-task__base1",
+        {
+            "ok": True,
+            "usage": {"requests": 99, "toolCalls": 99, "inputTokens": 99, "outputTokens": 99},
+        },
+    )
+
+    assert _usage_summary_from_executions(root, prefix) == {
+        "requests": 4,
+        "toolCalls": 6,
+        "inputTokens": 400,
+        "outputTokens": 40,
+    }
+    assert _usage_summary_from_executions(tmp_path / "missing", prefix) == {
+        "requests": 0,
+        "toolCalls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+    }
+
+
+def test_model_proposer_counts_model_calls() -> None:
+    from agent_services.evals.harness2.proposer import ModelOfflineProposer
+
+    prop = ModelOfflineProposer(_echo_model())
+    try:
+        assert prop.model_calls == 0
+        prop._run_model(
+            mission="m", evidence="e", current_guidance="g", dimension="INV"
+        )
+        assert prop.model_calls == 1
+        prop._run_model_passthrough(mission="m", evidence="e")
+        assert prop.model_calls == 2
+    finally:
+        prop.async_runner.close()
+
+
+def test_report_write_json_includes_proposer_calls(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.runner import OfflineSequentialReport
+
+    report = OfflineSequentialReport(
+        task_id="guidance-1",
+        k=1,
+        ok=True,
+        ledger=None,
+        finals=["c1"],
+        stage_labels=[],
+        production_harness_hash_before="a",
+        production_harness_hash_after="a",
+        production_harness_unchanged=True,
+        candidate_diff={},
+        result={},
+        usage_summary={"requests": 1, "toolCalls": 2, "inputTokens": 3, "outputTokens": 4},
+        proposer_calls=7,
+    )
+    out = tmp_path / "report.json"
+    report.write_json(out)
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["proposer_calls"] == 7
+    assert payload["usage_summary"]["inputTokens"] == 3
+

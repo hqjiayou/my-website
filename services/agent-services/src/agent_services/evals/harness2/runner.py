@@ -37,6 +37,7 @@ class OfflineSequentialReport:
     kept_base: bool = False
     fell_back: list[str] = field(default_factory=list)
     usage_summary: dict[str, int] = field(default_factory=dict)
+    proposer_calls: int = 0
     # 官方 Selection 结果（#266）：selection 为 to_dict 形态进 JSON；
     # selection_obj / candidates / rollouts / chosen_tree 是活对象，只供
     # task_stream 调 reflect_adoption / Library.add，不序列化。
@@ -66,6 +67,7 @@ class OfflineSequentialReport:
             "base_harness_hashes": dict(self.base_harness_hashes),
             "candidate_diff": self.candidate_diff,
             "usage_summary": dict(self.usage_summary),
+            "proposer_calls": self.proposer_calls,
             "selection": dict(self.selection),
             "selection_failed": self.selection_failed,
             "chosen_label": self.chosen_label,
@@ -74,10 +76,23 @@ class OfflineSequentialReport:
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _usage_summary_from_bases(bases: list[RunView]) -> dict[str, int]:
+def _usage_summary_from_executions(adapter_root: Path, run_id_prefix: str) -> dict[str, int]:
+    """汇总本题全部 rollout 的 ``status.json`` usage（#268）。
+
+    ``status.json`` 只由 ``adapter.execute`` 落在 ``<adapter_root>/executions/``
+    下，目录名是 run_id 把 ``/`` 换成 ``__`` 的结果；按本题 run_id 前缀
+    过滤，覆盖 shared bases、候选与各 stage 的 rollout（旧实现只汇总
+    bases，系统性低估整个实验的消耗）。同流其他题的执行目录不计入。
+    """
     totals = {"requests": 0, "toolCalls": 0, "inputTokens": 0, "outputTokens": 0}
-    for view in bases:
-        status = read_run_status(Path(view.run_dir))
+    executions = Path(adapter_root) / "executions"
+    if not executions.is_dir():
+        return totals
+    flat_prefix = run_id_prefix.replace("/", "__")
+    for status_path in sorted(executions.rglob("status.json")):
+        if not status_path.parent.name.startswith(flat_prefix):
+            continue
+        status = read_run_status(status_path.parent)
         usage = status.get("usage") if isinstance(status.get("usage"), dict) else {}
         for key in totals:
             totals[key] += int(usage.get(key, 0) or 0)
@@ -129,6 +144,9 @@ def run_sequential_k1_sync(
 
     if k < 1:
         raise ValueError(f"k must be positive, got {k!r}")
+
+    # proposer 在多题串流里跨题共用同一实例：记增量而非绝对值（#268）。
+    proposer_calls_before = int(getattr(proposer, "model_calls", 0))
 
     prod = Path(production_harness) if production_harness else Path(default_harness_directory())
     before = dir_sha256(prod)
@@ -212,7 +230,11 @@ def run_sequential_k1_sync(
     kept_base = not selection_failed and not candidate_diff
     fell_back = list(result.fell_back)
     result_dict = result.to_dict()
-    usage_summary = _usage_summary_from_bases(bases)
+    usage_summary = _usage_summary_from_executions(
+        adapter.root,
+        f"{adapter.spec.name}-{adapter.substrate.name}-seq{k}/{task_id}/",
+    )
+    proposer_calls = int(getattr(proposer, "model_calls", 0)) - proposer_calls_before
 
     return OfflineSequentialReport(
         task_id=task_id,
@@ -231,6 +253,7 @@ def run_sequential_k1_sync(
         kept_base=kept_base,
         fell_back=fell_back,
         usage_summary=usage_summary,
+        proposer_calls=proposer_calls,
         selection=sel.to_dict() if sel is not None else {},
         selection_failed=selection_failed,
         chosen_label=chosen_label,
