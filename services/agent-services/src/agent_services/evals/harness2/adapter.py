@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import shutil
 from pathlib import Path
@@ -18,6 +17,7 @@ from agent_services.agent.knowledge_tools import (
 )
 from agent_services.agent.runtime import ChatBlocked, ChatReply, RunBudget, run_chat
 from agent_services.agent.todo_tools import TodoStore, build_todo_toolset
+from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
 from agent_services.evals.harness2.constants import PLATFORM_FILES
 from agent_services.evals.harness2.surface import PlatformSubstrate
 from agent_services.evals.harness2.validate import collect_tree_problems, normalize_tree
@@ -58,6 +58,7 @@ class OfflineChatAdapter:
         budget: RunBudget | None = None,
         source_harness: Path | None = None,
         agent_id: str = "harness2-h0a",
+        async_runner: PersistentAsyncRunner | None = None,
     ) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -68,6 +69,7 @@ class OfflineChatAdapter:
             history_max_chars=2_000,
         )
         self.agent_id = agent_id
+        self.async_runner = async_runner or PersistentAsyncRunner(name="harness2-adapter")
         self.substrate = PlatformSubstrate()
         self.execution_count = 0
         self._readonly_hashes: dict[str, str] = {}
@@ -198,7 +200,8 @@ class OfflineChatAdapter:
                 return outcome.message or "blocked", False
             return "no reply", False
 
-        return asyncio.run(_go())
+        # 真模型 httpx 客户端绑 loop：同一次离线 run 必须复用 PersistentAsyncRunner。
+        return self.async_runner.run(_go())
 
     def delivered(self, run_dir: Path) -> bool:
         path = Path(run_dir) / "answer.txt"

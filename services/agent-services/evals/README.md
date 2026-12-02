@@ -351,12 +351,18 @@ golden 全是正常题、只能测「不误伤」；拦截是否生效要靠故�
 - 在基线产生之前，`--baseline` 指向缺失文件会按文件错误退出 2，
   这是预期行为，不是故障。
 
-## Harness² 离线兼容（H0a，#257）
+## Harness² 离线兼容（H0a #257 / H0b #258 / H1 #259）
 
 `src/agent_services/evals/harness2/` 是 **离线可选** 模块：对接上游
 Harness² Core（固定 SHA，见 `constants.HARNESS2_PINNED_SHA`），经
 `uv run --with` 注入，**不**进 `pyproject.toml` / `uv.lock`，**未进生产
 chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli。
+
+- **H0a**：`DeterministicOfflineProposer` + 假模型（`FunctionModel`）序贯 k=1。
+- **H0b**：`ModelOfflineProposer` + CLI，真模型经进程 `AI_MODEL` /
+  `AI_PROVIDER_*`（推荐 CLIProxy `openai:*`，不开 Gemini billing）。
+- **H1**：`apply_candidate` CLI——人工确认后写入生产 `harness/`（默认仅
+  `tool_guidance.md`）；**禁止**默认自动 apply。
 
 定向测（本机 `.venv` 损坏时用 Docker）：
 
@@ -370,3 +376,62 @@ docker run --rm -v "$PWD:/app" -w /app -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV
    uv run --with git+https://github.com/google-research/harness2@6868817518876de8fd170c6a8354daca273b6191 \
    --frozen --all-extras pytest -q -p no:cacheprovider tests/test_harness2_offline.py"
 ```
+
+### H0b 真模型 CLI（CLIProxy `openai:*`）
+
+前置：本机 CLIProxy（或兼容 OpenAI Chat Completions 的代理）监听，例如
+`http://127.0.0.1:8317/v1`。凭证走 `AI_PROVIDER_API_KEY`（代理要求的占位
+key 亦可）与 `AI_PROVIDER_BASE_URL`。
+
+```bash
+cd services/agent-services
+uv run --with git+https://github.com/google-research/harness2@6868817518876de8fd170c6a8354daca273b6191 \
+  --frozen --all-extras \
+  python -m agent_services.evals.harness2.run_offline \
+  --out evals/reports/harness2-h0b-local.json
+```
+
+环境变量示例（PowerShell）：
+
+```powershell
+$env:AI_MODEL = "openai:gpt-4o-mini"
+$env:AI_PROVIDER_BASE_URL = "http://127.0.0.1:8317/v1"
+$env:AI_PROVIDER_API_KEY = "sk-local"
+```
+
+未配置模型或代理不可达时打印 `BLOCKED: ...` 并以退出码 **2** 退出，
+**不会**伪造 `candidate_diff`。成功时报告含非空 `candidate_diff`，且
+`production_harness_unchanged` 为 true（生产 `harness/` 只读哈希对照）。
+
+Docker 内访问宿主机 CLIProxy 时，把 `AI_PROVIDER_BASE_URL` 指到
+`http://host.docker.internal:8317/v1`（Windows/macOS Docker Desktop）。
+
+### H1 人工采纳 `candidate_diff`（#259）
+
+输入为 H0b 报告 JSON（含非空 `candidate_diff`）。默认只允许写
+`tool_guidance.md`；`background.md` / `guardrails.md` 与其它路径一律拒绝。
+无确认不写盘。
+
+预览（不改盘）：
+
+```bash
+cd services/agent-services
+uv run --frozen --all-extras \
+  python -m agent_services.evals.harness2.apply_candidate \
+  evals/reports/harness2-h0b-true-model.json \
+  --dry-run
+```
+
+采纳（必须同时给 `--apply` 与 `--yes`；缺 `--yes` 会拒绝写盘）：
+
+```bash
+cd services/agent-services
+uv run --frozen --all-extras \
+  python -m agent_services.evals.harness2.apply_candidate \
+  evals/reports/harness2-h0b-true-model.json \
+  --apply --yes
+```
+
+可选 `--harness-dir <dir>` 指向目标平台目录（测例 / 沙箱）；默认包内
+`harness/`。单测：`tests/test_harness2_apply.py`（夹具报告，不依赖真模型
+产物；H0b 样例若在本机 `evals/reports/` 且被 gitignore，仅供人工预览）。

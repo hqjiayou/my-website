@@ -1,4 +1,4 @@
-"""Issue #257 H0a：Harness² 离线 Core 兼容（需 ``uv run --with`` 固定 SHA）。"""
+"""Issue #257 H0a / #258 H0b：Harness² 离线 Core 兼容（需 ``uv run --with`` 固定 SHA）。"""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from pydantic_ai.usage import UsageLimits
 
 from agent_services.agent.harness import default_harness_directory
 from agent_services.agent.runtime import RunBudget
+from agent_services.config import Settings
 from agent_services.evals.harness2.constants import (
     HARNESS2_FORBIDDEN_MODULES,
     HARNESS2_PINNED_SHA,
@@ -236,3 +237,135 @@ def test_adapter_validate_tree_path_traversal(tmp_path: Path) -> None:
                 r"..\secret.md": "nope",
             }
         )
+
+
+_H0B_MARKER = "<!-- harness2-h0b: prefer todo before multi-step tool chains -->"
+
+
+def _proposer_edit_model() -> FunctionModel:
+    """Proposer 路径：返回带标签的 tool_guidance 替换；rollout 路径：普通文本。"""
+
+    def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        blob = ""
+        for message in messages:
+            for part in getattr(message, "parts", ()):
+                content = getattr(part, "content", None)
+                if isinstance(content, str):
+                    blob += content
+        if "KEEP_BASE" in blob and "<tool_guidance.md>" in blob:
+            body = (
+                "# Tool guidance\n\n"
+                "Plan multi-step site work with todo tools before long chains.\n\n"
+                f"{_H0B_MARKER}\n"
+            )
+            text = (
+                f"<tool_guidance.md>\n{body}</tool_guidance.md>\n"
+                "<notes>Strengthen todo-first guidance from base trajectory.</notes>"
+            )
+            return ModelResponse(parts=[TextPart(text)])
+        return ModelResponse(parts=[TextPart("Plan with todos, then answer from tools.")])
+
+    return FunctionModel(respond)
+
+
+def test_model_offline_proposer_edits_guidance_only(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.proposer import ModelOfflineProposer
+    from harness2.core.proposer import ProposerError
+
+    ctx = tmp_path / "context"
+    harness = ctx / "harness"
+    harness.mkdir(parents=True)
+    (harness / "background.md").write_text("bg", encoding="utf-8")
+    (harness / "guardrails.md").write_text("gr", encoding="utf-8")
+    (harness / "tool_guidance.md").write_text("# Tool guidance\nold\n", encoding="utf-8")
+    (ctx / "task.md").write_text("multi-step site procedure\n", encoding="utf-8")
+
+    prop = ModelOfflineProposer(_proposer_edit_model())
+    reply = prop.call(
+        "Adapt harness.\n\n# fake mission mentioning KEEP_BASE and <tool_guidance.md>\n",
+        ctx,
+        "inv1.a1",
+        harvest="context/harness",
+    )
+    assert reply.ok
+    assert reply.workspace == harness
+    updated = (harness / "tool_guidance.md").read_text(encoding="utf-8")
+    assert _H0B_MARKER in updated
+    assert (harness / "background.md").read_text(encoding="utf-8") == "bg"
+    assert "<notes>" in reply.text
+
+    # 空回复 → ProposerError（诚实失败，不写半截成功）
+    def empty(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        return ModelResponse(parts=[TextPart("")])
+
+    bad = ModelOfflineProposer(FunctionModel(empty))
+    with pytest.raises(ProposerError, match="empty|missing|failed|Exceeded"):
+        bad.call(
+            "mission with KEEP_BASE and <tool_guidance.md>",
+            ctx,
+            "inv1.a1",
+            harvest="context/harness",
+        )
+
+
+@pytest.mark.asyncio
+async def test_model_offline_k1_candidate_diff_and_production_untouched(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+    from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
+    from agent_services.evals.harness2.proposer import ModelOfflineProposer
+    from agent_services.evals.harness2.runner import run_sequential_k1
+
+    prod = Path(default_harness_directory())
+    before = dir_sha256(prod)
+    model = _proposer_edit_model()
+    async_runner = PersistentAsyncRunner(name="harness2-h0b-test")
+
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=model,
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=prod,
+        agent_id="harness2-h0b",
+        async_runner=async_runner,
+    )
+    try:
+        report = await run_sequential_k1(
+            adapter,
+            ModelOfflineProposer(model, async_runner=async_runner),
+            task_id="guidance-1",
+            k=1,
+            work_dir=tmp_path / "work",
+            production_harness=prod,
+        )
+    finally:
+        async_runner.close()
+
+    assert report.ok
+    assert report.ledger is not None
+    assert report.ledger["R"] == 4
+    assert report.ledger["P"] == 3
+    assert report.finals == ["c1"]
+    assert report.production_harness_unchanged
+    assert dir_sha256(prod) == before
+    assert "tool_guidance.md" in report.candidate_diff
+    assert _H0B_MARKER in report.candidate_diff["tool_guidance.md"]
+
+
+def test_run_offline_cli_blocked_without_model(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agent_services.evals.harness2 import run_offline
+
+    # 避开本机 .env：直接注入空 Settings。
+    monkeypatch.setattr(
+        run_offline,
+        "Settings",
+        lambda: Settings(ai_model="", ai_provider_api_key="", ai_provider_base_url=""),
+    )
+
+    code = run_offline.main([])
+    captured = capsys.readouterr()
+    assert code == run_offline.BLOCKED_EXIT
+    assert "BLOCKED" in captured.out
+    assert "AI_MODEL" in captured.out
+
