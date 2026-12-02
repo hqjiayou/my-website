@@ -1,0 +1,413 @@
+"""Harness²→eval 沙箱联跑（Issue #260）。
+
+把 H0b ``candidate_diff`` materialize 到**临时** harness（复用 H1
+``apply_candidate`` 的校验/白名单），再同进程调用 ``run_answer_eval``。
+
+沙箱对照 ≠ H1 ``apply_candidate --apply --yes`` 生产采纳。默认**不**写
+生产 ``harness/``；跑后核对生产平台文件哈希不变。
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+from pydantic_ai.models import Model
+
+from agent_services.agent.harness import default_harness_directory
+from agent_services.agent.skills import default_skills_directory
+from agent_services.config import Settings
+from agent_services.evals.harness2.adapter import seed_base_harness
+from agent_services.evals.harness2.apply_candidate import (
+    ApplyCandidateError,
+    ApplyResult,
+    apply_plan,
+    build_plan,
+)
+from agent_services.evals.harness2.hashing import platform_file_hashes
+from agent_services.evals.run_answer_eval import (
+    BLOCKED_EXIT,
+    REGRESSION_EXIT,
+    AnswerEvalRun,
+    GoldenCase,
+    _run_exit_code,
+    configured_model_block,
+    evals_root,
+    load_any_cases,
+    load_baseline_report,
+    load_corpus,
+    load_distractors,
+    load_lessons_file,
+    run_answer_eval,
+)
+from agent_services.schemas.chat import ExperienceLessonItem
+
+FAIL_EXIT = 1
+OK_EXIT = 0
+
+
+class EvalPipelineError(ValueError):
+    """沙箱路径 / 安全闸非法时的可打印错误。"""
+
+
+@dataclass(frozen=True)
+class EvalPipelineResult:
+    scratch_harness: Path
+    apply_result: ApplyResult
+    eval_run: AnswerEvalRun
+    production_hashes_before: dict[str, str]
+    production_hashes_after: dict[str, str]
+    production_unchanged: bool
+    exit_code: int
+    scratch_kept: bool
+
+
+def _production_root(production_harness: Path | str | None = None) -> Path:
+    return (
+        Path(production_harness)
+        if production_harness is not None
+        else Path(default_harness_directory())
+    )
+
+
+def assert_scratch_is_not_production(
+    scratch_dir: Path | str,
+    *,
+    production_harness: Path | str | None = None,
+) -> None:
+    """拒绝把生产 ``harness/`` 当作 scratch 目标。"""
+    scratch = Path(scratch_dir).resolve()
+    production = _production_root(production_harness).resolve()
+    if scratch == production:
+        raise EvalPipelineError(
+            f"scratch harness must not be the production harness directory: {production}"
+        )
+
+
+def materialize_candidate_to_scratch(
+    report: Mapping[str, Any] | Path | str,
+    scratch_dir: Path | str,
+    *,
+    source_harness: Path | str | None = None,
+    production_harness: Path | str | None = None,
+    allowed_files: frozenset[str] | None = None,
+) -> ApplyResult:
+    """种子平台三文件到 scratch，再按 H1 白名单写入 ``candidate_diff``。
+
+    只写 ``scratch_dir``；生产目录仅作安全对照，永不作为 apply 目标。
+    """
+    scratch = Path(scratch_dir)
+    assert_scratch_is_not_production(scratch, production_harness=production_harness)
+    source = Path(source_harness) if source_harness is not None else _production_root(
+        production_harness
+    )
+    seed_base_harness(scratch, source=source)
+    plan = build_plan(report, harness_dir=scratch, allowed_files=allowed_files)
+    return apply_plan(plan, dry_run=False)
+
+
+async def run_eval_pipeline(
+    report: Mapping[str, Any] | Path | str,
+    model: Model,
+    *,
+    model_name: str,
+    cases: Sequence[GoldenCase] | None = None,
+    cases_file: str | None = None,
+    baseline_report: dict[str, object] | None = None,
+    out: Path | None = None,
+    scratch_dir: Path | str | None = None,
+    source_harness: Path | str | None = None,
+    production_harness: Path | str | None = None,
+    keep_scratch: bool = False,
+    corpus: Sequence[Any] | None = None,
+    skills: Sequence[str] | None = None,
+    experience_lessons: Sequence[ExperienceLessonItem] | None = None,
+    lessons_file: str | None = None,
+    skills_dir: str | None = None,
+    skills_max_instruction_chars: int | None = None,
+    skills_self_select_enabled: bool = False,
+    pace_seconds: float = 0.0,
+) -> EvalPipelineResult:
+    """沙箱 materialize → ``run_answer_eval(..., harness_dir=scratch)``。"""
+    production = _production_root(production_harness)
+    hashes_before = platform_file_hashes(production)
+
+    owned_tmpdir: tempfile.TemporaryDirectory | None = None
+    scratch_kept = False
+    if scratch_dir is not None:
+        scratch = Path(scratch_dir)
+        scratch_kept = True
+    elif keep_scratch:
+        scratch = Path(tempfile.mkdtemp(prefix="harness2-eval-")) / "harness"
+        scratch_kept = True
+    else:
+        owned_tmpdir = tempfile.TemporaryDirectory(prefix="harness2-eval-")
+        scratch = Path(owned_tmpdir.name) / "harness"
+
+    try:
+        apply_result = materialize_candidate_to_scratch(
+            report,
+            scratch,
+            source_harness=source_harness,
+            production_harness=production,
+        )
+        eval_run = await run_answer_eval(
+            model,
+            model_name=model_name,
+            corpus=corpus,
+            cases=cases,
+            out=out,
+            skills=skills,
+            harness_dir=str(scratch),
+            experience_lessons=experience_lessons,
+            skills_dir=skills_dir,
+            skills_max_instruction_chars=skills_max_instruction_chars,
+            skills_self_select_enabled=skills_self_select_enabled,
+            cases_file=cases_file,
+            lessons_file=lessons_file,
+            baseline_report=baseline_report,
+            pace_seconds=pace_seconds,
+        )
+        hashes_after = platform_file_hashes(production)
+        production_unchanged = hashes_before == hashes_after
+        exit_code = _run_exit_code(eval_run.report)
+        if not production_unchanged:
+            exit_code = FAIL_EXIT
+        return EvalPipelineResult(
+            scratch_harness=scratch,
+            apply_result=apply_result,
+            eval_run=eval_run,
+            production_hashes_before=hashes_before,
+            production_hashes_after=hashes_after,
+            production_unchanged=production_unchanged,
+            exit_code=exit_code,
+            scratch_kept=scratch_kept,
+        )
+    finally:
+        if owned_tmpdir is not None:
+            owned_tmpdir.cleanup()
+
+
+def _parse_skills_arg(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Sandbox pipeline: materialize H0b candidate_diff into a temporary "
+            "harness, then run answer-eval against it. Does NOT write production "
+            "harness/ (unlike H1 apply_candidate --apply --yes)."
+        )
+    )
+    parser.add_argument(
+        "report",
+        type=Path,
+        help="H0b JSON report path (must contain candidate_diff).",
+    )
+    parser.add_argument(
+        "--cases",
+        type=Path,
+        default=None,
+        help="Case file (.jsonl). Default: evals/golden_qa.jsonl.",
+    )
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=None,
+        help="Baseline answer-eval report JSON for pass-flip diff (exit 3 on pass→fail).",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Eval report output directory or .json/.md path. "
+        "Default: evals/reports/answer-eval-<utc>.json and .md",
+    )
+    parser.add_argument(
+        "--scratch-dir",
+        type=Path,
+        default=None,
+        help="Scratch harness directory to materialize into. "
+        "Default: a temporary directory (deleted after the run unless --keep-scratch).",
+    )
+    parser.add_argument(
+        "--keep-scratch",
+        action="store_true",
+        help="Keep the auto-created temporary scratch directory (prints its path).",
+    )
+    parser.add_argument(
+        "--source-harness",
+        type=Path,
+        default=None,
+        help="Platform files to seed the scratch from. Default: production harness/.",
+    )
+    parser.add_argument(
+        "--skills",
+        default=None,
+        help="Comma-separated skill ids (same as run_answer_eval --skills).",
+    )
+    parser.add_argument(
+        "--lessons-file",
+        type=Path,
+        default=None,
+        help="Experience lessons JSON (same as run_answer_eval --lessons-file).",
+    )
+    parser.add_argument(
+        "--distractors",
+        action="store_true",
+        help="Also index evals/distractors.json (same as run_answer_eval).",
+    )
+    parser.add_argument(
+        "--pace-seconds",
+        type=float,
+        default=0.0,
+        help="Seconds between cases (same as run_answer_eval --pace-seconds).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+
+    cases: list[GoldenCase] | None = None
+    cases_file: str | None = None
+    if args.cases is not None:
+        try:
+            cases = load_any_cases(args.cases)
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: --cases could not be loaded: {exc}", file=sys.stderr, flush=True)
+            return BLOCKED_EXIT
+        cases_file = str(args.cases)
+    else:
+        cases_file = str(evals_root() / "golden_qa.jsonl")
+
+    lessons: list[ExperienceLessonItem] | None = None
+    lessons_file: str | None = None
+    if args.lessons_file is not None:
+        try:
+            lessons = load_lessons_file(args.lessons_file)
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+            return BLOCKED_EXIT
+        lessons_file = str(args.lessons_file)
+
+    baseline_report: dict[str, object] | None = None
+    if args.baseline is not None:
+        try:
+            baseline_report = load_baseline_report(args.baseline)
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+            return BLOCKED_EXIT
+
+    if args.source_harness is not None and not args.source_harness.is_dir():
+        print(
+            f"ERROR: --source-harness is not a directory: {args.source_harness}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return BLOCKED_EXIT
+
+    settings = Settings()
+    model, spec, blocked = configured_model_block(settings)
+    if blocked or model is None:
+        print(
+            blocked or "BLOCKED: AI model is not configured (missing AI_MODEL).",
+            flush=True,
+        )
+        return BLOCKED_EXIT
+
+    destination = args.out if args.out is not None else evals_root() / "reports"
+    corpus = load_corpus() + load_distractors() if args.distractors else None
+
+    try:
+        result = asyncio.run(
+            run_eval_pipeline(
+                args.report,
+                model,
+                model_name=spec,
+                cases=cases,
+                cases_file=cases_file,
+                baseline_report=baseline_report,
+                out=destination,
+                scratch_dir=args.scratch_dir,
+                source_harness=args.source_harness,
+                keep_scratch=args.keep_scratch,
+                corpus=corpus,
+                skills=_parse_skills_arg(args.skills),
+                experience_lessons=lessons,
+                lessons_file=lessons_file,
+                skills_dir=settings.agent_skills_dir.strip() or default_skills_directory(),
+                skills_max_instruction_chars=settings.agent_skills_max_instruction_chars,
+                skills_self_select_enabled=settings.agent_skills_self_select_enabled,
+                pace_seconds=args.pace_seconds,
+            )
+        )
+    except (ApplyCandidateError, EvalPipelineError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        return FAIL_EXIT
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        return BLOCKED_EXIT
+
+    if result.eval_run.json_path is not None:
+        print(result.eval_run.json_path, flush=True)
+    if result.eval_run.markdown_path is not None:
+        print(result.eval_run.markdown_path, flush=True)
+
+    print(
+        f"sandbox scratch={result.scratch_harness} "
+        f"applied={sorted(result.apply_result.writes)} "
+        f"production_unchanged={result.production_unchanged}",
+        flush=True,
+    )
+    if result.scratch_kept and args.scratch_dir is None:
+        print(f"scratch kept at: {result.scratch_harness}", flush=True)
+
+    if not result.production_unchanged:
+        print(
+            "ERROR: production harness/ hashes changed during sandbox pipeline; "
+            "refusing success.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return FAIL_EXIT
+
+    diff = result.eval_run.report.get("baselineDiff")
+    if isinstance(diff, dict):
+        warnings = diff.get("fingerprintWarnings")
+        if isinstance(warnings, list):
+            for warning in warnings:
+                print(f"WARNING: {warning}", file=sys.stderr, flush=True)
+
+    code = result.exit_code
+    if code == BLOCKED_EXIT:
+        report_cases = result.eval_run.report.get("cases")
+        total = len(report_cases) if isinstance(report_cases, list) else 0
+        print(
+            "BLOCKED: no case produced a scored result "
+            f"(all {total} cases were blocked or unscored).",
+            flush=True,
+        )
+    elif code == REGRESSION_EXIT:
+        flips = diff.get("flips") if isinstance(diff, dict) else None
+        flipped = flips.get("passToFail") if isinstance(flips, dict) else None
+        print(
+            "REGRESSION: cases flipped pass→fail vs baseline: "
+            f"{', '.join(str(item) for item in flipped) if isinstance(flipped, list) else '?'}",
+            file=sys.stderr,
+            flush=True,
+        )
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -351,7 +351,7 @@ golden 全是正常题、只能测「不误伤」；拦截是否生效要靠故�
 - 在基线产生之前，`--baseline` 指向缺失文件会按文件错误退出 2，
   这是预期行为，不是故障。
 
-## Harness² 离线兼容（H0a #257 / H0b #258 / H1 #259）
+## Harness² 离线兼容（H0a #257 / H0b #258 / H1 #259 / 沙箱联跑 #260）
 
 `src/agent_services/evals/harness2/` 是 **离线可选** 模块：对接上游
 Harness² Core（固定 SHA，见 `constants.HARNESS2_PINNED_SHA`），经
@@ -363,6 +363,11 @@ chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli
   `AI_PROVIDER_*`（推荐 CLIProxy `openai:*`，不开 Gemini billing）。
 - **H1**：`apply_candidate` CLI——人工确认后写入生产 `harness/`（默认仅
   `tool_guidance.md`）；**禁止**默认自动 apply。
+- **#260 沙箱联跑**：`eval_pipeline`——把 H0b `candidate_diff` materialize
+  到**临时** harness，再同进程跑 `run_answer_eval --harness-dir <scratch>`。
+  **沙箱对照 ≠ H1 生产采纳**：本路径默认不写生产 `harness/`，跑后核验
+  生产哈希不变；要把候选真正写进生产，仍须人工走 H1
+  `--apply --yes`。
 
 定向测（本机 `.venv` 损坏时用 Docker）：
 
@@ -435,3 +440,36 @@ uv run --frozen --all-extras \
 可选 `--harness-dir <dir>` 指向目标平台目录（测例 / 沙箱）；默认包内
 `harness/`。单测：`tests/test_harness2_apply.py`（夹具报告，不依赖真模型
 产物；H0b 样例若在本机 `evals/reports/` 且被 gitignore，仅供人工预览）。
+
+### 沙箱联跑 `eval_pipeline`（#260）
+
+一键：H0b 报告 → 临时 scratch harness（复用 H1 校验/白名单，**目标不是
+生产路径**）→ 同进程 `run_answer_eval`。用于独立回归对照；**不是**生产
+采纳。要把候选写入生产，仍走上一节 H1 `--apply --yes`。
+
+```bash
+cd services/agent-services
+uv run --frozen --all-extras \
+  python -m agent_services.evals.harness2.eval_pipeline \
+  evals/reports/harness2-h0b-true-model.json \
+  --cases evals/golden_qa.jsonl \
+  --baseline evals/reports/baseline.json \
+  --out evals/reports
+```
+
+常用参数：
+
+| 参数 | 语义 |
+| --- | --- |
+| `report`（位置） | H0b JSON（须含非空 `candidate_diff`） |
+| `--cases` | 题集；缺省 `golden_qa.jsonl` |
+| `--baseline` | 可选；与 answer-eval 同口径，pass→fail 退出码 3 |
+| `--scratch-dir` | 指定 scratch；缺省用临时目录（跑完删除） |
+| `--keep-scratch` | 保留自动创建的临时 scratch，并打印路径 |
+| `--source-harness` | 种子来源；缺省生产 `harness/`（只读复制） |
+| `--out` / `--skills` / `--lessons-file` / `--distractors` / `--pace-seconds` | 透传 answer-eval 同名语义 |
+
+成功时 stdout 含 eval 报告路径与
+`production_unchanged=True`；若生产哈希被改动则失败退出。单测：
+`tests/test_harness2_eval_pipeline.py`（夹具 + 假模型；故意毒 guidance
+相对基线出现 pass→fail）。

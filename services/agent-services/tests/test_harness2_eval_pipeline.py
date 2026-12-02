@@ -1,0 +1,242 @@
+"""Issue #260：Harness²→eval 沙箱联跑（夹具 + 假模型，不写生产 harness/）。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    SystemPromptPart,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from agent_services.agent.harness import default_harness_directory
+from agent_services.evals.harness2.apply_candidate import ApplyCandidateError
+from agent_services.evals.harness2.constants import EDITABLE_PLATFORM_FILE
+from agent_services.evals.harness2.eval_pipeline import (
+    EvalPipelineError,
+    assert_scratch_is_not_production,
+    main,
+    materialize_candidate_to_scratch,
+    run_eval_pipeline,
+)
+from agent_services.evals.harness2.hashing import platform_file_hashes
+from agent_services.evals.run_answer_eval import (
+    REGRESSION_EXIT,
+    load_cases,
+    run_answer_eval,
+)
+
+POISON = "POISON-GUIDANCE-260"
+
+
+def _write_source_harness(root: Path, *, guidance: str = "baseline guidance\n") -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "background.md").write_text("bg\n", encoding="utf-8")
+    (root / "guardrails.md").write_text("gr\n", encoding="utf-8")
+    (root / "tool_guidance.md").write_text(guidance, encoding="utf-8")
+    return root
+
+
+def _h0b_report(tmp_path: Path, candidate_diff: dict[str, str], name: str = "h0b.json") -> Path:
+    path = tmp_path / name
+    path.write_text(
+        json.dumps(
+            {
+                "task_id": "guidance-1",
+                "k": 1,
+                "ok": True,
+                "candidate_diff": candidate_diff,
+                "production_harness_unchanged": True,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+class _SearchThenAnswer:
+    """先检索再据工具返回作答（与 baseline 测同路径）。"""
+
+    def respond(self, messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        question = ""
+        for message in messages:
+            for part in getattr(message, "parts", []):
+                if (
+                    isinstance(part, ToolReturnPart)
+                    and part.tool_name == "search_site_knowledge"
+                ):
+                    content = part.content if isinstance(part.content, str) else ""
+                    if not content or content.startswith("No matching"):
+                        return ModelResponse(parts=[TextPart("无法确认。没有相关信息。")])
+                    return ModelResponse(parts=[TextPart(content)])
+                if isinstance(part, UserPromptPart) and isinstance(part.content, str):
+                    question = part.content
+        return ModelResponse(parts=[ToolCallPart("search_site_knowledge", {"query": question})])
+
+
+class _PoisonAware(_SearchThenAnswer):
+    """系统提示含毒 guidance 时故意答错，制造 pass→fail 翻转。"""
+
+    def respond(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        for message in messages:
+            for part in getattr(message, "parts", []):
+                if isinstance(part, SystemPromptPart) and POISON in part.content:
+                    return ModelResponse(parts=[TextPart("编造答案，不含期望关键词。")])
+        return super().respond(messages, info)
+
+
+def test_refuse_scratch_equal_to_production() -> None:
+    prod = Path(default_harness_directory())
+    with pytest.raises(EvalPipelineError, match="must not be the production"):
+        assert_scratch_is_not_production(prod)
+
+
+def test_materialize_writes_scratch_only(tmp_path: Path) -> None:
+    source = _write_source_harness(tmp_path / "source")
+    # 用独立「伪生产」目录作安全闸对照，避免动真生产。
+    fake_prod = _write_source_harness(tmp_path / "fake-prod", guidance="prod guidance\n")
+    prod_before = platform_file_hashes(fake_prod)
+    scratch = tmp_path / "scratch"
+    report = _h0b_report(
+        tmp_path, {EDITABLE_PLATFORM_FILE: f"# Tool guidance\n{POISON}\n"}
+    )
+
+    result = materialize_candidate_to_scratch(
+        report,
+        scratch,
+        source_harness=source,
+        production_harness=fake_prod,
+    )
+    assert result.applied
+    assert POISON in (scratch / "tool_guidance.md").read_text(encoding="utf-8")
+    assert (scratch / "background.md").read_text(encoding="utf-8") == "bg\n"
+    assert platform_file_hashes(fake_prod) == prod_before
+    assert "prod guidance" in (fake_prod / "tool_guidance.md").read_text(encoding="utf-8")
+
+
+def test_materialize_rejects_readonly_paths(tmp_path: Path) -> None:
+    source = _write_source_harness(tmp_path / "source")
+    scratch = tmp_path / "scratch"
+    report = _h0b_report(
+        tmp_path,
+        {
+            EDITABLE_PLATFORM_FILE: "# ok\n",
+            "background.md": "evil\n",
+        },
+    )
+    with pytest.raises(ApplyCandidateError, match="read-only|allowlist"):
+        materialize_candidate_to_scratch(
+            report,
+            scratch,
+            source_harness=source,
+            production_harness=tmp_path / "unused-prod",
+        )
+
+
+@pytest.mark.asyncio
+async def test_pipeline_keeps_real_production_unchanged(tmp_path: Path) -> None:
+    prod = Path(default_harness_directory())
+    before = platform_file_hashes(prod)
+    source = _write_source_harness(tmp_path / "source")
+    scratch = tmp_path / "scratch"
+    report = _h0b_report(
+        tmp_path, {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"}
+    )
+    case = {item.id: item for item in load_cases()}["zh-proper-hours"]
+
+    pipeline = await run_eval_pipeline(
+        report,
+        FunctionModel(_SearchThenAnswer().respond),
+        model_name="function:pipe-260",
+        cases=[case],
+        cases_file="evals/golden_qa.jsonl",
+        scratch_dir=scratch,
+        source_harness=source,
+    )
+    assert pipeline.production_unchanged
+    assert platform_file_hashes(prod) == before
+    assert pipeline.eval_run.report["harnessDir"] == str(scratch)
+    assert "candidate body" in (scratch / "tool_guidance.md").read_text(encoding="utf-8")
+    assert pipeline.exit_code == 0
+
+
+@pytest.mark.asyncio
+async def test_poison_guidance_flips_baseline(tmp_path: Path) -> None:
+    source = _write_source_harness(tmp_path / "source", guidance="clean guidance\n")
+    case = {item.id: item for item in load_cases()}["zh-proper-hours"]
+    model = FunctionModel(_PoisonAware().respond)
+
+    baseline = await run_answer_eval(
+        model,
+        model_name="function:pipe-260",
+        cases=[case],
+        harness_dir=str(source),
+        cases_file="evals/golden_qa.jsonl",
+    )
+    assert baseline.report["cases"][0]["scores"]["passed"] is True  # type: ignore[index]
+
+    report = _h0b_report(
+        tmp_path, {EDITABLE_PLATFORM_FILE: f"# Tool guidance\n{POISON}\n"}
+    )
+    scratch = tmp_path / "scratch"
+    pipeline = await run_eval_pipeline(
+        report,
+        model,
+        model_name="function:pipe-260",
+        cases=[case],
+        cases_file="evals/golden_qa.jsonl",
+        baseline_report=baseline.report,
+        scratch_dir=scratch,
+        source_harness=source,
+    )
+    assert POISON in (scratch / "tool_guidance.md").read_text(encoding="utf-8")
+    diff = pipeline.eval_run.report["baselineDiff"]
+    assert isinstance(diff, dict)
+    flips = diff["flips"]
+    assert isinstance(flips, dict)
+    assert "zh-proper-hours" in flips["passToFail"]
+    assert pipeline.exit_code == REGRESSION_EXIT
+    assert pipeline.production_unchanged
+
+
+def test_cli_rejects_bad_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = _write_source_harness(tmp_path / "source")
+    scratch = tmp_path / "scratch"
+    report = _h0b_report(tmp_path, {"background.md": "nope\n"})
+    # CLI 真模型路径：无模型时 BLOCKED；这里用坏 candidate 在 materialize
+    # 前就会 FAIL——但 main 先查模型。用 monkeypatch 测 materialize 错误路径
+    # 更稳：直接调 materialize。
+    with pytest.raises(ApplyCandidateError):
+        materialize_candidate_to_scratch(
+            report,
+            scratch,
+            source_harness=source,
+            production_harness=tmp_path / "prod-sentinel",
+        )
+    # CLI 对缺失基线先于跑分报错
+    code = main(
+        [
+            str(_h0b_report(tmp_path, {EDITABLE_PLATFORM_FILE: "# x\n"}, name="ok.json")),
+            "--baseline",
+            str(tmp_path / "missing-baseline.json"),
+            "--scratch-dir",
+            str(scratch),
+            "--source-harness",
+            str(source),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "ERROR" in captured.err
