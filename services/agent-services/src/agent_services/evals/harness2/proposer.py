@@ -97,6 +97,30 @@ session, and do not wrap the reply in extra commentary.
 
 _EVIDENCE_CHAR_BUDGET = 14_000
 
+# library 子预算上限（#268）：占总预算 30%。本轮执行证据（preferred 文件＋
+# rollouts/candidates/pool/decisions/deliverables）优先装载并保底主要份额，
+# library 只能用自己的子预算——经验条目膨胀不再挤掉本轮对比轨迹。
+_LIBRARY_EVIDENCE_RATIO = 0.30
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_CJK_RUN_RE = re.compile(r"[㐀-鿿]+")
+
+
+def _relevance_tokens(text: str) -> set[str]:
+    """相关性打分用词元：英文/数字词（≥3 字符）＋中文双字组。简单可解释。"""
+    folded = text.casefold()
+    tokens = {tok for tok in _TOKEN_RE.findall(folded) if len(tok) >= 3}
+    for run in _CJK_RUN_RE.findall(folded):
+        tokens.update(run[i : i + 2] for i in range(len(run) - 1))
+    return tokens
+
+
+def _library_relevance(task_tokens: set[str], experience_text: str) -> int:
+    """条目 EXPERIENCE 文本与当前任务的关键词重叠数（去重后计数）。"""
+    if not task_tokens or not experience_text:
+        return 0
+    return len(task_tokens & _relevance_tokens(experience_text))
+
 
 def propose_dimension(label: str) -> str | None:
     """从 recursion label（如 inv1.a1 / dom1.a1 / c1.a1）解析 Propose 维。"""
@@ -159,12 +183,6 @@ def _ensure_under(root: Path, target: Path) -> Path:
     return resolved
 
 
-def _truncate(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    return text[:limit] + f"\n…(+{len(text) - limit} chars truncated)\n"
-
-
 class OfflineProposer:
     """鸭子类型：``call`` 返回 ``Reply`` 或抛 ``ProposerError``。
 
@@ -175,6 +193,9 @@ class OfflineProposer:
 
     def __init__(self) -> None:
         self._calls: list[object] = []
+        # 真模型调用计数（#268）：仅 ModelOfflineProposer 的 _run_model /
+        # _run_model_passthrough 累加；runner 读它写进报告 proposer_calls。
+        self.model_calls = 0
 
     def call(
         self,
@@ -335,6 +356,7 @@ class ModelOfflineProposer(OfflineProposer):
         current_guidance: str,
         dimension: str | None = None,
     ) -> str:
+        self.model_calls += 1
         dim_line = f"Propose dimension: {dimension}\n\n" if dimension else ""
         user = (
             f"{dim_line}"
@@ -362,6 +384,7 @@ class ModelOfflineProposer(OfflineProposer):
 
     def _run_model_passthrough(self, *, mission: str, evidence: str) -> str:
         """select / experience 会话：mission 原文直送，回复原文直回。"""
+        self.model_calls += 1
         user = (
             f"{mission.strip()}\n\n"
             f"# EVIDENCE EXCERPTS (already on disk under context/; truncated)\n\n"
@@ -408,18 +431,50 @@ class ModelOfflineProposer(OfflineProposer):
         return harness, notes_xml
 
     def _evidence_bundle(self, root: Path) -> str:
-        """把 context 内关键文本拼进 prompt；含 library；超预算截断，不读 symlink。"""
-        chunks: list[str] = []
-        remaining = _EVIDENCE_CHAR_BUDGET
+        """把 context 内关键文本拼进 prompt；超预算截断，不读 symlink。
 
-        def _add(rel: str, body: str) -> None:
-            nonlocal remaining
-            if remaining <= 0:
-                return
-            piece = _truncate(body, remaining)
-            chunks.append(f"## {rel}\n{piece}")
-            remaining -= len(piece)
+        预算分配（#268）：本轮执行证据优先——preferred 文件与 rollouts/
+        candidates/pool/decisions/deliverables 先装，合计保底总预算的
+        主要份额（≥ 1 − ``_LIBRARY_EVIDENCE_RATIO``）；library 独立子
+        预算（≤ 总预算 30%），INDEX.md 先装，条目按与当前任务
+        （``task.md``，即 adapter 落盘的任务 prompt）的关键词重叠排序
+        后截断，无重叠条目排最后。library 未用满的子预算回流给本轮
+        证据的第二轮装载，无 library 时本轮证据可用满总预算。
+        select./experience. 透传会话共用本方法，口径一致。
+        """
+        total = _EVIDENCE_CHAR_BUDGET
+        library_cap = int(total * _LIBRARY_EVIDENCE_RATIO)
+        # 给结尾的截断标记预留额度，保证标记在内时总长仍 ≤ 总预算。
+        marker = "…(further evidence truncated for proposer budget)"
+        budget = total - len(marker) - 2
 
+        def _pack(target: list[str], rel: str, body: str, cap: int) -> tuple[int, bool]:
+            """装入一段证据；返回 (占用字符数, 是否被截断)。
+
+            占用按整段（标题＋正文＋分隔余量 2）计，硬截断不超 cap，
+            保证各子预算与总预算精确不超限。
+            """
+            header = f"## {rel}\n"
+            room = cap - len(header) - 2
+            if room <= 0:
+                return 0, True
+            truncated = len(body) > room
+            target.append(f"{header}{body[:room]}")
+            return len(header) + min(len(body), room) + 2, truncated
+
+        def _read(path: Path) -> str | None:
+            if path.is_file() and not path.is_symlink():
+                return path.read_text(encoding="utf-8", errors="replace")
+            return None
+
+        # 相关性基准：task.md 就是当前任务 prompt（上游 context 落盘）。
+        task_tokens = _relevance_tokens(_read(root / "task.md") or "")
+
+        main: list[str] = []
+        main_spent = 0
+        truncated_any = False
+
+        # (a1) preferred 文件：任务与当前 harness，先装。
         preferred = [
             "task.md",
             f"harness/{EDITABLE_PLATFORM_FILE}",
@@ -427,46 +482,77 @@ class ModelOfflineProposer(OfflineProposer):
             "harness/guardrails.md",
         ]
         for rel in preferred:
-            path = root / rel
-            if path.is_file() and not path.is_symlink():
-                _add(rel, path.read_text(encoding="utf-8"))
+            body = _read(root / rel)
+            if body is not None:
+                used, cut = _pack(main, rel, body, budget - main_spent)
+                main_spent += used
+                truncated_any = truncated_any or cut
 
-        # 跨任务闭环：先 INDEX.md，再相关条目的 EXPERIENCE / tool_guidance。
-        lib_index = root / "library" / "INDEX.md"
-        if lib_index.is_file() and not lib_index.is_symlink():
-            _add("library/INDEX.md", lib_index.read_text(encoding="utf-8"))
-        lib_root = root / "library" / "harnesses"
-        if lib_root.is_dir():
-            entry_files: list[Path] = []
-            for entry_dir in sorted(p for p in lib_root.iterdir() if p.is_dir()):
-                exp = entry_dir / "EXPERIENCE.md"
-                guidance = entry_dir / "harness" / EDITABLE_PLATFORM_FILE
-                if exp.is_file():
-                    entry_files.append(exp)
-                if guidance.is_file():
-                    entry_files.append(guidance)
-            for path in entry_files:
-                if remaining <= 0:
-                    break
-                if path.is_symlink():
-                    continue
-                rel = path.relative_to(root).as_posix()
-                _add(rel, path.read_text(encoding="utf-8", errors="replace"))
-
-        # 轨迹 / 候选：按路径排序，填满剩余预算。
+        # (a2) 本轮轨迹 / 候选：先装到为 library 留出子预算为止；
+        # 装不下的文件记下，待 library 装完后用回流预算续装 (a3)。
         extras: list[Path] = []
         for folder in ("rollouts", "candidates", "pool", "decisions", "deliverables"):
             base = root / folder
             if base.is_dir():
                 extras.extend(sorted(p for p in base.rglob("*") if p.is_file()))
+        deferred: list[Path] = []
         for path in extras:
-            if remaining <= 0:
-                chunks.append("…(further evidence truncated for proposer budget)")
-                break
             if path.is_symlink():
                 continue
+            body = _read(path)
+            if body is None:
+                continue
             rel = path.relative_to(root).as_posix()
-            _add(rel, path.read_text(encoding="utf-8", errors="replace"))
+            used, cut = _pack(main, rel, body, budget - library_cap - main_spent)
+            if used == 0:
+                deferred.append(path)
+            else:
+                main_spent += used
+                truncated_any = truncated_any or cut
+
+        # (b) library 独立子预算：INDEX 先装；条目按相关性降序
+        # （同分按目录名，保证确定性），逐条 EXPERIENCE → guidance。
+        library: list[str] = []
+        library_spent = 0
+        index_body = _read(root / "library" / "INDEX.md")
+        if index_body is not None:
+            used, cut = _pack(library, "library/INDEX.md", index_body, library_cap)
+            library_spent += used
+            truncated_any = truncated_any or cut
+        lib_root = root / "library" / "harnesses"
+        if lib_root.is_dir():
+            entries: list[tuple[int, str, Path]] = []
+            for entry_dir in sorted(p for p in lib_root.iterdir() if p.is_dir()):
+                exp_text = _read(entry_dir / "EXPERIENCE.md") or ""
+                score = _library_relevance(task_tokens, exp_text)
+                entries.append((score, entry_dir.name, entry_dir))
+            entries.sort(key=lambda item: (-item[0], item[1]))
+            for _score, _name, entry_dir in entries:
+                for path in (
+                    entry_dir / "EXPERIENCE.md",
+                    entry_dir / "harness" / EDITABLE_PLATFORM_FILE,
+                ):
+                    body = _read(path)
+                    if body is None:
+                        continue
+                    rel = path.relative_to(root).as_posix()
+                    used, cut = _pack(library, rel, body, library_cap - library_spent)
+                    library_spent += used
+                    truncated_any = truncated_any or cut
+
+        # (a3) library 未用满的子预算回流：续装 (a2) 没装下的本轮证据。
+        for path in deferred:
+            body = _read(path)
+            if body is None:
+                continue
+            rel = path.relative_to(root).as_posix()
+            used, cut = _pack(main, rel, body, budget - library_spent - main_spent)
+            main_spent += used
+            truncated_any = truncated_any or cut or used == 0
+
+        chunks = main + library
+        if truncated_any:
+            chunks.append(marker)
         return "\n\n".join(chunks) if chunks else "(no evidence files readable)"
 
 

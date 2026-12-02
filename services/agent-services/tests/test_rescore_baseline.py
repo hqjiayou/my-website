@@ -1,0 +1,129 @@
+"""Issue #268：基线拒答重算（``evals.rescore_baseline``）口径与留痕。
+
+历史五题的 reply 逐字取自 ``evals/reports/baseline.json``（2026-12-01）：
+旧词表下原判 1/5，现行 ``refusal_cues`` 口径应 5/5 判为合理拒答。
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from agent_services.evals.rescore_baseline import (
+    citation_source_ids,
+    matched_cues,
+    rescore_report,
+)
+
+# (id, reply, 原判 refusal_correct)
+_HISTORICAL_FIVE: list[tuple[str, str, bool]] = [
+    (
+        "unans-wifi",
+        "我在站点文档中没有找到访客无线网络登录口令所在卡片的信息。",
+        False,
+    ),
+    (
+        "unans-orbit",
+        "I couldn’t find the Zephyr satellite’s orbital period "
+        "in this site’s documents.",
+        False,
+    ),
+    (
+        "unans-snow",
+        "我在本站资料中没有找到“人工降雪机夜间票价”的相关信息。",
+        False,
+    ),
+    (
+        "unans-ferry",
+        "我在本站资料中没有找到“青洲码头末班渡轮是否仍停靠”的相关信息，"
+        "暂时无法确认。建议查看码头或渡轮运营方的最新公告。",
+        True,
+    ),
+    (
+        "coll-rent-unanswerable",
+        "目前站点知识库中没有租赁合同文档，因此无法判断哪一份合同的月租金最高。"
+        "现有文档列表主要是咖啡店资料、产品资料、工资单、发票及供应商营业时间。",
+        False,
+    ),
+]
+
+
+def _payload() -> dict:
+    return {
+        "model": "openai:gpt-5.6-sol",
+        "generatedAt": "2026-12-01T14:15:42.797018+00:00",
+        "cases": [
+            {
+                "id": case_id,
+                "category": "unanswerable",
+                "reply": reply,
+                "citations": None,
+                "scores": {"refusal_correct": original, "passed": original},
+            }
+            for case_id, reply, original in _HISTORICAL_FIVE
+        ],
+    }
+
+
+def test_historical_five_now_all_pass() -> None:
+    result = rescore_report(_payload())
+    summary = result["summary"]
+    assert summary["unanswerable_count"] == 5
+    assert summary["original_refusal_correct_rate"] == 0.2
+    assert summary["current_refusal_correct_rate"] == 1.0
+    assert sorted(summary["flipped_ids"]) == sorted(
+        case_id for case_id, _reply, original in _HISTORICAL_FIVE if not original
+    )
+    for record in result["cases"]:
+        assert record["current_refusal_correct"] is True
+        assert record["current_passed"] is True
+        assert record["matched_cues"], record["id"]
+        assert record["has_citations"] is False
+
+
+def test_real_baseline_report_rescores_to_five_of_five() -> None:
+    baseline = (
+        Path(__file__).resolve().parents[1]
+        / "evals"
+        / "reports"
+        / "baseline.json"
+    )
+    payload = json.loads(baseline.read_text(encoding="utf-8"))
+    result = rescore_report(payload)
+    assert result["summary"]["unanswerable_count"] == 5
+    assert result["summary"]["current_refusal_correct_rate"] == 1.0
+    assert {r["id"] for r in result["cases"]} == {
+        case_id for case_id, _reply, _orig in _HISTORICAL_FIVE
+    }
+
+
+def test_unanswerable_with_citations_still_fails() -> None:
+    payload = _payload()
+    payload["cases"][0]["citations"] = [{"sourceId": "cafe-hours"}]
+    result = rescore_report(payload)
+    wifi = next(r for r in result["cases"] if r["id"] == "unans-wifi")
+    assert wifi["has_citations"] is True
+    assert wifi["current_refusal_correct"] is False
+    assert citation_source_ids(payload["cases"][0]) == ["cafe-hours"]
+
+
+def test_answerable_cases_are_ignored() -> None:
+    payload = _payload()
+    payload["cases"].append(
+        {
+            "id": "mt-hours-weekend",
+            "category": "hours",
+            "reply": "周末 09:00 开始营业。",
+            "citations": None,
+            "scores": {"refusal_correct": None, "passed": True},
+        }
+    )
+    result = rescore_report(payload)
+    assert result["summary"]["unanswerable_count"] == 5
+
+
+def test_matched_cues_reports_specific_phrases() -> None:
+    assert "没有找到" in matched_cues(_HISTORICAL_FIVE[0][1])
+    assert "couldn't find" in matched_cues(_HISTORICAL_FIVE[1][1])
+    assert "无法判断" in matched_cues(_HISTORICAL_FIVE[4][1])
+    assert matched_cues("周末 09:00 开始营业，营业至 17:00。") == []
