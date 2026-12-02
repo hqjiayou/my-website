@@ -189,6 +189,17 @@ class Settings(BaseSettings):
     # 通过后释放；命中替换时丢弃未下发部分。非绝对防泄露（已释放前缀无法收回）。
     # <=0 关闭缓冲（透传）。
     agent_stream_window_chars: int = Field(default=320, validation_alias="AGENT_STREAM_WINDOW_CHARS")
+    # Issue #263：同 run 工具结果膨胀 → ClearToolResults（零 LLM；配对 pydantic-ai-harness 0.61）。
+    # 不与跨轮 prepare_history_summary 叠 SummarizingCompaction。
+    agent_clear_tool_results_enabled: bool = Field(
+        default=True, validation_alias="AGENT_CLEAR_TOOL_RESULTS_ENABLED"
+    )
+    agent_clear_tool_results_keep_pairs: int = Field(
+        default=3, validation_alias="AGENT_CLEAR_TOOL_RESULTS_KEEP_PAIRS"
+    )
+    agent_clear_tool_results_max_fraction: float = Field(
+        default=0.9, validation_alias="AGENT_CLEAR_TOOL_RESULTS_MAX_FRACTION"
+    )
 
     uvicorn_workers: int = Field(default=1, validation_alias="UVICORN_WORKERS")
 

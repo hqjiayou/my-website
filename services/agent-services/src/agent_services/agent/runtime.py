@@ -65,6 +65,10 @@ class RunBudget:
     history_max_chars: int | None = None
     # 流式 TEXT_DELTA 窗口（字元）。None → 用 DEFAULT_STREAM_WINDOW_CHARS；0 → 关闭。
     stream_window_chars: int | None = None
+    # Issue #263：同 run ClearToolResults（零 LLM）。False 关闭；触发用 max_fraction。
+    clear_tool_results_enabled: bool = True
+    clear_tool_results_keep_pairs: int = 3
+    clear_tool_results_max_fraction: float = 0.9
 
 
 def resolved_stream_window_chars(budget: RunBudget) -> int:
@@ -88,6 +92,9 @@ def run_budget_from_settings(settings: Settings) -> RunBudget:
         else None,
         history_max_chars=positive_or_none(settings.agent_history_max_chars),
         stream_window_chars=max(0, settings.agent_stream_window_chars),
+        clear_tool_results_enabled=settings.agent_clear_tool_results_enabled,
+        clear_tool_results_keep_pairs=settings.agent_clear_tool_results_keep_pairs,
+        clear_tool_results_max_fraction=settings.agent_clear_tool_results_max_fraction,
     )
 
 
@@ -875,6 +882,9 @@ def remaining_run_budget(
         tool_timeout_seconds=budget.tool_timeout_seconds,
         history_max_chars=budget.history_max_chars,
         stream_window_chars=budget.stream_window_chars,
+        clear_tool_results_enabled=budget.clear_tool_results_enabled,
+        clear_tool_results_keep_pairs=budget.clear_tool_results_keep_pairs,
+        clear_tool_results_max_fraction=budget.clear_tool_results_max_fraction,
     )
 
 
@@ -1040,6 +1050,8 @@ class _TimeoutToolset(WrapperToolset):
 
 
 def build_agent(model: Model, system_prompt: str, toolsets: list[object] | None, budget: RunBudget) -> Agent:
+    from agent_services.agent.compaction import build_clear_tool_results_capabilities
+
     resolved = list(toolsets or [])
     if budget.tool_timeout_seconds is not None:
         # delegate_task 自己把超时收成工具返回。再套一层会变成 ModelRetry，委派失败会拖垮本轮。
@@ -1049,7 +1061,17 @@ def build_agent(model: Model, system_prompt: str, toolsets: list[object] | None,
             else _TimeoutToolset(wrapped=ts, timeout_seconds=budget.tool_timeout_seconds)
             for ts in resolved
         ]
-    return Agent(model, system_prompt=system_prompt, toolsets=resolved or None)
+    capabilities = build_clear_tool_results_capabilities(
+        enabled=budget.clear_tool_results_enabled,
+        keep_pairs=budget.clear_tool_results_keep_pairs,
+        max_fraction=budget.clear_tool_results_max_fraction,
+    )
+    return Agent(
+        model,
+        system_prompt=system_prompt,
+        toolsets=resolved or None,
+        capabilities=capabilities or None,
+    )
 
 
 def build_run_kwargs(
