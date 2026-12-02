@@ -403,9 +403,9 @@ golden 全是正常题、只能测「不误伤」；拦截是否生效要靠故�
 `src/agent_services/evals/harness2/` 是 **离线可选** 模块：对接上游
 Harness² Core（固定 SHA，见 `constants.HARNESS2_PINNED_SHA`），经
 `uv run --with` 注入，**不**进 `pyproject.toml` / `uv.lock`，**未进生产
-chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli
-（官方 trivial_selection / reflect_adoption / has_experience 用**自研等价**，
-不解禁上游模块）。
+chat**。禁止 `.[bridge]` / LiteLLM / schedule/substrate/cli。
+自 #266 起解禁官方 `selection` / `library`：Selection、reflect_adoption、
+Library 均用上游实现（仅 stdlib＋core 内部依赖），不再有自研等价。
 
 ### 默认生产基线与 `--smoke`
 
@@ -421,17 +421,23 @@ scratch 基线。仅显式 **`--smoke`** 才覆写为薄版 tool_guidance；smok
 | 成功且有非空 `candidate_diff` | **0** |
 | 成功且空 diff（KEEP_BASE / `kept_base`） | **0**（标明 kept_base；不是错误） |
 | 运行失败（`ok=false` / 生产哈希被改） | **1** |
+| Selection 失败（`selection_failed`：候选全被 dropped） | **1** |
 | 无模型 / 凭证 BLOCKED | **2** |
 
 ### Library 闭环与反思门
 
-可选 **`--library-dir PATH`** / **`--retain-library`**：自研
-`OfflineLibrary`。串题时 proposer 证据装载 `library/INDEX.md` 与相关条目
-`EXPERIENCE.md` / `tool_guidance.md`（受字符预算）。入库前自研 reflect
-（cue/lesson/evidence/confidence）是**形状门**（非质量评分）：guidance 非空
-时通常能合成三项字段；空 guidance 不入库。**仅** `report.ok` 且非 smoke
-且 `has_experience`（前三项非空）过门才 `add_entry`，否则只留报告不入库。
-多题且给了 `--library-dir` 时默认 retain。
+可选 **`--library-dir PATH`** / **`--retain-library`**：上游
+`harness2.core.library.Library`（`--library-dir` 为 base，根目录经官方
+`root_for` 定为 `<PATH>/<benchmark>/k<k>`，条目落 `<根>/site-ops/harnesses/`）。
+串题时 proposer 证据装载 `library/INDEX.md` 与相关条目 `EXPERIENCE.md` /
+`tool_guidance.md`（受字符预算）。每题递归后先经官方 Selection
+（k=1 `trivial_selection`，k>1 `run_selection`，池仅 c1..ck finals）选出
+采纳候选，`candidate_diff` 以选中树为准；候选全被 dropped 时报告标
+`selection_failed`（不算 KEEP_BASE）。入库走官方 `reflect_adoption`：
+由 proposer 的 experience 会话基于执行证据提炼 cue/lesson/evidence，
+`has_experience` 不过则不落盘。**仅** `report.ok` 且非 smoke 且
+Selection 成功才 reflect/入库，否则只留报告。多题且给了 `--library-dir`
+时默认 retain。
 
 ### H1 门禁顺序
 

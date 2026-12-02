@@ -17,20 +17,22 @@ HARNESS2_ALLOWED_CORE_MODULES: frozenset[str] = frozenset(
         "harness2.core.prompts",
         "harness2.core.ledger",
         "harness2.core.spec",
+        # selection / library 自 #266 解禁：官方 Selection/Reflection/Library
+        # 仅依赖 stdlib＋core 内部，无 substrate / LiteLLM。
+        "harness2.core.selection",
+        "harness2.core.library",
         # proposer 仅取 Reply / ProposerError 类型；不调用上游 CLI Proposer。
         "harness2.core.proposer",
     }
 )
 
-# 明确禁止：substrate / cli / demo / schedule / selection / library / bridge / LiteLLM。
+# 明确禁止：substrate / cli / demo / schedule / bridge / LiteLLM。
 HARNESS2_FORBIDDEN_MODULES: frozenset[str] = frozenset(
     {
         "harness2.substrate",
         "harness2.cli",
         "harness2.demo",
         "harness2.core.schedule",
-        "harness2.core.selection",
-        "harness2.core.library",
         "harness2.cli.bridge",
         "litellm",
     }

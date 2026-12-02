@@ -15,6 +15,7 @@ from agent_services.evals.harness2.proposer import OfflineProposer
 
 if TYPE_CHECKING:
     from harness2.core.recursion import ModeResult
+    from harness2.core.selection import Selection
     from harness2.core.spec import RunView
 
 
@@ -36,6 +37,16 @@ class OfflineSequentialReport:
     kept_base: bool = False
     fell_back: list[str] = field(default_factory=list)
     usage_summary: dict[str, int] = field(default_factory=dict)
+    # 官方 Selection 结果（#266）：selection 为 to_dict 形态进 JSON；
+    # selection_obj / candidates / rollouts / chosen_tree 是活对象，只供
+    # task_stream 调 reflect_adoption / Library.add，不序列化。
+    selection: dict[str, Any] = field(default_factory=dict)
+    selection_failed: bool = False
+    chosen_label: str = ""
+    chosen_tree: dict[str, str] | None = None
+    selection_obj: Selection | None = None
+    candidates: dict[str, RunView] = field(default_factory=dict)
+    rollouts: dict[str, RunView] = field(default_factory=dict)
 
     def write_json(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -55,6 +66,9 @@ class OfflineSequentialReport:
             "base_harness_hashes": dict(self.base_harness_hashes),
             "candidate_diff": self.candidate_diff,
             "usage_summary": dict(self.usage_summary),
+            "selection": dict(self.selection),
+            "selection_failed": self.selection_failed,
+            "chosen_label": self.chosen_label,
             "result": self.result,
         }
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -153,16 +167,49 @@ def run_sequential_k1_sync(
             f"before={before_files} after={after_files}"
         )
 
-    final_label = result.finals[-1] if result.finals else ""
-    final_tree = result.trees.get(final_label, {})
-    candidate_diff = {
-        rel: final_tree[rel]
-        for rel in sorted(final_tree)
-        if final_tree.get(rel) != base_tree.get(rel)
-    }
+    # 官方 Selection（#266）：池只含 c1..ck finals（selection_pool 排除 base）；
+    # k=1 走 trivial_selection（无 selector 会话），k>1 走 run_selection。
+    # 被 delivered() 堵住的 blocked 候选在 _render_pool 内被 dropped。
+    from harness2.core import selection as selection_mod
 
-    # 本地等价：不 import selection；从 ModeResult / diff 派生。
-    kept_base = bool(result.ok) and not candidate_diff
+    pool = selection_mod.selection_pool("seq", k, result.rollouts, bases)
+    sel: Selection | None = None
+    selection_failed = False
+    chosen_label = ""
+    chosen_tree: dict[str, str] | None = None
+    candidate_diff: dict[str, str] = {}
+    if pool:
+        if k == 1:
+            sel = selection_mod.trivial_selection(
+                task_id, k, "seq", pool, adapter=adapter, work_dir=work
+            )
+        else:
+            sel = selection_mod.run_selection(
+                task_id,
+                k,
+                "seq",
+                pool,
+                adapter=adapter,
+                prop=proposer,  # type: ignore[arg-type] — 鸭子类型 call(...)
+                work_dir=work,
+                pool_kind="finals",
+            )
+        if sel.ok and sel.chosen_label:
+            chosen_label = sel.chosen_label
+            chosen_tree = dict(result.trees.get(chosen_label, {}))
+            candidate_diff = {
+                rel: chosen_tree[rel]
+                for rel in sorted(chosen_tree)
+                if chosen_tree.get(rel) != base_tree.get(rel)
+            }
+        else:
+            # 全部候选被 dropped / selector 失败：显式标记，不伪装成 kept_base。
+            selection_failed = True
+    else:
+        selection_failed = True
+
+    # kept_base 只指「Selection 成功且选中树与 base 无差异」这一合法结果。
+    kept_base = not selection_failed and not candidate_diff
     fell_back = list(result.fell_back)
     result_dict = result.to_dict()
     usage_summary = _usage_summary_from_bases(bases)
@@ -184,6 +231,13 @@ def run_sequential_k1_sync(
         kept_base=kept_base,
         fell_back=fell_back,
         usage_summary=usage_summary,
+        selection=sel.to_dict() if sel is not None else {},
+        selection_failed=selection_failed,
+        chosen_label=chosen_label,
+        chosen_tree=chosen_tree,
+        selection_obj=sel,
+        candidates=dict(pool),
+        rollouts=dict(result.rollouts),
     )
 
 
