@@ -29,10 +29,13 @@ from agent_services.evals.harness2.apply_candidate import (
     ApplyCandidateError,
     ApplyResult,
     apply_plan,
+    base_hashes_sha256,
     build_plan,
+    candidate_diff_sha256,
+    canonical_mapping_sha256,
     load_report,
 )
-from agent_services.evals.harness2.hashing import platform_file_hashes
+from agent_services.evals.harness2.hashing import file_sha256, platform_file_hashes
 from agent_services.evals.run_answer_eval import (
     BLOCKED_EXIT,
     REGRESSION_EXIT,
@@ -101,23 +104,122 @@ def assert_report_not_smoke(report: Mapping[str, Any] | Path | str) -> None:
         )
 
 
+# 与 run_answer_eval.build_fingerprint 的键集一致（同其 _RESUME_FINGERPRINT_KEYS）：
+# config_fingerprint 缺任一键即「指纹不完整」，acceptance 不成立。
+_FINGERPRINT_KEYS: tuple[str, ...] = (
+    "model",
+    "passRule",
+    "casesFile",
+    "corpus",
+    "harnessDir",
+    "skills",
+    "lessons",
+)
+
+
+def _case_coverage(eval_report: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """从评测报告 ``cases`` 行统计覆盖（#267）：scored/total＋unscored/blocked 题 id。
+
+    口径与 run_answer_eval 一致：行带 ``unscored`` 真值记 unscored、带
+    ``blocked`` 真值记 blocked，其余为 scored。
+    """
+    if eval_report is None:
+        return None
+    cases = eval_report.get("cases")
+    rows = (
+        [row for row in cases if isinstance(row, Mapping)]
+        if isinstance(cases, list)
+        else []
+    )
+    unscored = [str(row.get("id")) for row in rows if row.get("unscored")]
+    blocked = [str(row.get("id")) for row in rows if row.get("blocked")]
+    return {
+        "total": len(rows),
+        "scored": len(rows) - len(unscored) - len(blocked),
+        "unscored": unscored,
+        "blocked": blocked,
+    }
+
+
+def _config_fingerprint(
+    eval_report: Mapping[str, Any] | None,
+    scratch_harness: Path,
+) -> dict[str, Any] | None:
+    """配置指纹（#267）：``build_fingerprint`` 结果＋scratch harness 内容哈希。
+
+    评测报告的 ``fingerprint`` 只记 harnessDir 路径；这里补上三平台文件
+    的规范化内容哈希，路径同名但内容被换也能被发现。
+    """
+    if eval_report is None:
+        return None
+    raw = eval_report.get("fingerprint")
+    fingerprint: dict[str, Any] = dict(raw) if isinstance(raw, Mapping) else {}
+    fingerprint["harnessContentSha256"] = canonical_mapping_sha256(
+        platform_file_hashes(scratch_harness)
+    )
+    return fingerprint
+
+
+def _fingerprint_complete(fingerprint: Mapping[str, Any] | None) -> bool:
+    return fingerprint is not None and all(
+        key in fingerprint for key in _FINGERPRINT_KEYS
+    ) and bool(fingerprint.get("harnessContentSha256"))
+
+
 def stamp_eval_binding(
     report: Mapping[str, Any] | Path | str,
     *,
     exit_code: int,
     scratch_harness: Path,
+    eval_report: Mapping[str, Any] | None = None,
+    eval_report_path: Path | None = None,
 ) -> dict[str, Any]:
-    """写入 / 返回 ``eval_binding``，供 H1 默认门禁消费。"""
+    """写入 / 返回强绑定 ``eval_binding``（#267），供 H1 默认门禁消费。
+
+    旧字段 ``exit_code`` / ``scratch_harness`` 保留；新增内容绑定：
+    ``candidate_sha256`` / ``base_sha256``（对报告现内容规范化哈希，盖章
+    后篡改必被 H1 重算发现）、``eval_report_sha256``（评测报告 JSON 文件
+    字节哈希；未落盘时退化为报告 dict 的规范化哈希）、
+    ``config_fingerprint``、``case_coverage`` 与总结论 ``acceptance``
+    （exit 0 且无 unscored/blocked 且指纹完整才 True）。
+    """
+    payload = load_report(report)
+    raw_diff = payload.get("candidate_diff")
+    raw_base = payload.get("base_harness_hashes")
+    coverage = _case_coverage(eval_report)
+    fingerprint = _config_fingerprint(eval_report, scratch_harness)
+    if eval_report_path is not None and Path(eval_report_path).is_file():
+        eval_report_sha256: str | None = file_sha256(eval_report_path)
+    elif eval_report is not None:
+        eval_report_sha256 = canonical_mapping_sha256(eval_report)
+    else:
+        eval_report_sha256 = None
+    acceptance = bool(
+        int(exit_code) == 0
+        and coverage is not None
+        and not coverage["unscored"]
+        and not coverage["blocked"]
+        and _fingerprint_complete(fingerprint)
+    )
     binding = {
         "exit_code": int(exit_code),
         "scratch_harness": str(scratch_harness),
+        "candidate_sha256": (
+            candidate_diff_sha256(raw_diff) if isinstance(raw_diff, Mapping) else None
+        ),
+        "base_sha256": (
+            base_hashes_sha256(raw_base) if isinstance(raw_base, Mapping) else None
+        ),
+        "eval_report_sha256": eval_report_sha256,
+        "config_fingerprint": fingerprint,
+        "case_coverage": coverage,
+        "acceptance": acceptance,
     }
     if isinstance(report, dict):
         report["eval_binding"] = binding
         return binding
     if isinstance(report, (str, Path)):
         path = Path(report)
-        payload = load_report(path)
         payload["eval_binding"] = binding
         path.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
@@ -226,6 +328,8 @@ async def run_eval_pipeline(
             report,
             exit_code=exit_code,
             scratch_harness=scratch,
+            eval_report=eval_run.report,
+            eval_report_path=eval_run.json_path,
         )
         return EvalPipelineResult(
             scratch_harness=scratch,

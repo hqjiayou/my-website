@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -18,7 +19,11 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_services.agent.harness import default_harness_directory
-from agent_services.evals.harness2.apply_candidate import ApplyCandidateError
+from agent_services.evals.harness2.apply_candidate import (
+    ApplyCandidateError,
+    base_hashes_sha256,
+    candidate_diff_sha256,
+)
 from agent_services.evals.harness2.constants import EDITABLE_PLATFORM_FILE
 from agent_services.evals.harness2.eval_pipeline import (
     EvalPipelineError,
@@ -26,6 +31,7 @@ from agent_services.evals.harness2.eval_pipeline import (
     main,
     materialize_candidate_to_scratch,
     run_eval_pipeline,
+    stamp_eval_binding,
 )
 from agent_services.evals.harness2.hashing import platform_file_hashes
 from agent_services.evals.run_answer_eval import (
@@ -183,6 +189,19 @@ async def test_pipeline_keeps_real_production_unchanged(tmp_path: Path) -> None:
     stamped = json.loads(report.read_text(encoding="utf-8"))
     assert stamped["eval_binding"]["exit_code"] == pipeline.exit_code
     assert stamped["eval_binding"]["scratch_harness"] == str(scratch)
+    # 强绑定（#267）：内容哈希与报告现内容重算一致、干净跑分被 acceptance。
+    binding = stamped["eval_binding"]
+    assert binding["candidate_sha256"] == candidate_diff_sha256(
+        stamped["candidate_diff"]
+    )
+    assert binding["base_sha256"] == base_hashes_sha256(
+        stamped["base_harness_hashes"]
+    )
+    assert binding["acceptance"] is True
+    assert binding["case_coverage"]["unscored"] == []
+    assert binding["case_coverage"]["blocked"] == []
+    assert binding["case_coverage"]["scored"] == binding["case_coverage"]["total"] == 1
+    assert binding["config_fingerprint"]["harnessContentSha256"]
 
 
 @pytest.mark.asyncio
@@ -222,6 +241,144 @@ async def test_poison_guidance_flips_baseline(tmp_path: Path) -> None:
     assert "zh-proper-hours" in flips["passToFail"]
     assert pipeline.exit_code == REGRESSION_EXIT
     assert pipeline.production_unchanged
+
+
+def _fake_eval_report(scratch: Path, cases: list[dict]) -> dict:
+    return {
+        "fingerprint": {
+            "model": "function:stamp",
+            "passRule": "fixture",
+            "casesFile": {"path": "evals/golden_qa.jsonl", "count": len(cases)},
+            "corpus": {"documents": 1, "sha256": "a" * 64},
+            "harnessDir": str(scratch),
+            "skills": [],
+            "lessons": {"file": None, "count": 0},
+        },
+        "cases": cases,
+    }
+
+
+def _stamp_payload(scratch: Path) -> dict:
+    return {
+        "candidate_diff": {EDITABLE_PLATFORM_FILE: "# Tool guidance\nstamped\n"},
+        "base_harness_hashes": platform_file_hashes(scratch),
+    }
+
+
+def test_stamp_binding_unscored_case_blocks_acceptance(tmp_path: Path) -> None:
+    """#267：评测含 unscored 题 → stamp 出的 acceptance 为 False 并单列题 id。"""
+    scratch = _write_source_harness(tmp_path / "scratch")
+    eval_report = _fake_eval_report(
+        scratch,
+        [
+            {"id": "case-ok", "passed": True},
+            {"id": "case-unscored", "unscored": True, "passed": None},
+        ],
+    )
+    eval_report_path = tmp_path / "answer-eval.json"
+    eval_report_path.write_text(
+        json.dumps(eval_report, indent=2) + "\n", encoding="utf-8"
+    )
+    payload = _stamp_payload(scratch)
+
+    binding = stamp_eval_binding(
+        payload,
+        exit_code=0,
+        scratch_harness=scratch,
+        eval_report=eval_report,
+        eval_report_path=eval_report_path,
+    )
+
+    assert binding["acceptance"] is False
+    assert binding["case_coverage"] == {
+        "total": 2,
+        "scored": 1,
+        "unscored": ["case-unscored"],
+        "blocked": [],
+    }
+    assert binding["candidate_sha256"] == candidate_diff_sha256(
+        payload["candidate_diff"]
+    )
+    assert binding["base_sha256"] == base_hashes_sha256(
+        payload["base_harness_hashes"]
+    )
+    assert binding["eval_report_sha256"] == hashlib.sha256(
+        eval_report_path.read_bytes()
+    ).hexdigest()
+    assert binding["config_fingerprint"]["harnessDir"] == str(scratch)
+    assert binding["config_fingerprint"]["harnessContentSha256"]
+    assert payload["eval_binding"] is binding
+
+
+def test_stamp_binding_blocked_case_blocks_acceptance(tmp_path: Path) -> None:
+    scratch = _write_source_harness(tmp_path / "scratch")
+    eval_report = _fake_eval_report(
+        scratch,
+        [
+            {"id": "case-ok", "passed": True},
+            {"id": "case-blocked", "blocked": True, "passed": None},
+        ],
+    )
+    binding = stamp_eval_binding(
+        _stamp_payload(scratch),
+        exit_code=0,
+        scratch_harness=scratch,
+        eval_report=eval_report,
+    )
+    assert binding["acceptance"] is False
+    assert binding["case_coverage"]["blocked"] == ["case-blocked"]
+    assert binding["case_coverage"]["scored"] == 1
+
+
+def test_stamp_binding_clean_run_is_accepted(tmp_path: Path) -> None:
+    """#267：exit 0、全 scored、指纹完整 → acceptance True。"""
+    scratch = _write_source_harness(tmp_path / "scratch")
+    eval_report = _fake_eval_report(
+        scratch,
+        [
+            {"id": "case-a", "passed": True},
+            {"id": "case-b", "passed": False},
+        ],
+    )
+    binding = stamp_eval_binding(
+        _stamp_payload(scratch),
+        exit_code=0,
+        scratch_harness=scratch,
+        eval_report=eval_report,
+    )
+    assert binding["acceptance"] is True
+    assert binding["case_coverage"] == {
+        "total": 2,
+        "scored": 2,
+        "unscored": [],
+        "blocked": [],
+    }
+    # 未落盘时 eval_report_sha256 退化为报告 dict 的规范化哈希，仍非空。
+    assert binding["eval_report_sha256"]
+
+
+def test_stamp_binding_nonzero_exit_or_missing_fingerprint_not_accepted(
+    tmp_path: Path,
+) -> None:
+    scratch = _write_source_harness(tmp_path / "scratch")
+    clean = _fake_eval_report(scratch, [{"id": "case-a", "passed": True}])
+    binding = stamp_eval_binding(
+        _stamp_payload(scratch),
+        exit_code=3,
+        scratch_harness=scratch,
+        eval_report=clean,
+    )
+    assert binding["acceptance"] is False
+
+    no_fingerprint = _fake_eval_report(scratch, [{"id": "case-a", "passed": True}])
+    del no_fingerprint["fingerprint"]
+    binding = stamp_eval_binding(
+        _stamp_payload(scratch),
+        exit_code=0,
+        scratch_harness=scratch,
+        eval_report=no_fingerprint,
+    )
+    assert binding["acceptance"] is False
 
 
 def test_refuse_smoke_report(tmp_path: Path) -> None:

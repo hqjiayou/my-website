@@ -21,6 +21,7 @@ from typing import Any, Mapping
 from agent_services.agent.harness import default_harness_directory
 from agent_services.evals.harness2.constants import (
     EDITABLE_PLATFORM_FILE,
+    PLATFORM_FILES,
     READONLY_PLATFORM_FILES,
 )
 from agent_services.evals.harness2.hashing import platform_file_hashes
@@ -40,6 +41,7 @@ class ApplyPlan:
     report_smoke: bool = False
     base_harness_hashes: dict[str, str] | None = None
     eval_binding: Mapping[str, Any] | None = None
+    forced_without_eval: bool = False
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class ApplyResult:
     hashes_after: dict[str, str]
     readonly_unchanged: bool
     backup_paths: dict[str, str] | None = None
+    forced_without_eval: bool = False
 
     def summary_lines(self) -> list[str]:
         mode = "dry-run" if self.dry_run else ("applied" if self.applied else "no-op")
@@ -59,6 +62,8 @@ class ApplyResult:
             f"files={sorted(self.writes)}",
             f"readonly_unchanged={self.readonly_unchanged}",
         ]
+        if self.forced_without_eval:
+            lines.append("forced_without_eval=True (eval_binding gate bypassed)")
         if self.backup_paths:
             for name, bak in sorted(self.backup_paths.items()):
                 lines.append(f"  backup {name}: {bak}")
@@ -110,6 +115,26 @@ def load_candidate_diff(report: Mapping[str, Any] | Path | str) -> dict[str, str
     return out
 
 
+def canonical_mapping_sha256(payload: Mapping[str, Any]) -> str:
+    """映射的规范化序列化 sha256（#267）：键排序、``ensure_ascii=False``、UTF-8。
+
+    stamp（eval_pipeline）与 verify（本模块门禁）共用同一算法：同一内容
+    必然同哈希，任一字节改动必然不同——这是防篡改绑定的锚点。
+    """
+    text = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def candidate_diff_sha256(candidate_diff: Mapping[str, Any]) -> str:
+    """``candidate_diff`` 的内容哈希：被评测的候选正文变了，哈希必变。"""
+    return canonical_mapping_sha256(candidate_diff)
+
+
+def base_hashes_sha256(base_harness_hashes: Mapping[str, Any]) -> str:
+    """``base_harness_hashes`` 的内容哈希：绑定声称的基线一组哈希本身。"""
+    return canonical_mapping_sha256(base_harness_hashes)
+
+
 def validate_and_filter_writes(
     candidate_diff: Mapping[str, str],
     *,
@@ -154,7 +179,14 @@ def assert_report_adoptable(
     current_hashes: Mapping[str, str],
     force_without_eval: bool = False,
 ) -> None:
-    """H1 门禁：拒 smoke、空 diff、基线哈希漂移；默认要求 eval_binding.exit_code==0。"""
+    """H1 门禁：拒 smoke、空 diff、基线哈希漂移；默认要求强绑定 eval_binding。
+
+    强绑定（#267）：``exit_code==0`` 之外，还须 binding 的
+    ``candidate_sha256`` / ``base_sha256`` 与报告现内容重算全等（盖章后
+    改一个字节即 tamper 拒绝），且 ``acceptance is True``（评测侧判定：
+    无 unscored / blocked、指纹完整）。``--force-without-eval`` 是唯一
+    旁路，跳过 binding 全部校验。
+    """
     if payload.get("smoke") is True:
         raise ApplyCandidateError("refusing to apply smoke report (re-run without --smoke)")
     raw_diff = payload.get("candidate_diff")
@@ -191,6 +223,31 @@ def assert_report_adoptable(
     if exit_code != 0:
         raise ApplyCandidateError(
             f"eval_binding.exit_code must be 0 to apply; got {exit_code!r}"
+        )
+
+    stamped_candidate = binding.get("candidate_sha256")
+    actual_candidate = candidate_diff_sha256(raw_diff)
+    if stamped_candidate != actual_candidate:
+        raise ApplyCandidateError(
+            "eval_binding.candidate_sha256 mismatch: candidate_diff does not "
+            "match the content that was evaluated "
+            f"(tamper check failed; stamped={str(stamped_candidate)[:12]}… "
+            f"recomputed={actual_candidate[:12]}…; re-run eval_pipeline)"
+        )
+    stamped_base = binding.get("base_sha256")
+    actual_base = base_hashes_sha256(expected)
+    if stamped_base != actual_base:
+        raise ApplyCandidateError(
+            "eval_binding.base_sha256 mismatch: base_harness_hashes does not "
+            "match the baseline that was evaluated "
+            f"(tamper check failed; stamped={str(stamped_base)[:12]}… "
+            f"recomputed={actual_base[:12]}…; re-run eval_pipeline)"
+        )
+    if binding.get("acceptance") is not True:
+        raise ApplyCandidateError(
+            "eval_binding.acceptance is not true: the eval run was not a clean "
+            "pass (unscored/blocked cases or incomplete fingerprint); "
+            "refusing to apply (re-run eval_pipeline or pass --force-without-eval)"
         )
 
 
@@ -230,6 +287,7 @@ def build_plan(
         report_smoke=bool(payload.get("smoke")),
         base_harness_hashes=base_map,
         eval_binding=binding_map,
+        forced_without_eval=bool(force_without_eval and not skip_adoption_gates),
     )
 
 
@@ -239,6 +297,8 @@ def format_dry_run(plan: ApplyPlan) -> str:
         f"allowed_default={EDITABLE_PLATFORM_FILE}",
         f"smoke={plan.report_smoke}",
     ]
+    if plan.forced_without_eval:
+        lines.append("forced_without_eval=True (eval_binding gate bypassed)")
     for name, body in sorted(plan.writes.items()):
         before = plan.hashes_before.get(name, "<missing>")
         lines.append(f"--- {name} (sha256_before={before}) ---")
@@ -270,8 +330,32 @@ def _atomic_write_text(path: Path, body: str) -> None:
         raise
 
 
+_APPLY_LOCK_NAME = ".harness-apply.lock"
+
+
+def _acquire_apply_lock(target_harness: Path) -> tuple[Path, int]:
+    """在目标同级以 ``O_CREAT|O_EXCL`` 抢锁；已存在即拒绝并发 apply（#267）。"""
+    lock_path = target_harness.parent / _APPLY_LOCK_NAME
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError as exc:
+        raise ApplyCandidateError(
+            f"apply lock already exists: {lock_path} "
+            "(another apply in progress or a stale lock; refusing to write)"
+        ) from exc
+    os.write(fd, f"pid={os.getpid()}\n".encode("utf-8"))
+    return lock_path, fd
+
+
+def _release_apply_lock(lock_path: Path, fd: int) -> None:
+    try:
+        os.close(fd)
+    finally:
+        lock_path.unlink(missing_ok=True)
+
+
 def apply_plan(plan: ApplyPlan, *, dry_run: bool) -> ApplyResult:
-    """执行计划。``dry_run=True`` 不写盘；否则备份后原子写入 ``plan.writes``。"""
+    """执行计划。``dry_run=True`` 不写盘、不加锁；否则加锁→漂移复核→备份→原子写。"""
     before = dict(plan.hashes_before)
     if dry_run:
         after = dict(before)
@@ -287,40 +371,109 @@ def apply_plan(plan: ApplyPlan, *, dry_run: bool) -> ApplyResult:
             hashes_after=after,
             readonly_unchanged=readonly_ok,
             backup_paths=None,
+            forced_without_eval=plan.forced_without_eval,
         )
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    # 备份写在 harness 目录外，避免污染 dir_sha256 / 弄脏生产树。
-    backup_root = plan.target_harness.parent / f".{plan.target_harness.name}-bak-{stamp}"
-    backups: dict[str, str] = {}
-    for name in plan.writes:
-        src = plan.target_harness / name
-        if src.is_file():
-            backup_root.mkdir(parents=True, exist_ok=True)
-            bak = backup_root / name
-            shutil.copy2(src, bak)
-            backups[name] = str(bak)
+    lock_path, lock_fd = _acquire_apply_lock(plan.target_harness)
+    try:
+        # 写盘前漂移复核（#267）：plan 构造后目标被改 → 抛错且零写入。
+        current = platform_file_hashes(plan.target_harness)
+        if current != before:
+            raise ApplyCandidateError(
+                "harness hashes drifted between plan and apply; refusing to "
+                f"write anything (plan={before} current={current}; "
+                "rebuild the plan against the current harness)"
+            )
 
-    for name, body in plan.writes.items():
-        _atomic_write_text(plan.target_harness / name, body)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        # 备份写在 harness 目录外，避免污染 dir_sha256 / 弄脏生产树。
+        backup_root = plan.target_harness.parent / f".{plan.target_harness.name}-bak-{stamp}"
+        backups: dict[str, str] = {}
+        for name in plan.writes:
+            src = plan.target_harness / name
+            if src.is_file():
+                backup_root.mkdir(parents=True, exist_ok=True)
+                bak = backup_root / name
+                shutil.copy2(src, bak)
+                backups[name] = str(bak)
 
-    after = platform_file_hashes(plan.target_harness)
-    readonly_ok = all(before.get(n) == after.get(n) for n in READONLY_PLATFORM_FILES)
-    if not readonly_ok:
-        raise ApplyCandidateError(
-            "readonly platform file hashes changed after apply; "
-            f"before={ {n: before.get(n) for n in READONLY_PLATFORM_FILES} } "
-            f"after={ {n: after.get(n) for n in READONLY_PLATFORM_FILES} }"
+        for name, body in plan.writes.items():
+            _atomic_write_text(plan.target_harness / name, body)
+
+        after = platform_file_hashes(plan.target_harness)
+        readonly_ok = all(before.get(n) == after.get(n) for n in READONLY_PLATFORM_FILES)
+        if not readonly_ok:
+            raise ApplyCandidateError(
+                "readonly platform file hashes changed after apply; "
+                f"before={ {n: before.get(n) for n in READONLY_PLATFORM_FILES} } "
+                f"after={ {n: after.get(n) for n in READONLY_PLATFORM_FILES} }"
+            )
+        return ApplyResult(
+            dry_run=False,
+            applied=True,
+            writes=dict(plan.writes),
+            hashes_before=before,
+            hashes_after=after,
+            readonly_unchanged=readonly_ok,
+            backup_paths=backups or None,
+            forced_without_eval=plan.forced_without_eval,
         )
-    return ApplyResult(
-        dry_run=False,
-        applied=True,
-        writes=dict(plan.writes),
-        hashes_before=before,
-        hashes_after=after,
-        readonly_unchanged=readonly_ok,
-        backup_paths=backups or None,
+    finally:
+        _release_apply_lock(lock_path, lock_fd)
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    """字节级原子写（回滚用）：不经文本编解码，保证与备份字节全等。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=str(path.parent),
     )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def rollback_from_backup(
+    backup_dir: Path | str,
+    *,
+    harness_dir: Path | str,
+) -> list[tuple[str, str]]:
+    """把 apply 前备份目录内的平台文件逐个原子写回目标 harness（#267）。
+
+    返回 ``[(文件名, 恢复后 sha256), ...]``（按文件名排序）。备份目录
+    不存在 / 为空 / 含非平台文件，一律报错且不写任何文件。
+    """
+    backup_root = Path(backup_dir)
+    if not backup_root.is_dir():
+        raise ApplyCandidateError(f"backup directory does not exist: {backup_root}")
+    entries = sorted(p for p in backup_root.iterdir() if p.is_file())
+    if not entries:
+        raise ApplyCandidateError(f"backup directory is empty: {backup_root}")
+    unexpected = [p.name for p in entries if p.name not in PLATFORM_FILES]
+    if unexpected:
+        raise ApplyCandidateError(
+            f"backup directory contains non-platform files {unexpected}; "
+            f"refusing rollback from {backup_root}"
+        )
+    target = Path(harness_dir)
+    if not target.is_dir():
+        raise ApplyCandidateError(f"harness directory does not exist: {target}")
+    restored: list[tuple[str, str]] = []
+    for entry in entries:
+        data = entry.read_bytes()
+        _atomic_write_bytes(target / entry.name, data)
+        restored.append((entry.name, hashlib.sha256(data).hexdigest()))
+    return restored
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -328,15 +481,28 @@ def _parser() -> argparse.ArgumentParser:
         description=(
             "H1: human-apply H0b candidate_diff into harness/ "
             f"(default editable: {EDITABLE_PLATFORM_FILE}). "
-            "Requires --dry-run, or --apply --yes. Never auto-applies."
+            "Requires --dry-run, or --apply --yes. Never auto-applies. "
+            "Or restore a previous apply with --rollback <backup_dir>."
         )
     )
     parser.add_argument(
         "report",
         type=Path,
-        help="H0b JSON report path (must contain candidate_diff).",
+        nargs="?",
+        default=None,
+        help="H0b JSON report path (must contain candidate_diff). "
+        "Omit when using --rollback.",
     )
-    mode = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument(
+        "--rollback",
+        type=Path,
+        default=None,
+        help="Restore platform files from an apply backup directory "
+        "(the .<harness>-bak-<stamp> directory printed by a previous "
+        "--apply) into --harness-dir. Mutually exclusive with report / "
+        "--dry-run / --apply.",
+    )
+    mode = parser.add_mutually_exclusive_group(required=False)
     mode.add_argument(
         "--dry-run",
         action="store_true",
@@ -362,8 +528,9 @@ def _parser() -> argparse.ArgumentParser:
         "--force-without-eval",
         action="store_true",
         help=(
-            "Bypass eval_binding gate (tests / emergency only). "
-            "Default still requires eval_binding.exit_code==0."
+            "Bypass the eval_binding gate entirely (tests / emergency only). "
+            "Default requires a strongly bound eval_binding (exit_code==0, "
+            "content hashes matching, acceptance true)."
         ),
     )
     return parser
@@ -371,6 +538,49 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+
+    if args.rollback is not None:
+        if args.report is not None or args.dry_run or args.apply:
+            print(
+                "ERROR: --rollback is mutually exclusive with a report "
+                "argument and with --dry-run / --apply.",
+                file=sys.stderr,
+                flush=True,
+            )
+            return FAIL_EXIT
+        target = (
+            args.harness_dir
+            if args.harness_dir is not None
+            else Path(default_harness_directory())
+        )
+        try:
+            restored = rollback_from_backup(args.rollback, harness_dir=target)
+        except ApplyCandidateError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+            return FAIL_EXIT
+        for name, digest in restored:
+            print(f"rollback {name}: sha256={digest}", flush=True)
+        print(
+            f"ok rollback files={[name for name, _ in restored]} "
+            f"target={target.resolve()}",
+            flush=True,
+        )
+        return OK_EXIT
+
+    if args.report is None:
+        print(
+            "ERROR: a report path is required (or use --rollback <backup_dir>).",
+            file=sys.stderr,
+            flush=True,
+        )
+        return FAIL_EXIT
+    if not args.dry_run and not args.apply:
+        print(
+            "ERROR: choose --dry-run or --apply --yes (or --rollback).",
+            file=sys.stderr,
+            flush=True,
+        )
+        return FAIL_EXIT
 
     if args.apply and not args.yes:
         print(

@@ -13,7 +13,9 @@ from agent_services.evals.harness2.apply_candidate import (
     OK_EXIT,
     ApplyCandidateError,
     apply_plan,
+    base_hashes_sha256,
     build_plan,
+    candidate_diff_sha256,
     load_candidate_diff,
     main,
     validate_and_filter_writes,
@@ -56,9 +58,35 @@ def _report(
         "base_harness_hashes": hashes,
     }
     if eval_exit is not None:
-        payload["eval_binding"] = {"exit_code": eval_exit}
+        # 完整强绑定（#267）：内容哈希按报告现内容计算，acceptance 与
+        # exit_code 自洽——门禁的篡改/acceptance 负向用例另行改写字段。
+        payload["eval_binding"] = {
+            "exit_code": eval_exit,
+            "scratch_harness": "test-fixture",
+            "candidate_sha256": candidate_diff_sha256(candidate_diff),
+            "base_sha256": base_hashes_sha256(hashes),
+            "eval_report_sha256": "0" * 64,
+            "config_fingerprint": {
+                "model": "function:test",
+                "passRule": "fixture",
+                "casesFile": {"path": "evals/golden_qa.jsonl", "count": 1},
+                "corpus": {"documents": 1, "sha256": "0" * 64},
+                "harnessDir": "test-fixture",
+                "skills": [],
+                "lessons": {"file": None, "count": 0},
+                "harnessContentSha256": "0" * 64,
+            },
+            "case_coverage": {"total": 1, "scored": 1, "unscored": [], "blocked": []},
+            "acceptance": eval_exit == 0,
+        }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def _rewrite_report(path: Path, mutate) -> None:  # type: ignore[no-untyped-def]
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    mutate(payload)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def test_load_candidate_diff_from_fixture(tmp_path: Path) -> None:
@@ -296,6 +324,196 @@ def test_refuse_empty_candidate_diff_kept_base(
     assert code == FAIL_EXIT
     assert "empty" in captured.err.lower() or "kept_base" in captured.err.lower()
     assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == before
+
+
+def test_apply_rejects_candidate_diff_tampered_after_stamp(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#267：盖章后改 candidate_diff 一个字节 → tamper 拒绝、零写入。"""
+    harness = _write_harness(tmp_path / "harness")
+    before = platform_file_hashes(harness)
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nstamped body\n"},
+        harness=harness,
+    )
+
+    def _tamper(payload: dict) -> None:
+        body = payload["candidate_diff"][EDITABLE_PLATFORM_FILE]
+        payload["candidate_diff"][EDITABLE_PLATFORM_FILE] = body.replace(
+            "stamped body", "stamped body!"
+        )
+
+    _rewrite_report(report, _tamper)
+
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "tamper" in captured.err
+    assert "candidate_sha256" in captured.err
+    assert platform_file_hashes(harness) == before
+
+
+def test_apply_rejects_base_hashes_tampered_after_stamp(tmp_path: Path) -> None:
+    """#267：盖章后改 base_harness_hashes（仍与当前目标一致）→ base_sha256 拒绝。"""
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nbody\n"},
+        harness=harness,
+    )
+
+    def _tamper(payload: dict) -> None:
+        # 删掉一个只读文件的基线项：与当前目标的全等校验仍过（只比报告
+        # 里有的项），但与盖章时的 base_sha256 对不上。
+        payload["base_harness_hashes"].pop("background.md")
+
+    _rewrite_report(report, _tamper)
+
+    with pytest.raises(ApplyCandidateError, match="base_sha256"):
+        build_plan(report, harness_dir=harness)
+
+
+def test_apply_rejects_acceptance_false(tmp_path: Path) -> None:
+    """#267：哈希全对但 acceptance 非 True（评测不干净）→ 拒绝。"""
+    harness = _write_harness(tmp_path / "harness")
+    before = platform_file_hashes(harness)
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nbody\n"},
+        harness=harness,
+    )
+    _rewrite_report(
+        report, lambda payload: payload["eval_binding"].__setitem__("acceptance", False)
+    )
+
+    with pytest.raises(ApplyCandidateError, match="acceptance"):
+        build_plan(report, harness_dir=harness)
+    assert platform_file_hashes(harness) == before
+
+
+def test_apply_plan_refuses_when_target_drifts_after_plan(tmp_path: Path) -> None:
+    """#267：plan 构造后目标被改 → execute 抛错且零写入（不落候选、不建备份）。"""
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"},
+        harness=harness,
+    )
+    plan = build_plan(report, harness_dir=harness)
+    (harness / "tool_guidance.md").write_text(
+        "drifted by someone else\n", encoding="utf-8"
+    )
+
+    with pytest.raises(ApplyCandidateError, match="drift"):
+        apply_plan(plan, dry_run=False)
+
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == (
+        "drifted by someone else\n"
+    )
+    assert not list(tmp_path.glob(f".{harness.name}-bak-*"))
+    assert not (tmp_path / ".harness-apply.lock").exists()
+
+
+def test_apply_refuses_when_lock_file_exists(tmp_path: Path) -> None:
+    """#267：锁文件已存在 → 拒绝写入，且不删别人的锁。"""
+    harness = _write_harness(tmp_path / "harness")
+    before = platform_file_hashes(harness)
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"},
+        harness=harness,
+    )
+    plan = build_plan(report, harness_dir=harness)
+    lock = tmp_path / ".harness-apply.lock"
+    lock.write_text("pid=999999\n", encoding="utf-8")
+
+    with pytest.raises(ApplyCandidateError, match="lock"):
+        apply_plan(plan, dry_run=False)
+
+    assert platform_file_hashes(harness) == before
+    assert lock.exists()
+
+
+def test_apply_releases_lock_after_success(tmp_path: Path) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"},
+        harness=harness,
+    )
+    plan = build_plan(report, harness_dir=harness)
+    result = apply_plan(plan, dry_run=False)
+    assert result.applied
+    assert not (tmp_path / ".harness-apply.lock").exists()
+
+
+def test_rollback_restores_bytes_after_apply(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#267：apply 后 --rollback → 目标文件字节与 apply 前逐字节一致。"""
+    harness = _write_harness(tmp_path / "harness", guidance="original guidance\n")
+    names = ("background.md", "guardrails.md", "tool_guidance.md")
+    original = {name: (harness / name).read_bytes() for name in names}
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nreplacement body\n"},
+        harness=harness,
+    )
+
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    assert code == OK_EXIT
+    assert (harness / "tool_guidance.md").read_bytes() != original["tool_guidance.md"]
+    backups = list(tmp_path.glob(f".{harness.name}-bak-*"))
+    assert len(backups) == 1
+    capsys.readouterr()
+
+    code = main(["--rollback", str(backups[0]), "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == OK_EXIT
+    expected_sha = hashlib.sha256(original["tool_guidance.md"]).hexdigest()
+    assert f"rollback tool_guidance.md: sha256={expected_sha}" in captured.out
+    for name, data in original.items():
+        assert (harness / name).read_bytes() == data
+
+
+def test_rollback_rejects_missing_or_empty_backup_dir(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    code = main(
+        ["--rollback", str(tmp_path / "no-such-dir"), "--harness-dir", str(harness)]
+    )
+    assert code == FAIL_EXIT
+
+    empty = tmp_path / "empty-bak"
+    empty.mkdir()
+    code = main(["--rollback", str(empty), "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "ERROR" in captured.err
+
+
+def test_rollback_mutually_exclusive_with_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nbody\n"},
+        harness=harness,
+    )
+    backup = tmp_path / "bak"
+    backup.mkdir()
+    (backup / "tool_guidance.md").write_text("old\n", encoding="utf-8")
+
+    code = main(
+        [str(report), "--rollback", str(backup), "--harness-dir", str(harness)]
+    )
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "mutually exclusive" in captured.err
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == "old guidance\n"
 
 
 def test_production_chat_sources_do_not_import_harness2() -> None:
