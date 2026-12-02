@@ -224,8 +224,9 @@ def test_merge_skills_applied_orders_and_dedupes() -> None:
     assert merge_skills_applied([" alpha "], [""]) == ["alpha"]
 
 
-def test_self_select_default_off_in_settings() -> None:
-    assert Settings.model_fields["agent_skills_self_select_enabled"].default is False
+def test_self_select_default_on_in_settings() -> None:
+    # #195 CLI 自选读数：正例触发、负例空集 → 默认开。
+    assert Settings.model_fields["agent_skills_self_select_enabled"].default is True
 
 
 def test_harness_without_self_select_is_verbatim(tmp_path: Path) -> None:
