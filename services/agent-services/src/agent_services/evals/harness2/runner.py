@@ -83,6 +83,7 @@ def run_sequential_k1_sync(
     k: int = 1,
     work_dir: Path | None = None,
     production_harness: Path | None = None,
+    library_dir: Path | None = None,
 ) -> OfflineSequentialReport:
     """同步跑 k 序贯链；生产 harness 只读哈希对照，绝不写入。"""
     from agent_services.agent.harness import default_harness_directory
@@ -115,7 +116,7 @@ def run_sequential_k1_sync(
         work_dir=work,
         run_id_of=run_id_of,
         base_tree=base_tree,
-        library_dir=None,
+        library_dir=Path(library_dir) if library_dir is not None else None,
         propose_workers=1,
         rollout_workers=1,
     )

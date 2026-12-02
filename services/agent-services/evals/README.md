@@ -405,6 +405,26 @@ Harness² Core（固定 SHA，见 `constants.HARNESS2_PINNED_SHA`），经
 `uv run --with` 注入，**不**进 `pyproject.toml` / `uv.lock`，**未进生产
 chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli。
 
+Probe 轨迹（`trajectory.md`）含真实工具名与 `ok=`、检索 query/hits 与
+todo 短摘要，不含工具返回正文；无工具时写 `tools=[]`。离线 CLI 可用
+`--tasks-file`（JSONL：`id`+`question`）或 `--task-ids` 多题装载，默认仍
+是单题 `guidance-1`。`ModelOfflineProposer` 按 label 维区分 INV / DOM /
+COMPOSE 系统提示（仍只编辑 `tool_guidance.md`）。
+
+可选 **`--corpus PATH`**：与 answer-eval 同形的语料 JSON；CLI 经
+`load_corpus` + `build_eval_index` + `CorpusKnowledgeClient` 注入
+`OfflineChatAdapter`，使 rollout 的 `search_site_knowledge` /
+`list_knowledge_documents` 走进程内索引。缺省不挂检索（与 H0a 假模型
+行为一致）。
+
+可选 **`--library-dir PATH`** / **`--retain-library`**：自研离线
+`OfflineLibrary`（`INDEX.json` + `entries/`），串题时把上一题
+`candidate_diff` 的 `tool_guidance.md` 物化为下一题的 `library_dir`
+（上游 `context.build` 可拷贝的 `INDEX.md` + `harnesses/...`）。**不是**
+上游 `harness2.core.library`，**不是** H1 写生产 `harness/`，也**不是**
+#184 生产经验库（Java DB lessons）。多题且给了 `--library-dir` 时默认
+开启 retain；单题不强制。
+
 - **H0a**：`DeterministicOfflineProposer` + 假模型（`FunctionModel`）序贯 k=1。
 - **H0b**：`ModelOfflineProposer` + CLI，真模型经进程 `AI_MODEL` /
   `AI_PROVIDER_*`（推荐 CLIProxy `openai:*`，不开 Gemini billing）。

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
@@ -25,6 +26,68 @@ from agent_services.evals.harness2.validate import collect_tree_problems, normal
 if TYPE_CHECKING:
     from harness2.core.spec import BenchSpec
     from harness2.core.tree import Tree
+    from agent_services.retrieval.service import RetrievalService
+
+_DEFAULT_TASK_ID = "guidance-1"
+_DEFAULT_TASK_PROMPT = (
+    "The user needs a multi-step site procedure. Prefer planning with "
+    "todo tools before opening long tool chains; answer from tool results."
+)
+_DEFAULT_TASK_BRIEF = "User asks for a multi-step site procedure.\n"
+_TODO_CONTENT_MAX = 80
+
+
+@dataclass
+class ProbeChatResult:
+    """``_run_chat_sync`` 返回值：答句 + 工具/检索/todo 探针态。"""
+
+    reply_text: str
+    ok: bool
+    tools: list[dict[str, object]] = field(default_factory=list)
+    collector: KnowledgeSearchCollector = field(default_factory=KnowledgeSearchCollector)
+    todo_store: TodoStore = field(default_factory=TodoStore)
+
+
+def _format_probe_trajectory(
+    *,
+    reply_text: str,
+    ok: bool,
+    tools: list[dict[str, object]],
+    collector: KnowledgeSearchCollector,
+    todo_store: TodoStore,
+) -> str:
+    """把探针态写成 trajectory.md：tools / searches / todos 摘要，无工具正文。"""
+    lines: list[str] = ["[TOOLS]"]
+    if not tools:
+        lines.append("tools=[]")
+    else:
+        for tool in tools:
+            name = str(tool.get("name", "") or "")
+            ok_flag = "true" if tool.get("ok") is True else "false"
+            lines.append(f"{name} ok={ok_flag}")
+
+    searches = list(collector.searches)
+    if searches:
+        lines.append("[SEARCHES]")
+        for item in searches:
+            query = str(item.get("query", "") or "")
+            hits = item.get("hitCount", 0)
+            lines.append(f"query={query} hits={hits}")
+
+    todos = list(todo_store.items)
+    if todos:
+        lines.append("[TODOS]")
+        for item in todos:
+            content = item.title.strip()
+            if len(content) > _TODO_CONTENT_MAX:
+                content = content[:_TODO_CONTENT_MAX] + "…"
+            lines.append(f"id={item.id} status={item.status} content={content}")
+
+    lines.append("[OBSERVATION]")
+    lines.append(reply_text)
+    lines.append("[STATUS]")
+    lines.append("ok" if ok else "blocked")
+    return "\n".join(lines) + "\n"
 
 
 def _require_platform_files(harness_dir: Path) -> None:
@@ -47,6 +110,37 @@ def seed_base_harness(dest: Path, *, source: Path | None = None) -> Path:
     return dest
 
 
+def _normalize_catalog(task_catalog: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+    if task_catalog is None:
+        return [
+            {
+                "id": _DEFAULT_TASK_ID,
+                "prompt": _DEFAULT_TASK_PROMPT,
+                "brief": _DEFAULT_TASK_BRIEF,
+            }
+        ]
+    normalized: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for raw in task_catalog:
+        task_id = str(raw.get("id", "") or "").strip()
+        prompt = str(raw.get("prompt", "") or "")
+        if not task_id:
+            raise ValueError("task_catalog entry missing id")
+        if not prompt.strip():
+            raise ValueError(f"task_catalog entry {task_id!r} missing prompt")
+        if task_id in seen:
+            raise ValueError(f"duplicate task id in catalog: {task_id!r}")
+        seen.add(task_id)
+        entry: dict[str, str] = {"id": task_id, "prompt": prompt}
+        brief = raw.get("brief")
+        if brief is not None:
+            entry["brief"] = str(brief)
+        normalized.append(entry)
+    if not normalized:
+        raise ValueError("task_catalog is empty")
+    return normalized
+
+
 class OfflineChatAdapter:
     """离线 BenchmarkAdapter：rollout 经 ``run_chat``，不改生产 harness/。"""
 
@@ -59,6 +153,11 @@ class OfflineChatAdapter:
         source_harness: Path | None = None,
         agent_id: str = "harness2-h0a",
         async_runner: PersistentAsyncRunner | None = None,
+        task_catalog: list[dict[str, Any]] | None = None,
+        retrieval: RetrievalService | None = None,
+        knowledge_client: Any | None = None,
+        experience_lessons: list | None = None,
+        experience_lessons_enabled: bool | None = None,
     ) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -73,6 +172,16 @@ class OfflineChatAdapter:
         self.substrate = PlatformSubstrate()
         self.execution_count = 0
         self._readonly_hashes: dict[str, str] = {}
+        self._task_catalog = _normalize_catalog(task_catalog)
+        self._tasks_by_id = {entry["id"]: entry for entry in self._task_catalog}
+        self.retrieval = retrieval
+        self.knowledge_client = knowledge_client
+        self.experience_lessons = experience_lessons
+        # None：缺省关；若注入了非空 lessons 则开（与未注入时 False 兼容）。
+        if experience_lessons_enabled is None:
+            self.experience_lessons_enabled = bool(experience_lessons)
+        else:
+            self.experience_lessons_enabled = experience_lessons_enabled
 
         base = self.base_harness()
         seed_base_harness(base, source=source_harness)
@@ -108,29 +217,31 @@ class OfflineChatAdapter:
             allow_subagents=False,
         )
 
-        task_dir = self.task_files("guidance-1")
-        task_dir.mkdir(parents=True, exist_ok=True)
-        (task_dir / "brief.txt").write_text(
-            "User asks for a multi-step site procedure.\n",
-            encoding="utf-8",
-        )
+        for entry in self._task_catalog:
+            task_dir = self.root / "sources" / entry["id"]
+            task_dir.mkdir(parents=True, exist_ok=True)
+            brief = entry.get("brief", _DEFAULT_TASK_BRIEF)
+            (task_dir / "brief.txt").write_text(brief, encoding="utf-8")
+
+    def _require_task(self, task_id: str) -> dict[str, str]:
+        entry = self._tasks_by_id.get(task_id)
+        if entry is None:
+            raise ValueError(f"unknown task id: {task_id!r}")
+        return entry
 
     def tasks(self, split: str = "all") -> list[str]:
         del split
-        return ["guidance-1"]
+        return [entry["id"] for entry in self._task_catalog]
 
     def domain_of(self, task_id: str) -> str:
-        del task_id
+        self._require_task(task_id)
         return "site-ops"
 
     def task_prompt(self, task_id: str) -> str:
-        del task_id
-        return (
-            "The user needs a multi-step site procedure. Prefer planning with "
-            "todo tools before opening long tool chains; answer from tool results."
-        )
+        return self._require_task(task_id)["prompt"]
 
     def task_files(self, task_id: str) -> Path:
+        self._require_task(task_id)
         return self.root / "sources" / task_id
 
     def base_harness(self) -> Path:
@@ -153,6 +264,7 @@ class OfflineChatAdapter:
         timeout: int | None = None,
     ) -> Path:
         del timeout
+        self._require_task(task_id)
         self.execution_count += 1
         run_dir = self.root / "executions" / run_id.replace("/", "__")
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -160,27 +272,33 @@ class OfflineChatAdapter:
         hdir = Path(harness_dir) if harness_dir is not None else self.base_harness()
         _require_platform_files(hdir)
 
-        reply_text, ok = self._run_chat_sync(task_id, hdir)
-        (run_dir / "answer.txt").write_text(reply_text, encoding="utf-8")
+        probe = self._run_chat_sync(task_id, hdir)
+        (run_dir / "answer.txt").write_text(probe.reply_text, encoding="utf-8")
         (run_dir / "trajectory.md").write_text(
-            "[ACTION] run_chat with knowledge+todo toolsets\n"
-            f"[OBSERVATION]\n{reply_text}\n"
-            f"[STATUS] {'ok' if ok else 'blocked'}\n",
+            _format_probe_trajectory(
+                reply_text=probe.reply_text,
+                ok=probe.ok,
+                tools=probe.tools,
+                collector=probe.collector,
+                todo_store=probe.todo_store,
+            ),
             encoding="utf-8",
         )
         return run_dir
 
-    def _run_chat_sync(self, task_id: str, harness_dir: Path) -> tuple[str, bool]:
-        async def _go() -> tuple[str, bool]:
+    def _run_chat_sync(self, task_id: str, harness_dir: Path) -> ProbeChatResult:
+        async def _go() -> ProbeChatResult:
             collector = KnowledgeSearchCollector()
+            todo_store = TodoStore()
             toolsets: list[object] = [
                 build_knowledge_toolset(
                     self.agent_id,
-                    None,
+                    self.retrieval,
                     collector=collector,
+                    client=self.knowledge_client,
                     knowledge_base_ids=[self.agent_id],
                 ),
-                build_todo_toolset(TodoStore()),
+                build_todo_toolset(todo_store),
             ]
             outcome = await run_chat(
                 self.model,
@@ -191,14 +309,33 @@ class OfflineChatAdapter:
                 harness_dir=str(harness_dir),
                 memory_extraction_enabled=False,
                 memory_enabled=False,
-                experience_lessons_enabled=False,
+                experience_lessons=self.experience_lessons,
+                experience_lessons_enabled=self.experience_lessons_enabled,
                 knowledge_collector=collector,
             )
             if isinstance(outcome, ChatReply):
-                return outcome.reply, True
+                return ProbeChatResult(
+                    reply_text=outcome.reply,
+                    ok=True,
+                    tools=list(outcome.tools),
+                    collector=collector,
+                    todo_store=todo_store,
+                )
             if isinstance(outcome, ChatBlocked):
-                return outcome.message or "blocked", False
-            return "no reply", False
+                return ProbeChatResult(
+                    reply_text=outcome.message or "blocked",
+                    ok=False,
+                    tools=[],
+                    collector=collector,
+                    todo_store=todo_store,
+                )
+            return ProbeChatResult(
+                reply_text="no reply",
+                ok=False,
+                tools=[],
+                collector=collector,
+                todo_store=todo_store,
+            )
 
         # 真模型 httpx 客户端绑 loop：同一次离线 run 必须复用 PersistentAsyncRunner。
         return self.async_runner.run(_go())

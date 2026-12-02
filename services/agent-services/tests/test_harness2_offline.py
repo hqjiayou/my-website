@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.usage import UsageLimits
 
@@ -55,7 +55,9 @@ def test_import_does_not_mutate_environ_or_load_forbidden() -> None:
     before = copy.deepcopy(dict(os.environ))
     # 再导一次本仓模块 + 白名单 core；environ 必须不变。
     import agent_services.evals.harness2.adapter as _adapter
+    import agent_services.evals.harness2.offline_library as _offline_lib
     import agent_services.evals.harness2.runner as _runner
+    import agent_services.evals.harness2.task_stream as _task_stream
     import harness2.core.context as _ctx
     import harness2.core.ledger as _ledger
     import harness2.core.prompts as _prompts
@@ -69,6 +71,8 @@ def test_import_does_not_mutate_environ_or_load_forbidden() -> None:
     assert "litellm" not in sys.modules
     # 触及导入，避免未使用告警
     assert _adapter.OfflineChatAdapter is not None
+    assert _offline_lib.OfflineLibrary is not None
+    assert _task_stream.run_offline_task_stream is not None
     assert _runner.run_sequential_k1 is not None
     assert _recursion.run_sequential is not None
     assert _tree.SurfaceSpec is not None
@@ -368,4 +372,283 @@ def test_run_offline_cli_blocked_without_model(
     assert code == run_offline.BLOCKED_EXIT
     assert "BLOCKED" in captured.out
     assert "AI_MODEL" in captured.out
+
+
+def _add_todo_then_answer_model() -> FunctionModel:
+    """第一次调 add_todo，再文本收束（与 test_todo_tools 同口径）。"""
+
+    def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        has_tool_result = any("Step 1" in repr(message) for message in messages)
+        if not has_tool_result:
+            return ModelResponse(
+                parts=[ToolCallPart(tool_name="add_todo", args={"title": "Step 1"})]
+            )
+        return ModelResponse(parts=[TextPart("planned with todos")])
+
+    return FunctionModel(respond)
+
+
+def test_probe_trajectory_records_add_todo(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_add_todo_then_answer_model(),
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=Path(default_harness_directory()),
+    )
+    try:
+        run_dir = adapter.execute("guidance-1", None, "t/probe1")
+        trajectory = (run_dir / "trajectory.md").read_text(encoding="utf-8")
+        answer = (run_dir / "answer.txt").read_text(encoding="utf-8")
+    finally:
+        adapter.async_runner.close()
+
+    assert "add_todo" in trajectory
+    assert "ok=" in trajectory
+    assert "[TOOLS]" in trajectory
+    assert "[STATUS]" in trajectory
+    assert "planned with todos" == answer.strip()
+    assert "planned with todos" in trajectory
+
+
+def test_task_catalog_injection_and_unknown_id(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+
+    catalog = [
+        {"id": "alpha", "prompt": "First probe question"},
+        {"id": "beta", "prompt": "Second probe question", "brief": "beta brief\n"},
+    ]
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        source_harness=Path(default_harness_directory()),
+        task_catalog=catalog,
+    )
+    try:
+        assert adapter.tasks() == ["alpha", "beta"]
+        assert adapter.task_prompt("alpha") == "First probe question"
+        assert adapter.task_prompt("beta") == "Second probe question"
+        assert adapter.task_files("beta").is_dir()
+        assert (adapter.task_files("beta") / "brief.txt").read_text(encoding="utf-8") == "beta brief\n"
+        with pytest.raises(ValueError, match="unknown task id"):
+            adapter.task_prompt("missing")
+        with pytest.raises(ValueError, match="unknown task id"):
+            adapter.task_files("missing")
+    finally:
+        adapter.async_runner.close()
+
+
+def test_run_offline_resolve_task_plan_from_tasks_file(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.run_offline import resolve_task_plan
+
+    path = tmp_path / "tasks.jsonl"
+    path.write_text(
+        '{"id":"t1","question":"Q1"}\n{"id":"t2","question":"Q2"}\n',
+        encoding="utf-8",
+    )
+    ids, catalog = resolve_task_plan(task_id="guidance-1", task_ids=None, tasks_file=path)
+    assert ids == ["t1", "t2"]
+    assert catalog is not None
+    assert catalog[0]["prompt"] == "Q1"
+
+    ids, catalog = resolve_task_plan(task_id="guidance-1", task_ids="t2", tasks_file=path)
+    assert ids == ["t2"]
+    assert catalog is not None and len(catalog) == 2
+
+    ids, catalog = resolve_task_plan(task_id="guidance-1", task_ids=None, tasks_file=None)
+    assert ids == ["guidance-1"]
+    assert catalog is None
+
+
+def test_propose_dimension_and_inv_dom_markers_differ(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.proposer import (
+        DeterministicOfflineProposer,
+        propose_dimension,
+        system_prompt_for_dimension,
+    )
+
+    assert propose_dimension("inv1.a1") == "INV"
+    assert propose_dimension("dom1.a1") == "DOM"
+    assert propose_dimension("c1.a1") == "COMPOSE"
+    assert propose_dimension("select.1") is None
+    assert "INV" in system_prompt_for_dimension("INV")
+    assert "DOM" in system_prompt_for_dimension("DOM")
+    assert "COMPOSE" in system_prompt_for_dimension("COMPOSE")
+    assert system_prompt_for_dimension("INV") != system_prompt_for_dimension("DOM")
+
+    ctx = tmp_path / "context"
+    harness = ctx / "harness"
+    harness.mkdir(parents=True)
+    (harness / "tool_guidance.md").write_text("# Tool guidance\n", encoding="utf-8")
+    prop = DeterministicOfflineProposer()
+    prop.call("mission", ctx, "inv1.a1", harvest="context/harness")
+    inv_body = (harness / "tool_guidance.md").read_text(encoding="utf-8")
+    assert "harness2-dim:INV" in inv_body
+    assert "harness2-dim:DOM" not in inv_body
+
+    (harness / "tool_guidance.md").write_text("# Tool guidance\n", encoding="utf-8")
+    prop.call("mission", ctx, "dom1.a1", harvest="context/harness")
+    dom_body = (harness / "tool_guidance.md").read_text(encoding="utf-8")
+    assert "harness2-dim:DOM" in dom_body
+    assert "harness2-dim:INV" not in dom_body
+
+
+def _search_then_answer_model() -> FunctionModel:
+    """先调 search_site_knowledge，再文本收束。"""
+    from pydantic_ai.messages import ToolReturnPart
+
+    def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        for message in messages:
+            for part in getattr(message, "parts", ()):
+                if isinstance(part, ToolReturnPart) and part.tool_name == "search_site_knowledge":
+                    return ModelResponse(parts=[TextPart("answered from search")])
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="search_site_knowledge",
+                    args={"query": "cafe hours"},
+                )
+            ]
+        )
+
+    return FunctionModel(respond)
+
+
+@pytest.mark.asyncio
+async def test_adapter_corpus_search_in_trajectory(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+    from agent_services.evals.run_answer_eval import (
+        CorpusDoc,
+        CorpusKnowledgeClient,
+        build_eval_index,
+    )
+
+    agent_id = "harness2-h0a"
+    docs = [
+        CorpusDoc(
+            source_id="cafe-hours",
+            title="Cafe hours",
+            content="The cafe opens at 08:30 on weekdays.",
+        )
+    ]
+    retrieval = await build_eval_index(docs, agent_id=agent_id)
+    client = CorpusKnowledgeClient(docs)
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_search_then_answer_model(),
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=Path(default_harness_directory()),
+        agent_id=agent_id,
+        retrieval=retrieval,
+        knowledge_client=client,
+    )
+    try:
+        run_dir = adapter.execute("guidance-1", None, "t/search1")
+        trajectory = (run_dir / "trajectory.md").read_text(encoding="utf-8")
+    finally:
+        adapter.async_runner.close()
+
+    assert "[SEARCHES]" in trajectory
+    search_lines = [line for line in trajectory.splitlines() if line.startswith("query=")]
+    assert search_lines
+    assert any("hits=" in line for line in search_lines)
+    # 语料已种入：至少一行命中 hits>=1（勿被「有 query=」短路）。
+    assert any(
+        "hits=" in line and not line.rstrip().endswith("hits=0") for line in search_lines
+    )
+
+
+def test_offline_library_add_and_materialize(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.offline_library import OfflineLibrary
+
+    # import 自研库后不得加载上游 library。
+    assert "harness2.core.library" not in sys.modules
+
+    lib = OfflineLibrary(tmp_path / "lib")
+    lib.add_entry(
+        "task-a",
+        guidance_body="# Tool guidance\nPrefer todos first.\n",
+        lesson={"cue": "multi-step", "lesson": "plan first", "evidence": "traj"},
+        adopted_label="c1",
+    )
+    assert lib.entry_count == 1
+    assert lib.list_task_ids() == ["task-a"]
+    assert "harness2.core.library" not in sys.modules
+
+    dest = lib.materialize(tmp_path / "ctx-lib")
+    assert (dest / "INDEX.md").is_file()
+    index = (dest / "INDEX.md").read_text(encoding="utf-8")
+    assert "task-a" in index
+    guidance = dest / "harnesses" / "task-a" / "harness" / "tool_guidance.md"
+    assert guidance.is_file()
+    assert "Prefer todos first" in guidance.read_text(encoding="utf-8")
+    assert (dest / "harnesses" / "task-a" / "EXPERIENCE.md").is_file()
+    assert "harness2.core.library" not in sys.modules
+
+
+@pytest.mark.asyncio
+async def test_offline_task_stream_retains_library(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+    from agent_services.evals.harness2.offline_library import OfflineLibrary
+    from agent_services.evals.harness2.proposer import DeterministicOfflineProposer
+    from agent_services.evals.harness2.task_stream import run_offline_task_stream
+
+    prod = Path(default_harness_directory())
+    before = dir_sha256(prod)
+    catalog = [
+        {"id": "t1", "prompt": "First multi-step site procedure"},
+        {"id": "t2", "prompt": "Second multi-step site procedure"},
+    ]
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=prod,
+        task_catalog=catalog,
+    )
+    library = OfflineLibrary(tmp_path / "lib")
+    try:
+        reports = await run_offline_task_stream(
+            adapter,
+            DeterministicOfflineProposer(),
+            ["t1", "t2"],
+            work_dir=tmp_path / "work",
+            production_harness=prod,
+            library=library,
+            retain_library=True,
+            k=1,
+        )
+    finally:
+        adapter.async_runner.close()
+
+    assert len(reports) == 2
+    assert all(r.ok for r in reports)
+    assert all(r.production_harness_unchanged for r in reports)
+    assert dir_sha256(prod) == before
+    # 两题均有 tool_guidance diff → 串题后库含题1（题2 也会写入）。
+    assert library.entry_count >= 1
+    assert "t1" in library.list_task_ids()
+    materialized = library.materialize(tmp_path / "after")
+    body = (
+        materialized / "harnesses" / "t1" / "harness" / "tool_guidance.md"
+    ).read_text(encoding="utf-8")
+    assert "harness2-h0a" in body or "tool" in body.lower()
+    assert (materialized / "INDEX.md").is_file()
+    assert "harness2.core.library" not in sys.modules
+
+
+def test_resolve_retain_library_defaults() -> None:
+    from agent_services.evals.harness2.run_offline import resolve_retain_library
+
+    assert resolve_retain_library(retain_flag=False, library_dir=None, task_count=1) is False
+    assert resolve_retain_library(retain_flag=True, library_dir=None, task_count=1) is True
+    assert (
+        resolve_retain_library(retain_flag=False, library_dir=Path("/tmp/lib"), task_count=2)
+        is True
+    )
+    assert (
+        resolve_retain_library(retain_flag=False, library_dir=Path("/tmp/lib"), task_count=1)
+        is False
+    )
 
