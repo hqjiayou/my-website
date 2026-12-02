@@ -31,7 +31,16 @@ class PersistentAsyncRunner:
         if self._closed:
             raise RuntimeError("PersistentAsyncRunner is closed")
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return future.result(timeout=timeout)
+        try:
+            return future.result(timeout=timeout)
+        except TimeoutError:
+            # 超时后取消底层 future / Task，避免协程继续占预算。
+            future.cancel()
+            try:
+                self._loop.call_soon_threadsafe(future.cancel)
+            except RuntimeError:
+                pass
+            raise
 
     def close(self) -> None:
         if self._closed:

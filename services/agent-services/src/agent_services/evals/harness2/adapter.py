@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,7 +22,11 @@ from agent_services.agent.todo_tools import TodoStore, build_todo_toolset
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
 from agent_services.evals.harness2.constants import PLATFORM_FILES
 from agent_services.evals.harness2.surface import PlatformSubstrate
-from agent_services.evals.harness2.validate import collect_tree_problems, normalize_tree
+from agent_services.evals.harness2.validate import (
+    assert_safe_task_id,
+    collect_tree_problems,
+    normalize_tree,
+)
 
 if TYPE_CHECKING:
     from harness2.core.spec import BenchSpec
@@ -35,6 +40,7 @@ _DEFAULT_TASK_PROMPT = (
 )
 _DEFAULT_TASK_BRIEF = "User asks for a multi-step site procedure.\n"
 _TODO_CONTENT_MAX = 80
+_EXTERNAL_BLOCKED = "EXTERNAL_DEPENDENCY_BLOCKED"
 
 
 @dataclass
@@ -43,7 +49,9 @@ class ProbeChatResult:
 
     reply_text: str
     ok: bool
+    error_code: str | None = None
     tools: list[dict[str, object]] = field(default_factory=list)
+    usage: dict[str, int] = field(default_factory=dict)
     collector: KnowledgeSearchCollector = field(default_factory=KnowledgeSearchCollector)
     todo_store: TodoStore = field(default_factory=TodoStore)
 
@@ -122,10 +130,8 @@ def _normalize_catalog(task_catalog: list[dict[str, Any]] | None) -> list[dict[s
     normalized: list[dict[str, str]] = []
     seen: set[str] = set()
     for raw in task_catalog:
-        task_id = str(raw.get("id", "") or "").strip()
+        task_id = assert_safe_task_id(str(raw.get("id", "") or "").strip())
         prompt = str(raw.get("prompt", "") or "")
-        if not task_id:
-            raise ValueError("task_catalog entry missing id")
         if not prompt.strip():
             raise ValueError(f"task_catalog entry {task_id!r} missing prompt")
         if task_id in seen:
@@ -139,6 +145,18 @@ def _normalize_catalog(task_catalog: list[dict[str, Any]] | None) -> list[dict[s
     if not normalized:
         raise ValueError("task_catalog is empty")
     return normalized
+
+
+def read_run_status(run_dir: Path) -> dict[str, Any]:
+    """读取 execute 落盘的 ``status.json``；缺失时返回空 dict。"""
+    path = Path(run_dir) / "status.json"
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
 
 
 class OfflineChatAdapter:
@@ -218,13 +236,15 @@ class OfflineChatAdapter:
         )
 
         for entry in self._task_catalog:
-            task_dir = self.root / "sources" / entry["id"]
+            tid = assert_safe_task_id(entry["id"])
+            task_dir = self.root / "sources" / tid
             task_dir.mkdir(parents=True, exist_ok=True)
             brief = entry.get("brief", _DEFAULT_TASK_BRIEF)
             (task_dir / "brief.txt").write_text(brief, encoding="utf-8")
 
     def _require_task(self, task_id: str) -> dict[str, str]:
-        entry = self._tasks_by_id.get(task_id)
+        tid = assert_safe_task_id(task_id)
+        entry = self._tasks_by_id.get(tid)
         if entry is None:
             raise ValueError(f"unknown task id: {task_id!r}")
         return entry
@@ -241,8 +261,8 @@ class OfflineChatAdapter:
         return self._require_task(task_id)["prompt"]
 
     def task_files(self, task_id: str) -> Path:
-        self._require_task(task_id)
-        return self.root / "sources" / task_id
+        tid = self._require_task(task_id)["id"]
+        return self.root / "sources" / tid
 
     def base_harness(self) -> Path:
         return self.root / "base"
@@ -263,7 +283,6 @@ class OfflineChatAdapter:
         *,
         timeout: int | None = None,
     ) -> Path:
-        del timeout
         self._require_task(task_id)
         self.execution_count += 1
         run_dir = self.root / "executions" / run_id.replace("/", "__")
@@ -272,7 +291,7 @@ class OfflineChatAdapter:
         hdir = Path(harness_dir) if harness_dir is not None else self.base_harness()
         _require_platform_files(hdir)
 
-        probe = self._run_chat_sync(task_id, hdir)
+        probe = self._run_chat_sync(task_id, hdir, timeout=timeout)
         (run_dir / "answer.txt").write_text(probe.reply_text, encoding="utf-8")
         (run_dir / "trajectory.md").write_text(
             _format_probe_trajectory(
@@ -284,9 +303,24 @@ class OfflineChatAdapter:
             ),
             encoding="utf-8",
         )
+        status = {
+            "ok": probe.ok,
+            "error_code": probe.error_code,
+            "usage": dict(probe.usage),
+        }
+        (run_dir / "status.json").write_text(
+            json.dumps(status, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
         return run_dir
 
-    def _run_chat_sync(self, task_id: str, harness_dir: Path) -> ProbeChatResult:
+    def _run_chat_sync(
+        self,
+        task_id: str,
+        harness_dir: Path,
+        *,
+        timeout: int | None = None,
+    ) -> ProbeChatResult:
         async def _go() -> ProbeChatResult:
             collector = KnowledgeSearchCollector()
             todo_store = TodoStore()
@@ -317,7 +351,9 @@ class OfflineChatAdapter:
                 return ProbeChatResult(
                     reply_text=outcome.reply,
                     ok=True,
+                    error_code=None,
                     tools=list(outcome.tools),
+                    usage=dict(outcome.usage or {}),
                     collector=collector,
                     todo_store=todo_store,
                 )
@@ -325,24 +361,38 @@ class OfflineChatAdapter:
                 return ProbeChatResult(
                     reply_text=outcome.message or "blocked",
                     ok=False,
+                    error_code=outcome.error_code or _EXTERNAL_BLOCKED,
                     tools=[],
+                    usage={},
                     collector=collector,
                     todo_store=todo_store,
                 )
             return ProbeChatResult(
                 reply_text="no reply",
                 ok=False,
+                error_code=_EXTERNAL_BLOCKED,
                 tools=[],
+                usage={},
                 collector=collector,
                 todo_store=todo_store,
             )
 
         # 真模型 httpx 客户端绑 loop：同一次离线 run 必须复用 PersistentAsyncRunner。
-        return self.async_runner.run(_go())
+        run_timeout = float(timeout) if timeout is not None and timeout > 0 else None
+        return self.async_runner.run(_go(), timeout=run_timeout)
 
     def delivered(self, run_dir: Path) -> bool:
+        """对齐 answer-eval：EXTERNAL → 未交付；其余 blocked 有正文 → 可判。"""
         path = Path(run_dir) / "answer.txt"
-        return path.is_file() and bool(path.read_text(encoding="utf-8").strip())
+        if not path.is_file():
+            return False
+        body = path.read_text(encoding="utf-8").strip()
+        if not body:
+            return False
+        status = read_run_status(run_dir)
+        if status.get("error_code") == _EXTERNAL_BLOCKED:
+            return False
+        return True
 
     def trajectory(self, run_dir: Path, *, obs_trunc: int) -> str:
         text = (Path(run_dir) / "trajectory.md").read_text(encoding="utf-8")
@@ -358,6 +408,9 @@ class OfflineChatAdapter:
 
     def score(self, run_dir: Path, task_id: str) -> dict | None:
         del task_id
+        status = read_run_status(run_dir)
+        if status.get("error_code") == _EXTERNAL_BLOCKED:
+            return None
         if not self.delivered(run_dir):
             return None
         body = self.deliverable_text(run_dir)

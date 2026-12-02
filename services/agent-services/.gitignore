@@ -10,3 +10,5 @@ dist/
 evals/reports/*
 !evals/reports/.gitkeep
 !evals/reports/baseline.json
+# H1 apply_candidate 旁路备份（.{harness}-bak-{stamp}/）
+.*-bak-*/

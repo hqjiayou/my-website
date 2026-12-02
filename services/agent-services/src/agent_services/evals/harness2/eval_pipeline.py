@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -29,6 +30,7 @@ from agent_services.evals.harness2.apply_candidate import (
     ApplyResult,
     apply_plan,
     build_plan,
+    load_report,
 )
 from agent_services.evals.harness2.hashing import platform_file_hashes
 from agent_services.evals.run_answer_eval import (
@@ -90,6 +92,40 @@ def assert_scratch_is_not_production(
         )
 
 
+def assert_report_not_smoke(report: Mapping[str, Any] | Path | str) -> None:
+    """沙箱 / 采纳均拒绝 ``smoke: true`` 报告。"""
+    payload = load_report(report)
+    if payload.get("smoke") is True:
+        raise ApplyCandidateError(
+            "refusing smoke report in eval_pipeline (re-run H0b without --smoke)"
+        )
+
+
+def stamp_eval_binding(
+    report: Mapping[str, Any] | Path | str,
+    *,
+    exit_code: int,
+    scratch_harness: Path,
+) -> dict[str, Any]:
+    """写入 / 返回 ``eval_binding``，供 H1 默认门禁消费。"""
+    binding = {
+        "exit_code": int(exit_code),
+        "scratch_harness": str(scratch_harness),
+    }
+    if isinstance(report, dict):
+        report["eval_binding"] = binding
+        return binding
+    if isinstance(report, (str, Path)):
+        path = Path(report)
+        payload = load_report(path)
+        payload["eval_binding"] = binding
+        path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    return binding
+
+
 def materialize_candidate_to_scratch(
     report: Mapping[str, Any] | Path | str,
     scratch_dir: Path | str,
@@ -101,14 +137,21 @@ def materialize_candidate_to_scratch(
     """种子平台三文件到 scratch，再按 H1 白名单写入 ``candidate_diff``。
 
     只写 ``scratch_dir``；生产目录仅作安全对照，永不作为 apply 目标。
+    拒绝 smoke；沙箱本身不要求 eval_binding（本管线产出绑定）。
     """
+    assert_report_not_smoke(report)
     scratch = Path(scratch_dir)
     assert_scratch_is_not_production(scratch, production_harness=production_harness)
     source = Path(source_harness) if source_harness is not None else _production_root(
         production_harness
     )
     seed_base_harness(scratch, source=source)
-    plan = build_plan(report, harness_dir=scratch, allowed_files=allowed_files)
+    plan = build_plan(
+        report,
+        harness_dir=scratch,
+        allowed_files=allowed_files,
+        skip_adoption_gates=True,
+    )
     return apply_plan(plan, dry_run=False)
 
 
@@ -179,6 +222,11 @@ async def run_eval_pipeline(
         exit_code = _run_exit_code(eval_run.report)
         if not production_unchanged:
             exit_code = FAIL_EXIT
+        stamp_eval_binding(
+            report,
+            exit_code=exit_code,
+            scratch_harness=scratch,
+        )
         return EvalPipelineResult(
             scratch_harness=scratch,
             apply_result=apply_result,

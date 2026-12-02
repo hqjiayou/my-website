@@ -403,38 +403,66 @@ golden 全是正常题、只能测「不误伤」；拦截是否生效要靠故�
 `src/agent_services/evals/harness2/` 是 **离线可选** 模块：对接上游
 Harness² Core（固定 SHA，见 `constants.HARNESS2_PINNED_SHA`），经
 `uv run --with` 注入，**不**进 `pyproject.toml` / `uv.lock`，**未进生产
-chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli。
+chat**。禁止 `.[bridge]` / LiteLLM / schedule/selection/library/substrate/cli
+（官方 trivial_selection / reflect_adoption / has_experience 用**自研等价**，
+不解禁上游模块）。
+
+### 默认生产基线与 `--smoke`
+
+H0b **默认**把生产 `harness/` 原文（含完整 `tool_guidance.md`）种子到
+scratch 基线。仅显式 **`--smoke`** 才覆写为薄版 tool_guidance；smoke 报告
+顶层 `smoke: true`，**H1 `apply_candidate` 与 `eval_pipeline` 一律拒绝采纳 /
+沙箱联跑 smoke 产物**。
+
+### KEEP_BASE 退出码
+
+| 结果 | 退出码 |
+| --- | --- |
+| 成功且有非空 `candidate_diff` | **0** |
+| 成功且空 diff（KEEP_BASE / `kept_base`） | **0**（标明 kept_base；不是错误） |
+| 运行失败（`ok=false` / 生产哈希被改） | **1** |
+| 无模型 / 凭证 BLOCKED | **2** |
+
+### Library 闭环与反思门
+
+可选 **`--library-dir PATH`** / **`--retain-library`**：自研
+`OfflineLibrary`。串题时 proposer 证据装载 `library/INDEX.md` 与相关条目
+`EXPERIENCE.md` / `tool_guidance.md`（受字符预算）。入库前自研 reflect
+（cue/lesson/evidence/confidence）是**形状门**（非质量评分）：guidance 非空
+时通常能合成三项字段；空 guidance 不入库。**仅** `report.ok` 且非 smoke
+且 `has_experience`（前三项非空）过门才 `add_entry`，否则只留报告不入库。
+多题且给了 `--library-dir` 时默认 retain。
+
+### H1 门禁顺序
+
+1. 拒 `smoke: true`
+2. 拒空 `candidate_diff`
+3. 校验当前 harness 哈希与报告 `base_harness_hashes` 一致
+4. 默认要求 `eval_binding.exit_code == 0`（`eval_pipeline` 跑完会回写）；
+   测试可用 `--force-without-eval` 旁路（默认关）
+5. apply 前把旧文件备份到 harness **旁路**目录
+   `.{harness名}-bak-{UTC戳}/`（不写进 harness 树，避免污染 `dir_sha256`），
+   再原子写
+
+### 实验护栏
+
+- 优化标的优先拒答 / 集合级；检索命中与引用精度已高，不是首选对象。
+- 建议「无 library / 有 library」两臂对照验证跨任务学习。
+- **优化题不得读独立验收题的答案与评分**（leak globs 已拦
+  `reference_answer.txt` / `grader_result.json` 等）。
 
 Probe 轨迹（`trajectory.md`）含真实工具名与 `ok=`、检索 query/hits 与
-todo 短摘要，不含工具返回正文；无工具时写 `tools=[]`。离线 CLI 可用
-`--tasks-file`（JSONL：`id`+`question`）或 `--task-ids` 多题装载，默认仍
-是单题 `guidance-1`。`ModelOfflineProposer` 按 label 维区分 INV / DOM /
-COMPOSE 系统提示（仍只编辑 `tool_guidance.md`）。
+todo 短摘要；`status.json` 记 `ok` / `error_code` / `usage`。
+`EXTERNAL_DEPENDENCY_BLOCKED` → `delivered=False` 且 `score=None`；其余
+blocked 有正文仍可判。离线 CLI 可用 `--tasks-file`（JSONL：`id`+`question`）
+或 `--task-ids`；`task_id` 白名单校验。
 
-可选 **`--corpus PATH`**：与 answer-eval 同形的语料 JSON；CLI 经
-`load_corpus` + `build_eval_index` + `CorpusKnowledgeClient` 注入
-`OfflineChatAdapter`，使 rollout 的 `search_site_knowledge` /
-`list_knowledge_documents` 走进程内索引。缺省不挂检索（与 H0a 假模型
-行为一致）。
+可选 **`--corpus PATH`**：与 answer-eval 同形语料，注入进程内检索。
 
-可选 **`--library-dir PATH`** / **`--retain-library`**：自研离线
-`OfflineLibrary`（`INDEX.json` + `entries/`），串题时把上一题
-`candidate_diff` 的 `tool_guidance.md` 物化为下一题的 `library_dir`
-（上游 `context.build` 可拷贝的 `INDEX.md` + `harnesses/...`）。**不是**
-上游 `harness2.core.library`，**不是** H1 写生产 `harness/`，也**不是**
-#184 生产经验库（Java DB lessons）。多题且给了 `--library-dir` 时默认
-开启 retain；单题不强制。
-
-- **H0a**：`DeterministicOfflineProposer` + 假模型（`FunctionModel`）序贯 k=1。
-- **H0b**：`ModelOfflineProposer` + CLI，真模型经进程 `AI_MODEL` /
-  `AI_PROVIDER_*`（推荐 CLIProxy `openai:*`，不开 Gemini billing）。
-- **H1**：`apply_candidate` CLI——人工确认后写入生产 `harness/`（默认仅
-  `tool_guidance.md`）；**禁止**默认自动 apply。
-- **#260 沙箱联跑**：`eval_pipeline`——把 H0b `candidate_diff` materialize
-  到**临时** harness，再同进程跑 `run_answer_eval --harness-dir <scratch>`。
-  **沙箱对照 ≠ H1 生产采纳**：本路径默认不写生产 `harness/`，跑后核验
-  生产哈希不变；要把候选真正写进生产，仍须人工走 H1
-  `--apply --yes`。
+- **H0a**：`DeterministicOfflineProposer` + 假模型序贯 k=1。
+- **H0b**：`ModelOfflineProposer` + CLI（`AI_MODEL` / CLIProxy `openai:*`）。
+- **H1**：`apply_candidate`——人工 `--apply --yes`；禁止默认自动 apply。
+- **#260**：`eval_pipeline` 沙箱联跑 ≠ 生产采纳。
 
 定向测（本机 `.venv` 损坏时用 Docker）：
 
@@ -472,17 +500,19 @@ $env:AI_PROVIDER_API_KEY = "sk-local"
 ```
 
 未配置模型或代理不可达时打印 `BLOCKED: ...` 并以退出码 **2** 退出，
-**不会**伪造 `candidate_diff`。成功时报告含非空 `candidate_diff`，且
-`production_harness_unchanged` 为 true（生产 `harness/` 只读哈希对照）。
+**不会**伪造 `candidate_diff`。成功（含 KEEP_BASE）时
+`production_harness_unchanged` 为 true；报告含 `smoke` /
+`base_harness_hashes` / `kept_base` / `fell_back`。
 
 Docker 内访问宿主机 CLIProxy 时，把 `AI_PROVIDER_BASE_URL` 指到
 `http://host.docker.internal:8317/v1`（Windows/macOS Docker Desktop）。
 
+可选：`--smoke`（薄基线，不可采纳）、`--library-dir` / `--retain-library`。
+
 ### H1 人工采纳 `candidate_diff`（#259）
 
-输入为 H0b 报告 JSON（含非空 `candidate_diff`）。默认只允许写
-`tool_guidance.md`；`background.md` / `guardrails.md` 与其它路径一律拒绝。
-无确认不写盘。
+输入为 H0b 报告 JSON（非空 `candidate_diff`，且非 smoke）。默认只允许写
+`tool_guidance.md`。无确认不写盘。门禁见上文「H1 门禁顺序」。
 
 预览（不改盘）：
 
@@ -504,9 +534,8 @@ uv run --frozen --all-extras \
   --apply --yes
 ```
 
-可选 `--harness-dir <dir>` 指向目标平台目录（测例 / 沙箱）；默认包内
-`harness/`。单测：`tests/test_harness2_apply.py`（夹具报告，不依赖真模型
-产物；H0b 样例若在本机 `evals/reports/` 且被 gitignore，仅供人工预览）。
+测试旁路（默认关）：加 `--force-without-eval`。可选 `--harness-dir`。
+单测：`tests/test_harness2_apply.py`。
 
 ### 沙箱联跑 `eval_pipeline`（#260）
 

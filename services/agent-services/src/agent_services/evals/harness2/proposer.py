@@ -12,6 +12,7 @@ from pydantic_ai.models import Model
 
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
 from agent_services.evals.harness2.constants import EDITABLE_PLATFORM_FILE
+from agent_services.evals.harness2.validate import safe_rmtree
 
 if TYPE_CHECKING:
     from harness2.core.proposer import Reply
@@ -368,7 +369,7 @@ class ModelOfflineProposer(OfflineProposer):
         return harness, notes_xml
 
     def _evidence_bundle(self, root: Path) -> str:
-        """把 context 内关键文本拼进 prompt；超预算截断，不读 symlink。"""
+        """把 context 内关键文本拼进 prompt；含 library；超预算截断，不读 symlink。"""
         chunks: list[str] = []
         remaining = _EVIDENCE_CHAR_BUDGET
 
@@ -391,6 +392,28 @@ class ModelOfflineProposer(OfflineProposer):
             if path.is_file() and not path.is_symlink():
                 _add(rel, path.read_text(encoding="utf-8"))
 
+        # 跨任务闭环：先 INDEX.md，再相关条目的 EXPERIENCE / tool_guidance。
+        lib_index = root / "library" / "INDEX.md"
+        if lib_index.is_file() and not lib_index.is_symlink():
+            _add("library/INDEX.md", lib_index.read_text(encoding="utf-8"))
+        lib_root = root / "library" / "harnesses"
+        if lib_root.is_dir():
+            entry_files: list[Path] = []
+            for entry_dir in sorted(p for p in lib_root.iterdir() if p.is_dir()):
+                exp = entry_dir / "EXPERIENCE.md"
+                guidance = entry_dir / "harness" / EDITABLE_PLATFORM_FILE
+                if exp.is_file():
+                    entry_files.append(exp)
+                if guidance.is_file():
+                    entry_files.append(guidance)
+            for path in entry_files:
+                if remaining <= 0:
+                    break
+                if path.is_symlink():
+                    continue
+                rel = path.relative_to(root).as_posix()
+                _add(rel, path.read_text(encoding="utf-8", errors="replace"))
+
         # 轨迹 / 候选：按路径排序，填满剩余预算。
         extras: list[Path] = []
         for folder in ("rollouts", "candidates", "pool", "decisions", "deliverables"):
@@ -411,7 +434,7 @@ class ModelOfflineProposer(OfflineProposer):
 def copy_context_without_symlinks(src: Path, dest: Path) -> None:
     """复制目录并拒绝源中的 symlink（文件工具安全面）。"""
     if dest.exists():
-        shutil.rmtree(dest)
+        safe_rmtree(dest, within=dest.parent)
     dest.mkdir(parents=True, exist_ok=True)
     for path in sorted(src.rglob("*")):
         if path.is_symlink():

@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from agent_services.evals.harness2.adapter import OfflineChatAdapter
+from agent_services.evals.harness2.adapter import OfflineChatAdapter, read_run_status
 from agent_services.evals.harness2.hashing import dir_sha256, platform_file_hashes
 from agent_services.evals.harness2.proposer import OfflineProposer
 
@@ -31,6 +31,11 @@ class OfflineSequentialReport:
     production_harness_unchanged: bool
     candidate_diff: dict[str, str]
     result: dict[str, Any]
+    base_harness_hashes: dict[str, str] = field(default_factory=dict)
+    smoke: bool = False
+    kept_base: bool = False
+    fell_back: list[str] = field(default_factory=list)
+    usage_summary: dict[str, int] = field(default_factory=dict)
 
     def write_json(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,16 +43,31 @@ class OfflineSequentialReport:
             "task_id": self.task_id,
             "k": self.k,
             "ok": self.ok,
+            "smoke": self.smoke,
+            "kept_base": self.kept_base,
+            "fell_back": list(self.fell_back),
             "ledger": self.ledger,
             "finals": self.finals,
             "stage_labels": self.stage_labels,
             "production_harness_hash_before": self.production_harness_hash_before,
             "production_harness_hash_after": self.production_harness_hash_after,
             "production_harness_unchanged": self.production_harness_unchanged,
+            "base_harness_hashes": dict(self.base_harness_hashes),
             "candidate_diff": self.candidate_diff,
+            "usage_summary": dict(self.usage_summary),
             "result": self.result,
         }
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _usage_summary_from_bases(bases: list[RunView]) -> dict[str, int]:
+    totals = {"requests": 0, "toolCalls": 0, "inputTokens": 0, "outputTokens": 0}
+    for view in bases:
+        status = read_run_status(Path(view.run_dir))
+        usage = status.get("usage") if isinstance(status.get("usage"), dict) else {}
+        for key in totals:
+            totals[key] += int(usage.get(key, 0) or 0)
+    return totals
 
 
 def _roll_shared_bases(
@@ -63,12 +83,14 @@ def _roll_shared_bases(
         label = f"base{index}" if k > 1 else "base1"
         run_id = run_id_of(label)
         run_dir = adapter.execute(task_id, None, run_id)
+        status = read_run_status(run_dir)
+        ok = bool(status.get("ok")) if status else False
         bases.append(
             RunView(
                 label=label,
                 run_id=run_id,
                 run_dir=run_dir,
-                ok=True,
+                ok=ok,
                 delivered=adapter.delivered(run_dir),
             )
         )
@@ -84,6 +106,7 @@ def run_sequential_k1_sync(
     work_dir: Path | None = None,
     production_harness: Path | None = None,
     library_dir: Path | None = None,
+    smoke: bool = False,
 ) -> OfflineSequentialReport:
     """同步跑 k 序贯链；生产 harness 只读哈希对照，绝不写入。"""
     from agent_services.agent.harness import default_harness_directory
@@ -102,6 +125,7 @@ def run_sequential_k1_sync(
     surface = adapter.substrate.surface()
     base_tree = harness_tree.read_tree(surface, adapter.base_harness())
     adapter.validate_tree(base_tree)
+    base_hashes = platform_file_hashes(adapter.base_harness())
 
     def run_id_of(label: str) -> str:
         return f"{adapter.spec.name}-{adapter.substrate.name}-seq{k}/{task_id}/{label}"
@@ -137,6 +161,12 @@ def run_sequential_k1_sync(
         if final_tree.get(rel) != base_tree.get(rel)
     }
 
+    # 本地等价：不 import selection；从 ModeResult / diff 派生。
+    kept_base = bool(result.ok) and not candidate_diff
+    fell_back = list(result.fell_back)
+    result_dict = result.to_dict()
+    usage_summary = _usage_summary_from_bases(bases)
+
     return OfflineSequentialReport(
         task_id=task_id,
         k=k,
@@ -148,7 +178,12 @@ def run_sequential_k1_sync(
         production_harness_hash_after=after,
         production_harness_unchanged=before == after,
         candidate_diff=candidate_diff,
-        result=result.to_dict(),
+        result=result_dict,
+        base_harness_hashes=base_hashes,
+        smoke=smoke,
+        kept_base=kept_base,
+        fell_back=fell_back,
+        usage_summary=usage_summary,
     )
 
 

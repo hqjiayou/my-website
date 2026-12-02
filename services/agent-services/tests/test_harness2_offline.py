@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -635,7 +637,58 @@ async def test_offline_task_stream_retains_library(tmp_path: Path) -> None:
     ).read_text(encoding="utf-8")
     assert "harness2-h0a" in body or "tool" in body.lower()
     assert (materialized / "INDEX.md").is_file()
+    assert (materialized / "harnesses" / "t1" / "EXPERIENCE.md").is_file()
+    exp = (materialized / "harnesses" / "t1" / "EXPERIENCE.md").read_text(encoding="utf-8")
+    assert "cue" in exp and "lesson" in exp and "evidence" in exp
     assert "harness2.core.library" not in sys.modules
+    assert all(r.base_harness_hashes for r in reports)
+    for r in reports:
+        assert r.kept_base is (bool(r.ok) and not r.candidate_diff)
+        assert r.smoke is False
+        # Deterministic proposer 有 guidance 编辑 → 非 KEEP_BASE。
+        assert r.ok and r.candidate_diff
+        assert r.kept_base is False
+
+
+@pytest.mark.asyncio
+async def test_offline_task_stream_smoke_does_not_retain(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+    from agent_services.evals.harness2.offline_library import OfflineLibrary
+    from agent_services.evals.harness2.proposer import DeterministicOfflineProposer
+    from agent_services.evals.harness2.task_stream import run_offline_task_stream
+
+    prod = Path(default_harness_directory())
+    catalog = [
+        {"id": "s1", "prompt": "First multi-step site procedure"},
+        {"id": "s2", "prompt": "Second multi-step site procedure"},
+    ]
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=prod,
+        task_catalog=catalog,
+    )
+    library = OfflineLibrary(tmp_path / "lib")
+    try:
+        reports = await run_offline_task_stream(
+            adapter,
+            DeterministicOfflineProposer(),
+            ["s1", "s2"],
+            work_dir=tmp_path / "work",
+            production_harness=prod,
+            library=library,
+            retain_library=True,
+            k=1,
+            smoke=True,
+        )
+    finally:
+        adapter.async_runner.close()
+
+    assert len(reports) == 2
+    assert all(r.smoke for r in reports)
+    assert all(r.ok and r.candidate_diff for r in reports)
+    assert library.entry_count == 0
 
 
 def test_resolve_retain_library_defaults() -> None:
@@ -651,4 +704,328 @@ def test_resolve_retain_library_defaults() -> None:
         resolve_retain_library(retain_flag=False, library_dir=Path("/tmp/lib"), task_count=1)
         is False
     )
+
+
+def test_assert_safe_task_id_rejects_traversal() -> None:
+    from agent_services.evals.harness2.validate import assert_safe_task_id
+
+    assert assert_safe_task_id("guidance-1") == "guidance-1"
+    assert assert_safe_task_id("t_2.3") == "t_2.3"
+    for bad in ("", " ", ".", "..", "./x", "../x", "a/b", "a\\b", "bad id", "-lead"):
+        with pytest.raises(ValueError, match="task_id|unsafe"):
+            assert_safe_task_id(bad)
+
+
+def test_offline_library_rejects_dotdot_rmtree(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.offline_library import OfflineLibrary
+
+    lib = OfflineLibrary(tmp_path / "lib")
+    with pytest.raises(ValueError, match="task_id|unsafe"):
+        lib.entry_dir("..")
+    with pytest.raises(ValueError, match="task_id|unsafe"):
+        lib.add_entry(
+            "..",
+            guidance_body="# x\n",
+            lesson={"cue": "c", "lesson": "l", "evidence": "e"},
+            adopted_label="c1",
+        )
+
+
+def test_probe_external_blocked_not_delivered(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter, ProbeChatResult
+
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        source_harness=Path(default_harness_directory()),
+    )
+    try:
+        run_dir = tmp_path / "run-ext"
+        run_dir.mkdir()
+        (run_dir / "answer.txt").write_text("provider down", encoding="utf-8")
+        (run_dir / "status.json").write_text(
+            '{"ok": false, "error_code": "EXTERNAL_DEPENDENCY_BLOCKED", "usage": {}}',
+            encoding="utf-8",
+        )
+        assert adapter.delivered(run_dir) is False
+        assert adapter.score(run_dir, "guidance-1") is None
+
+        run_dir2 = tmp_path / "run-budget"
+        run_dir2.mkdir()
+        (run_dir2 / "answer.txt").write_text("budget exceeded body", encoding="utf-8")
+        (run_dir2 / "status.json").write_text(
+            '{"ok": false, "error_code": "BUDGET_EXCEEDED", "usage": {}}',
+            encoding="utf-8",
+        )
+        assert adapter.delivered(run_dir2) is True
+        assert adapter.score(run_dir2, "guidance-1") is not None
+
+        adapter._run_chat_sync = lambda *_a, **_k: ProbeChatResult(  # type: ignore[method-assign]
+            reply_text="blocked msg",
+            ok=False,
+            error_code="EXTERNAL_DEPENDENCY_BLOCKED",
+        )
+        out = adapter.execute("guidance-1", None, "t/blocked1")
+        status = json.loads((out / "status.json").read_text(encoding="utf-8"))
+        assert status["ok"] is False
+        assert status["error_code"] == "EXTERNAL_DEPENDENCY_BLOCKED"
+        assert adapter.delivered(out) is False
+    finally:
+        adapter.async_runner.close()
+
+
+def test_roll_shared_bases_uses_real_ok(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter, ProbeChatResult
+    from agent_services.evals.harness2.runner import _roll_shared_bases
+
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        source_harness=Path(default_harness_directory()),
+    )
+    try:
+        adapter._run_chat_sync = lambda *_a, **_k: ProbeChatResult(  # type: ignore[method-assign]
+            reply_text="blocked",
+            ok=False,
+            error_code="BUDGET_EXCEEDED",
+        )
+        bases = _roll_shared_bases(adapter, "guidance-1", 1, lambda label: f"rid/{label}")
+        assert len(bases) == 1
+        assert bases[0].ok is False
+        assert bases[0].delivered is True
+    finally:
+        adapter.async_runner.close()
+
+
+@pytest.mark.asyncio
+async def test_second_task_evidence_includes_first_experience(tmp_path: Path) -> None:
+    """关键：两题串跑后，第二题模型证据含第一题 EXPERIENCE。"""
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+    from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
+    from agent_services.evals.harness2.offline_library import OfflineLibrary
+    from agent_services.evals.harness2.proposer import ModelOfflineProposer
+    from agent_services.evals.harness2.task_stream import run_offline_task_stream
+
+    captured: list[str] = []
+
+    def respond(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        blob = ""
+        for message in messages:
+            for part in getattr(message, "parts", ()):
+                content = getattr(part, "content", None)
+                if isinstance(content, str):
+                    blob += content
+        if "KEEP_BASE" in blob and "<tool_guidance.md>" in blob:
+            captured.append(blob)
+            body = (
+                "# Tool guidance\n\n"
+                "Plan multi-step site work with todo tools before long chains.\n\n"
+                f"{_H0B_MARKER}\n"
+            )
+            text = (
+                f"<tool_guidance.md>\n{body}</tool_guidance.md>\n"
+                "<notes>Strengthen todo-first guidance from base trajectory.</notes>"
+            )
+            return ModelResponse(parts=[TextPart(text)])
+        return ModelResponse(parts=[TextPart("Plan with todos, then answer from tools.")])
+
+    prod = Path(default_harness_directory())
+    model = FunctionModel(respond)
+    async_runner = PersistentAsyncRunner(name="harness2-lib-evidence")
+    catalog = [
+        {"id": "t1", "prompt": "First multi-step cafe procedure"},
+        {"id": "t2", "prompt": "Second multi-step cafe procedure"},
+    ]
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=model,
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=prod,
+        task_catalog=catalog,
+        async_runner=async_runner,
+    )
+    library = OfflineLibrary(tmp_path / "lib")
+    try:
+        reports = await run_offline_task_stream(
+            adapter,
+            ModelOfflineProposer(model, async_runner=async_runner),
+            ["t1", "t2"],
+            work_dir=tmp_path / "work",
+            production_harness=prod,
+            library=library,
+            retain_library=True,
+            k=1,
+        )
+    finally:
+        async_runner.close()
+
+    assert len(reports) == 2
+    assert library.entry_count >= 1
+    assert "t1" in library.list_task_ids()
+    # 第二题及之后的 propose 调用应装入 library 证据。
+    assert any("library/INDEX.md" in blob for blob in captured)
+    assert any(
+        "t1" in blob and ("EXPERIENCE" in blob or "cue" in blob.lower()) for blob in captured
+    )
+
+
+def test_reflect_and_has_experience_gate(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.offline_library import (
+        OfflineLibrary,
+        has_experience,
+        reflect_adoption_offline,
+    )
+
+    assert not has_experience(None)
+    assert not has_experience({"cue": "a", "lesson": "b"})
+    ok = reflect_adoption_offline(
+        "task-x",
+        guidance_body="# Tool guidance\nPrefer todos.\n",
+        adopted_label="c1",
+        task_prompt="Plan a multi-step site procedure",
+    )
+    assert ok is not None
+    assert has_experience(ok)
+    assert set(ok) >= {"cue", "lesson", "evidence", "confidence"}
+
+    lib = OfflineLibrary(tmp_path / "lib")
+    with pytest.raises(ValueError, match="experience"):
+        lib.add_entry(
+            "task-x",
+            guidance_body="# g\n",
+            lesson={"cue": "only"},
+            adopted_label="c1",
+        )
+
+
+def test_report_kept_base_and_smoke_fields(tmp_path: Path) -> None:
+    from agent_services.evals.harness2.runner import OfflineSequentialReport
+
+    report = OfflineSequentialReport(
+        task_id="guidance-1",
+        k=1,
+        ok=True,
+        ledger=None,
+        finals=["c1"],
+        stage_labels=["inv1", "dom1", "c1"],
+        production_harness_hash_before="a",
+        production_harness_hash_after="a",
+        production_harness_unchanged=True,
+        candidate_diff={},
+        result={"fell_back": [], "kept_base": ["c1"]},
+        base_harness_hashes={"tool_guidance.md": "abc"},
+        smoke=True,
+        kept_base=True,
+        fell_back=[],
+    )
+    out = tmp_path / "r.json"
+    report.write_json(out)
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["smoke"] is True
+    assert payload["kept_base"] is True
+    assert payload["base_harness_hashes"]["tool_guidance.md"] == "abc"
+
+
+def test_async_bridge_cancels_on_timeout() -> None:
+    import asyncio
+
+    from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
+
+    runner = PersistentAsyncRunner(name="harness2-timeout-test")
+    cancelled = {"hit": False}
+
+    async def slow() -> str:
+        try:
+            await asyncio.sleep(30)
+            return "done"
+        except asyncio.CancelledError:
+            cancelled["hit"] = True
+            raise
+
+    try:
+        with pytest.raises(TimeoutError):
+            runner.run(slow(), timeout=0.05)
+        # 给 loop 一点时间处理 cancel
+        import time
+
+        time.sleep(0.1)
+        assert cancelled["hit"] is True
+    finally:
+        runner.close()
+
+
+def test_harness2_sources_do_not_import_forbidden() -> None:
+    root = (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "agent_services"
+        / "evals"
+        / "harness2"
+    )
+    forbidden = (
+        "harness2.core.selection",
+        "harness2.core.library",
+        "harness2.core.schedule",
+        "harness2.substrate",
+        "harness2.cli",
+        "litellm",
+    )
+    import_re = re.compile(
+        r"^\s*(?:from|import)\s+(" + "|".join(re.escape(n) for n in forbidden) + r")\b",
+        re.MULTILINE,
+    )
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        match = import_re.search(text)
+        assert match is None, f"{path.name} imports forbidden module {match.group(1)}"
+
+
+def test_run_offline_kept_base_exit_zero(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agent_services.evals.harness2 import run_offline
+    from agent_services.evals.harness2.runner import OfflineSequentialReport
+
+    report = OfflineSequentialReport(
+        task_id="guidance-1",
+        k=1,
+        ok=True,
+        ledger={"R": 4, "P": 3},
+        finals=["c1"],
+        stage_labels=["inv1", "dom1", "c1"],
+        production_harness_hash_before="a",
+        production_harness_hash_after="a",
+        production_harness_unchanged=True,
+        candidate_diff={},
+        result={},
+        base_harness_hashes={"tool_guidance.md": "x"},
+        smoke=False,
+        kept_base=True,
+    )
+
+    async def fake_run(**_kwargs):  # noqa: ANN003
+        return [report]
+
+    monkeypatch.setattr(run_offline, "_run", fake_run)
+    monkeypatch.setattr(
+        run_offline,
+        "resolve_live_model",
+        lambda _s: (_echo_model(), "function:echo", ""),
+    )
+
+    code = run_offline._execute(
+        _echo_model(),
+        "function:echo",
+        tmp_path / "work",
+        tmp_path / "out.json",
+        ["guidance-1"],
+        None,
+        1,
+        Path(default_harness_directory()),
+        write_reports=True,
+        smoke=False,
+    )
+    captured = capsys.readouterr()
+    assert code == run_offline.OK_EXIT
+    assert "kept_base" in captured.out
 

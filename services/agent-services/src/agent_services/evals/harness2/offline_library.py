@@ -16,9 +16,66 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from agent_services.evals.harness2.validate import (
+    assert_safe_task_id,
+    assert_under_root,
+    safe_rmtree,
+)
+
 
 def _slug(task_id: str) -> str:
-    return task_id.replace("/", "__").replace("\\", "__").strip() or "unknown"
+    tid = assert_safe_task_id(task_id)
+    return tid.replace("/", "__").replace("\\", "__")
+
+
+def has_experience(experience: dict | None) -> bool:
+    """官方等价：cue＋lesson＋evidence 三项均为非空字符串。"""
+    return isinstance(experience, dict) and all(
+        isinstance(experience.get(key), str) and str(experience.get(key)).strip()
+        for key in ("cue", "lesson", "evidence")
+    )
+
+
+def reflect_adoption_offline(
+    task_id: str,
+    *,
+    guidance_body: str,
+    adopted_label: str,
+    task_prompt: str = "",
+    stage_notes: str = "",
+) -> dict[str, str] | None:
+    """自研最小 reflect（形状门，非质量评分）。
+
+    guidance 非空时合成 cue/lesson/evidence/confidence；空 guidance → None。
+    """
+    tid = assert_safe_task_id(task_id)
+    body = str(guidance_body)
+    if not body.strip():
+        return None
+    prompt_line = ""
+    for line in str(task_prompt).splitlines():
+        if line.strip():
+            prompt_line = line.strip()
+            break
+    cue = (prompt_line or tid)[:240]
+    notes = str(stage_notes).strip()
+    lesson = (
+        notes[:500]
+        if notes
+        else f"Adopted `{adopted_label}` tool_guidance edits for task `{tid}`."
+    )
+    evidence = (
+        f"Non-empty candidate tool_guidance.md ({len(body)} chars) "
+        f"retained after sequential compose for `{tid}` "
+        f"(label `{adopted_label}`)."
+    )
+    experience = {
+        "cue": cue,
+        "lesson": lesson,
+        "evidence": evidence,
+        "confidence": "medium",
+    }
+    return experience if has_experience(experience) else None
 
 
 class OfflineLibrary:
@@ -73,17 +130,20 @@ class OfflineLibrary:
         adopted_label: str,
         candidate_report: Any | None = None,
     ) -> Path:
-        """写入一条采纳 guidance；同 task_id 覆盖。"""
-        tid = str(task_id).strip()
-        if not tid:
-            raise ValueError("task_id is required")
+        """写入一条采纳 guidance；同 task_id 覆盖。要求 lesson 过 ``has_experience``。"""
+        tid = assert_safe_task_id(task_id)
         body = str(guidance_body)
         if not body.strip():
             raise ValueError("guidance_body must be non-empty")
+        if not has_experience(lesson):
+            raise ValueError(
+                "refusing library entry without experience "
+                "(cue+lesson+evidence required)"
+            )
 
         ed = self.entry_dir(tid)
         if ed.exists():
-            shutil.rmtree(ed)
+            safe_rmtree(ed, within=self.root)
         snippet = ed / "snippet"
         snippet.mkdir(parents=True, exist_ok=True)
         (snippet / "tool_guidance.md").write_text(body, encoding="utf-8")
@@ -91,7 +151,7 @@ class OfflineLibrary:
         meta: dict[str, Any] = {
             "task_id": tid,
             "adopted_label": str(adopted_label),
-            "has_experience": bool(lesson),
+            "has_experience": True,
         }
         if candidate_report is not None:
             # 轻量摘要：报告对象或 dict 均可；失败则跳过，不挡入库。
@@ -108,21 +168,21 @@ class OfflineLibrary:
             encoding="utf-8",
         )
 
-        if lesson:
-            lines = [f"# {tid}", "", f"- adopted: `{adopted_label}`", ""]
-            for key in ("cue", "lesson", "evidence", "confidence"):
-                value = lesson.get(key)
-                if value is not None and str(value).strip():
-                    lines.append(f"- **{key}**: {str(value).strip()}")
-            lines.append("")
-            (ed / "EXPERIENCE.md").write_text("\n".join(lines), encoding="utf-8")
+        assert lesson is not None  # has_experience 已保证
+        lines = [f"# {tid}", "", f"- adopted: `{adopted_label}`", ""]
+        for key in ("cue", "lesson", "evidence", "confidence"):
+            value = lesson.get(key)
+            if value is not None and str(value).strip():
+                lines.append(f"- **{key}**: {str(value).strip()}")
+        lines.append("")
+        (ed / "EXPERIENCE.md").write_text("\n".join(lines), encoding="utf-8")
 
         entries = [item for item in self._read_index() if item.get("task_id") != tid]
         entries.append(
             {
                 "task_id": tid,
                 "adopted_label": str(adopted_label),
-                "has_experience": bool(lesson),
+                "has_experience": True,
                 "slug": _slug(tid),
             }
         )
@@ -133,7 +193,12 @@ class OfflineLibrary:
         """把条目拷成上游 context 可吃的 ``library/`` 形状，返回 dest。"""
         dest = Path(dest)
         if dest.exists():
-            shutil.rmtree(dest)
+            # 明确 dest：只允许删 dest 自身（须为其 parent 下的子路径）。
+            parent = dest.parent.resolve()
+            target = assert_under_root(parent, dest)
+            if target == parent:
+                raise ValueError(f"refusing to rmtree library parent: {target}")
+            shutil.rmtree(target)
         dest.mkdir(parents=True, exist_ok=True)
 
         entries = self._read_index()

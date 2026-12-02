@@ -45,7 +45,13 @@ def _write_source_harness(root: Path, *, guidance: str = "baseline guidance\n") 
     return root
 
 
-def _h0b_report(tmp_path: Path, candidate_diff: dict[str, str], name: str = "h0b.json") -> Path:
+def _h0b_report(
+    tmp_path: Path,
+    candidate_diff: dict[str, str],
+    name: str = "h0b.json",
+    *,
+    smoke: bool = False,
+) -> Path:
     path = tmp_path / name
     path.write_text(
         json.dumps(
@@ -53,8 +59,14 @@ def _h0b_report(tmp_path: Path, candidate_diff: dict[str, str], name: str = "h0b
                 "task_id": "guidance-1",
                 "k": 1,
                 "ok": True,
+                "smoke": smoke,
                 "candidate_diff": candidate_diff,
                 "production_harness_unchanged": True,
+                "base_harness_hashes": {
+                    "background.md": "bg",
+                    "guardrails.md": "gr",
+                    "tool_guidance.md": "tg",
+                },
             },
             indent=2,
         )
@@ -168,6 +180,9 @@ async def test_pipeline_keeps_real_production_unchanged(tmp_path: Path) -> None:
     assert pipeline.eval_run.report["harnessDir"] == str(scratch)
     assert "candidate body" in (scratch / "tool_guidance.md").read_text(encoding="utf-8")
     assert pipeline.exit_code == 0
+    stamped = json.loads(report.read_text(encoding="utf-8"))
+    assert stamped["eval_binding"]["exit_code"] == pipeline.exit_code
+    assert stamped["eval_binding"]["scratch_harness"] == str(scratch)
 
 
 @pytest.mark.asyncio
@@ -207,6 +222,23 @@ async def test_poison_guidance_flips_baseline(tmp_path: Path) -> None:
     assert "zh-proper-hours" in flips["passToFail"]
     assert pipeline.exit_code == REGRESSION_EXIT
     assert pipeline.production_unchanged
+
+
+def test_refuse_smoke_report(tmp_path: Path) -> None:
+    source = _write_source_harness(tmp_path / "source")
+    scratch = tmp_path / "scratch"
+    report = _h0b_report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nsmoke\n"},
+        smoke=True,
+    )
+    with pytest.raises(ApplyCandidateError, match="smoke"):
+        materialize_candidate_to_scratch(
+            report,
+            scratch,
+            source_harness=source,
+            production_harness=tmp_path / "unused-prod",
+        )
 
 
 def test_cli_rejects_bad_report(

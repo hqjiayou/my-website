@@ -9,8 +9,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -33,6 +37,9 @@ class ApplyPlan:
     target_harness: Path
     writes: dict[str, str]
     hashes_before: dict[str, str]
+    report_smoke: bool = False
+    base_harness_hashes: dict[str, str] | None = None
+    eval_binding: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +50,7 @@ class ApplyResult:
     hashes_before: dict[str, str]
     hashes_after: dict[str, str]
     readonly_unchanged: bool
+    backup_paths: dict[str, str] | None = None
 
     def summary_lines(self) -> list[str]:
         mode = "dry-run" if self.dry_run else ("applied" if self.applied else "no-op")
@@ -51,6 +59,9 @@ class ApplyResult:
             f"files={sorted(self.writes)}",
             f"readonly_unchanged={self.readonly_unchanged}",
         ]
+        if self.backup_paths:
+            for name, bak in sorted(self.backup_paths.items()):
+                lines.append(f"  backup {name}: {bak}")
         for name in sorted(self.writes):
             before = self.hashes_before.get(name, "<missing>")
             after = self.hashes_after.get(name, "<missing>")
@@ -62,8 +73,7 @@ class ApplyCandidateError(ValueError):
     """报告 / 路径 / 模式非法时的可打印错误。"""
 
 
-def load_candidate_diff(report: Mapping[str, Any] | Path | str) -> dict[str, str]:
-    """从 H0b 报告 JSON（路径或已解析 dict）取出 ``candidate_diff``。"""
+def load_report(report: Mapping[str, Any] | Path | str) -> dict[str, Any]:
     if isinstance(report, (str, Path)):
         path = Path(report)
         try:
@@ -73,10 +83,15 @@ def load_candidate_diff(report: Mapping[str, Any] | Path | str) -> dict[str, str
         except json.JSONDecodeError as exc:
             raise ApplyCandidateError(f"invalid JSON report: {path}: {exc}") from exc
     else:
-        payload = report
-
+        payload = dict(report)
     if not isinstance(payload, Mapping):
         raise ApplyCandidateError("report root must be a JSON object")
+    return dict(payload)
+
+
+def load_candidate_diff(report: Mapping[str, Any] | Path | str) -> dict[str, str]:
+    """从 H0b 报告 JSON（路径或已解析 dict）取出 ``candidate_diff``。"""
+    payload = load_report(report)
     raw = payload.get("candidate_diff")
     if raw is None:
         raise ApplyCandidateError("report missing candidate_diff")
@@ -133,21 +148,88 @@ def validate_and_filter_writes(
     return writes
 
 
+def assert_report_adoptable(
+    payload: Mapping[str, Any],
+    *,
+    current_hashes: Mapping[str, str],
+    force_without_eval: bool = False,
+) -> None:
+    """H1 门禁：拒 smoke、空 diff、基线哈希漂移；默认要求 eval_binding.exit_code==0。"""
+    if payload.get("smoke") is True:
+        raise ApplyCandidateError("refusing to apply smoke report (re-run without --smoke)")
+    raw_diff = payload.get("candidate_diff")
+    if not isinstance(raw_diff, Mapping) or not raw_diff:
+        raise ApplyCandidateError("candidate_diff is empty; nothing to apply (kept_base?)")
+
+    expected = payload.get("base_harness_hashes")
+    if not isinstance(expected, Mapping) or not expected:
+        raise ApplyCandidateError("report missing base_harness_hashes (provenance gate)")
+    for name, digest in expected.items():
+        if not isinstance(name, str) or not isinstance(digest, str):
+            raise ApplyCandidateError("base_harness_hashes entries must be str→str")
+        actual = current_hashes.get(name)
+        if actual is None:
+            raise ApplyCandidateError(
+                f"current harness missing {name!r} required by report base_harness_hashes"
+            )
+        if actual != digest:
+            raise ApplyCandidateError(
+                f"harness hash mismatch for {name}: "
+                f"report base={digest[:12]}… current={actual[:12]}… "
+                "(refuse apply; re-run H0b against current harness)"
+            )
+
+    if force_without_eval:
+        return
+    binding = payload.get("eval_binding")
+    if not isinstance(binding, Mapping):
+        raise ApplyCandidateError(
+            "report missing eval_binding; run eval_pipeline first or pass "
+            "--force-without-eval"
+        )
+    exit_code = binding.get("exit_code")
+    if exit_code != 0:
+        raise ApplyCandidateError(
+            f"eval_binding.exit_code must be 0 to apply; got {exit_code!r}"
+        )
+
+
 def build_plan(
     report: Mapping[str, Any] | Path | str,
     *,
     harness_dir: Path | str | None = None,
     allowed_files: frozenset[str] | None = None,
+    force_without_eval: bool = False,
+    skip_adoption_gates: bool = False,
 ) -> ApplyPlan:
-    candidate = load_candidate_diff(report)
+    payload = load_report(report)
+    candidate = load_candidate_diff(payload)
     writes = validate_and_filter_writes(candidate, allowed_files=allowed_files)
     target = Path(harness_dir) if harness_dir is not None else Path(default_harness_directory())
     if not target.is_dir():
         raise ApplyCandidateError(f"harness directory does not exist: {target}")
+    hashes_before = platform_file_hashes(target)
+    base_hashes = payload.get("base_harness_hashes")
+    base_map = (
+        {str(k): str(v) for k, v in base_hashes.items()}
+        if isinstance(base_hashes, Mapping)
+        else None
+    )
+    binding = payload.get("eval_binding")
+    binding_map = dict(binding) if isinstance(binding, Mapping) else None
+    if not skip_adoption_gates:
+        assert_report_adoptable(
+            payload,
+            current_hashes=hashes_before,
+            force_without_eval=force_without_eval,
+        )
     return ApplyPlan(
         target_harness=target,
         writes=writes,
-        hashes_before=platform_file_hashes(target),
+        hashes_before=hashes_before,
+        report_smoke=bool(payload.get("smoke")),
+        base_harness_hashes=base_map,
+        eval_binding=binding_map,
     )
 
 
@@ -155,6 +237,7 @@ def format_dry_run(plan: ApplyPlan) -> str:
     lines = [
         f"dry-run: would write {len(plan.writes)} file(s) under {plan.target_harness.resolve()}",
         f"allowed_default={EDITABLE_PLATFORM_FILE}",
+        f"smoke={plan.report_smoke}",
     ]
     for name, body in sorted(plan.writes.items()):
         before = plan.hashes_before.get(name, "<missing>")
@@ -167,8 +250,28 @@ def format_dry_run(plan: ApplyPlan) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _atomic_write_text(path: Path, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=str(path.parent),
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(body)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def apply_plan(plan: ApplyPlan, *, dry_run: bool) -> ApplyResult:
-    """执行计划。``dry_run=True`` 不写盘；否则写入 ``plan.writes``。"""
+    """执行计划。``dry_run=True`` 不写盘；否则备份后原子写入 ``plan.writes``。"""
     before = dict(plan.hashes_before)
     if dry_run:
         after = dict(before)
@@ -183,11 +286,23 @@ def apply_plan(plan: ApplyPlan, *, dry_run: bool) -> ApplyResult:
             hashes_before=before,
             hashes_after=after,
             readonly_unchanged=readonly_ok,
+            backup_paths=None,
         )
 
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    # 备份写在 harness 目录外，避免污染 dir_sha256 / 弄脏生产树。
+    backup_root = plan.target_harness.parent / f".{plan.target_harness.name}-bak-{stamp}"
+    backups: dict[str, str] = {}
+    for name in plan.writes:
+        src = plan.target_harness / name
+        if src.is_file():
+            backup_root.mkdir(parents=True, exist_ok=True)
+            bak = backup_root / name
+            shutil.copy2(src, bak)
+            backups[name] = str(bak)
+
     for name, body in plan.writes.items():
-        path = plan.target_harness / name
-        path.write_text(body, encoding="utf-8")
+        _atomic_write_text(plan.target_harness / name, body)
 
     after = platform_file_hashes(plan.target_harness)
     readonly_ok = all(before.get(n) == after.get(n) for n in READONLY_PLATFORM_FILES)
@@ -204,6 +319,7 @@ def apply_plan(plan: ApplyPlan, *, dry_run: bool) -> ApplyResult:
         hashes_before=before,
         hashes_after=after,
         readonly_unchanged=readonly_ok,
+        backup_paths=backups or None,
     )
 
 
@@ -242,6 +358,14 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="Target harness/ directory. Default: package harness/ (AGENT_HARNESS_DIR).",
     )
+    parser.add_argument(
+        "--force-without-eval",
+        action="store_true",
+        help=(
+            "Bypass eval_binding gate (tests / emergency only). "
+            "Default still requires eval_binding.exit_code==0."
+        ),
+    )
     return parser
 
 
@@ -258,7 +382,11 @@ def main(argv: list[str] | None = None) -> int:
         return FAIL_EXIT
 
     try:
-        plan = build_plan(args.report, harness_dir=args.harness_dir)
+        plan = build_plan(
+            args.report,
+            harness_dir=args.harness_dir,
+            force_without_eval=bool(args.force_without_eval),
+        )
         if args.dry_run:
             sys.stdout.write(format_dry_run(plan))
             result = apply_plan(plan, dry_run=True)

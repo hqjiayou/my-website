@@ -30,22 +30,34 @@ def _write_harness(root: Path, *, guidance: str = "old guidance\n") -> Path:
     return root
 
 
-def _report(tmp_path: Path, candidate_diff: dict[str, str], name: str = "h0b.json") -> Path:
+def _report(
+    tmp_path: Path,
+    candidate_diff: dict[str, str],
+    name: str = "h0b.json",
+    *,
+    harness: Path | None = None,
+    smoke: bool = False,
+    eval_exit: int | None = 0,
+    base_hashes: dict[str, str] | None = None,
+) -> Path:
     path = tmp_path / name
-    path.write_text(
-        json.dumps(
-            {
-                "task_id": "guidance-1",
-                "k": 1,
-                "ok": True,
-                "candidate_diff": candidate_diff,
-                "production_harness_unchanged": True,
-            },
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    hashes = base_hashes
+    if hashes is None and harness is not None:
+        hashes = platform_file_hashes(harness)
+    if hashes is None:
+        hashes = {}
+    payload: dict = {
+        "task_id": "guidance-1",
+        "k": 1,
+        "ok": True,
+        "smoke": smoke,
+        "candidate_diff": candidate_diff,
+        "production_harness_unchanged": True,
+        "base_harness_hashes": hashes,
+    }
+    if eval_exit is not None:
+        payload["eval_binding"] = {"exit_code": eval_exit}
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return path
 
 
@@ -75,7 +87,7 @@ def test_dry_run_does_not_touch_disk(tmp_path: Path) -> None:
     before = platform_file_hashes(harness)
     guidance_before = (harness / "tool_guidance.md").read_text(encoding="utf-8")
     new_body = "# Tool guidance\napplied-by-h1\n"
-    report = _report(tmp_path, {EDITABLE_PLATFORM_FILE: new_body})
+    report = _report(tmp_path, {EDITABLE_PLATFORM_FILE: new_body}, harness=harness)
 
     code = main(
         [
@@ -95,7 +107,9 @@ def test_apply_without_yes_refuses_write(
 ) -> None:
     harness = _write_harness(tmp_path / "harness")
     before = platform_file_hashes(harness)
-    report = _report(tmp_path, {EDITABLE_PLATFORM_FILE: "# Tool guidance\nnew\n"})
+    report = _report(
+        tmp_path, {EDITABLE_PLATFORM_FILE: "# Tool guidance\nnew\n"}, harness=harness
+    )
 
     code = main([str(report), "--apply", "--harness-dir", str(harness)])
     captured = capsys.readouterr()
@@ -109,13 +123,18 @@ def test_apply_yes_writes_only_tool_guidance(tmp_path: Path) -> None:
     bg_before = file_sha256(harness / "background.md")
     gr_before = file_sha256(harness / "guardrails.md")
     new_body = "# Tool guidance\nH1 applied content\n"
-    report = _report(tmp_path, {EDITABLE_PLATFORM_FILE: new_body})
+    report = _report(tmp_path, {EDITABLE_PLATFORM_FILE: new_body}, harness=harness)
 
     plan = build_plan(report, harness_dir=harness)
     result = apply_plan(plan, dry_run=False)
 
     assert result.applied
     assert result.readonly_unchanged
+    assert result.backup_paths is not None
+    assert EDITABLE_PLATFORM_FILE in result.backup_paths
+    bak_path = Path(result.backup_paths[EDITABLE_PLATFORM_FILE])
+    assert bak_path.is_file()
+    assert harness not in bak_path.parents and bak_path.parent != harness
     assert file_sha256(harness / "background.md") == bg_before
     assert file_sha256(harness / "guardrails.md") == gr_before
     written = (harness / "tool_guidance.md").read_text(encoding="utf-8")
@@ -132,7 +151,9 @@ def test_apply_cli_yes(tmp_path: Path) -> None:
         "background.md": file_sha256(harness / "background.md"),
         "guardrails.md": file_sha256(harness / "guardrails.md"),
     }
-    report = _report(tmp_path, {EDITABLE_PLATFORM_FILE: "# Tool guidance\nvia-cli\n"})
+    report = _report(
+        tmp_path, {EDITABLE_PLATFORM_FILE: "# Tool guidance\nvia-cli\n"}, harness=harness
+    )
 
     code = main(
         [
@@ -147,6 +168,9 @@ def test_apply_cli_yes(tmp_path: Path) -> None:
     assert "via-cli" in (harness / "tool_guidance.md").read_text(encoding="utf-8")
     assert file_sha256(harness / "background.md") == before_ro["background.md"]
     assert file_sha256(harness / "guardrails.md") == before_ro["guardrails.md"]
+    outside = list(harness.parent.glob(f".{harness.name}-bak-*/tool_guidance.md"))
+    assert outside
+    assert not list(harness.glob("tool_guidance.md.bak-*"))
 
 
 def test_cli_rejects_illegal_path_in_report(
@@ -160,6 +184,7 @@ def test_cli_rejects_illegal_path_in_report(
             EDITABLE_PLATFORM_FILE: "# ok\n",
             "background.md": "evil\n",
         },
+        harness=harness,
     )
 
     code = main([str(report), "--dry-run", "--harness-dir", str(harness)])
@@ -173,12 +198,104 @@ def test_cli_rejects_traversal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     harness = _write_harness(tmp_path / "harness")
-    report = _report(tmp_path, {"../outside.md": "nope\n"})
+    report = _report(tmp_path, {"../outside.md": "nope\n"}, harness=harness)
     code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
     captured = capsys.readouterr()
     assert code == FAIL_EXIT
     assert "ERROR" in captured.err
     assert not (tmp_path / "outside.md").exists()
+
+
+def test_refuse_smoke_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nsmoke\n"},
+        harness=harness,
+        smoke=True,
+    )
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "smoke" in captured.err.lower()
+
+
+def test_refuse_hash_mismatch(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nnew\n"},
+        harness=harness,
+        base_hashes={
+            "background.md": "0" * 64,
+            "guardrails.md": "1" * 64,
+            "tool_guidance.md": "2" * 64,
+        },
+    )
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "hash mismatch" in captured.err.lower() or "mismatch" in captured.err.lower()
+
+
+def test_require_eval_binding_unless_forced(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nforced\n"},
+        harness=harness,
+        eval_exit=None,
+    )
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "eval_binding" in captured.err
+
+    code = main(
+        [
+            str(report),
+            "--apply",
+            "--yes",
+            "--force-without-eval",
+            "--harness-dir",
+            str(harness),
+        ]
+    )
+    assert code == OK_EXIT
+    assert "forced" in (harness / "tool_guidance.md").read_text(encoding="utf-8")
+
+
+def test_refuse_eval_binding_nonzero_exit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    before = (harness / "tool_guidance.md").read_text(encoding="utf-8")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nshould-not-apply\n"},
+        harness=harness,
+        eval_exit=3,
+    )
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "exit_code" in captured.err.lower() or "eval_binding" in captured.err
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == before
+
+
+def test_refuse_empty_candidate_diff_kept_base(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = _write_harness(tmp_path / "harness")
+    before = (harness / "tool_guidance.md").read_text(encoding="utf-8")
+    report = _report(tmp_path, {}, harness=harness)
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "empty" in captured.err.lower() or "kept_base" in captured.err.lower()
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == before
 
 
 def test_production_chat_sources_do_not_import_harness2() -> None:

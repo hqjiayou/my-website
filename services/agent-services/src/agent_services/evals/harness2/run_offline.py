@@ -29,12 +29,13 @@ from agent_services.evals.harness2.offline_library import OfflineLibrary
 from agent_services.evals.harness2.proposer import ModelOfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport
 from agent_services.evals.harness2.task_stream import run_offline_task_stream
+from agent_services.evals.harness2.validate import assert_safe_task_id
 
 BLOCKED_EXIT = 2
 FAIL_EXIT = 1
+OK_EXIT = 0
 
-# H0b 离线基线故意偏薄：生产 tool_guidance 已含 todo 规则时，真模型易 KEEP_BASE，
-# 导致空 candidate_diff。CLI 只改 scratch base，不写生产 harness/。
+# 仅 ``--smoke`` 写入的薄版 tool_guidance；默认保留生产原文作为基线。
 _H0B_THIN_TOOL_GUIDANCE = """# Tool guidance
 
 Tools are the source of truth for anything about this site; your own
@@ -101,12 +102,13 @@ def load_tasks_file(path: Path) -> list[dict[str, Any]]:
             raise ValueError(f"invalid JSON on line {line_no} of {path}: {exc}") from exc
         if not isinstance(obj, dict):
             raise ValueError(f"tasks-file line {line_no} must be a JSON object")
-        task_id = str(obj.get("id", "") or "").strip()
+        try:
+            task_id = assert_safe_task_id(str(obj.get("id", "") or "").strip())
+        except ValueError as exc:
+            raise ValueError(f"tasks-file line {line_no}: {exc}") from exc
         question = obj.get("question")
         if question is None:
             question = obj.get("prompt")
-        if not task_id:
-            raise ValueError(f"tasks-file line {line_no} missing id")
         if question is None or not str(question).strip():
             raise ValueError(f"tasks-file line {line_no} missing question/prompt")
         entry: dict[str, Any] = {"id": task_id, "prompt": str(question)}
@@ -130,7 +132,11 @@ def resolve_task_plan(
         catalog = load_tasks_file(tasks_file)
 
     if task_ids is not None and str(task_ids).strip():
-        ids = [part.strip() for part in str(task_ids).split(",") if part.strip()]
+        ids = [
+            assert_safe_task_id(part.strip())
+            for part in str(task_ids).split(",")
+            if part.strip()
+        ]
         if not ids:
             raise ValueError("--task-ids is empty")
         if catalog is not None:
@@ -143,7 +149,7 @@ def resolve_task_plan(
     if catalog is not None:
         return [entry["id"] for entry in catalog], catalog
 
-    return [task_id], None
+    return [assert_safe_task_id(task_id)], None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -217,8 +223,16 @@ def _parser() -> argparse.ArgumentParser:
         "--retain-library",
         action="store_true",
         help=(
-            "After each task with a tool_guidance candidate_diff, append to OfflineLibrary "
+            "After each task whose reflect gate passes, append to OfflineLibrary "
             "for the next task's library_dir. Multi-task + --library-dir also enables this."
+        ),
+    )
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help=(
+            "Overwrite scratch base tool_guidance with a thin smoke baseline. "
+            "Default keeps production tool_guidance. Smoke reports are not adoptable."
         ),
     )
     return parser
@@ -247,6 +261,7 @@ async def _run(
     corpus_path: Path | None = None,
     library: OfflineLibrary | None = None,
     retain_library: bool = False,
+    smoke: bool = False,
 ) -> list[OfflineSequentialReport]:
     # rollout 与 propose 共用同一 loop，避免 AsyncOpenAI 跨 asyncio.run 失效。
     async_runner = PersistentAsyncRunner(name="harness2-h0b")
@@ -280,10 +295,11 @@ async def _run(
             retrieval=retrieval,
             knowledge_client=knowledge_client,
         )
-        (adapter.base_harness() / "tool_guidance.md").write_text(
-            _H0B_THIN_TOOL_GUIDANCE,
-            encoding="utf-8",
-        )
+        if smoke:
+            (adapter.base_harness() / "tool_guidance.md").write_text(
+                _H0B_THIN_TOOL_GUIDANCE,
+                encoding="utf-8",
+            )
         proposer = ModelOfflineProposer(model, async_runner=async_runner)
         return await run_offline_task_stream(
             adapter,
@@ -294,6 +310,7 @@ async def _run(
             library=library,
             retain_library=retain_library,
             k=k,
+            smoke=smoke,
         )
     finally:
         async_runner.close()
@@ -368,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
             corpus_path=corpus_path,
             library_dir=args.library_dir,
             retain_library=retain_library,
+            smoke=bool(args.smoke),
         )
 
     with tempfile.TemporaryDirectory(prefix="harness2-h0b-") as tmp:
@@ -384,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             corpus_path=corpus_path,
             library_dir=args.library_dir,
             retain_library=retain_library,
+            smoke=bool(args.smoke),
         )
 
 
@@ -407,6 +426,7 @@ def _execute(
     corpus_path: Path | None = None,
     library_dir: Path | None = None,
     retain_library: bool = False,
+    smoke: bool = False,
 ) -> int:
     multi = len(task_ids) > 1
     library: OfflineLibrary | None = None
@@ -417,7 +437,8 @@ def _execute(
         print(
             f"H0b model={spec} k={k} tasks={task_ids} pinned={HARNESS2_PINNED_SHA}"
             f" corpus={'on' if corpus_path else 'off'}"
-            f" retain_library={retain_library}",
+            f" retain_library={retain_library}"
+            f" smoke={smoke}",
             flush=True,
         )
         reports = asyncio.run(
@@ -431,20 +452,22 @@ def _execute(
                 corpus_path=corpus_path,
                 library=library,
                 retain_library=retain_library,
+                smoke=smoke,
             )
         )
     except Exception as exc:  # noqa: BLE001 — CLI 边界：打印后非零退出，不伪装报告
         print(f"ERROR: harness2 offline run failed: {exc}", file=sys.stderr, flush=True)
         return FAIL_EXIT
 
-    exit_code = 0
+    exit_code = OK_EXIT
     for report in reports:
         if write_reports:
             path = _report_path_for(out, report.task_id, multi=multi)
             report.write_json(path)
             print(path.resolve(), flush=True)
         print(
-            f"task={report.task_id} ok={report.ok} "
+            f"task={report.task_id} ok={report.ok} kept_base={report.kept_base} "
+            f"smoke={report.smoke} "
             f"production_harness_unchanged={report.production_harness_unchanged} "
             f"candidate_diff_files={sorted(report.candidate_diff)}",
             flush=True,
@@ -458,15 +481,6 @@ def _execute(
             )
             exit_code = FAIL_EXIT
             continue
-        if not report.candidate_diff:
-            print(
-                f"ERROR: candidate_diff is empty for task {report.task_id!r}; "
-                "H0b expects a non-empty offline candidate.",
-                file=sys.stderr,
-                flush=True,
-            )
-            exit_code = FAIL_EXIT
-            continue
         if not report.ok:
             print(
                 f"ERROR: sequential run reported ok=false for task {report.task_id!r}.",
@@ -474,6 +488,15 @@ def _execute(
                 flush=True,
             )
             exit_code = FAIL_EXIT
+            continue
+        if report.kept_base or not report.candidate_diff:
+            # KEEP_BASE：合法一等结果，退出 0（与 ok=False / BLOCKED 分开）。
+            print(
+                f"kept_base: empty candidate_diff for task {report.task_id!r} "
+                "(base harness retained).",
+                flush=True,
+            )
+            continue
     return exit_code
 
 
