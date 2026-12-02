@@ -6,6 +6,25 @@
 `tests/test_skill_eval_set.py`、`tests/test_eval_runner_wiring.py`、
 `tests/test_eval_baseline.py`、`tests/test_eval_behavior_cases.py`）。
 
+## Context compaction 独立 PoC（V3-C / #262）
+
+对照同 run 工具膨胀：`none` / `ClearToolResults` / `SlidingWindowCompaction`
+（零 LLM）。**不**改生产 Runtime；**不**改 `pyproject`/`uv.lock`——经
+`uv run --with pydantic-ai-harness==0.61.0` 可选装，缺包退出码 2
+（`BLOCKED`）。禁止把 `SummarizingCompaction` 与现有
+`prepare_history_summary` 叠成两套摘要。下一优先：同 run 先试
+`ClearToolResults`；Runtime 接线另开 UoW；跨轮 checkpoint 需 Java 另审。
+
+```bash
+cd services/agent-services
+uv run --with pydantic-ai-harness==0.61.0 \
+  python -m agent_services.evals.context_compaction_poc --format json
+uv run --with pydantic-ai-harness==0.61.0 \
+  pytest tests/test_context_compaction_poc.py -q
+```
+
+单测：`tests/test_context_compaction_poc.py`（无 harness 时跳过三臂对照、仍测 BLOCKED）。
+
 ## 检索分段 profiling（V3-R）
 
 对 `embedding → vector → lexical → fusion → rerank` 分段计时（p50/p95），
