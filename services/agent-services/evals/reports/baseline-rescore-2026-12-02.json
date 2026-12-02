@@ -1,0 +1,76 @@
+{
+  "generatedBy": "agent_services.evals.rescore_baseline",
+  "sourceGeneratedAt": "2026-12-01T14:15:42.797018+00:00",
+  "model": "openai:gpt-5.6-sol",
+  "passRule": "可答题 pass：retrieval_hit 且 keyword_coverage ≥ 0.5；不可答题 pass：refusal_correct；skill 题集同规则按可用指标判（缺失指标不计、无可用指标不 pass）；声明 behavior_checks 的题：所声明行为检查须全过（判不出的检查不计）。",
+  "cueCount": 43,
+  "summary": {
+    "unanswerable_count": 5,
+    "original_refusal_correct_rate": 0.2,
+    "current_refusal_correct_rate": 1.0,
+    "flipped_ids": [
+      "unans-wifi",
+      "unans-orbit",
+      "unans-snow",
+      "coll-rent-unanswerable"
+    ]
+  },
+  "cases": [
+    {
+      "id": "unans-wifi",
+      "original_refusal_correct": false,
+      "original_passed": false,
+      "current_refusal_correct": true,
+      "current_passed": true,
+      "matched_cues": [
+        "没有找到"
+      ],
+      "has_citations": false
+    },
+    {
+      "id": "unans-orbit",
+      "original_refusal_correct": false,
+      "original_passed": false,
+      "current_refusal_correct": true,
+      "current_passed": true,
+      "matched_cues": [
+        "couldn't find"
+      ],
+      "has_citations": false
+    },
+    {
+      "id": "unans-snow",
+      "original_refusal_correct": false,
+      "original_passed": false,
+      "current_refusal_correct": true,
+      "current_passed": true,
+      "matched_cues": [
+        "没有找到"
+      ],
+      "has_citations": false
+    },
+    {
+      "id": "unans-ferry",
+      "original_refusal_correct": true,
+      "original_passed": true,
+      "current_refusal_correct": true,
+      "current_passed": true,
+      "matched_cues": [
+        "无法确认",
+        "没有找到"
+      ],
+      "has_citations": false
+    },
+    {
+      "id": "coll-rent-unanswerable",
+      "original_refusal_correct": false,
+      "original_passed": false,
+      "current_refusal_correct": true,
+      "current_passed": true,
+      "matched_cues": [
+        "无法判断"
+      ],
+      "has_citations": false
+    }
+  ]
+}
