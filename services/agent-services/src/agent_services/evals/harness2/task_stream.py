@@ -1,35 +1,31 @@
-"""多题串跑：题 N 可把题 N-1 的 adopted guidance 写入 OfflineLibrary。"""
+"""多题串跑：题 N 的采纳经官方 Selection/Reflection 入上游 Library，供题 N+1 读取。"""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
 
 from agent_services.evals.harness2.adapter import OfflineChatAdapter
-from agent_services.evals.harness2.offline_library import (
-    OfflineLibrary,
-    has_experience,
-    reflect_adoption_offline,
-)
 from agent_services.evals.harness2.proposer import OfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport, run_sequential_k1
 from agent_services.evals.harness2.validate import assert_safe_task_id
 
+if TYPE_CHECKING:
+    from harness2.core.library import Library
 
-def _compose_notes(report: OfflineSequentialReport) -> str:
-    """从 result.stages 取最终 compose 备注（无则空）。"""
+
+def _stage_decisions(report: OfflineSequentialReport) -> dict[str, str]:
+    """与上游 schedule 同口径：decisions = {stage.label: notes or error}。"""
     stages = report.result.get("stages") if isinstance(report.result, dict) else None
-    if not isinstance(stages, list):
-        return ""
-    for stage in reversed(stages):
-        if not isinstance(stage, dict):
-            continue
-        label = str(stage.get("label", "") or "")
-        if label.startswith("c") and label[1:].isdigit():
-            notes = str(stage.get("notes", "") or "").strip()
-            if notes:
-                return notes
-    return ""
+    decisions: dict[str, str] = {}
+    if isinstance(stages, list):
+        for stage in stages:
+            if not isinstance(stage, dict):
+                continue
+            label = str(stage.get("label", "") or "")
+            if label:
+                decisions[label] = str(stage.get("notes") or stage.get("error") or "")
+    return decisions
 
 
 async def run_offline_task_stream(
@@ -39,22 +35,21 @@ async def run_offline_task_stream(
     *,
     work_dir: Path,
     production_harness: Path,
-    library: OfflineLibrary | None,
+    library: Library | None,
     retain_library: bool,
     k: int = 1,
     smoke: bool = False,
 ) -> list[OfflineSequentialReport]:
-    """逐题 ``run_sequential_k1``；仅 reflect 过门才写入离线库供下题。"""
+    """逐题 ``run_sequential_k1``；选中候选经官方 reflect 提炼后入上游 Library。"""
     work = Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
     reports: list[OfflineSequentialReport] = []
 
     for raw_id in task_ids:
         task_id = assert_safe_task_id(raw_id)
-        library_dir: Path | None = None
-        # 仅当离线库已有条目时才 materialize；空库（含上题无 guidance）不传空目录。
-        if library is not None and library.entry_count > 0:
-            library_dir = library.materialize(work / "library_ctx" / f"before-{task_id}")
+        # context_dir() 仅在库非空（INDEX.md＋任一 EXPERIENCE.md）时返回目录；
+        # 空库不传，避免给下题塞空 library/。
+        library_dir: Path | None = library.context_dir() if library is not None else None
 
         report = await run_sequential_k1(
             adapter,
@@ -68,31 +63,38 @@ async def run_offline_task_stream(
         )
         reports.append(report)
 
-        # 为下一题积累：须成功、非 smoke、有 guidance，且 reflect 过形状门。
+        # 为下一题积累：须成功、非 smoke、Selection 成功且有选中候选；
+        # reflect 无有效经验（{}）时 Library.add 本身也不落盘。
+        sel = report.selection_obj
         if (
             retain_library
             and library is not None
             and report.ok
             and not report.smoke
-            and "tool_guidance.md" in report.candidate_diff
+            and sel is not None
+            and sel.ok
+            and report.chosen_tree is not None
         ):
-            guidance = report.candidate_diff["tool_guidance.md"]
-            if str(guidance).strip():
-                adopted = report.finals[-1] if report.finals else "c1"
-                lesson = reflect_adoption_offline(
+            from harness2.core.library import has_experience
+            from harness2.core.selection import reflect_adoption
+
+            experience = reflect_adoption(
+                task_id,
+                sel,
+                report.rollouts,
+                adapter=adapter,
+                prop=proposer,  # type: ignore[arg-type] — 鸭子类型 call(...)
+                work_dir=work / "tasks" / task_id,
+                decisions=_stage_decisions(report),
+            )
+            if has_experience(experience):
+                library.add(
                     task_id,
-                    guidance_body=guidance,
-                    adopted_label=adopted,
-                    task_prompt=adapter.task_prompt(task_id),
-                    stage_notes=_compose_notes(report),
+                    report.chosen_tree,
+                    why=sel.why,
+                    label=sel.chosen_label,
+                    run_id=sel.chosen_run_id,
+                    experience=experience,
                 )
-                if has_experience(lesson):
-                    library.add_entry(
-                        task_id,
-                        guidance_body=guidance,
-                        lesson=lesson,
-                        adopted_label=adopted,
-                        candidate_report=report,
-                    )
 
     return reports

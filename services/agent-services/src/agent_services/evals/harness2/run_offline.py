@@ -25,7 +25,6 @@ from agent_services.config import Settings
 from agent_services.evals.harness2.adapter import OfflineChatAdapter
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
 from agent_services.evals.harness2.constants import HARNESS2_PINNED_SHA, HARNESS2_UV_WITH_SPEC
-from agent_services.evals.harness2.offline_library import OfflineLibrary
 from agent_services.evals.harness2.proposer import ModelOfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport
 from agent_services.evals.harness2.task_stream import run_offline_task_stream
@@ -215,16 +214,18 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help=(
-            "Optional persistent OfflineLibrary root (INDEX.json + entries/). "
-            "Not harness2.core.library; not H1 apply; not #184 DB lessons."
+            "Optional persistent library base for the upstream harness2.core.library "
+            "Library (root = <dir>/<benchmark>/k<k> via root_for; entries under "
+            "<root>/site-ops/). Not H1 apply; not #184 DB lessons."
         ),
     )
     parser.add_argument(
         "--retain-library",
         action="store_true",
         help=(
-            "After each task whose reflect gate passes, append to OfflineLibrary "
-            "for the next task's library_dir. Multi-task + --library-dir also enables this."
+            "After each task with a successful official Selection, run "
+            "reflect_adoption and append the adopted tree to the upstream Library "
+            "for the next task. Multi-task + --library-dir also enables this."
         ),
     )
     parser.add_argument(
@@ -259,7 +260,7 @@ async def _run(
     k: int,
     production_harness: Path,
     corpus_path: Path | None = None,
-    library: OfflineLibrary | None = None,
+    library_base: Path | None = None,
     retain_library: bool = False,
     smoke: bool = False,
 ) -> list[OfflineSequentialReport]:
@@ -299,6 +300,17 @@ async def _run(
             (adapter.base_harness() / "tool_guidance.md").write_text(
                 _H0B_THIN_TOOL_GUIDANCE,
                 encoding="utf-8",
+            )
+        library = None
+        if library_base is not None:
+            from harness2.core.library import Library, root_for
+
+            # --library-dir 是 base：官方 root_for 定 <base>/<benchmark>/k<k> 为根，
+            # domain 取 adapter 口径（site-ops），条目落 <root>/<domain>/harnesses/。
+            library = Library(
+                root=root_for(Path(library_base), benchmark=adapter.spec.name, k=k),
+                domain=adapter.domain_of(task_ids[0]),
+                surface=adapter.substrate.surface(),
             )
         proposer = ModelOfflineProposer(model, async_runner=async_runner)
         return await run_offline_task_stream(
@@ -429,10 +441,11 @@ def _execute(
     smoke: bool = False,
 ) -> int:
     multi = len(task_ids) > 1
-    library: OfflineLibrary | None = None
-    if library_dir is not None or retain_library:
-        lib_root = Path(library_dir) if library_dir is not None else work_dir / "offline_library"
-        library = OfflineLibrary(lib_root)
+    library_base: Path | None = None
+    if library_dir is not None:
+        library_base = Path(library_dir)
+    elif retain_library:
+        library_base = work_dir / "offline_library"
     try:
         print(
             f"H0b model={spec} k={k} tasks={task_ids} pinned={HARNESS2_PINNED_SHA}"
@@ -450,7 +463,7 @@ def _execute(
                 k=k,
                 production_harness=production,
                 corpus_path=corpus_path,
-                library=library,
+                library_base=library_base,
                 retain_library=retain_library,
                 smoke=smoke,
             )
@@ -467,6 +480,8 @@ def _execute(
             print(path.resolve(), flush=True)
         print(
             f"task={report.task_id} ok={report.ok} kept_base={report.kept_base} "
+            f"selection_failed={report.selection_failed} "
+            f"chosen_label={report.chosen_label or '-'} "
             f"smoke={report.smoke} "
             f"production_harness_unchanged={report.production_harness_unchanged} "
             f"candidate_diff_files={sorted(report.candidate_diff)}",
@@ -484,6 +499,17 @@ def _execute(
         if not report.ok:
             print(
                 f"ERROR: sequential run reported ok=false for task {report.task_id!r}.",
+                file=sys.stderr,
+                flush=True,
+            )
+            exit_code = FAIL_EXIT
+            continue
+        if report.selection_failed:
+            # Selection 失败（候选全被 dropped / selector 失败）：无可采纳交付，
+            # 与 KEEP_BASE 分开，退出 1。
+            print(
+                f"ERROR: selection failed for task {report.task_id!r} "
+                "(no adoptable candidate).",
                 file=sys.stderr,
                 flush=True,
             )

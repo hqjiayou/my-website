@@ -382,7 +382,13 @@ class OfflineChatAdapter:
         return self.async_runner.run(_go(), timeout=run_timeout)
 
     def delivered(self, run_dir: Path) -> bool:
-        """对齐 answer-eval：EXTERNAL → 未交付；其余 blocked 有正文 → 可判。"""
+        """``status.json`` 存在且 ``ok`` 为假 → 一律未交付（不分 error_code）。
+
+        上游 ``recursion._roll`` 以「目录存在」定候选 RunView.ok，失败 rollout
+        的目录与错误正文都在；唯一能堵住选择池的口子是这里：任何 blocked
+        （EXTERNAL / 预算耗尽 / provider 等）都不算交付。正当拒答走 ChatReply
+        （ok=true），不受影响。
+        """
         path = Path(run_dir) / "answer.txt"
         if not path.is_file():
             return False
@@ -390,7 +396,7 @@ class OfflineChatAdapter:
         if not body:
             return False
         status = read_run_status(run_dir)
-        if status.get("error_code") == _EXTERNAL_BLOCKED:
+        if status.get("ok") is False:
             return False
         return True
 
@@ -409,7 +415,7 @@ class OfflineChatAdapter:
     def score(self, run_dir: Path, task_id: str) -> dict | None:
         del task_id
         status = read_run_status(run_dir)
-        if status.get("error_code") == _EXTERNAL_BLOCKED:
+        if status.get("ok") is False:
             return None
         if not self.delivered(run_dir):
             return None

@@ -26,8 +26,8 @@ alwaysApply: false
 - **组装完成 = C′**：H0a 假模型离线 → H0b 真模型离线候选 → H1 人工 `apply_candidate` 写入静态 `harness/`。生产 chat **只读已采纳文件**，永不挂 recursion。
 - **raw C 永久禁止**：同步对话内嵌全量递归 + 自动改全局生产 harness + LiteLLM/`.[bridge]`/写 lock。
 - 落点：`evals/harness2/`；依赖用 `uv run --with git+https://github.com/google-research/harness2@<PINNED_SHA>`（见 `constants.py`），**禁止**写入 `pyproject.toml` / `uv.lock`。
-- **允许**白名单：`harness2.core.{recursion,tree,context,prompts,ledger,spec}`（及 `proposer` 之 `Reply`/`ProposerError` 类型）。
-- **禁止**：`harness2.substrate` / `cli` / `demo` / `core.{schedule,selection,library}` / bridge / LiteLLM；上游 CLI proposer；默认自动写生产。
+- **允许**白名单：`harness2.core.{recursion,tree,context,prompts,ledger,spec,selection,library}`（及 `proposer` 之 `Reply`/`ProposerError` 类型）。`selection`/`library` 自 #266 解禁（官方 Selection/Reflection/Library，仅 stdlib＋core 内部依赖）。
+- **禁止**：`harness2.substrate` / `cli` / `demo` / `core.schedule` / bridge / LiteLLM；上游 CLI proposer；默认自动写生产。
 - H0b：`run_offline`；H1：`apply_candidate --dry-run` / `--apply --yes`（默认仅 `tool_guidance.md`）。
 
 ## 目录职责
