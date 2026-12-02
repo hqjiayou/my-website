@@ -438,11 +438,21 @@ scratch 基线。仅显式 **`--smoke`** 才覆写为薄版 tool_guidance；smok
 1. 拒 `smoke: true`
 2. 拒空 `candidate_diff`
 3. 校验当前 harness 哈希与报告 `base_harness_hashes` 一致
-4. 默认要求 `eval_binding.exit_code == 0`（`eval_pipeline` 跑完会回写）；
-   测试可用 `--force-without-eval` 旁路（默认关）
-5. apply 前把旧文件备份到 harness **旁路**目录
+4. 默认要求 `eval_binding` 强绑定（#267，`eval_pipeline` 跑完会回写）：
+   `exit_code == 0`，且 `candidate_sha256` / `base_sha256` 与报告现内容
+   重算全等（盖章后改一个字节即 tamper 拒绝），且 `acceptance == true`
+   （评测无 unscored / blocked、指纹完整才为 true；binding 另含
+   `eval_report_sha256` / `config_fingerprint` / `case_coverage`）。
+   测试可用 `--force-without-eval` 旁路（默认关，计划与结果摘要会显式
+   标注 `forced_without_eval=True`）
+5. 执行时先在目标同级抢 `.harness-apply.lock`（`O_CREAT|O_EXCL`，
+   已存在即拒绝），再复核目标哈希与计划一致（漂移即抛错、零写入），
+   然后把旧文件备份到 harness **旁路**目录
    `.{harness名}-bak-{UTC戳}/`（不写进 harness 树，避免污染 `dir_sha256`），
-   再原子写
+   再原子写；锁在结束时释放
+6. 回滚：`apply_candidate --rollback <备份目录> --harness-dir <目标>`
+   把备份文件逐个字节级原子写回，并打印每个文件的恢复后 sha256；
+   与报告参数 / `--apply` / `--dry-run` 互斥
 
 ### 实验护栏
 
@@ -536,6 +546,16 @@ uv run --frozen --all-extras \
 
 测试旁路（默认关）：加 `--force-without-eval`。可选 `--harness-dir`。
 单测：`tests/test_harness2_apply.py`。
+
+回滚上一次采纳（备份目录即 `--apply` 输出的 `backup …` 路径）：
+
+```bash
+cd services/agent-services
+uv run --frozen --all-extras \
+  python -m agent_services.evals.harness2.apply_candidate \
+  --rollback ../.<harness名>-bak-20261202T000000Z \
+  --harness-dir path/to/harness
+```
 
 ### 沙箱联跑 `eval_pipeline`（#260）
 
