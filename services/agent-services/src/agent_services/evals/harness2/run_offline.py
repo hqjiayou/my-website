@@ -11,6 +11,7 @@ import asyncio
 import json
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -31,7 +32,7 @@ from agent_services.evals.harness2.budget import (
     OptimizationBudget,
 )
 from agent_services.evals.harness2.constants import HARNESS2_PINNED_SHA, HARNESS2_UV_WITH_SPEC
-from agent_services.evals.harness2.proposer import ModelOfflineProposer
+from agent_services.evals.harness2.proposer import ModelOfflineProposer, OfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport
 from agent_services.evals.harness2.task_stream import run_offline_task_stream
 from agent_services.evals.harness2.validate import assert_safe_task_id
@@ -300,6 +301,7 @@ async def _run(
     smoke: bool = False,
     budget: OptimizationBudget | None = None,
     skipped_out: list[str] | None = None,
+    proposer_factory: Callable[..., OfflineProposer] | None = None,
 ) -> list[OfflineSequentialReport]:
     # rollout 与 propose 共用同一 loop，避免 AsyncOpenAI 跨 asyncio.run 失效。
     async_runner = PersistentAsyncRunner(name="harness2-h0b")
@@ -350,8 +352,17 @@ async def _run(
                 domain=adapter.domain_of(task_ids[0]),
                 surface=adapter.substrate.surface(),
             )
-        proposer = ModelOfflineProposer(
-            model, async_runner=async_runner, optimization_budget=budget
+        # proposer_factory 是三臂实验（#271）的注入缝：缺省 None 时与
+        # 此前逐字一致（ModelOfflineProposer）；测试/实验以工厂替换
+        # proposer 实现，adapter/library/语料构造全部复用本函数。
+        proposer = (
+            proposer_factory(
+                model, async_runner=async_runner, optimization_budget=budget
+            )
+            if proposer_factory is not None
+            else ModelOfflineProposer(
+                model, async_runner=async_runner, optimization_budget=budget
+            )
         )
         return await run_offline_task_stream(
             adapter,
