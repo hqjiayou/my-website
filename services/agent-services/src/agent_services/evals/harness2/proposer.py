@@ -11,6 +11,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models import Model
 
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
+from agent_services.evals.harness2.budget import OptimizationBudget
 from agent_services.evals.harness2.constants import EDITABLE_PLATFORM_FILE
 from agent_services.evals.harness2.validate import safe_rmtree
 
@@ -191,11 +192,15 @@ class OfflineProposer:
 
     channel_name = "offline"
 
-    def __init__(self) -> None:
+    def __init__(
+        self, *, optimization_budget: OptimizationBudget | None = None
+    ) -> None:
         self._calls: list[object] = []
         # 真模型调用计数（#268）：仅 ModelOfflineProposer 的 _run_model /
         # _run_model_passthrough 累加；runner 读它写进报告 proposer_calls。
         self.model_calls = 0
+        # 全局预算（#269）：与 adapter 共享同一实例；None 表示不限。
+        self.optimization_budget = optimization_budget
 
     def call(
         self,
@@ -314,8 +319,9 @@ class ModelOfflineProposer(OfflineProposer):
         *,
         timeout_seconds: float = 90.0,
         async_runner: PersistentAsyncRunner | None = None,
+        optimization_budget: OptimizationBudget | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(optimization_budget=optimization_budget)
         self.model = model
         self.timeout_seconds = timeout_seconds
         self.async_runner = async_runner or PersistentAsyncRunner(name="harness2-proposer")
@@ -356,6 +362,7 @@ class ModelOfflineProposer(OfflineProposer):
         current_guidance: str,
         dimension: str | None = None,
     ) -> str:
+        self._consume_proposer_budget()
         self.model_calls += 1
         dim_line = f"Propose dimension: {dimension}\n\n" if dimension else ""
         user = (
@@ -382,8 +389,20 @@ class ModelOfflineProposer(OfflineProposer):
         except Exception as exc:  # noqa: BLE001 — 映射 ProposerError，不伪造成功
             raise OfflineProposerError(f"model propose failed: {exc}") from exc
 
+    def _consume_proposer_budget(self) -> None:
+        """全局预算守门（#269）：耗尽抛 OfflineProposerError（call 映射为
+        上游 ProposerError），且不计 model_calls——这次调用根本没发生。"""
+        if (
+            self.optimization_budget is not None
+            and not self.optimization_budget.try_consume_proposer_call()
+        ):
+            raise OfflineProposerError(
+                "optimization budget exhausted: proposer calls"
+            )
+
     def _run_model_passthrough(self, *, mission: str, evidence: str) -> str:
         """select / experience 会话：mission 原文直送，回复原文直回。"""
+        self._consume_proposer_budget()
         self.model_calls += 1
         user = (
             f"{mission.strip()}\n\n"
