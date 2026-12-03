@@ -1103,8 +1103,8 @@ def test_usage_summary_snapshot_excludes_stale_statuses(tmp_path: Path) -> None:
         "inputTokens": 40,
         "outputTokens": 4,
     }
-    # 旧口径（无快照）全计，含两条 100 的残留。
-    assert _usage_summary_from_executions(root, prefix)["requests"] == 204
+    # 旧口径（无快照）全计：base1 已被改写为 1、c1 残留 100、新建 3。
+    assert _usage_summary_from_executions(root, prefix)["requests"] == 104
 
 
 def test_roll_shared_bases_absorbs_execute_errors(tmp_path: Path) -> None:

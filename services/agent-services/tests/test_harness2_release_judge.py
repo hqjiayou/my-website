@@ -222,7 +222,9 @@ def test_rescore_override_unmasks_refusal_regression() -> None:
     binding = _binding(source, candidate)
 
     naive = judge_release(candidate, baseline, binding, source_report=source)
-    assert _by_name(naive)["key_cases_no_regression"]["status"] == "passed"
+    # 无覆盖时基线关键题原判全灭、compared=0：#275 L-08 起真空结论记
+    # unknown 不放行（旧口径为 passed，正是本用例要揭的掩盖面之一）。
+    assert _by_name(naive)["key_cases_no_regression"]["status"] == "unknown"
 
     rescored = judge_release(
         candidate,
