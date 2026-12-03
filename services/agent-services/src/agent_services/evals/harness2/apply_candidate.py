@@ -333,18 +333,48 @@ def _atomic_write_text(path: Path, body: str) -> None:
 _APPLY_LOCK_NAME = ".harness-apply.lock"
 
 
+def _read_lock_content(lock_path: Path) -> str:
+    """读锁文件内容供报错/诊断；读不到时注明，不抛错。"""
+    try:
+        return lock_path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError as exc:
+        return f"<unreadable: {exc}>"
+
+
 def _acquire_apply_lock(target_harness: Path) -> tuple[Path, int]:
-    """在目标同级以 ``O_CREAT|O_EXCL`` 抢锁；已存在即拒绝并发 apply（#267）。"""
+    """在目标同级以 ``O_CREAT|O_EXCL`` 抢锁；已存在即拒绝并发 apply（#267）。
+
+    锁文件写 ``pid`` 与 ``created``（UTC ISO 时间），供争用方判断锁的
+    来历；争用报错带出既有锁内容（#273 D3）。崩溃残留的陈旧锁用
+    ``--force-unlock`` 人工清除，不自动抢占。
+    """
     lock_path = target_harness.parent / _APPLY_LOCK_NAME
     try:
         fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as exc:
         raise ApplyCandidateError(
             f"apply lock already exists: {lock_path} "
-            "(another apply in progress or a stale lock; refusing to write)"
+            "(another apply in progress or a stale lock; refusing to write; "
+            f"lock content: {_read_lock_content(lock_path)}; "
+            "if the holder is gone, clear it with --force-unlock)"
         ) from exc
-    os.write(fd, f"pid={os.getpid()}\n".encode("utf-8"))
+    created = datetime.now(timezone.utc).isoformat()
+    os.write(fd, f"pid={os.getpid()}\ncreated={created}\n".encode("utf-8"))
     return lock_path, fd
+
+
+def force_unlock(target_harness: Path) -> str:
+    """删除目标同级的 apply 锁，返回被删锁的内容（#273 D3）。
+
+    只供人工在确认持锁进程已死后经 ``--force-unlock`` 调用；无锁时
+    抛 ``ApplyCandidateError``，不静默成功。
+    """
+    lock_path = Path(target_harness).parent / _APPLY_LOCK_NAME
+    if not lock_path.is_file():
+        raise ApplyCandidateError(f"no apply lock to remove: {lock_path}")
+    content = _read_lock_content(lock_path)
+    lock_path.unlink()
+    return content
 
 
 def _release_apply_lock(lock_path: Path, fd: int) -> None:
@@ -533,11 +563,49 @@ def _parser() -> argparse.ArgumentParser:
             "content hashes matching, acceptance true)."
         ),
     )
+    parser.add_argument(
+        "--force-unlock",
+        action="store_true",
+        help=(
+            "Print and remove a stale apply lock (.harness-apply.lock next "
+            "to --harness-dir) left behind by a crashed apply, then exit. "
+            "Mutually exclusive with report / --rollback / --dry-run / "
+            "--apply. Errors when no lock exists."
+        ),
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+
+    if args.force_unlock:
+        if (
+            args.report is not None
+            or args.rollback is not None
+            or args.dry_run
+            or args.apply
+        ):
+            print(
+                "ERROR: --force-unlock is mutually exclusive with a report "
+                "argument and with --rollback / --dry-run / --apply.",
+                file=sys.stderr,
+                flush=True,
+            )
+            return FAIL_EXIT
+        target = (
+            args.harness_dir
+            if args.harness_dir is not None
+            else Path(default_harness_directory())
+        )
+        try:
+            content = force_unlock(target)
+        except ApplyCandidateError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+            return FAIL_EXIT
+        print(f"removed apply lock next to {target.resolve()}:", flush=True)
+        print(content, flush=True)
+        return OK_EXIT
 
     if args.rollback is not None:
         if args.report is not None or args.dry_run or args.apply:

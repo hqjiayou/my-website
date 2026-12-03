@@ -366,8 +366,11 @@ expected_sources、无 expected_keywords 的纯行为 skill 题——确定性
 时出现，四键 `requests` / `toolCalls` / `inputTokens` / `outputTokens`，
 与 runtime 及离线 adapter `status.json` 同名）。报告顶层汇总 `usage`
 （逐题逐键求和，至少一题带 usage 才出现）、`usagePartial`（是否有题
-缺 usage，恒出现）、`meanLatencyMs`（逐题 `durationMs` 均值），供
-Harness² 发布判定器的延迟/成本条件探取；不影响任何判分口径。
+缺 usage，恒出现）、`meanLatencyMs`（**只统计本轮实际执行题**的
+`durationMs` 均值，续跑复用行的旧耗时不混入，#273）、`latencyPartial`
+（存在复用行、或有已判题行缺 `durationMs` 时为 True，恒出现，标记
+延迟数据不完整），供 Harness² 发布判定器的延迟/成本条件探取；
+不影响任何判分口径。
 
 ## 对抗题集（#191 guardrails 执行化验收）
 

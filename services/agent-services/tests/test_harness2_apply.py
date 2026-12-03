@@ -561,3 +561,112 @@ def test_production_chat_sources_do_not_import_harness2() -> None:
             for needle in forbidden:
                 assert needle not in text, f"{path.relative_to(root)} contains {needle!r}"
     assert scanned > 0
+
+
+def test_apply_lock_records_pid_and_created(tmp_path: Path) -> None:
+    """#273 D3：锁文件含 pid 与 created（ISO 时间），供争用方判断来历。"""
+    import os
+
+    from agent_services.evals.harness2.apply_candidate import (
+        _acquire_apply_lock,
+        _release_apply_lock,
+    )
+
+    harness = _write_harness(tmp_path / "harness")
+    lock_path, fd = _acquire_apply_lock(harness)
+    try:
+        content = lock_path.read_text(encoding="utf-8")
+    finally:
+        _release_apply_lock(lock_path, fd)
+    assert f"pid={os.getpid()}" in content
+    assert "created=" in content
+    assert not lock_path.exists()
+
+
+def test_apply_lock_contention_error_includes_existing_content(
+    tmp_path: Path,
+) -> None:
+    """#273 D3：争用报错带出既有锁内容，而不只有路径。"""
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"},
+        harness=harness,
+    )
+    plan = build_plan(report, harness_dir=harness)
+    lock = tmp_path / ".harness-apply.lock"
+    lock.write_text(
+        "pid=424242\ncreated=2026-01-01T00:00:00+00:00\n", encoding="utf-8"
+    )
+
+    with pytest.raises(ApplyCandidateError) as excinfo:
+        apply_plan(plan, dry_run=False)
+
+    assert "424242" in str(excinfo.value)
+    assert lock.exists()
+
+
+def test_force_unlock_removes_stale_lock_then_apply_proceeds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#273 D3：--force-unlock 打印锁内容并删除，之后 apply 可正常进行。"""
+    harness = _write_harness(tmp_path / "harness")
+    lock = tmp_path / ".harness-apply.lock"
+    lock.write_text(
+        "pid=424242\ncreated=2026-01-01T00:00:00+00:00\n", encoding="utf-8"
+    )
+
+    code = main(["--force-unlock", "--harness-dir", str(harness)])
+    assert code == OK_EXIT
+    out = capsys.readouterr().out
+    assert "424242" in out
+    assert not lock.exists()
+
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"},
+        harness=harness,
+    )
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    assert code == OK_EXIT
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == (
+        "# Tool guidance\ncandidate body\n"
+    )
+
+
+def test_force_unlock_without_lock_fails(tmp_path: Path) -> None:
+    """#273 D3：无锁时 --force-unlock 报错退出非零，不静默成功。"""
+    harness = _write_harness(tmp_path / "harness")
+    code = main(["--force-unlock", "--harness-dir", str(harness)])
+    assert code == FAIL_EXIT
+
+
+def test_force_unlock_mutually_exclusive_with_report_and_rollback(
+    tmp_path: Path,
+) -> None:
+    """#273 D3：--force-unlock 与 report / --rollback 互斥，且不删锁。"""
+    harness = _write_harness(tmp_path / "harness")
+    lock = tmp_path / ".harness-apply.lock"
+    lock.write_text("pid=424242\n", encoding="utf-8")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\ncandidate body\n"},
+        harness=harness,
+    )
+    assert (
+        main([str(report), "--force-unlock", "--harness-dir", str(harness)])
+        == FAIL_EXIT
+    )
+    assert (
+        main(
+            [
+                "--force-unlock",
+                "--rollback",
+                str(tmp_path),
+                "--harness-dir",
+                str(harness),
+            ]
+        )
+        == FAIL_EXIT
+    )
+    assert lock.exists()

@@ -998,3 +998,54 @@ def test_report_write_json_includes_proposer_calls(tmp_path: Path) -> None:
     assert payload["proposer_calls"] == 7
     assert payload["usage_summary"]["inputTokens"] == 3
 
+
+
+@pytest.mark.parametrize(
+    "status_body",
+    [
+        None,  # status.json 缺失
+        "{not json",  # status.json 损坏
+        '["ok"]',  # 可解析但非 dict
+        '{"ok": false, "error_code": "AGENT_BUDGET_EXCEEDED", "usage": {}}',
+        '{"error_code": null, "usage": {}}',  # 无 ok 键
+    ],
+)
+def test_delivered_score_fail_closed_when_status_unknown(
+    tmp_path: Path, status_body: str | None
+) -> None:
+    """#273 D1：状态未知（缺失/损坏/无 ok）一律未交付、不给分（fail-closed）。
+
+    正文用主控探针实证过的错误文本：旧口径（只在 ``ok is False`` 时
+    关断）会把无 status 的目录误判 delivered=True 并给出 score。
+    """
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        source_harness=Path(default_harness_directory()),
+    )
+    try:
+        run_dir = tmp_path / "run-unknown"
+        run_dir.mkdir()
+        (run_dir / "answer.txt").write_text(
+            "blocked: budget exceeded", encoding="utf-8"
+        )
+        if status_body is not None:
+            (run_dir / "status.json").write_text(status_body, encoding="utf-8")
+        assert adapter.delivered(run_dir) is False
+        assert adapter.score(run_dir, "guidance-1") is None
+
+        # 对照：状态明确 ok=true 时，同样的正文内容不影响交付判定。
+        ok_dir = tmp_path / "run-ok"
+        ok_dir.mkdir()
+        (ok_dir / "answer.txt").write_text(
+            "blocked: budget exceeded", encoding="utf-8"
+        )
+        (ok_dir / "status.json").write_text(
+            '{"ok": true, "error_code": null, "usage": {}}', encoding="utf-8"
+        )
+        assert adapter.delivered(ok_dir) is True
+        assert adapter.score(ok_dir, "guidance-1") is not None
+    finally:
+        adapter.async_runner.close()

@@ -52,6 +52,11 @@ requests/toolCalls/inputTokens/outputTokens）；报告顶层汇总 ``usage``
 （逐键求和，至少一题带 usage 才出现）/ ``usagePartial``（是否有题缺
 usage）/ ``meanLatencyMs``（逐题 durationMs 均值，保留一位小数），供
 Harness² 发布判定器条件⑦（延迟/成本）探取——判分口径逐字不动。
+
+延迟混代标记（#273 D4）：续跑复用行的旧 ``durationMs`` 不再混入
+``meanLatencyMs``——均值只统计本轮实际执行的题；顶层另增恒出现的
+``latencyPartial``（存在复用行、或有已判题行缺 durationMs 时 True），
+与 ``usagePartial`` 同口径，标记延迟数据不完整供人读。
 """
 
 from __future__ import annotations
@@ -2051,6 +2056,9 @@ async def run_answer_eval(
     rows: list[dict[str, object]] = []
     resumed_count = 0
     executed_count = 0
+    # 本轮实际执行题的耗时（#273 D4）：meanLatencyMs 只统计这些行，
+    # 续跑复用行的旧 durationMs 不混入（混代以 latencyPartial 标记）。
+    executed_durations: list[int] = []
     try:
         for case in loaded_cases:
             # 续跑复用（#206 UoW-1）：已计分旧行逐字拼回，不执行、不占
@@ -2068,7 +2076,8 @@ async def run_answer_eval(
             executed_count += 1
             # 逐题耗时（#272）：monotonic 围住解析＋执行＋失败兜底全程，
             # 正常行与 unscored 行都记 durationMs；续跑复用行不经此路，
-            # 逐字保留旧行（可能无 durationMs，顶层均值按有键行算）。
+            # 逐字保留旧行（其 durationMs 属旧代，不进本轮均值，见
+            # executed_durations 与 latencyPartial，#273 D4）。
             case_started = time.monotonic()
             # 逐题隔离（#187 UoW-2）：单题异常/超时只记该题 unscored，
             # 不中断整轮、不记 0 分（见 _unscored_row 的口径）。
@@ -2093,7 +2102,9 @@ async def run_answer_eval(
             except Exception as exc:  # noqa: BLE001 — 单题失败隔离，整轮继续
                 logger.warning("eval case %s unscored: %s", case.id, exc)
                 row = _unscored_row(case, exc, timeout_seconds=case_timeout_seconds)
-            row["durationMs"] = int(round((time.monotonic() - case_started) * 1000))
+            duration_ms = int(round((time.monotonic() - case_started) * 1000))
+            row["durationMs"] = duration_ms
+            executed_durations.append(duration_ms)
             rows.append(row)
     finally:
         await service.close()
@@ -2153,13 +2164,24 @@ async def run_answer_eval(
     # 遥测汇总（#272）：顶层 usage 是逐题 usage 的逐键求和——只在至少
     # 一题带 usage 时出现（一题都没有时不写全 0，以免发布判定器把假 0
     # 读成已验证的成本）；usagePartial 恒出现，标记是否有题缺 usage
-    # （blocked / unscored / 无回复题恒缺，续跑复用行按旧行实际键算）；
-    # meanLatencyMs 是逐题 durationMs 的均值（保留一位小数），按带
-    # durationMs 的行算。三者供 release_judge 条件⑦探取，判分不动。
+    # （blocked / unscored / 无回复题恒缺，续跑复用行按旧行实际键算）。
+    # 延迟口径（#273 D4）：meanLatencyMs 只统计本轮实际执行题的
+    # durationMs（保留一位小数），复用行的旧耗时不混入；latencyPartial
+    # 恒出现，标记延迟数据是否不完整——存在复用行、或有已判题行缺
+    # durationMs（旧代复用行）时为 True。release_judge 读 meanLatencyMs
+    # 原值，latencyPartial 只供人读。四者供条件⑦探取，判分不动。
     usage_rows = [
         row["usage"] for row in rows if isinstance(row.get("usage"), dict)
     ]
-    telemetry: dict[str, object] = {"usagePartial": len(usage_rows) != len(rows)}
+    latency_partial = resumed_count > 0 or any(
+        not isinstance(row.get("durationMs"), (int, float))
+        or isinstance(row.get("durationMs"), bool)
+        for row in scored_rows
+    )
+    telemetry: dict[str, object] = {
+        "usagePartial": len(usage_rows) != len(rows),
+        "latencyPartial": latency_partial,
+    }
     if usage_rows:
         totals: dict[str, int] = {}
         for key in USAGE_KEYS:
@@ -2170,14 +2192,10 @@ async def run_answer_eval(
                     total += int(value)
             totals[key] = total
         telemetry["usage"] = totals
-    durations = [
-        row["durationMs"]
-        for row in rows
-        if isinstance(row.get("durationMs"), (int, float))
-        and not isinstance(row.get("durationMs"), bool)
-    ]
-    if durations:
-        telemetry["meanLatencyMs"] = round(sum(durations) / len(durations), 1)
+    if executed_durations:
+        telemetry["meanLatencyMs"] = round(
+            sum(executed_durations) / len(executed_durations), 1
+        )
     report: dict[str, object] = {
         "model": model_name,
         "generatedAt": when.isoformat(),

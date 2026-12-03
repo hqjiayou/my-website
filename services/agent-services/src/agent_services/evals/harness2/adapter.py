@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -146,6 +148,31 @@ def _normalize_catalog(task_catalog: list[dict[str, Any]] | None) -> list[dict[s
     if not normalized:
         raise ValueError("task_catalog is empty")
     return normalized
+
+
+def _atomic_write_text(path: Path, body: str) -> None:
+    """同目录临时文件＋``os.replace`` 原子写（手法同 apply_candidate）。
+
+    ``status.json`` 是 delivered()/score() 的唯一状态真源，写一半损坏
+    会让读端拿到空 dict——原子写关掉这个窗口（#273 D1 附带）。
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=str(path.parent),
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(body)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def read_run_status(run_dir: Path) -> dict[str, Any]:
@@ -327,9 +354,9 @@ class OfflineChatAdapter:
             "error_code": probe.error_code,
             "usage": dict(probe.usage),
         }
-        (run_dir / "status.json").write_text(
+        _atomic_write_text(
+            run_dir / "status.json",
             json.dumps(status, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
         )
         return run_dir
 
@@ -401,12 +428,17 @@ class OfflineChatAdapter:
         return self.async_runner.run(_go(), timeout=run_timeout)
 
     def delivered(self, run_dir: Path) -> bool:
-        """``status.json`` 存在且 ``ok`` 为假 → 一律未交付（不分 error_code）。
+        """只有 ``status.json`` 可解析且 ``ok is True`` 才可能算交付。
 
         上游 ``recursion._roll`` 以「目录存在」定候选 RunView.ok，失败 rollout
         的目录与错误正文都在；唯一能堵住选择池的口子是这里：任何 blocked
         （EXTERNAL / 预算耗尽 / provider 等）都不算交付。正当拒答走 ChatReply
         （ok=true），不受影响。
+
+        状态未知同样关断（#273 D1，fail-closed）：status.json 缺失或损坏时
+        ``read_run_status`` 返回空 dict，旧口径只在 ``ok is False`` 时关断，
+        会把无状态的错误正文（如手造目录里的 "blocked: ..."）误判为已交付；
+        现要求 ``ok is True`` 才放行。
         """
         path = Path(run_dir) / "answer.txt"
         if not path.is_file():
@@ -415,7 +447,7 @@ class OfflineChatAdapter:
         if not body:
             return False
         status = read_run_status(run_dir)
-        if status.get("ok") is False:
+        if status.get("ok") is not True:
             return False
         return True
 
@@ -434,7 +466,8 @@ class OfflineChatAdapter:
     def score(self, run_dir: Path, task_id: str) -> dict | None:
         del task_id
         status = read_run_status(run_dir)
-        if status.get("ok") is False:
+        # 与 delivered() 同口径（#273 D1）：状态未知（缺失/损坏）不给分。
+        if status.get("ok") is not True:
             return None
         if not self.delivered(run_dir):
             return None

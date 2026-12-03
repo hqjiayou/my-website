@@ -373,3 +373,87 @@ def test_offline_library_module_removed() -> None:
     assert not hasattr(task_stream, "reflect_adoption_offline")
     assert not hasattr(task_stream, "OfflineLibrary")
     assert not hasattr(task_stream, "has_experience")
+
+
+class _K2Proposer(DeterministicOfflineProposer):
+    """k=2 假 proposer：compose 给每个 final 盖阶段标记；select 会话选 c2。
+
+    Deterministic 的 compose 编辑对 c1/c2 会得到同一棵树（MARKER 已
+    存在即不再追加），无法区分被选中者；这里给 compose 产物加 final
+    专属标记，使 c1/c2 两棵 final 树内容不同。select 回复按上游
+    ``assign_ids`` 的匿名映射，选 TARGET 对应的匿名 id。
+    """
+
+    TARGET = "c2"
+
+    def _edit(self, mission, root, label):  # noqa: ANN001, ANN202 — 与基类签名一致
+        if label.startswith("select."):
+            from harness2.core.selection import assign_ids
+
+            id_map = assign_ids(
+                ["c1", "c2"], task_id="guidance-1", k=2, mode="seq"
+            )
+            anon = next(a for a, lbl in id_map.items() if lbl == self.TARGET)
+            return (
+                None,
+                f"```choice\n{anon}\n```\n<why>k2 fixture picks {self.TARGET}</why>",
+            )
+        workspace, text = super()._edit(mission, root, label)
+        head = label.split(".", 1)[0]
+        if head in {"c1", "c2"} and workspace is not None:
+            guidance = self.read_text(workspace, "tool_guidance.md")
+            marker = f"\n<!-- final:{head} -->\n"
+            if marker.strip() not in guidance:
+                self.write_text(
+                    workspace, "tool_guidance.md", guidance.rstrip() + marker
+                )
+        return workspace, text
+
+
+def test_runner_k2_selection_uses_chosen_tree_diff(tmp_path: Path) -> None:
+    """k=2 全链（#273 D2）：run_selection 真选，candidate_diff 取被选中者。
+
+    此前全仓只有 k=1 用例（trivial_selection，不经 selector 会话）；
+    本例让 selector 会话明确选 c2，断言报告的 chosen 与 diff 来源一致。
+    """
+    from agent_services.evals.harness2.adapter import OfflineChatAdapter
+    from agent_services.evals.harness2.runner import run_sequential_k1_sync
+
+    prod = Path(default_harness_directory())
+    adapter = OfflineChatAdapter(
+        tmp_path / "offline",
+        model=_echo_model(),
+        budget=RunBudget(usage_limits=UsageLimits(request_limit=4, tool_calls_limit=4)),
+        source_harness=prod,
+    )
+    try:
+        report = run_sequential_k1_sync(
+            adapter,
+            _K2Proposer(),
+            task_id="guidance-1",
+            k=2,
+            work_dir=tmp_path / "work",
+            production_harness=prod,
+        )
+    finally:
+        adapter.async_runner.close()
+
+    assert report.ok
+    assert report.finals == ["c1", "c2"]
+    assert set(report.candidates) == {"c1", "c2"}
+    assert report.selection_failed is False
+    assert report.selection["ok"] is True
+    # 真选择，而非 selector 失败后 _fallback 的兜底。
+    assert report.selection["fallback"] is False
+    assert report.chosen_label == "c2"
+    assert report.selection["chosen_label"] == "c2"
+    chosen_id = report.selection["chosen_id"]
+    assert report.selection["id_map"][chosen_id] == "c2"
+    # diff 必须来自 c2 的树：只有 c2 含 final:c2 标记（c1 树没有）；
+    # c2 树以 c1 树为起点继续编辑，故 final:c1 亦在。
+    diff = report.candidate_diff["tool_guidance.md"]
+    assert "final:c1" in diff
+    assert "final:c2" in diff
+    assert report.chosen_tree is not None
+    assert "final:c2" in report.chosen_tree["tool_guidance.md"]
+    assert report.kept_base is False
