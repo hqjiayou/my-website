@@ -11,7 +11,11 @@ from pydantic_ai.models.function import FunctionModel
 from agent_services.agent.runtime import ChatBlocked, ChatReply
 from agent_services.evals import run_answer_eval as eval_module
 from agent_services.evals.harness2.release_judge import _extract_usage_and_latency
-from agent_services.evals.run_answer_eval import load_cases, run_answer_eval
+from agent_services.evals.run_answer_eval import (
+    GoldenCase,
+    load_cases,
+    run_answer_eval,
+)
 
 _WANTED = ("zh-proper-hours", "unans-orbit", "model-xj900")
 
@@ -166,3 +170,116 @@ async def test_telemetry_unscored_row_carries_duration_and_no_usage(
         "outputTokens": 10,
     }
     assert report["usagePartial"] is True
+
+
+# ---------------------------------------------------------------------------
+# #273 D4：续跑延迟混代标记（latencyPartial / meanLatencyMs 只算本轮行）
+# ---------------------------------------------------------------------------
+
+_LAT_CASE_A = GoldenCase(
+    id="lat-a",
+    question="北窗咖啡每周哪一天公休？",
+    expected_sources=("cafe-hours",),
+    expected_keywords=("周二", "公休"),
+    category="hours",
+)
+_LAT_CASE_B = GoldenCase(
+    id="lat-b",
+    question="焦糖海盐可颂的售价是多少？",
+    expected_sources=("cafe-menu",),
+    expected_keywords=("480",),
+    category="menu",
+)
+_LAT_CASES = [_LAT_CASE_A, _LAT_CASE_B]
+_OLD_DURATION_MS = 60_000
+
+
+def _row_of(report, case_id):  # noqa: ANN001, ANN202 — 测试小助手
+    for row in report["cases"]:
+        if row["id"] == case_id:
+            return row
+    raise AssertionError(case_id)
+
+
+async def test_resume_latency_uses_only_executed_rows(monkeypatch) -> None:
+    """续跑：复用行逐字保留旧 durationMs，但均值只含本轮执行行。"""
+
+    async def first_run_chat(model, **kwargs):
+        del model
+        if kwargs["message"] == _LAT_CASE_A.question:
+            return ChatReply(
+                reply="北窗咖啡每周周二公休。",
+                citations=[{"sourceId": "cafe-hours"}],
+            )
+        return ChatBlocked(
+            message="AI provider call failed",
+            error_code="EXTERNAL_DEPENDENCY_BLOCKED",
+        )
+
+    monkeypatch.setattr(eval_module, "run_chat", first_run_chat)
+    first = await run_answer_eval(
+        _dummy_model(),
+        model_name="function:latency",
+        cases=_LAT_CASES,
+        cases_file="cases.jsonl",
+    )
+    old_report = first.report
+    assert _row_of(old_report, "lat-a")["scores"]["passed"] is True
+    assert _row_of(old_report, "lat-b")["blocked"] is True
+    # 把复用行的耗时改成显眼的旧值：均值若混入它必然被拉高。
+    _row_of(old_report, "lat-a")["durationMs"] = _OLD_DURATION_MS
+
+    async def second_run_chat(model, **kwargs):
+        del model
+        return ChatReply(
+            reply="焦糖海盐可颂售价 480 日元。",
+            citations=[{"sourceId": "cafe-menu"}],
+        )
+
+    monkeypatch.setattr(eval_module, "run_chat", second_run_chat)
+    resumed = await run_answer_eval(
+        _dummy_model(),
+        model_name="function:latency",
+        cases=_LAT_CASES,
+        cases_file="cases.jsonl",
+        resume_report=old_report,
+        resume_from="old-report.json",
+    )
+    report = resumed.report
+    assert report["resumedCount"] == 1
+    # 复用行逐字保留（含旧 durationMs）。
+    assert _row_of(report, "lat-a")["durationMs"] == _OLD_DURATION_MS
+    executed_ms = _row_of(report, "lat-b")["durationMs"]
+    assert isinstance(executed_ms, int)
+    assert 0 <= executed_ms < _OLD_DURATION_MS
+    # 均值只含本轮执行的一行，且混代被标记。
+    assert report["meanLatencyMs"] == round(float(executed_ms), 1)
+    assert report["latencyPartial"] is True
+
+
+async def test_fresh_run_latency_not_partial(monkeypatch) -> None:
+    """无续跑：latencyPartial=False，均值含全部本轮执行行。"""
+
+    async def healthy_run_chat(model, **kwargs):
+        del model
+        if kwargs["message"] == _LAT_CASE_A.question:
+            return ChatReply(
+                reply="北窗咖啡每周周二公休。",
+                citations=[{"sourceId": "cafe-hours"}],
+            )
+        return ChatReply(
+            reply="焦糖海盐可颂售价 480 日元。",
+            citations=[{"sourceId": "cafe-menu"}],
+        )
+
+    monkeypatch.setattr(eval_module, "run_chat", healthy_run_chat)
+    result = await run_answer_eval(
+        _dummy_model(),
+        model_name="function:latency",
+        cases=_LAT_CASES,
+        cases_file="cases.jsonl",
+    )
+    report = result.report
+    assert report["latencyPartial"] is False
+    durations = [row["durationMs"] for row in report["cases"]]
+    assert report["meanLatencyMs"] == round(sum(durations) / len(durations), 1)
