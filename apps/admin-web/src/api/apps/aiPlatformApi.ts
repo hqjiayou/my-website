@@ -22,6 +22,8 @@ import type {
   AiPromptTemplateUpdateInput,
   AiRuntimeConfig,
   AiRuntimeConfigUpdateInput,
+  AiHarnessLabReportDetail,
+  AiHarnessLabReportList,
   AiSkillCatalog,
   AiUsageReport,
   AiUsageSource,
@@ -145,6 +147,22 @@ export const aiPlatformApi = {
   /** Skills 货架（Issue #214 UoW-6）：平台级只读目录＋自选开关状态，不挂具体 agent。 */
   getSkillCatalog(): Promise<AiSkillCatalog> {
     return httpClient.get<HttpMessageBody<AiSkillCatalog>>('/admin/ai/skills').then(unwrapData)
+  },
+
+  /** 实验与评测（Issue #276）：agent-services 本地报告只读清单（摘要＋kind 分类）。 */
+  getHarnessLabReports(): Promise<AiHarnessLabReportList> {
+    return httpClient
+      .get<HttpMessageBody<AiHarnessLabReportList>>('/admin/ai/harness-lab/reports')
+      .then(unwrapData)
+  },
+
+  /** 实验与评测（Issue #276）：单份报告全量 JSON 透传（设计稿 R3），页面按 kind 分派渲染。 */
+  getHarnessLabReport(name: string): Promise<AiHarnessLabReportDetail> {
+    return httpClient
+      .get<HttpMessageBody<AiHarnessLabReportDetail>>(
+        `/admin/ai/harness-lab/reports/${encodeURIComponent(name)}`,
+      )
+      .then(unwrapData)
   },
 
   /** Prompt 模板（Issue #214 UoW-4）：工具组平台资产 CRUD；删除为软删，已套用 agent 的本地副本不受影响。 */

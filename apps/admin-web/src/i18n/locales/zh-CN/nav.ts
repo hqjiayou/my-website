@@ -39,6 +39,7 @@ export default {
     aiPromptTemplates: 'Prompt 模板',
     aiMcpServers: 'MCP 服务器',
     aiSkills: 'Skills 货架',
+    aiHarnessLab: '实验与评测',
     aiPlatformSettings: 'AI 设置',
     aiUsage: 'AI 用量',
     aiPrompts: 'Prompt 配置',

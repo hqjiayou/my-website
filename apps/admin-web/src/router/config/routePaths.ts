@@ -60,6 +60,7 @@ export const ROUTES = {
     promptTemplates: '/ai/prompt-templates',
     mcpServers: '/ai/mcp-servers',
     skills: '/ai/skills',
+    harnessLab: '/ai/harness-lab',
   },
   config: {
     params: '/config/params',

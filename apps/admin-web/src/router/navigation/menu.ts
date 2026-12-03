@@ -77,6 +77,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         // 平台区（Issue #213 UoW-C）：跨站共享资源归组——知识空间、模型入口、
         // Prompt 模板、MCP 注册表（#214 UoW-5）、Skills 货架（#214 UoW-6）、
+        // 实验与评测（#276，后端菜单种子挂工具组，此处随平台资产归组呈现）、
         // 媒体库（路由仍在运营区文件页，只在此归组呈现）。
         id: 'group-platform',
         labelKey: 'groups.platform',
@@ -86,6 +87,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { labelKey: 'items.aiPromptTemplates', path: ROUTES.ai.promptTemplates, icon: FileText },
           { labelKey: 'items.aiMcpServers', path: ROUTES.ai.mcpServers, icon: Server },
           { labelKey: 'items.aiSkills', path: ROUTES.ai.skills, icon: SlidersHorizontal },
+          { labelKey: 'items.aiHarnessLab', path: ROUTES.ai.harnessLab, icon: FileText },
           { labelKey: 'items.files', path: ROUTES.operation.files, icon: FolderKanban },
         ],
       },
