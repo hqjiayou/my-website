@@ -28,6 +28,7 @@ export const ROUTE_PERMISSIONS: Record<string, string | readonly string[]> = {
   [ROUTES.ai.promptTemplates]: PERMISSION_CODES.aiPromptRead,
   [ROUTES.ai.mcpServers]: PERMISSION_CODES.aiModelRead,
   [ROUTES.ai.skills]: PERMISSION_CODES.aiModelRead,
+  [ROUTES.ai.harnessLab]: PERMISSION_CODES.aiModelRead,
 }
 
 /**

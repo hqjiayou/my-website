@@ -137,6 +137,10 @@ const AiSkillsPage = lazyNamed(
   () => import('@/pages/ai/skillsPage'),
   'AiSkillsPage',
 )
+const AiHarnessLabPage = lazyNamed(
+  () => import('@/pages/ai/harnessLabPage'),
+  'AiHarnessLabPage',
+)
 
 const ParamsConfigPage = lazyNamed(
   () => import('@/pages/config/paramsConfigPage'),
@@ -214,6 +218,7 @@ export const adminRoutes = (
     <Route path={ROUTES.ai.promptTemplates} element={<AiPromptTemplatesPage />} />
     <Route path={ROUTES.ai.mcpServers} element={<AiMcpServersPage />} />
     <Route path={ROUTES.ai.skills} element={<AiSkillsPage />} />
+    <Route path={ROUTES.ai.harnessLab} element={<AiHarnessLabPage />} />
 
     <Route path={ROUTES.config.params} element={<ParamsConfigPage />} />
     <Route path={ROUTES.governance.analytics} element={<AnalyticsPage />} />

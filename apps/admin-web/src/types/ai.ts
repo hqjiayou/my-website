@@ -310,6 +310,206 @@ export interface AiSkillCatalog {
   skillsSelfSelectEnabled: boolean
 }
 
+/**
+ * 「实验与评测」页（Issue #276）：agent-services 本地 evals/reports 的只读清单。
+ * kind 由 Python 侧分类（文件名优先＋内容嗅探兜底，设计稿 R4）；v1 页面只呈
+ * 现 eval/rescore/experiment 三类，run/other 照常返回但不进页签。
+ */
+export type AiHarnessLabReportKind = 'eval' | 'run' | 'experiment' | 'rescore' | 'other'
+
+/** 列表 headline：eval 为六指标（数值或 null），experiment 为各臂通过率，其余为空对象。 */
+export interface AiHarnessLabHeadline {
+  passed?: number | null
+  refusal_correct?: number | null
+  retrieval_hit?: number | null
+  citation_precision?: number | null
+  keyword_coverage?: number | null
+  count?: number | null
+  arms?: Record<string, number | null>
+  [key: string]: unknown
+}
+
+export interface AiHarnessLabReportItem {
+  name: string
+  kind: AiHarnessLabReportKind
+  generatedAt: string
+  model: string | null
+  headline: AiHarnessLabHeadline
+}
+
+export interface AiHarnessLabReportList {
+  reports: AiHarnessLabReportItem[]
+  truncated: boolean
+}
+
+/** 逐题用量（run_answer_eval USAGE_KEYS，与顶层 usage 同形状）。 */
+export interface AiEvalUsage {
+  requests?: number
+  toolCalls?: number
+  inputTokens?: number
+  outputTokens?: number
+  [key: string]: unknown
+}
+
+export interface AiEvalCaseScores {
+  passed?: boolean | null
+  retrieval_hit?: number | null
+  citation_precision?: number | null
+  keyword_coverage?: number | null
+  refusal_correct?: boolean | null
+  [key: string]: unknown
+}
+
+export interface AiEvalCase {
+  id: string
+  category?: string
+  scores?: AiEvalCaseScores
+  durationMs?: number | null
+  usage?: AiEvalUsage
+  /** provider 受阻（#204）：无可判回答，指标全 null。 */
+  blocked?: boolean
+  /** 单题运行失败未判分（#187）：不记 0 分。 */
+  unscored?: boolean
+  unscoredReason?: string
+  [key: string]: unknown
+}
+
+export interface AiEvalMetricBlock {
+  count?: number
+  passed?: number | null
+  retrieval_hit?: number | null
+  citation_precision?: number | null
+  keyword_coverage?: number | null
+  refusal_correct?: number | null
+  [key: string]: unknown
+}
+
+/** 报告配置指纹（build_fingerprint）：#274 身份字段缺失的旧报告一律容错呈「—」。 */
+export interface AiEvalFingerprint {
+  model?: string
+  passRule?: string
+  casesFile?: { path?: string | null; count?: number }
+  casesContentSha256?: string | null
+  corpus?: { documents?: number; sha256?: string }
+  harnessDir?: string
+  harnessContentSha256?: string | null
+  skillsSelfSelect?: boolean
+  [key: string]: unknown
+}
+
+export interface AiEvalBaselineDiff {
+  baselineModel?: string | null
+  baselineGeneratedAt?: string | null
+  flips?: { passToFail?: string[]; failToPass?: string[] }
+  fingerprintWarnings?: string[]
+  [key: string]: unknown
+}
+
+/** 发布判定器裁决（eval_pipeline 盖章在 eval_binding.judge，非指纹内）。 */
+export interface AiEvalBinding {
+  judge?: {
+    passed?: boolean
+    conditions?: Array<{ name?: string; status?: string; detail?: string }>
+    [key: string]: unknown
+  }
+  acceptance?: boolean
+  [key: string]: unknown
+}
+
+/** 评测报告详情（GET 报告全量 JSON 透传，设计稿 R3；只声明页面实际读的字段）。 */
+export interface AiEvalReportDetail {
+  model?: string
+  generatedAt?: string
+  passRule?: string
+  paceSeconds?: number
+  fingerprint?: AiEvalFingerprint
+  summary?: { overall?: AiEvalMetricBlock; [key: string]: unknown }
+  cases?: AiEvalCase[]
+  baselineDiff?: AiEvalBaselineDiff
+  eval_binding?: AiEvalBinding
+  usage?: AiEvalUsage
+  usagePartial?: boolean
+  meanLatencyMs?: number
+  latencyPartial?: boolean
+  [key: string]: unknown
+}
+
+/** rescore 留痕详情（rescore_baseline 产出：只重判不可答题的拒答口径）。 */
+export interface AiRescoreReportDetail {
+  generatedBy?: string
+  sourceGeneratedAt?: string | null
+  model?: string | null
+  passRule?: string
+  cueCount?: number
+  summary?: {
+    unanswerable_count?: number
+    original_refusal_correct_rate?: number | null
+    current_refusal_correct_rate?: number | null
+    flipped_ids?: string[]
+    [key: string]: unknown
+  }
+  cases?: Array<{
+    id: string
+    original_refusal_correct?: boolean | null
+    original_passed?: boolean | null
+    current_refusal_correct?: boolean | null
+    current_passed?: boolean | null
+    matched_cues?: string[]
+    has_citations?: boolean
+    [key: string]: unknown
+  }>
+  [key: string]: unknown
+}
+
+export interface AiExperimentArm {
+  arm?: string
+  description?: string
+  metrics?: {
+    pass_rate?: number | null
+    retrieval_hit?: number | null
+    citation_precision?: number | null
+    keyword_coverage?: number | null
+    [key: string]: unknown
+  }
+  library_entries?: number
+  optimization_usage?: AiEvalUsage
+  proposer_calls?: number
+  budget?: {
+    max_rollouts?: number | null
+    used_rollouts?: number
+    max_proposer_calls?: number | null
+    used_proposer_calls?: number
+    deadline_seconds?: number | null
+    remaining_seconds?: number | null
+    expired?: boolean
+    [key: string]: unknown
+  }
+  budget_exhausted_reason?: string | null
+  [key: string]: unknown
+}
+
+/** 三臂实验汇总详情（experiment.py summary()：臂摘要在 arms，对照在 comparison）。 */
+export interface AiExperimentSummaryDetail {
+  experiment?: string
+  k?: number
+  task_sets?: { optimization?: string[]; validation?: string[] }
+  arms?: Record<string, AiExperimentArm>
+  comparison?: {
+    baseline_arm?: string | null
+    flips_vs_baseline?: Record<string, { passToFail?: string[]; failToPass?: string[] }>
+    key_case_pass_to_fail_vs_baseline?: Record<string, string[]>
+    pass_rate_delta_vs_baseline?: Record<string, number | null>
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
+
+/** 报告详情透传的联合类型：页面按清单条目的 kind 分派渲染。 */
+export type AiHarnessLabReportDetail =
+  | AiEvalReportDetail
+  | AiRescoreReportDetail
+  | AiExperimentSummaryDetail
+
 export interface AiPromptTemplateCreateInput {
   name: string
   systemPrompt?: string | null

@@ -48,6 +48,8 @@ export const queryKeys = {
     modelEntries: ['ai', 'model-entries'] as const,
     promptTemplates: ['ai', 'prompt-templates'] as const,
     skillCatalog: ['ai', 'skill-catalog'] as const,
+    harnessLabReports: ['ai', 'harness-lab', 'reports'] as const,
+    harnessLabReport: (name: string) => ['ai', 'harness-lab', 'reports', name] as const,
     mcpConfig: ['ai', 'mcp-config'] as const,
     runtimeConfig: ['ai', 'runtime-config'] as const,
     usage: (source: string, days: number) => ['ai', 'usage', source, days] as const,

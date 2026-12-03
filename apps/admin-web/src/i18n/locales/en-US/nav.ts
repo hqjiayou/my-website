@@ -39,6 +39,7 @@ export default {
     aiPromptTemplates: 'Prompt templates',
     aiMcpServers: 'MCP servers',
     aiSkills: 'Skills shelf',
+    aiHarnessLab: 'Experiments & evals',
     aiPlatformSettings: 'AI settings',
     aiUsage: 'AI usage',
     aiPrompts: 'Prompt Settings',
