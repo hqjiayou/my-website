@@ -311,6 +311,7 @@ async def _run(
     budget: OptimizationBudget | None = None,
     skipped_out: list[str] | None = None,
     proposer_factory: Callable[..., OfflineProposer] | None = None,
+    on_task_complete: Callable[[OfflineSequentialReport], None] | None = None,
 ) -> list[OfflineSequentialReport]:
     # rollout 与 propose 共用同一 loop，避免 AsyncOpenAI 跨 asyncio.run 失效。
     async_runner = PersistentAsyncRunner(name="harness2-h0b")
@@ -385,6 +386,7 @@ async def _run(
             smoke=smoke,
             budget=budget,
             skipped_out=skipped_out,
+            on_task_complete=on_task_complete,
         )
     finally:
         async_runner.close()
@@ -564,6 +566,13 @@ def _execute(
         deadline_seconds=deadline_seconds,
     )
     skipped: list[str] = []
+
+    def _write_completed_report(report: OfflineSequentialReport) -> None:
+        # 逐题落盘（#277 M3）：串流中途异常时已完成题的报告已在盘上，
+        # 不等整批返回后才由下方循环统一写。与整批写出同路径同名，
+        # 正常完成时下方循环的 write_json 只是幂等覆写。
+        report.write_json(_report_path_for(out, report.task_id, multi=multi))
+
     try:
         print(
             f"H0b model={spec} k={k} tasks={task_ids} pinned={HARNESS2_PINNED_SHA}"
@@ -588,6 +597,7 @@ def _execute(
                 smoke=smoke,
                 budget=budget,
                 skipped_out=skipped,
+                on_task_complete=_write_completed_report if write_reports else None,
             )
         )
     except Exception as exc:  # noqa: BLE001 — CLI 边界：打印后非零退出，不伪装报告

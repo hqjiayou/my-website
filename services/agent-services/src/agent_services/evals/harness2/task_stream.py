@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
 
@@ -45,12 +46,17 @@ async def run_offline_task_stream(
     smoke: bool = False,
     budget: OptimizationBudget | None = None,
     skipped_out: list[str] | None = None,
+    on_task_complete: Callable[[OfflineSequentialReport], None] | None = None,
 ) -> list[OfflineSequentialReport]:
     """逐题 ``run_sequential_k1``；选中候选经官方 reflect 提炼后入上游 Library。
 
     全局预算（#269）：每题开始前查 ``budget.exhausted_reason()``，耗尽/
     过期则停跑——当前题起的剩余题 id 依次写入 ``skipped_out``（调用方
     据此打印并定退出码），返回的报告列表只含真正开跑的题。
+
+    ``on_task_complete``（#277 M3）：每题报告入列后、Library 累积前
+    同步回调，供调用方逐题落盘——串流中途抛非预算异常时，已完成题
+    的报告已由回调写出，不随整批返回落空。
     """
     work = Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
@@ -84,6 +90,8 @@ async def run_offline_task_stream(
                 skipped_out.extend(ids[index:])
             break
         reports.append(report)
+        if on_task_complete is not None:
+            on_task_complete(report)
 
         # 为下一题积累：须成功、非 smoke、Selection 成功且有选中候选；
         # reflect 无有效经验（{}）时 Library.add 本身也不落盘。

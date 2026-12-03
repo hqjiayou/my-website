@@ -1239,3 +1239,55 @@ def test_run_offline_main_rejects_out_inside_production_harness(
     captured = capsys.readouterr()
     assert code == run_offline.FAIL_EXIT
     assert "--out" in captured.err
+
+
+# ---------------------------------------------------------------------------
+# Issue #277 M3：逐题完成回调（串流中途异常不丢已完成题报告）
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_task_stream_on_task_complete_fires_before_later_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """第二题 runner 层抛非预算异常：异常上抛，第一题的完成回调已先触发。"""
+    from agent_services.evals.harness2 import task_stream
+    from agent_services.evals.harness2.runner import OfflineSequentialReport
+
+    def _report(task_id: str) -> OfflineSequentialReport:
+        return OfflineSequentialReport(
+            task_id=task_id,
+            k=1,
+            ok=True,
+            ledger=None,
+            finals=[],
+            stage_labels=[],
+            production_harness_hash_before="a",
+            production_harness_hash_after="a",
+            production_harness_unchanged=True,
+            candidate_diff={},
+            result={},
+            kept_base=True,
+        )
+
+    async def fake_run_sequential_k1(_adapter, _proposer, *, task_id, **_kwargs):  # noqa: ANN001, ANN003, ANN202
+        if task_id == "task-2":
+            raise RuntimeError("runner boom")
+        return _report(task_id)
+
+    # task_stream 以模块属性引用 run_sequential_k1，patch 目标即此处。
+    monkeypatch.setattr(task_stream, "run_sequential_k1", fake_run_sequential_k1)
+
+    completed: list[str] = []
+    with pytest.raises(RuntimeError, match="runner boom"):
+        await task_stream.run_offline_task_stream(
+            None,  # type: ignore[arg-type] — fake runner 不触及 adapter
+            None,  # type: ignore[arg-type] — fake runner 不触及 proposer
+            ["task-1", "task-2"],
+            work_dir=tmp_path / "work",
+            production_harness=tmp_path / "prod",
+            library=None,
+            retain_library=False,
+            on_task_complete=lambda report: completed.append(report.task_id),
+        )
+    assert completed == ["task-1"]
