@@ -3,8 +3,10 @@ package com.mywebsite.agent.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mywebsite.agent.dto.AgentChatRequest;
+import com.mywebsite.agent.dto.AgentEvalReports;
 import com.mywebsite.agent.dto.AgentRetrievalDocument;
 import com.mywebsite.agent.dto.AgentChatResponse;
 import com.mywebsite.agent.dto.AgentRuntimeConfigPayload;
@@ -432,6 +434,67 @@ class HttpAgentClientTest {
         assertThat(catalog.skillsSelfSelectEnabled()).isFalse();
         assertThat(catalog.skills()).hasSize(1);
         assertThat(catalog.skills().get(0).allowedTools()).isEmpty();
+    }
+
+    @Test
+    void evalReportsMapsEntriesHeadlineAndTruncated() throws IOException {
+        server.createContext("/internal/v1/evals/reports", exchange -> write(
+                exchange,
+                200,
+                "{\"ok\":true,\"data\":{\"truncated\":true,\"reports\":[{"
+                        + "\"name\":\"answer-eval-20261203T000000Z.json\",\"kind\":\"eval\","
+                        + "\"generated_at\":\"2026-12-03T00:00:00Z\",\"model\":\"openai:gpt-5.6-sol\","
+                        + "\"headline\":{\"passed\":0.75,\"refusal_correct\":null,\"count\":24}}]}}"));
+
+        AgentEvalReports reports = client.evalReports();
+
+        assertThat(reports.truncated()).isTrue();
+        assertThat(reports.reports()).hasSize(1);
+        AgentEvalReports.Entry entry = reports.reports().get(0);
+        assertThat(entry.name()).isEqualTo("answer-eval-20261203T000000Z.json");
+        assertThat(entry.kind()).isEqualTo("eval");
+        assertThat(entry.generatedAt()).isEqualTo("2026-12-03T00:00:00Z");
+        assertThat(entry.model()).isEqualTo("openai:gpt-5.6-sol");
+        assertThat(entry.headline()).containsEntry("passed", 0.75);
+        assertThat(entry.headline()).containsEntry("count", 24);
+        assertThat(entry.headline().get("refusal_correct")).isNull();
+    }
+
+    @Test
+    void evalReportReturnsFullDataNode() throws IOException {
+        server.createContext("/internal/v1/evals/reports", exchange -> write(
+                exchange,
+                200,
+                "{\"ok\":true,\"data\":{\"model\":\"openai:gpt-5.6-sol\",\"cases\":[{\"id\":\"q1\"}]}}"));
+
+        JsonNode report = client.evalReport("answer-eval-20261203T000000Z.json");
+
+        assertThat(report.path("model").asText()).isEqualTo("openai:gpt-5.6-sol");
+        assertThat(report.path("cases").size()).isEqualTo(1);
+        assertThat(report.path("cases").get(0).path("id").asText()).isEqualTo("q1");
+    }
+
+    @Test
+    void evalReportReturnsNullWhenPythonReportsNotFound() throws IOException {
+        server.createContext("/internal/v1/evals/reports", exchange -> write(
+                exchange,
+                404,
+                "{\"ok\":false,\"errorCode\":\"REPORT_NOT_FOUND\",\"message\":\"Eval report not found.\"}"));
+
+        assertThat(client.evalReport("missing.json")).isNull();
+    }
+
+    @Test
+    void evalReportDoesNotSwallowOther404Bodies() throws IOException {
+        // 不是 REPORT_NOT_FOUND 的 404（例如路径配错打到别的服务）不能当作
+        // 「报告不存在」吞掉，按通用错误映射抛 SYSTEM_ERROR。
+        server.createContext("/internal/v1/evals/reports", exchange -> write(
+                exchange, 404, "{\"ok\":false,\"errorCode\":\"SOMETHING_ELSE\"}"));
+
+        assertThatThrownBy(() -> client.evalReport("missing.json"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.SYSTEM_ERROR.getCode()));
     }
 
     @Test
