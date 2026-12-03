@@ -23,6 +23,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_services.evals.harness2.experiment import (
     ExperimentError,
+    extract_metrics,
     run_three_arm_experiment,
 )
 from agent_services.evals.harness2.hashing import platform_file_hashes
@@ -265,6 +266,23 @@ async def test_three_arm_rejects_overlapping_task_sets(tmp_path: Path) -> None:
         )
     # 拒绝发生在任何臂开跑前：不产出汇总。
     assert not (tmp_path / "out" / "experiment-summary.json").exists()
+
+
+def test_extract_metrics_pass_rate_counts_unjudged_rows_in_denominator() -> None:
+    """pass_rate 与 release_judge 同口径（#277 M4 / #275 L-07）：未判行入分母。
+
+    三行 pass/fail/未判各一：新口径 1/3（旧口径排除未判行为 1/2）。
+    """
+    report = {
+        "cases": [
+            {"id": "c-pass", "scores": {"passed": True}},
+            {"id": "c-fail", "scores": {"passed": False}},
+            {"id": "c-unjudged", "scores": {}},
+        ],
+        "summary": {"overall": {}},
+    }
+    metrics = extract_metrics(report)
+    assert metrics["pass_rate"] == pytest.approx(1 / 3)
 
 
 def test_experiment_cli_rejects_out_dir_inside_production_harness(

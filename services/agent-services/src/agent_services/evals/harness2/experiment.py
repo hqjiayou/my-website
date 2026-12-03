@@ -108,10 +108,12 @@ def _case_pass_map(report: Mapping[str, Any]) -> dict[str, bool | None]:
 
 
 def _pass_rate(report: Mapping[str, Any]) -> float | None:
-    values = [p for p in _case_pass_map(report).values() if p is not None]
-    if not values:
+    """pass 率：与 release_judge._pass_rate 同口径（#275 L-07）——分母为
+    全部行、未判行（passed 为 None）计入分母且不算 pass；空 map 返回 None。"""
+    pass_map = _case_pass_map(report)
+    if not pass_map:
         return None
-    return sum(1 for value in values if value) / len(values)
+    return sum(1 for value in pass_map.values() if value is True) / len(pass_map)
 
 
 def _overall_metric(report: Mapping[str, Any], name: str) -> float | None:
@@ -350,6 +352,15 @@ async def run_three_arm_experiment(
         retain = arm == ARM_C
         library_base = arm_work / "library" if retain else None
         skipped: list[str] = []
+
+        def _write_task_report(
+            report: OfflineSequentialReport, _arm_out: Path = arm_out
+        ) -> None:
+            # 逐题落盘（#277 M3）：与下方整批写出同路径同名，串流中途
+            # 异常时本臂已完成题的 h0b 报告不丢；_arm_out 以默认参数
+            # 绑定当前臂目录，避免闭包捕获循环变量的迟绑定。
+            report.write_json(_arm_out / f"h0b-{report.task_id}.json")
+
         reports = await run_offline_mod._run(
             model=model,
             work_dir=arm_work / "run",
@@ -364,6 +375,7 @@ async def run_three_arm_experiment(
             budget=budget,
             skipped_out=skipped,
             proposer_factory=proposer_factory,
+            on_task_complete=_write_task_report,
         )
         task_report_paths: list[str] = []
         for report in reports:

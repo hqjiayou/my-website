@@ -1,0 +1,48 @@
+name: harness2-ci
+
+# Harness² 离线管线专项（#277 M1）：上游 harness2 包不在项目依赖内
+# （agent-services.mdc 禁止写入 pyproject.toml / uv.lock），只能在运行期
+# 经 uv run --with 拉固定 SHA。agent-services-ci 的 uv sync 环境里没有
+# 它，offline / selection / experiment / budget 四个测试文件会整文件
+# importorskip、零信号，故独立成 workflow：只在 evals 与 harness2 测试
+# 路径变更时触发。--with 的 spec 单一事实源是
+# constants.HARNESS2_UV_WITH_SPEC（下方步骤从代码导出，不在本文件写死
+# SHA/URL）。本 job 需要外网拉取 GitHub 固定 SHA。
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'services/agent-services/src/agent_services/evals/**'
+      - 'services/agent-services/tests/test_harness2_*.py'
+      - '.github/workflows/harness2-ci.yml'
+  push:
+    branches: [dev, main]
+    paths:
+      - 'services/agent-services/src/agent_services/evals/**'
+      - 'services/agent-services/tests/test_harness2_*.py'
+      - '.github/workflows/harness2-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  harness2-tests:
+    name: harness2 tests (pinned upstream)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/agent-services
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.13'
+      - name: uv sync
+        run: uv sync --frozen --extra dev
+      - name: Resolve pinned harness2 spec
+        run: echo "HARNESS2_SPEC=$(uv run python -c 'from agent_services.evals.harness2.constants import HARNESS2_UV_WITH_SPEC; print(HARNESS2_UV_WITH_SPEC)')" >> "$GITHUB_ENV"
+      - name: pytest (harness2 offline/selection/experiment/budget)
+        run: uv run --with "$HARNESS2_SPEC" python -m pytest tests/test_harness2_offline.py tests/test_harness2_selection.py tests/test_harness2_experiment.py tests/test_harness2_budget.py -q

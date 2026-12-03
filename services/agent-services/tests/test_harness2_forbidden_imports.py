@@ -9,6 +9,10 @@ AST 遍历 harness2 包全部 .py 的 Import/ImportFrom 逐项比对
 constants 白名单＋禁用清单，并扫 importlib.import_module /
 __import__ 的字符串字面量参数。扫描根从本文件 __file__ 派生，
 不依赖 CWD、不需要上游 harness2 在场（纯源码分析）。
+
+ImportFrom 还逐 alias 展开核查（#277 M2）：``from harness2.core
+import schedule`` 的 module 只是被放行的父包，真正的禁用面在被
+导入名拼出的完整模块名里，不展开即漏检。
 """
 
 from __future__ import annotations
@@ -47,12 +51,16 @@ def _module_allowed(name: str) -> bool:
     )
 
 
-def _check_module_name(name: str, where: str, problems: list[str]) -> None:
+def _check_module_name(name: str, where: str, problems: list[str]) -> bool:
+    """核查一个模块名；违规记入 problems 并返回 True（合规返回 False）。"""
     if name == "litellm" or name.startswith("litellm."):
         problems.append(f"{where}: forbidden import {name!r}")
-    elif name == "harness2" or name.startswith("harness2."):
+        return True
+    if name == "harness2" or name.startswith("harness2."):
         if not _module_allowed(name):
             problems.append(f"{where}: harness2 import not in allowlist: {name!r}")
+            return True
+    return False
 
 
 def find_forbidden_imports(root: Path) -> list[str]:
@@ -70,9 +78,19 @@ def find_forbidden_imports(root: Path) -> list[str]:
                 # 相对 import（level>0）指向本仓包内模块，不是上游
                 # harness2，跳过；绝对 import 的 module 逐项核。
                 if node.level == 0 and node.module:
-                    _check_module_name(
-                        node.module, f"{path.name}:{node.lineno}", problems
-                    )
+                    where = f"{path.name}:{node.lineno}"
+                    flagged = _check_module_name(node.module, where, problems)
+                    if not flagged:
+                        # module 本身是放行的父包（如 harness2.core）时，
+                        # 被导入名可能拼出禁用子模块（#277 M2）：
+                        # from harness2.core import schedule。module 已
+                        # 被记违规时不再展开，避免同一语句重复记账。
+                        for alias in node.names:
+                            if alias.name == "*":
+                                continue
+                            _check_module_name(
+                                f"{node.module}.{alias.name}", where, problems
+                            )
             elif isinstance(node, ast.Call):
                 func = node.func
                 is_dynamic = (
@@ -135,6 +153,21 @@ def test_scanner_flags_dynamic_import_literals(tmp_path: Path) -> None:
     joined = "\n".join(problems)
     assert "harness2.cli.bridge" in joined
     assert "harness2.core.schedule" in joined
+
+
+def test_scanner_flags_from_import_aliases(tmp_path: Path) -> None:
+    """from-import 别名展开（#277 M2）：父包放行、被导入名是禁用子模块时被抓。"""
+    (tmp_path / "bad_alias_core.py").write_text(
+        "from harness2.core import schedule\n", encoding="utf-8"
+    )
+    (tmp_path / "bad_alias_top.py").write_text(
+        "from harness2 import cli\n", encoding="utf-8"
+    )
+    problems = find_forbidden_imports(tmp_path)
+    assert len(problems) == 2
+    joined = "\n".join(problems)
+    assert "harness2.core.schedule" in joined
+    assert "harness2.cli" in joined
 
 
 def test_scanner_allows_whitelisted_imports(tmp_path: Path) -> None:
