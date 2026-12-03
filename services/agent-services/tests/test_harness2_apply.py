@@ -295,6 +295,39 @@ def test_require_eval_binding_unless_forced(
     assert "forced" in (harness / "tool_guidance.md").read_text(encoding="utf-8")
 
 
+def test_judge_failed_binding_rejected(tmp_path: Path) -> None:
+    """#270：发布判定器未通过（judge.passed=False、acceptance=False）→
+    H1 拒绝采纳；apply 侧消费方式不变，仍只认 acceptance is True。"""
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nnew\n"},
+        harness=harness,
+    )
+
+    def mutate(payload: dict) -> None:
+        payload["eval_binding"]["acceptance"] = False
+        payload["eval_binding"]["judge"] = {
+            "passed": False,
+            "conditions": [
+                {
+                    "name": "key_cases_no_regression",
+                    "status": "failed",
+                    "detail": "pass→fail or missing: ['unans-wifi']",
+                },
+                {
+                    "name": "latency_cost_within_limits",
+                    "status": "unknown",
+                    "detail": "candidate report carries no latency data",
+                },
+            ],
+        }
+
+    _rewrite_report(report, mutate)
+    with pytest.raises(ApplyCandidateError, match="acceptance"):
+        build_plan(report, harness_dir=harness)
+
+
 def test_refuse_eval_binding_nonzero_exit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

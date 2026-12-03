@@ -458,9 +458,18 @@ Selection 成功才 reflect/入库，否则只留报告。多题且给了 `--lib
 3. 校验当前 harness 哈希与报告 `base_harness_hashes` 一致
 4. 默认要求 `eval_binding` 强绑定（#267，`eval_pipeline` 跑完会回写）：
    `exit_code == 0`，且 `candidate_sha256` / `base_sha256` 与报告现内容
-   重算全等（盖章后改一个字节即 tamper 拒绝），且 `acceptance == true`
-   （评测无 unscored / blocked、指纹完整才为 true；binding 另含
-   `eval_report_sha256` / `config_fingerprint` / `case_coverage`）。
+   重算全等（盖章后改一个字节即 tamper 拒绝），且 `acceptance == true`。
+   `acceptance` 自 #270 起即发布判定器（`release_judge.judge_release`）
+   的 verdict：`binding.judge` 存七条逐项结果——① binding 哈希自洽
+   ② 题集完整（coverage 与候选报告题数一致）③ 指纹含
+   `harnessContentSha256` ④ 无 unscored / blocked ⑤ 关键题（不可答
+   题组，基线侧按 #268 rescore 口径覆盖旧词表原判）无 pass→fail
+   退化 ⑥ 总 pass 率相对基线有改善且聚合指标（检索命中/引用精度/
+   关键词覆盖）退化 ≤ 0.02 ⑦ 延迟/成本在阈值内；七条全过才为
+   true，基线缺失、评测报告无延迟/用量字段等无法验证的情形一律
+   不通过（fail-closed；判定基线缺省读 `evals/reports/baseline.json`，
+   `--baseline` 显式优先）。binding 另含 `eval_report_sha256` /
+   `config_fingerprint` / `case_coverage`。
    测试可用 `--force-without-eval` 旁路（默认关，计划与结果摘要会显式
    标注 `forced_without_eval=True`）
 5. 执行时先在目标同级抢 `.harness-apply.lock`（`O_CREAT|O_EXCL`，

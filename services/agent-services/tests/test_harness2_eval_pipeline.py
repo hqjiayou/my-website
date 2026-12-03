@@ -189,7 +189,7 @@ async def test_pipeline_keeps_real_production_unchanged(tmp_path: Path) -> None:
     stamped = json.loads(report.read_text(encoding="utf-8"))
     assert stamped["eval_binding"]["exit_code"] == pipeline.exit_code
     assert stamped["eval_binding"]["scratch_harness"] == str(scratch)
-    # 强绑定（#267）：内容哈希与报告现内容重算一致、干净跑分被 acceptance。
+    # 强绑定（#267）：内容哈希与报告现内容重算一致。
     binding = stamped["eval_binding"]
     assert binding["candidate_sha256"] == candidate_diff_sha256(
         stamped["candidate_diff"]
@@ -197,7 +197,10 @@ async def test_pipeline_keeps_real_production_unchanged(tmp_path: Path) -> None:
     assert binding["base_sha256"] == base_hashes_sha256(
         stamped["base_harness_hashes"]
     )
-    assert binding["acceptance"] is True
+    # 发布判定器（#270）：真实评测报告无延迟/用量字段（⑦ unknown），且
+    # 本轮只跑 1 题、基线关键题未覆盖（⑤ failed）→ fail-closed 不采纳。
+    assert binding["acceptance"] is False
+    assert binding["judge"]["passed"] is False
     assert binding["case_coverage"]["unscored"] == []
     assert binding["case_coverage"]["blocked"] == []
     assert binding["case_coverage"]["scored"] == binding["case_coverage"]["total"] == 1
@@ -330,22 +333,73 @@ def test_stamp_binding_blocked_case_blocks_acceptance(tmp_path: Path) -> None:
     assert binding["case_coverage"]["scored"] == 1
 
 
+def _scored_row(case_id: str, category: str, passed: bool) -> dict:
+    return {
+        "id": case_id,
+        "category": category,
+        "scores": {
+            "retrieval_hit": True,
+            "citation_precision": 1.0,
+            "keyword_coverage": 1.0,
+            "refusal_correct": None,
+            "passed": passed,
+        },
+    }
+
+
+def _fake_baseline_report() -> dict:
+    """判定器对照基线：pass 率 1/2，关键题（不可答）基线 pass。"""
+    return {
+        "summary": {
+            "overall": {
+                "count": 2,
+                "retrieval_hit": 0.9,
+                "citation_precision": 0.99,
+                "keyword_coverage": 0.9,
+                "refusal_correct": 1.0,
+                "passed": 0.5,
+            },
+            "byCategory": {},
+        },
+        "cases": [
+            _scored_row("case-a", "hours", False),
+            _scored_row("case-b", "unanswerable", True),
+        ],
+    }
+
+
 def test_stamp_binding_clean_run_is_accepted(tmp_path: Path) -> None:
-    """#267：exit 0、全 scored、指纹完整 → acceptance True。"""
+    """#270：判定器七条件全过（相对基线有改善、关键题无退化、延迟/用量
+    字段齐全）→ binding.judge.passed 且 acceptance True。"""
     scratch = _write_source_harness(tmp_path / "scratch")
     eval_report = _fake_eval_report(
         scratch,
         [
-            {"id": "case-a", "passed": True},
-            {"id": "case-b", "passed": False},
+            _scored_row("case-a", "hours", True),
+            _scored_row("case-b", "unanswerable", True),
         ],
     )
+    eval_report["summary"] = {
+        "overall": {
+            "count": 2,
+            "retrieval_hit": 1.0,
+            "citation_precision": 1.0,
+            "keyword_coverage": 1.0,
+            "refusal_correct": 1.0,
+            "passed": 1.0,
+        },
+        "byCategory": {},
+    }
+    eval_report["usage"] = {"inputTokens": 100, "outputTokens": 50}
+    eval_report["meanLatencyMs"] = 120.0
     binding = stamp_eval_binding(
         _stamp_payload(scratch),
         exit_code=0,
         scratch_harness=scratch,
         eval_report=eval_report,
+        baseline_report=_fake_baseline_report(),
     )
+    assert binding["judge"]["passed"] is True
     assert binding["acceptance"] is True
     assert binding["case_coverage"] == {
         "total": 2,
