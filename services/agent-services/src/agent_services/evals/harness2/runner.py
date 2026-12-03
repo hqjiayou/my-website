@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -81,13 +81,41 @@ class OfflineSequentialReport:
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _usage_summary_from_executions(adapter_root: Path, run_id_prefix: str) -> dict[str, int]:
+def _snapshot_execution_statuses(adapter_root: Path) -> dict[str, int]:
+    """快照 ``executions/`` 下全部 ``status.json`` 的（路径→mtime_ns）。
+
+    供 M-05 跨轮隔离：run 开始时拍下，汇总时只认本轮新建/改写的条目。
+    """
+    executions = Path(adapter_root) / "executions"
+    snapshot: dict[str, int] = {}
+    if not executions.is_dir():
+        return snapshot
+    for status_path in sorted(executions.rglob("status.json")):
+        try:
+            snapshot[str(status_path)] = status_path.stat().st_mtime_ns
+        except OSError:
+            continue
+    return snapshot
+
+
+def _usage_summary_from_executions(
+    adapter_root: Path,
+    run_id_prefix: str,
+    *,
+    snapshot: Mapping[str, int] | None = None,
+) -> dict[str, int]:
     """汇总本题全部 rollout 的 ``status.json`` usage（#268）。
 
     ``status.json`` 只由 ``adapter.execute`` 落在 ``<adapter_root>/executions/``
     下，目录名是 run_id 把 ``/`` 换成 ``__`` 的结果；按本题 run_id 前缀
     过滤，覆盖 shared bases、候选与各 stage 的 rollout（旧实现只汇总
     bases，系统性低估整个实验的消耗）。同流其他题的执行目录不计入。
+
+    ``snapshot``（#275 M-05）：run 开始时的 executions 快照（见
+    ``_snapshot_execution_statuses``）。给定时只汇总快照里没有（本轮
+    新建）或 mtime_ns 已变（本轮改写）的 status.json——复用同一
+    work-dir 再跑时，上一轮未被本轮覆盖的残留不再混入本轮汇总。
+    None＝不隔离（直接调用方的旧口径）；runner 恒传快照。
     """
     totals = {"requests": 0, "toolCalls": 0, "inputTokens": 0, "outputTokens": 0}
     executions = Path(adapter_root) / "executions"
@@ -97,6 +125,13 @@ def _usage_summary_from_executions(adapter_root: Path, run_id_prefix: str) -> di
     for status_path in sorted(executions.rglob("status.json")):
         if not status_path.parent.name.startswith(flat_prefix):
             continue
+        if snapshot is not None:
+            try:
+                mtime_ns = status_path.stat().st_mtime_ns
+            except OSError:
+                continue
+            if snapshot.get(str(status_path)) == mtime_ns:
+                continue  # 快照时已存在且未被本轮改写：上一轮残留
         status = read_run_status(status_path.parent)
         usage = status.get("usage") if isinstance(status.get("usage"), dict) else {}
         for key in totals:
@@ -116,7 +151,29 @@ def _roll_shared_bases(
     for index in range(1, k + 1):
         label = f"base{index}" if k > 1 else "base1"
         run_id = run_id_of(label)
-        run_dir = adapter.execute(task_id, None, run_id)
+        try:
+            run_dir = adapter.execute(task_id, None, run_id)
+        except Exception as exc:  # noqa: BLE001 — 与上游 _roll 同口径吸收
+            # base 异常对称化（#275 M-07）：上游 _roll 对候选 execute 的
+            # 任何异常都降为 RunView(ok=False)；本地此前直调无包裹，
+            # 基建/编程类错误（平台文件缺失、工具集构建失败等）会掀翻
+            # 整条多题串流、后续题连 skipped 都不标记。现 per-base
+            # 吸收：ok=False / delivered=False、异常文本进 RunView.error，
+            # 串流继续。run_dir 按 execute 的目录规则复刻（异常时
+            # execute 未及返回）；execute 已在异常路径落 error 状态
+            # （#275 L-12），该目录的 delivered 关断有双保险。
+            run_dir = adapter.root / "executions" / run_id.replace("/", "__")
+            bases.append(
+                RunView(
+                    label=label,
+                    run_id=run_id,
+                    run_dir=run_dir,
+                    ok=False,
+                    delivered=False,
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+            )
+            continue
         status = read_run_status(run_dir)
         ok = bool(status.get("ok")) if status else False
         bases.append(
@@ -175,7 +232,20 @@ def run_sequential_k1_sync(
     if budget is not None:
         budget.raise_if_exhausted()
 
+    # usage 跨轮隔离（#275 M-05）：本轮任何 execute 落盘之前拍快照，
+    # 汇总时只认本轮新建/改写的 status.json。
+    executions_snapshot = _snapshot_execution_statuses(adapter.root)
+
     bases = _roll_shared_bases(adapter, task_id, k, run_id_of)
+    # 单线程前提守护（#275 L-10）：OptimizationBudget 的 try_consume_*
+    # 与 adapter/proposer 的计数都是无锁 check-then-act，线程安全完全
+    # 依赖 workers 恒为 1。放宽任一参数前，先给预算与计数加锁。
+    propose_workers = 1
+    rollout_workers = 1
+    assert propose_workers == 1 and rollout_workers == 1, (
+        "offline sequential run requires workers == 1 "
+        "(optimization budget and call counters are lock-free)"
+    )
     result: ModeResult = recursion.run_sequential(
         task_id,
         k,
@@ -186,8 +256,8 @@ def run_sequential_k1_sync(
         run_id_of=run_id_of,
         base_tree=base_tree,
         library_dir=Path(library_dir) if library_dir is not None else None,
-        propose_workers=1,
-        rollout_workers=1,
+        propose_workers=propose_workers,
+        rollout_workers=rollout_workers,
     )
 
     after = dir_sha256(prod)
@@ -246,6 +316,7 @@ def run_sequential_k1_sync(
     usage_summary = _usage_summary_from_executions(
         adapter.root,
         f"{adapter.spec.name}-{adapter.substrate.name}-seq{k}/{task_id}/",
+        snapshot=executions_snapshot,
     )
     proposer_calls = int(getattr(proposer, "model_calls", 0)) - proposer_calls_before
 

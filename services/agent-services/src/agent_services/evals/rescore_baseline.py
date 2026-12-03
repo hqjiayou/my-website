@@ -138,10 +138,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
 
+    # 输入错误一律干净报错退出 1（#275 M-11 / L-23）：旧口径缺失文件
+    # return 2、坏 JSON 与非 dict 顶层直接 traceback，三种待遇互不
+    # 一致；现与跨 CLI 统一表对齐（1＝业务/输入错误），不产生错误产物。
     if not args.baseline.is_file():
         print(f"ERROR: baseline report not found: {args.baseline}", file=sys.stderr)
-        return 2
-    payload = json.loads(args.baseline.read_text(encoding="utf-8"))
+        return 1
+    try:
+        payload = json.loads(args.baseline.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(
+            f"ERROR: baseline report could not be read: {args.baseline}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+    if not isinstance(payload, dict):
+        print(
+            "ERROR: baseline report root must be a JSON object: "
+            f"{args.baseline}",
+            file=sys.stderr,
+        )
+        return 1
     result = rescore_report(payload)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(

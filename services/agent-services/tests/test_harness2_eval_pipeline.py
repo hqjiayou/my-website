@@ -544,5 +544,6 @@ def test_cli_rejects_bad_report(
         ]
     )
     captured = capsys.readouterr()
-    assert code == 2
+    # 输入文件加载失败自 #275 M-11 起归 FAIL_EXIT(1)（旧口径为 2）。
+    assert code == 1
     assert "ERROR" in captured.err

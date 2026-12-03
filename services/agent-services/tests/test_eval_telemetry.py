@@ -283,3 +283,76 @@ async def test_fresh_run_latency_not_partial(monkeypatch) -> None:
     assert report["latencyPartial"] is False
     durations = [row["durationMs"] for row in report["cases"]]
     assert report["meanLatencyMs"] == round(sum(durations) / len(durations), 1)
+
+
+# ---------------------------------------------------------------------------
+# #275：空题集拒绝（M-08）/ 顶层 usage 只汇总本轮执行行（L-18）
+# ---------------------------------------------------------------------------
+
+
+async def test_empty_case_set_is_rejected() -> None:
+    """空题集（#275 M-08）：跑分前抛 ValueError，不产出 count=0 的报告。"""
+    import pytest
+
+    with pytest.raises(ValueError, match="empty"):
+        await run_answer_eval(
+            _dummy_model(),
+            model_name="function:empty",
+            cases=[],
+            cases_file="cases.jsonl",
+        )
+
+
+async def test_resume_usage_totals_only_executed_rows(monkeypatch) -> None:
+    """顶层 usage（#275 L-18）：只汇总本轮执行行，复用行旧 usage 不计入。
+
+    复用行逐字保留旧 usage（行级数据不动）；usagePartial 语义不变——
+    全部行都带 usage 时仍为 False。
+    """
+    usage_a = {"requests": 5, "toolCalls": 5, "inputTokens": 500, "outputTokens": 50}
+    usage_b = {"requests": 1, "toolCalls": 1, "inputTokens": 100, "outputTokens": 10}
+
+    async def first_run_chat(model, **kwargs):
+        del model
+        if kwargs["message"] == _LAT_CASE_A.question:
+            return ChatReply(
+                reply="北窗咖啡每周周二公休。",
+                citations=[{"sourceId": "cafe-hours"}],
+                usage=dict(usage_a),
+            )
+        return ChatBlocked(
+            message="AI provider call failed",
+            error_code="EXTERNAL_DEPENDENCY_BLOCKED",
+        )
+
+    monkeypatch.setattr(eval_module, "run_chat", first_run_chat)
+    first = await run_answer_eval(
+        _dummy_model(),
+        model_name="function:usage-gen",
+        cases=_LAT_CASES,
+        cases_file="cases.jsonl",
+    )
+    assert first.report["usage"] == usage_a
+
+    async def second_run_chat(model, **kwargs):
+        del model
+        return ChatReply(
+            reply="焦糖海盐可颂售价 480 日元。",
+            citations=[{"sourceId": "cafe-menu"}],
+            usage=dict(usage_b),
+        )
+
+    monkeypatch.setattr(eval_module, "run_chat", second_run_chat)
+    resumed = await run_answer_eval(
+        _dummy_model(),
+        model_name="function:usage-gen",
+        cases=_LAT_CASES,
+        cases_file="cases.jsonl",
+        resume_report=first.report,
+        resume_from="old-report.json",
+    )
+    report = resumed.report
+    assert report["resumedCount"] == 1
+    assert _row_of(report, "lat-a")["usage"] == usage_a
+    assert report["usage"] == usage_b
+    assert report["usagePartial"] is False

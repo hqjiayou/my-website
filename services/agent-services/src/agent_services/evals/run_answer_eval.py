@@ -57,6 +57,11 @@ Harness² 发布判定器条件⑦（延迟/成本）探取——判分口径逐
 ``meanLatencyMs``——均值只统计本轮实际执行的题；顶层另增恒出现的
 ``latencyPartial``（存在复用行、或有已判题行缺 durationMs 时 True），
 与 ``usagePartial`` 同口径，标记延迟数据不完整供人读。
+
+用量混代收口（#275 L-18）：顶层 ``usage`` 同样只汇总本轮实际执行
+的题，与 ``meanLatencyMs`` 同口径（此前含复用行的上一代消耗）；
+``usagePartial`` 语义不变，仍按全部行计是否有题缺 usage。空题集
+自 #275 M-08 起在跑分前直接报错，不再产出 count=0 的报告。
 """
 
 from __future__ import annotations
@@ -2076,6 +2081,14 @@ async def run_answer_eval(
     """
     loaded_corpus = list(corpus) if corpus is not None else load_corpus()
     loaded_cases = list(cases) if cases is not None else load_cases()
+    # 空题集拒绝（#275 M-08）：validate_* 对空集无最少题数要求、
+    # _run_exit_code 对空行集落到 0——不拦的话整轮会以退出码 0 产出
+    # count=0 的「成功」报告（真空通过）。在建索引与跑分之前抛
+    # ValueError：CLI main 按既有 ValueError 口径报错退出非零、不
+    # 落盘；eval_pipeline / experiment 的调用点经各自既有异常面
+    # 传播/转非零退出，不新造分支。
+    if not loaded_cases:
+        raise ValueError("case set is empty: no cases to evaluate")
     # skill / adversarial 题合法地缺来源或关键词锚点；对抗集里 R3 等为
     # unanswerable 但可带拒答类 expected_keywords（见 validate_eval_cases）。
     # 纯黄金集仍走严格 validate_golden。
@@ -2145,6 +2158,9 @@ async def run_answer_eval(
     # 本轮实际执行题的耗时（#273 D4）：meanLatencyMs 只统计这些行，
     # 续跑复用行的旧 durationMs 不混入（混代以 latencyPartial 标记）。
     executed_durations: list[int] = []
+    # 本轮实际执行题的 usage（#275 L-18）：顶层 usage 与 meanLatencyMs
+    # 同口径只汇总这些行，续跑复用行的旧 usage 不计入本轮成本。
+    executed_usage_rows: list[dict[str, object]] = []
     try:
         for case in loaded_cases:
             # 续跑复用（#206 UoW-1）：已计分旧行逐字拼回，不执行、不占
@@ -2191,6 +2207,8 @@ async def run_answer_eval(
             duration_ms = int(round((time.monotonic() - case_started) * 1000))
             row["durationMs"] = duration_ms
             executed_durations.append(duration_ms)
+            if isinstance(row.get("usage"), dict):
+                executed_usage_rows.append(row["usage"])
             rows.append(row)
     finally:
         await service.close()
@@ -2256,16 +2274,21 @@ async def run_answer_eval(
     # 恒出现，标记延迟数据是否不完整——存在复用行、或有已判题行缺
     # durationMs（旧代复用行）时为 True。release_judge 读 meanLatencyMs
     # 原值，latencyPartial 只供人读。四者供条件⑦探取，判分不动。
-    usage_rows = [
+    # 用量口径（#275 L-18）：顶层 usage 与 meanLatencyMs 对齐，只汇总
+    # 本轮实际执行题的 usage——复用行的旧 usage 是上一轮已计过的
+    # 消耗，计入会把本轮成本读高。usagePartial 语义不变，仍按全部
+    # 行计（是否有题缺 usage）。
+    all_usage_rows = [
         row["usage"] for row in rows if isinstance(row.get("usage"), dict)
     ]
+    usage_rows = executed_usage_rows
     latency_partial = resumed_count > 0 or any(
         not isinstance(row.get("durationMs"), (int, float))
         or isinstance(row.get("durationMs"), bool)
         for row in scored_rows
     )
     telemetry: dict[str, object] = {
-        "usagePartial": len(usage_rows) != len(rows),
+        "usagePartial": len(all_usage_rows) != len(rows),
         "latencyPartial": latency_partial,
     }
     if usage_rows:

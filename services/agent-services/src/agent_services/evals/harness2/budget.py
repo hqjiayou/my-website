@@ -9,7 +9,8 @@ proposer 共享同一实例：
 - rollout：``adapter.execute`` 真跑前 ``try_consume_rollout()``；失败时
   不调 ``run_chat``，直接落 ``error_code="BUDGET_EXCEEDED"`` 的
   ``status.json`` 并返回 run_dir（目录存在但 delivered/score 关断，
-  上游 ``_roll`` 契约不破）。
+  上游 ``_roll`` 契约不破）。失败原因是墙钟截止时改落
+  ``DEADLINE_EXCEEDED``（#275 L-27，逐 run 归因分开额度与时间）。
 - proposer 调用：``ModelOfflineProposer`` 两条模型路径（``_run_model`` /
   ``_run_model_passthrough``）调用前 ``try_consume_proposer_call()``；
   失败抛 ``OfflineProposerError``，由 ``call`` 统一映射为上游
@@ -27,6 +28,7 @@ proposer 共享同一实例：
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -39,6 +41,14 @@ DEFAULT_DEADLINE_SECONDS: float | None = None
 # 全局预算耗尽时 status.json 的 error_code。与 run_chat 自身的
 # AGENT_BUDGET_EXCEEDED（单轮 RunBudget）区分：这是整轮实验的上限。
 BUDGET_ERROR_CODE = "BUDGET_EXCEEDED"
+
+# 墙钟截止耗尽专用的 error_code（#275 L-27）：与计数耗尽共用
+# BUDGET_EXCEEDED 时，逐 run 的 status.json 事后归因分不清「没额度」
+# 与「没时间」；adapter 在 try_consume_rollout 失败且
+# exhausted_reason()=="deadline" 时落此码。计数耗尽仍落 BUDGET_EXCEEDED。
+# status.json 的 error_code 是自由字符串（read_run_status 不做枚举
+# 校验，delivered/score 只看 ok），与既有字面量同为大写蛇形，无约束冲突。
+DEADLINE_ERROR_CODE = "DEADLINE_EXCEEDED"
 
 
 class OptimizationBudgetExhausted(RuntimeError):
@@ -71,6 +81,13 @@ class OptimizationBudget:
                 f"max_proposer_calls must be >= 0, got {self.max_proposer_calls!r}"
             )
         if self.deadline_seconds is not None:
+            # 非有限值（nan/inf）拒绝（#275 L-20）：nan 的 ``< 0`` 比较恒
+            # False 会穿过旧校验，_end_at 变 nan 后 expired() 恒 False，
+            # 「设了截止」静默变「永不截止」；inf 则让 remaining 无意义。
+            if not math.isfinite(self.deadline_seconds):
+                raise ValueError(
+                    f"deadline_seconds must be finite, got {self.deadline_seconds!r}"
+                )
             if self.deadline_seconds < 0:
                 raise ValueError(
                     f"deadline_seconds must be >= 0, got {self.deadline_seconds!r}"

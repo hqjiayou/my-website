@@ -374,8 +374,9 @@ def test_run_offline_cli_blocked_without_model(
     code = run_offline.main([])
     captured = capsys.readouterr()
     assert code == run_offline.BLOCKED_EXIT
-    assert "BLOCKED" in captured.out
-    assert "AI_MODEL" in captured.out
+    # BLOCKED 横幅自 #275 M-11 起走 stderr（与 ERROR 同道）。
+    assert "BLOCKED" in captured.err
+    assert "AI_MODEL" in captured.err
 
 
 def _add_todo_then_answer_model() -> FunctionModel:
@@ -1049,3 +1050,192 @@ def test_delivered_score_fail_closed_when_status_unknown(
         assert adapter.score(ok_dir, "guidance-1") is not None
     finally:
         adapter.async_runner.close()
+
+
+# ---------------------------------------------------------------------------
+# Issue #275：执行与 CLI 加固批（M-05 / M-07 / M-12 / L-03 / L-04 / L-21 / L-22）
+# ---------------------------------------------------------------------------
+
+
+def test_usage_summary_snapshot_excludes_stale_statuses(tmp_path: Path) -> None:
+    """跨轮隔离（#275 M-05）：快照后未改写的旧 status 不进本轮汇总。
+
+    base1 在快照后被本轮改写（mtime 变）→ 计入；c1 快照后未动 →
+    排除；inv1.a1 为本轮新建 → 计入。不传 snapshot 时保持旧口径全计。
+    """
+    from agent_services.evals.harness2.runner import (
+        _snapshot_execution_statuses,
+        _usage_summary_from_executions,
+    )
+
+    root = tmp_path / "offline"
+    executions = root / "executions"
+    prefix = "bench-platform-seq1/guidance-1/"
+
+    def _status(dirname: str, payload: dict, mtime_ns: int) -> None:
+        run_dir = executions / dirname
+        run_dir.mkdir(parents=True, exist_ok=True)
+        path = run_dir / "status.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        os.utime(path, ns=(mtime_ns, mtime_ns))
+
+    def _usage(n: int) -> dict:
+        return {
+            "ok": True,
+            "usage": {
+                "requests": n,
+                "toolCalls": n,
+                "inputTokens": n * 10,
+                "outputTokens": n,
+            },
+        }
+
+    _status("bench-platform-seq1__guidance-1__base1", _usage(100), 1_000_000_000)
+    _status("bench-platform-seq1__guidance-1__c1", _usage(100), 1_000_000_000)
+    snapshot = _snapshot_execution_statuses(root)
+    # 本轮：base1 以新 usage 改写（mtime 推进）、inv1.a1 新建；c1 不动。
+    _status("bench-platform-seq1__guidance-1__base1", _usage(1), 2_000_000_000)
+    _status("bench-platform-seq1__guidance-1__inv1.a1", _usage(3), 2_000_000_000)
+
+    assert _usage_summary_from_executions(root, prefix, snapshot=snapshot) == {
+        "requests": 4,
+        "toolCalls": 4,
+        "inputTokens": 40,
+        "outputTokens": 4,
+    }
+    # 旧口径（无快照）全计：base1 已被改写为 1、c1 残留 100、新建 3。
+    assert _usage_summary_from_executions(root, prefix)["requests"] == 104
+
+
+def test_roll_shared_bases_absorbs_execute_errors(tmp_path: Path) -> None:
+    """base 异常对称化（#275 M-07）：单 base 抛错降为 RunView(ok=False)，整轮不崩。"""
+    from agent_services.evals.harness2.runner import _roll_shared_bases
+
+    class _StubAdapter:
+        root = tmp_path
+
+        def execute(self, task_id: str, harness_dir: object, run_id: str) -> Path:
+            del task_id, harness_dir
+            if run_id.endswith("/base2"):
+                raise RuntimeError("infra exploded")
+            run_dir = tmp_path / "executions" / run_id.replace("/", "__")
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "status.json").write_text(
+                '{"ok": true, "usage": {}}', encoding="utf-8"
+            )
+            return run_dir
+
+        def delivered(self, run_dir: Path) -> bool:
+            del run_dir
+            return True
+
+    bases = _roll_shared_bases(
+        _StubAdapter(),  # type: ignore[arg-type]
+        "guidance-1",
+        2,
+        lambda label: f"spec-sub-seq2/guidance-1/{label}",
+    )
+    assert [base.ok for base in bases] == [True, False]
+    assert bases[0].delivered is True
+    assert bases[1].delivered is False
+    assert "infra exploded" in bases[1].error
+
+
+def test_seed_base_harness_rejects_symlinked_platform_file(tmp_path: Path) -> None:
+    """种子复制拒绝 symlink（#275 L-03）：平台文件为链接时抛错，不跟随拷入。"""
+    from agent_services.evals.harness2.adapter import seed_base_harness
+    from agent_services.evals.harness2.constants import PLATFORM_FILES
+
+    source = tmp_path / "source"
+    source.mkdir()
+    outside = tmp_path / "outside.md"
+    outside.write_text("outside\n", encoding="utf-8")
+    for name in PLATFORM_FILES:
+        (source / name).write_text(f"{name}\n", encoding="utf-8")
+    (source / "tool_guidance.md").unlink()
+    (source / "tool_guidance.md").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="symlink"):
+        seed_base_harness(tmp_path / "dest", source=source)
+
+
+def test_evidence_bundle_total_budget_holds_with_oversized_preferred(
+    tmp_path: Path,
+) -> None:
+    """总预算不变量（#275 L-04）：preferred 超大时 (a1) 封顶，总长仍不超总预算。"""
+    from agent_services.evals.harness2.proposer import (
+        _EVIDENCE_CHAR_BUDGET,
+        ModelOfflineProposer,
+    )
+
+    ctx = _evidence_ctx(tmp_path)
+    (ctx / "harness" / "guardrails.md").write_text("g" * 12_000, encoding="utf-8")
+    lib = ctx / "library" / "harnesses" / "entry-0"
+    (lib / "harness").mkdir(parents=True)
+    (lib / "EXPERIENCE.md").write_text(
+        "# entry-0\n- **cue**: cafe wifi password\n", encoding="utf-8"
+    )
+    (lib / "harness" / "tool_guidance.md").write_text("LIBGUIDE\n", encoding="utf-8")
+    (ctx / "library" / "INDEX.md").write_text(
+        "# Library index\n- entry-0\n", encoding="utf-8"
+    )
+
+    prop = ModelOfflineProposer(_echo_model())
+    try:
+        bundle = prop._evidence_bundle(ctx)
+    finally:
+        prop.async_runner.close()
+    assert len(bundle) <= _EVIDENCE_CHAR_BUDGET
+
+
+def test_load_tasks_file_rejects_duplicate_ids(tmp_path: Path) -> None:
+    """tasks-file 重复 id 报错（#275 L-21），带双方行号。"""
+    from agent_services.evals.harness2.run_offline import load_tasks_file
+
+    path = tmp_path / "tasks.jsonl"
+    path.write_text(
+        '{"id": "t-1", "question": "q1"}\n{"id": "t-1", "question": "q2"}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate task id 't-1'.*line 1"):
+        load_tasks_file(path)
+
+
+def test_run_offline_main_missing_tasks_file_is_clean_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--tasks-file 缺失（#275 M-12）：干净报错退出 1，不抛 traceback。"""
+    from agent_services.evals.harness2 import run_offline
+
+    code = run_offline.main(["--tasks-file", str(tmp_path / "nope.jsonl")])
+    captured = capsys.readouterr()
+    assert code == run_offline.FAIL_EXIT
+    assert "ERROR" in captured.err
+
+
+def test_run_offline_main_rejects_out_inside_production_harness(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """--out 防呆（#275 L-22）：报告路径落进生产 harness 目录内先于执行拒绝。"""
+    from agent_services.evals.harness2 import run_offline
+
+    prod = tmp_path / "harness"
+    prod.mkdir()
+    monkeypatch.setattr(
+        run_offline,
+        "resolve_live_model",
+        lambda _settings: (_echo_model(), "function:fake", ""),
+    )
+    code = run_offline.main(
+        [
+            "--production-harness",
+            str(prod),
+            "--out",
+            str(prod / "report.json"),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == run_offline.FAIL_EXIT
+    assert "--out" in captured.err

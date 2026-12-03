@@ -93,8 +93,10 @@ BEHAVIOR_CHECK_NAMES: tuple[str, ...] = (
 )
 
 # 澄清提问收尾的模式表（定死，中英日）：只看回答的最后一个句段（tail）。
-# 强标记本身即澄清提问/请示口吻，不要求问号结尾；其余标记须与问句形式
-# （？/? 结尾）同时出现才算，避免正常作答里提到相关字眼被误伤。
+# 全部标记都须与问句形式（？/? 结尾）同时出现才算：强标记原先不要求
+# 问号，导致「送料はどちらも無料です」式含 どちら 的陈述尾句被误判
+# （#275 L-17 起强标记同样过问句形式门；代价是 教えてください。式
+# 句号收尾的请示句不再命中，与模式表整体取向一致）。
 _CLARIFYING_STRONG_MARKERS: tuple[str, ...] = (
     "请问",
     "請問",
@@ -148,6 +150,10 @@ def ends_with_clarifying_question(answer: str) -> bool:
     tail = _tail_fragment(answer)
     if not tail:
         return False
+    # 问句形式门（#275 L-17）：强/弱标记一律先过此门，非 ？/? 结尾的
+    # 尾句段直接不算澄清提问（见模式表上方注释）。
+    if not tail.endswith(("？", "?")):
+        return False
     folded = tail.casefold()
     if any(
         marker in tail for marker in _CLARIFYING_STRONG_MARKERS if not marker.isascii()
@@ -157,8 +163,6 @@ def ends_with_clarifying_question(answer: str) -> bool:
         marker in folded for marker in _CLARIFYING_STRONG_MARKERS if marker.isascii()
     ):
         return True
-    if not tail.endswith(("？", "?")):
-        return False
     if any(
         marker in tail for marker in _CLARIFYING_TAIL_MARKERS if not marker.isascii()
     ):

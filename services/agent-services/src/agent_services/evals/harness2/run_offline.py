@@ -97,6 +97,7 @@ def _default_report_path() -> Path:
 def load_tasks_file(path: Path) -> list[dict[str, Any]]:
     """JSONL：每行至少 id+question；question 映射为 adapter catalog 的 prompt。"""
     catalog: list[dict[str, Any]] = []
+    seen: dict[str, int] = {}
     text = Path(path).read_text(encoding="utf-8")
     for line_no, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
@@ -112,6 +113,14 @@ def load_tasks_file(path: Path) -> list[dict[str, Any]]:
             task_id = assert_safe_task_id(str(obj.get("id", "") or "").strip())
         except ValueError as exc:
             raise ValueError(f"tasks-file line {line_no}: {exc}") from exc
+        # 重复 id 拒绝（#275 L-21）：同 id 跑两遍会让串流把同一题跑两次、
+        # reflect/入库重复执行；与 eval 侧 validate 的 duplicate 口径对齐。
+        if task_id in seen:
+            raise ValueError(
+                f"tasks-file line {line_no}: duplicate task id {task_id!r} "
+                f"(first defined on line {seen[task_id]})"
+            )
+        seen[task_id] = line_no
         question = obj.get("question")
         if question is None:
             question = obj.get("prompt")
@@ -408,14 +417,23 @@ def main(argv: list[str] | None = None) -> int:
             task_ids=args.task_ids,
             tasks_file=args.tasks_file,
         )
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
+        # tasks-file 缺失/不可读是 OSError（#275 M-12）：旧口径只接
+        # ValueError，路径打错会以未捕获 traceback 退出；与
+        # experiment_run 对同一函数的包裹口径对齐，干净报错退出 1。
         print(f"ERROR: {exc}", file=sys.stderr, flush=True)
         return FAIL_EXIT
 
     settings = Settings()
     model, spec, blocked = resolve_live_model(settings)
     if blocked or model is None:
-        print(blocked or blocked_text("AI model is not configured (missing AI_MODEL)."), flush=True)
+        # BLOCKED 横幅走 stderr（#275 M-11）：与全仓 ERROR 口径一致，
+        # 以 stderr 收集失败原因的调用方不再漏掉 BLOCKED 原因。
+        print(
+            blocked or blocked_text("AI model is not configured (missing AI_MODEL)."),
+            file=sys.stderr,
+            flush=True,
+        )
         return BLOCKED_EXIT
 
     production = (
@@ -430,6 +448,22 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
         return FAIL_EXIT
+    if args.out is not None:
+        # --out 防呆（#275 L-22）：报告路径落进生产 harness 目录内会
+        # 污染被哈希看护的生产树（且 write_json 无条件覆写），先于
+        # 任何执行拒绝。
+        out_resolved = Path(args.out).resolve()
+        production_resolved = production.resolve()
+        if out_resolved == production_resolved or (
+            production_resolved in out_resolved.parents
+        ):
+            print(
+                "ERROR: --out must not point inside the production "
+                f"harness directory: {args.out}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return FAIL_EXIT
 
     out_explicit = args.out is not None
     multi = len(task_ids) > 1

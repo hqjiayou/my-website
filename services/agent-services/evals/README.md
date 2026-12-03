@@ -449,6 +449,24 @@ scratch 基线。仅显式 **`--smoke`** 才覆写为薄版 tool_guidance；smok
 | Selection 失败（`selection_failed`：候选全被 dropped） | **1** |
 | 无模型 / 凭证 BLOCKED | **2** |
 
+### CLI 退出码对照（#275 M-11 统一）
+
+五个入口共用同一张表：**0 成功／1 业务失败与输入错误／2 BLOCKED／
+3 回归**。BLOCKED 横幅一律打 stderr（与 ERROR 同道）。
+
+| 入口 | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| `run_offline` | 成功（含 KEEP_BASE） | 运行失败、输入文件错误、预算耗尽致整题 skipped | 无模型/凭证 BLOCKED | — |
+| `experiment_run` | 成功 | 参数/题集错误、实验失败 | 无模型/凭证 BLOCKED | — |
+| `eval_pipeline` | 成功 | 输入文件加载失败、生产哈希被改、沙箱错误 | 跑完但无任何已计分题（全 blocked/unscored） | 相对基线 pass→fail 翻转 |
+| `apply_candidate` | 成功 | 全部失败与用法错误（无 BLOCKED/回归语义） | — | — |
+| `rescore_baseline` | 成功 | 基线缺失/坏 JSON/顶层非对象 | — | — |
+
+注意两处历史口径：`run_answer_eval` 自身沿用其上方「退出码」节的
+约定（输入文件错误归 2），不在本表统一范围；argparse 的用法错误
+恒为 2，与业务 BLOCKED 同码不同义，靠 stderr 的 `ERROR:`/`BLOCKED:`
+前缀区分。
+
 ### Library 闭环与反思门
 
 可选 **`--library-dir PATH`** / **`--retain-library`**：上游

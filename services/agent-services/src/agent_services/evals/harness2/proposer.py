@@ -493,7 +493,12 @@ class ModelOfflineProposer(OfflineProposer):
         main_spent = 0
         truncated_any = False
 
-        # (a1) preferred 文件：任务与当前 harness，先装。
+        # (a1) preferred 文件：任务与当前 harness，先装。上限与 (a2)
+        # 同为 budget − library_cap（#275 L-04）：此前 (a1) 以全额装载，
+        # preferred 合计超 budget − library_cap 时 library 段再拼接会让
+        # 总长溢出总预算（最多约一个 library_cap）；现总预算不变量由
+        # 构造保证——main 侧 (a1)+(a2) 先封顶 budget − library_cap，
+        # library 段封顶 library_cap，(a3) 只用 library 未用满的回流。
         preferred = [
             "task.md",
             f"harness/{EDITABLE_PLATFORM_FILE}",
@@ -503,7 +508,7 @@ class ModelOfflineProposer(OfflineProposer):
         for rel in preferred:
             body = _read(root / rel)
             if body is not None:
-                used, cut = _pack(main, rel, body, budget - main_spent)
+                used, cut = _pack(main, rel, body, budget - library_cap - main_spent)
                 main_spent += used
                 truncated_any = truncated_any or cut
 

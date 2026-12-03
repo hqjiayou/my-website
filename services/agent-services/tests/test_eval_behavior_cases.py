@@ -51,6 +51,11 @@ from agent_services.evals.scoring import (
         "最も低いのは2026年2月で、実発は159,366円です。",
         # 问句出现在正文中间、最后以陈述收尾：不算反问收尾。
         "先确认口径：您问的是实发。结论：2026年2月最低，实发 159,366 日元。",
+        # 含强标记 どちら 的陈述尾句：#275 L-17 起强标记同样要求问号结尾，不误判。
+        "送料はどちらも無料です。",
+        # 请示句以句号收尾：#275 L-17 起强标记同样要求问号结尾，
+        # 此例自「拒绝」组移入（口径变更连带）。
+        "ご希望の口径を教えてください。",
     ],
 )
 def test_no_clarifying_question_accepts_statement_endings(answer: str) -> None:
@@ -67,7 +72,6 @@ def test_no_clarifying_question_accepts_statement_endings(answer: str) -> None:
         "Do you mean gross or net pay?",
         "Which month's payslip should I compare?",
         "税前と実発のどちらですか？",
-        "ご希望の口径を教えてください。",
         # 前文有结论、最后仍落回澄清提问：算反问收尾。
         "四个月的数值已列出。您问的是税前还是实发？",
     ],

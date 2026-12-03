@@ -711,3 +711,46 @@ def test_force_unlock_mutually_exclusive_with_report_and_rollback(
         == FAIL_EXIT
     )
     assert lock.exists()
+
+
+def test_apply_backup_dir_name_carries_milliseconds(tmp_path: Path) -> None:
+    """备份目录戳带毫秒（#275 L-05）：同秒两次顺序 apply 不再同名覆写。"""
+    import re
+
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nnew\n"},
+        harness=harness,
+    )
+    code = main([str(report), "--apply", "--yes", "--harness-dir", str(harness)])
+    assert code == OK_EXIT
+    backups = list(tmp_path.glob(f".{harness.name}-bak-*"))
+    assert len(backups) == 1
+    assert re.search(r"-bak-\d{8}T\d{6}\.\d{3}Z$", backups[0].name)
+
+
+def test_rollback_takes_apply_lock(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """rollback 取锁（#275 L-06）：有锁时拒绝且零写入；成功后锁被释放。"""
+    harness = _write_harness(tmp_path / "harness")
+    backup = tmp_path / "bak"
+    backup.mkdir()
+    (backup / "tool_guidance.md").write_text("old\n", encoding="utf-8")
+
+    lock = tmp_path / ".harness-apply.lock"
+    lock.write_text("pid=999\ncreated=fixture\n", encoding="utf-8")
+    code = main(["--rollback", str(backup), "--harness-dir", str(harness)])
+    captured = capsys.readouterr()
+    assert code == FAIL_EXIT
+    assert "apply lock already exists" in captured.err
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == (
+        "old guidance\n"
+    )
+
+    lock.unlink()
+    code = main(["--rollback", str(backup), "--harness-dir", str(harness)])
+    assert code == OK_EXIT
+    assert (harness / "tool_guidance.md").read_text(encoding="utf-8") == "old\n"
+    assert not lock.exists()

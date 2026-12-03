@@ -22,7 +22,11 @@ from agent_services.agent.knowledge_tools import (
 from agent_services.agent.runtime import ChatBlocked, ChatReply, RunBudget, run_chat
 from agent_services.agent.todo_tools import TodoStore, build_todo_toolset
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
-from agent_services.evals.harness2.budget import BUDGET_ERROR_CODE, OptimizationBudget
+from agent_services.evals.harness2.budget import (
+    BUDGET_ERROR_CODE,
+    DEADLINE_ERROR_CODE,
+    OptimizationBudget,
+)
 from agent_services.evals.harness2.constants import PLATFORM_FILES
 from agent_services.evals.harness2.surface import PlatformSubstrate
 from agent_services.evals.harness2.validate import (
@@ -44,6 +48,15 @@ _DEFAULT_TASK_PROMPT = (
 _DEFAULT_TASK_BRIEF = "User asks for a multi-step site procedure.\n"
 _TODO_CONTENT_MAX = 80
 _EXTERNAL_BLOCKED = "EXTERNAL_DEPENDENCY_BLOCKED"
+
+# rollout 总超时缺省（#275 M-06）：与 run_answer_eval 的
+# CASE_TIMEOUT_SECONDS（300s）对齐，经构造参数 rollout_timeout_seconds
+# 覆盖。超时落 status.json 的 error_code 取 "TIMEOUT"（Issue #275 定）：
+# 该字段是自由字符串（read_run_status 不做枚举校验，delivered/score
+# 只看 ok），与既有字面量（BUDGET_EXCEEDED / EXTERNAL_DEPENDENCY_BLOCKED
+# 等）同为大写标记风格，无枚举约束冲突。
+DEFAULT_ROLLOUT_TIMEOUT_SECONDS = 300.0
+_TIMEOUT_ERROR_CODE = "TIMEOUT"
 
 
 @dataclass
@@ -112,9 +125,21 @@ def _require_platform_files(harness_dir: Path) -> None:
 
 
 def seed_base_harness(dest: Path, *, source: Path | None = None) -> Path:
-    """把生产（或给定）平台三文件复制到 dest；缺文件抛错。"""
+    """把生产（或给定）平台三文件复制到 dest；缺文件抛错。
+
+    平台文件为 symlink 时拒绝（#275 L-03）：``shutil.copy2`` 默认跟随
+    链接，会把目录外目标的内容拷进 scratch 且不留痕；生产 harness 的
+    平台文件应当是普通文件，遇链接直接报错、由操作者处理。
+    """
     src = Path(source) if source is not None else Path(default_harness_directory())
     _require_platform_files(src)
+    linked = [name for name in PLATFORM_FILES if (src / name).is_symlink()]
+    if linked:
+        raise ValueError(
+            "platform harness file(s) must not be symlinks: "
+            + ", ".join(linked)
+            + f" under {src} (refusing to seed through a link)"
+        )
     dest.mkdir(parents=True, exist_ok=True)
     for name in PLATFORM_FILES:
         shutil.copy2(src / name, dest / name)
@@ -154,7 +179,8 @@ def _atomic_write_text(path: Path, body: str) -> None:
     """同目录临时文件＋``os.replace`` 原子写（手法同 apply_candidate）。
 
     ``status.json`` 是 delivered()/score() 的唯一状态真源，写一半损坏
-    会让读端拿到空 dict——原子写关掉这个窗口（#273 D1 附带）。
+    会让读端拿到空 dict——原子写关掉这个窗口（#273 D1 附带）；
+    answer.txt / trajectory.md 自 #275 L-13 起同走此路。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
@@ -205,6 +231,7 @@ class OfflineChatAdapter:
         experience_lessons: list | None = None,
         experience_lessons_enabled: bool | None = None,
         optimization_budget: OptimizationBudget | None = None,
+        rollout_timeout_seconds: float | None = DEFAULT_ROLLOUT_TIMEOUT_SECONDS,
     ) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -217,6 +244,8 @@ class OfflineChatAdapter:
         self.agent_id = agent_id
         # 全局预算（#269）：与 proposer 共享同一实例；None 表示不限。
         self.optimization_budget = optimization_budget
+        # rollout 总超时（#275 M-06）：None 表示不限（回到旧行为需显式传）。
+        self.rollout_timeout_seconds = rollout_timeout_seconds
         self.async_runner = async_runner or PersistentAsyncRunner(name="harness2-adapter")
         self.substrate = PlatformSubstrate()
         self.execution_count = 0
@@ -326,20 +355,50 @@ class OfflineChatAdapter:
             self.optimization_budget is not None
             and not self.optimization_budget.try_consume_rollout()
         ):
-            # 全局预算耗尽（#269）：不真跑 run_chat，落 BUDGET_EXCEEDED 的
+            # 全局预算耗尽（#269）：不真跑 run_chat，落 ok=False 的
             # status.json 后照常返回 run_dir——目录存在但 ok=false，
-            # delivered()/score() 的既有关断口径自动生效。
+            # delivered()/score() 的既有关断口径自动生效。error_code 按
+            # 耗尽原因分（#275 L-27）：墙钟截止落 DEADLINE_EXCEEDED、
+            # 计数耗尽落 BUDGET_EXCEEDED，逐 run 归因不再缺一维。
+            exhausted_code = (
+                DEADLINE_ERROR_CODE
+                if self.optimization_budget.exhausted_reason() == "deadline"
+                else BUDGET_ERROR_CODE
+            )
             probe = ProbeChatResult(
                 reply_text="blocked: optimization budget exhausted",
                 ok=False,
-                error_code=BUDGET_ERROR_CODE,
+                error_code=exhausted_code,
                 tools=[],
                 usage={},
             )
         else:
-            probe = self._run_chat_sync(task_id, hdir, timeout=timeout)
-        (run_dir / "answer.txt").write_text(probe.reply_text, encoding="utf-8")
-        (run_dir / "trajectory.md").write_text(
+            try:
+                probe = self._run_chat_sync(task_id, hdir, timeout=timeout)
+            except TimeoutError:
+                # rollout 总超时（#275 M-06）：桥层 future.result 超时后
+                # 已请求取消底层 Task；落 TIMEOUT 状态照常返回 run_dir，
+                # 与 blocked 同口径（目录在、ok=False、交付关断）。
+                probe = ProbeChatResult(
+                    reply_text="blocked: rollout timed out",
+                    ok=False,
+                    error_code=_TIMEOUT_ERROR_CODE,
+                    tools=[],
+                    usage={},
+                )
+            except Exception as exc:
+                # 异常路径落盘（#275 L-12）：预算已消费却不落状态时，
+                # usage 汇总里没有这条 rollout、run_dir 只剩空目录；
+                # 先落一条 error 状态（ok=False，delivered 关断更稳）
+                # 再原样上抛，异常语义不被吞。
+                self._write_error_status(run_dir, exc)
+                raise
+        # 写入顺序（#275 L-13）：trajectory → answer → status，三者全走
+        # 原子写且 status 最后落盘——崩在中途只会留下「有正文无状态」，
+        # 由 fail-closed 的 delivered()/score() 关断，不会出现「新
+        # answer＋上一轮 ok 状态」的错配。
+        _atomic_write_text(
+            run_dir / "trajectory.md",
             _format_probe_trajectory(
                 reply_text=probe.reply_text,
                 ok=probe.ok,
@@ -347,8 +406,8 @@ class OfflineChatAdapter:
                 collector=probe.collector,
                 todo_store=probe.todo_store,
             ),
-            encoding="utf-8",
         )
+        _atomic_write_text(run_dir / "answer.txt", probe.reply_text)
         status = {
             "ok": probe.ok,
             "error_code": probe.error_code,
@@ -359,6 +418,23 @@ class OfflineChatAdapter:
             json.dumps(status, indent=2, ensure_ascii=False) + "\n",
         )
         return run_dir
+
+    def _write_error_status(self, run_dir: Path, exc: BaseException) -> None:
+        """execute 异常路径的兜底状态（#275 L-12）：ok=False＋异常文本。
+
+        形状与正常 status 对齐（多一个 ``error`` 键记异常类型与消息），
+        供 usage 汇总与事后归因读到这条失败的 rollout。
+        """
+        status = {
+            "ok": False,
+            "error_code": _EXTERNAL_BLOCKED,
+            "usage": {},
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+        _atomic_write_text(
+            run_dir / "status.json",
+            json.dumps(status, indent=2, ensure_ascii=False) + "\n",
+        )
 
     def _run_chat_sync(
         self,
@@ -424,7 +500,17 @@ class OfflineChatAdapter:
             )
 
         # 真模型 httpx 客户端绑 loop：同一次离线 run 必须复用 PersistentAsyncRunner。
-        run_timeout = float(timeout) if timeout is not None and timeout > 0 else None
+        # rollout 总超时（#275 M-06）：调用方 timeout 与构造期默认上限取
+        # 较小者。上游 _roll 从不传 timeout，旧口径下 run_timeout 恒
+        # None、单个 rollout 可无限等；现在缺省也受
+        # DEFAULT_ROLLOUT_TIMEOUT_SECONDS 约束（显式传
+        # rollout_timeout_seconds=None 才回到不限）。
+        candidates = [
+            float(value)
+            for value in (timeout, self.rollout_timeout_seconds)
+            if value is not None and value > 0
+        ]
+        run_timeout = min(candidates) if candidates else None
         return self.async_runner.run(_go(), timeout=run_timeout)
 
     def delivered(self, run_dir: Path) -> bool:
@@ -443,7 +529,9 @@ class OfflineChatAdapter:
         path = Path(run_dir) / "answer.txt"
         if not path.is_file():
             return False
-        body = path.read_text(encoding="utf-8").strip()
+        # 非法 UTF-8 以替换字符读入（#275 L-14）：解码抛错会经 _roll 的
+        # 吸收面之外的路径升级为整轮崩溃；内容本身仍受 status 关断。
+        body = path.read_text(encoding="utf-8", errors="replace").strip()
         if not body:
             return False
         status = read_run_status(run_dir)
@@ -458,7 +546,11 @@ class OfflineChatAdapter:
         return text
 
     def deliverable_text(self, run_dir: Path) -> str:
-        return (Path(run_dir) / "answer.txt").read_text(encoding="utf-8")
+        # 与 delivered() 同口径（#275 L-14）：非法 UTF-8 替换读入，
+        # 不让 score() 在 delivered 已放行后因解码再抛错。
+        return (Path(run_dir) / "answer.txt").read_text(
+            encoding="utf-8", errors="replace"
+        )
 
     def deliverable_files(self, run_dir: Path) -> dict[str, str]:
         return {"answer.txt": self.deliverable_text(run_dir)}

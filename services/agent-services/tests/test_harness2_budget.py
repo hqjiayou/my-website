@@ -296,3 +296,92 @@ def test_cli_budget_flags_parse() -> None:
     assert args.max_rollouts == 3
     assert args.max_proposer_calls == 4
     assert args.deadline_seconds == 5.0
+
+
+# ---------------------------------------------------------------- #275 加固批
+
+
+def test_budget_rejects_non_finite_deadline() -> None:
+    """非有限 deadline 拒绝（#275 L-20）：nan/inf 不许穿过校验变「永不截止」。"""
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            OptimizationBudget(deadline_seconds=bad)
+
+
+def test_adapter_deadline_exhaustion_uses_deadline_error_code(tmp_path: Path) -> None:
+    """墙钟截止耗尽（#275 L-27）：落 DEADLINE_EXCEEDED，与计数耗尽分开归因。"""
+    from agent_services.evals.harness2.adapter import read_run_status
+    from agent_services.evals.harness2.budget import DEADLINE_ERROR_CODE
+
+    adapter = _adapter(tmp_path, OptimizationBudget(deadline_seconds=0))
+    try:
+        run_dir = adapter.execute("guidance-1", None, "run-deadline")
+    finally:
+        adapter.async_runner.close()
+
+    status = read_run_status(run_dir)
+    assert status["ok"] is False
+    assert status["error_code"] == DEADLINE_ERROR_CODE == "DEADLINE_EXCEEDED"
+    assert status["error_code"] != BUDGET_ERROR_CODE
+    assert adapter.delivered(run_dir) is False
+
+
+def test_adapter_rollout_timeout_lands_timeout_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """rollout 总超时（#275 M-06）：run_chat 挂起时 execute 落 TIMEOUT 状态返回。"""
+    import asyncio
+
+    import agent_services.evals.harness2.adapter as adapter_module
+    from agent_services.evals.harness2.adapter import (
+        DEFAULT_ROLLOUT_TIMEOUT_SECONDS,
+        read_run_status,
+    )
+
+    assert DEFAULT_ROLLOUT_TIMEOUT_SECONDS == 300.0
+
+    async def _hanging_run_chat(*_args: object, **_kwargs: object) -> object:
+        await asyncio.sleep(60)
+        raise AssertionError("unreachable: bridge timeout must fire first")
+
+    monkeypatch.setattr(adapter_module, "run_chat", _hanging_run_chat)
+    adapter = _adapter(tmp_path, None, rollout_timeout_seconds=0.2)
+    try:
+        run_dir = adapter.execute("guidance-1", None, "run-timeout")
+    finally:
+        adapter.async_runner.close()
+
+    status = read_run_status(run_dir)
+    assert status["ok"] is False
+    assert status["error_code"] == "TIMEOUT"
+    assert adapter.delivered(run_dir) is False
+    assert adapter.score(run_dir, "guidance-1") is None
+    # L-13：三件套齐全且无原子写临时文件残留。
+    assert (run_dir / "answer.txt").is_file()
+    assert (run_dir / "trajectory.md").is_file()
+    assert not list(run_dir.glob(".*.tmp"))
+
+
+def test_adapter_exception_path_writes_error_status(tmp_path: Path) -> None:
+    """execute 异常路径（#275 L-12）：先落 error 状态再上抛，run_dir 不留空目录。"""
+    from agent_services.evals.harness2.adapter import read_run_status
+
+    adapter = _adapter(tmp_path, None)
+
+    def _boom(*_a: object, **_k: object) -> object:
+        raise RuntimeError("kaboom-infra")
+
+    adapter._run_chat_sync = _boom  # type: ignore[method-assign]
+    try:
+        with pytest.raises(RuntimeError, match="kaboom-infra"):
+            adapter.execute("guidance-1", None, "run-boom")
+    finally:
+        adapter.async_runner.close()
+
+    run_dir = tmp_path / "offline" / "executions" / "run-boom"
+    status = read_run_status(run_dir)
+    assert status["ok"] is False
+    assert status["error_code"] == "EXTERNAL_DEPENDENCY_BLOCKED"
+    assert "kaboom-infra" in status["error"]
+    assert adapter.delivered(run_dir) is False
+    assert adapter.score(run_dir, "guidance-1") is None

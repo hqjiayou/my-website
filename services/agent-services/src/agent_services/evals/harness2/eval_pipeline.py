@@ -510,6 +510,9 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
 
+    # 输入文件加载失败一律归 FAIL_EXIT(1)（#275 M-11）：旧口径归
+    # BLOCKED_EXIT(2)，与 run_offline 对同类错误归 1 相反；2 只留给
+    # 「跑了但无任何已计分题」的业务 BLOCKED（_run_exit_code）。
     cases: list[GoldenCase] | None = None
     cases_file: str | None = None
     if args.cases is not None:
@@ -517,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
             cases = load_any_cases(args.cases)
         except (OSError, ValueError) as exc:
             print(f"ERROR: --cases could not be loaded: {exc}", file=sys.stderr, flush=True)
-            return BLOCKED_EXIT
+            return FAIL_EXIT
         cases_file = str(args.cases)
     else:
         cases_file = str(evals_root() / "golden_qa.jsonl")
@@ -529,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:
             lessons = load_lessons_file(args.lessons_file)
         except ValueError as exc:
             print(f"ERROR: {exc}", file=sys.stderr, flush=True)
-            return BLOCKED_EXIT
+            return FAIL_EXIT
         lessons_file = str(args.lessons_file)
 
     baseline_report: dict[str, object] | None = None
@@ -538,7 +541,7 @@ def main(argv: list[str] | None = None) -> int:
             baseline_report = load_baseline_report(args.baseline)
         except ValueError as exc:
             print(f"ERROR: {exc}", file=sys.stderr, flush=True)
-            return BLOCKED_EXIT
+            return FAIL_EXIT
 
     if args.source_harness is not None and not args.source_harness.is_dir():
         print(
@@ -546,13 +549,15 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
             flush=True,
         )
-        return BLOCKED_EXIT
+        return FAIL_EXIT
 
     settings = Settings()
     model, spec, blocked = configured_model_block(settings)
     if blocked or model is None:
+        # BLOCKED 横幅走 stderr（#275 M-11），与 run_offline 同口径。
         print(
             blocked or "BLOCKED: AI model is not configured (missing AI_MODEL).",
+            file=sys.stderr,
             flush=True,
         )
         return BLOCKED_EXIT
@@ -627,6 +632,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "BLOCKED: no case produced a scored result "
             f"(all {total} cases were blocked or unscored).",
+            file=sys.stderr,
             flush=True,
         )
     elif code == REGRESSION_EXIT:

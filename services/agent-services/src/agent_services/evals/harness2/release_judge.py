@@ -7,6 +7,9 @@
 ``{name, status: passed|failed|unknown, detail}``，七条全 ``passed``
 才 ``verdict.passed``。任一条件无法验证（基线缺失、字段缺失）一律
 ``unknown`` 且总判定不通过——fail-closed，不给「没数据」留放行口。
+例外（#275 M-09）：⑥的聚合指标在报告已给出、只是单项指标缺失或
+非数值时记 ``failed``——数据在手却形状不对属可判定的不合格，与
+「整份基线/遥测缺席」的 unknown 区分；两者都不放行。
 
 逐题对比口径（⑤⑥）：基线报告 ``baseline.json`` 的不可答题 pass 是
 **旧拒答词表**的产物（原判 1/5），已有 rescore 留痕按现行词表重算为
@@ -121,11 +124,17 @@ def _pass_rate(
     rows: list[Mapping[str, Any]],
     passed_fn: Any,
 ) -> tuple[float | None, int]:
-    """已判题（passed 非 None）上的 pass 率与已判题数。"""
-    values = [p for row in rows if (p := passed_fn(row)) is not None]
-    if not values:
+    """全部行上的 pass 率与行数（#275 L-07）。
+
+    passed 非 True（含缺失/未判）一律不算 pass、仍进分母——与⑤的
+    ``is not True`` 口径统一。旧口径只在已判行上算率，缺
+    ``scores.passed`` 且无 unscored 标志的行会从分母静默消失、虚增
+    ⑥。行列表为空才返回 ``(None, 0)`` 表示不可算。
+    """
+    if not rows:
         return None, 0
-    return sum(1 for value in values if value) / len(values), len(values)
+    passed = sum(1 for row in rows if passed_fn(row) is True)
+    return passed / len(rows), len(rows)
 
 
 def _overall(report: Mapping[str, Any] | None, name: str) -> float | None:
@@ -368,6 +377,15 @@ def _check_key_cases(
         return _condition(
             name, FAILED, f"{detail}; pass→fail or missing: {regressions}"
         )
+    if compared == 0:
+        # 基线关键行无一 pass（#275 L-08）：没有可比对象时「无退化」
+        # 是真空结论，记 unknown 不放行（现行归档基线 5/5 不触发）。
+        return _condition(
+            name,
+            UNKNOWN,
+            f"{detail}; no baseline key case passed, so there is "
+            "nothing to compare against (vacuous pass refused)",
+        )
     return _condition(name, PASSED, detail)
 
 
@@ -379,10 +397,10 @@ def _check_improvement(
     name = "verifiable_improvement"
     if baseline_report is None:
         return _condition(name, UNKNOWN, "baseline report unavailable")
-    candidate_rate, candidate_scored = _pass_rate(
+    candidate_rate, candidate_rows = _pass_rate(
         _rows(candidate_report), _row_passed
     )
-    baseline_rate, baseline_scored = _pass_rate(
+    baseline_rate, baseline_rows = _pass_rate(
         _rows(baseline_report), lambda row: _baseline_passed(row, config)
     )
     if candidate_rate is None or baseline_rate is None:
@@ -390,7 +408,7 @@ def _check_improvement(
             name,
             UNKNOWN,
             "pass rate not computable "
-            f"(candidate scored={candidate_scored}, baseline scored={baseline_scored})",
+            f"(candidate rows={candidate_rows}, baseline rows={baseline_rows})",
         )
     improvement = candidate_rate - baseline_rate
     parts = [
@@ -404,7 +422,24 @@ def _check_improvement(
         candidate_value = _overall(candidate_report, metric)
         baseline_value = _overall(baseline_report, metric)
         if candidate_value is None or baseline_value is None:
-            parts.append(f"{metric}: skipped (missing on one side)")
+            # 聚合子项 fail-closed（#275 M-09）：任一侧缺失/非数值不再
+            # 静默 skipped 豁免——候选只要让某指标字段缺失或写成字符串
+            # 就能免除该指标的退化检查，是「以数据缺失换豁免」。记
+            # FAILED 而非 unknown：两份报告都在手、只是该指标形状
+            # 不对，属可判定的不合格（⑤⑦对整份基线/遥测缺席才记
+            # unknown，口径由此分开）。
+            missing_side = (
+                "both sides"
+                if candidate_value is None and baseline_value is None
+                else "candidate side"
+                if candidate_value is None
+                else "baseline side"
+            )
+            problems.append(
+                f"{metric}: not verifiable (missing or non-numeric on "
+                f"{missing_side}); aggregate tolerance check cannot be "
+                "waived by absent data"
+            )
             continue
         delta = candidate_value - baseline_value
         parts.append(f"{metric} delta {delta:+.4f}")
