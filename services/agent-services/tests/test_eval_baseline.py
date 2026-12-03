@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -110,6 +111,62 @@ def test_build_fingerprint_matches_report_shape() -> None:
     )
     assert fingerprint["lessons"] == {"file": "lessons.json", "count": 2}
     assert fingerprint["casesFile"] == {"path": None, "count": 3}
+
+
+def test_cases_content_sha256_is_order_insensitive_and_content_sensitive() -> None:
+    cases = load_cases()[:3]
+    digest = runner.cases_content_sha256(cases)
+    assert len(digest) == 64
+    # 题序不影响（按 id 排序）；任一判分相关字段改动必变。
+    assert runner.cases_content_sha256(list(reversed(cases))) == digest
+    changed_question = [replace(cases[0], question=cases[0].question + "改"), *cases[1:]]
+    assert runner.cases_content_sha256(changed_question) != digest
+    changed_keywords = [
+        replace(cases[0], expected_keywords=("不存在的词",)),
+        *cases[1:],
+    ]
+    assert runner.cases_content_sha256(changed_keywords) != digest
+
+
+def test_build_fingerprint_carries_identity_bindings(tmp_path: Path) -> None:
+    corpus = runner.load_corpus()
+    cases = load_cases()[:2]
+    harness = tmp_path / "harness"
+    harness.mkdir()
+    (harness / "background.md").write_text("bg\n", encoding="utf-8")
+    (harness / "tool_guidance.md").write_text("tg\n", encoding="utf-8")
+    fingerprint = build_fingerprint(
+        model_name="m",
+        cases_file="cases.jsonl",
+        case_count=len(cases),
+        corpus=corpus,
+        harness_dir=str(harness),
+        skills=[],
+        lessons_file=None,
+        lessons_count=0,
+        cases=cases,
+        skills_self_select_enabled=True,
+    )
+    assert fingerprint["casesContentSha256"] == runner.cases_content_sha256(cases)
+    assert fingerprint["harnessContentSha256"] == runner.harness_content_sha256(
+        str(harness)
+    )
+    assert fingerprint["skillsSelfSelect"] is True
+
+    # 目录不存在 → 内容哈希 None（不冒充）；未给 cases → 题集哈希 None。
+    missing = build_fingerprint(
+        model_name="m",
+        cases_file=None,
+        case_count=0,
+        corpus=corpus,
+        harness_dir=str(tmp_path / "nope"),
+        skills=[],
+        lessons_file=None,
+        lessons_count=0,
+    )
+    assert missing["harnessContentSha256"] is None
+    assert missing["casesContentSha256"] is None
+    assert missing["skillsSelfSelect"] is False
 
 
 # ---------------------------------------------------------------------------

@@ -121,12 +121,21 @@ def _case_coverage(eval_report: Mapping[str, Any] | None) -> dict[str, Any] | No
     )
     unscored = [str(row.get("id")) for row in rows if row.get("unscored")]
     blocked = [str(row.get("id")) for row in rows if row.get("blocked")]
-    return {
+    coverage: dict[str, Any] = {
         "total": len(rows),
         "scored": len(rows) - len(unscored) - len(blocked),
         "unscored": unscored,
         "blocked": blocked,
     }
+    # 题集身份（#274）：把评测报告指纹里的题集内容哈希抄进 coverage，
+    # 判定器②据此核对「被评测的就是这套题集」，不只核题数。旧报告
+    # 指纹无此项时不写，判定器②记 unknown（fail-closed）。
+    fingerprint = eval_report.get("fingerprint")
+    if isinstance(fingerprint, Mapping):
+        digest = fingerprint.get("casesContentSha256")
+        if isinstance(digest, str) and digest:
+            coverage["cases_content_sha256"] = digest
+    return coverage
 
 
 def _config_fingerprint(
@@ -198,25 +207,45 @@ def stamp_eval_binding(
 
     旧字段 ``exit_code`` / ``scratch_harness`` 保留；新增内容绑定：
     ``candidate_sha256`` / ``base_sha256``（对报告现内容规范化哈希，盖章
-    后篡改必被 H1 重算发现）、``eval_report_sha256``（评测报告 JSON 文件
-    字节哈希；未落盘时退化为报告 dict 的规范化哈希）、
-    ``config_fingerprint``、``case_coverage``，以及发布判定器（#270）的
-    完整 ``judge`` verdict——``acceptance`` 即 ``judge.passed``（七条件
-    全过；基线/延迟数据缺失等无法验证的情形一律不通过，fail-closed）。
-    ``baseline_report`` 缺省为 None 时判定器⑤⑥为 unknown；管线入口会
-    兜底加载归档基线（见 ``run_eval_pipeline``）。
+    后篡改必被 H1 重算发现）、``eval_report_sha256``（评测报告文件字节
+    哈希，恒为文件级，见下）、``config_fingerprint``、``case_coverage``
+    （含题集内容哈希 ``cases_content_sha256``，#274），以及发布判定器
+    （#270）的完整 ``judge`` verdict——``acceptance`` 即 ``judge.passed``
+    （七条件全过；基线/延迟数据缺失等无法验证的情形一律不通过，
+    fail-closed）。``baseline_report`` 缺省为 None 时判定器⑤⑥为
+    unknown；管线入口会兜底加载归档基线（见 ``run_eval_pipeline``）。
+
+    ``eval_report_sha256``（#274 收口）：有落盘文件时直接算其字节哈希；
+    未落盘（编程调用 ``out=None``）时按 ``run_answer_eval`` 的写盘格式
+    （``json.dumps(..., ensure_ascii=False, indent=2)``＋尾换行）把报告
+    dict 序列化到临时文件再算文件哈希——与 dict 规范化哈希相比，文件
+    哈希锚定的是报告的字节形态，事后持报告文件者可逐字重算核对。
+    binding 以 ``eval_report_hash_kind: "file"`` 留痕。临时文件同时作
+    本轮 ``judge_release`` 的 ``eval_report_path``，使判定器①在盖章
+    时刻能真实重算；判定后即删——外部复核时无路径可达，①记 unknown。
+    apply 侧不接收评测报告路径、无从重算该哈希（现行防线即盖章时刻
+    的文件哈希＋判定器①，见 #274 报告）。
     """
     payload = load_report(report)
     raw_diff = payload.get("candidate_diff")
     raw_base = payload.get("base_harness_hashes")
     coverage = _case_coverage(eval_report)
     fingerprint = _config_fingerprint(eval_report, scratch_harness)
+    eval_report_sha256: str | None = None
+    judge_eval_path: Path | None = eval_report_path
+    tmp_eval_path: Path | None = None
     if eval_report_path is not None and Path(eval_report_path).is_file():
-        eval_report_sha256: str | None = file_sha256(eval_report_path)
+        eval_report_sha256 = file_sha256(eval_report_path)
     elif eval_report is not None:
-        eval_report_sha256 = canonical_mapping_sha256(eval_report)
-    else:
-        eval_report_sha256 = None
+        serialized = json.dumps(eval_report, ensure_ascii=False, indent=2) + "\n"
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".json", delete=False, encoding="utf-8"
+        ) as handle:
+            handle.write(serialized)
+            tmp_eval_path = Path(handle.name)
+        eval_report_sha256 = file_sha256(tmp_eval_path)
+        if judge_eval_path is None:
+            judge_eval_path = tmp_eval_path
     binding = {
         "exit_code": int(exit_code),
         "scratch_harness": str(scratch_harness),
@@ -227,24 +256,31 @@ def stamp_eval_binding(
             base_hashes_sha256(raw_base) if isinstance(raw_base, Mapping) else None
         ),
         "eval_report_sha256": eval_report_sha256,
+        "eval_report_hash_kind": (
+            "file" if eval_report_sha256 is not None else None
+        ),
         "config_fingerprint": fingerprint,
         "case_coverage": coverage,
     }
-    if eval_report is None:
-        verdict: dict[str, Any] = {
-            "passed": False,
-            "conditions": [],
-            "error": "eval report unavailable; release judge not run",
-        }
-    else:
-        verdict = judge_release(
-            eval_report,
-            baseline_report,
-            binding,
-            source_report=payload,
-            eval_report_path=eval_report_path,
-            config=JudgeConfig(baseline_rescore_passed=baseline_rescore_passed),
-        )
+    try:
+        if eval_report is None:
+            verdict: dict[str, Any] = {
+                "passed": False,
+                "conditions": [],
+                "error": "eval report unavailable; release judge not run",
+            }
+        else:
+            verdict = judge_release(
+                eval_report,
+                baseline_report,
+                binding,
+                source_report=payload,
+                eval_report_path=judge_eval_path,
+                config=JudgeConfig(baseline_rescore_passed=baseline_rescore_passed),
+            )
+    finally:
+        if tmp_eval_path is not None:
+            tmp_eval_path.unlink(missing_ok=True)
     binding["judge"] = verdict
     binding["acceptance"] = bool(verdict["passed"])
     if isinstance(report, dict):

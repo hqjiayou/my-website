@@ -560,6 +560,71 @@ def corpus_fingerprint(corpus: Sequence[CorpusDoc]) -> dict[str, object]:
     return {"documents": len(corpus), "sha256": digest.hexdigest()}
 
 
+# 平台文件（always-on 三件）：与 ``agent.harness._COMPONENT_FILES`` 及
+# ``harness2.hashing.platform_file_hashes`` 同一组文件名。
+_PLATFORM_FILE_NAMES = ("background.md", "guardrails.md", "tool_guidance.md")
+
+
+def cases_content_sha256(cases: Sequence[GoldenCase]) -> str:
+    """题集内容哈希（#274）：按题 id 排序，逐题规范 JSON 序列化后 sha256。
+
+    纳入哈希的是 ``GoldenCase`` 的全部字段——任一字段都可能影响判分或
+    跑分行为（question / expected_* 是判分锚，skill / mode /
+    behavior_checks / history 决定跑分路径），改任一题任一字段哈希必变；
+    题序不影响结果（按 id 排序，id 唯一性由 validate_golden /
+    validate_eval_cases 保证）。序列化口径与 ``corpus_fingerprint`` 一致
+    的规范化思路：键排序、``ensure_ascii=False``、UTF-8。
+    """
+    digest = hashlib.sha256()
+    for case in sorted(cases, key=lambda item: item.id):
+        record = {
+            "id": case.id,
+            "question": case.question,
+            "expected_sources": list(case.expected_sources),
+            "expected_keywords": list(case.expected_keywords),
+            "category": case.category,
+            "expected_behavior": case.expected_behavior,
+            "expected_answer": case.expected_answer,
+            "skill": case.skill,
+            "kind": case.kind,
+            "golden_ref": case.golden_ref,
+            "mode": case.mode,
+            "behavior_checks": list(case.behavior_checks),
+            "history": [
+                message.model_dump(mode="json") for message in case.history
+            ],
+        }
+        digest.update(
+            json.dumps(record, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        )
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def harness_content_sha256(harness_dir: str | None) -> str | None:
+    """harness 内容哈希（#274）：平台三文件的内容寻址。
+
+    口径与 harness2 侧 eval 指纹（``eval_pipeline._config_fingerprint`` 的
+    ``harnessContentSha256``）逐字一致——即
+    ``canonical_mapping_sha256(platform_file_hashes(dir))``：只收实际存在
+    的平台文件、值是文件字节 sha256，再对 {文件名: 哈希} 映射做键排序
+    JSON 规范化哈希。本模块被 harness2 依赖，不能反向 import harness2，
+    故在此写等价实现；两处口径由 test_harness2_eval_pipeline 的对照
+    断言锁住。生效目录不存在时返回 None；``harness_dir=None`` 按
+    ``build_fingerprint`` 的 harnessDir 口径解析为默认目录。
+    """
+    root = Path(harness_dir) if harness_dir else Path(default_harness_directory())
+    if not root.is_dir():
+        return None
+    hashes: dict[str, str] = {}
+    for name in _PLATFORM_FILE_NAMES:
+        path = root / name
+        if path.is_file():
+            hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    text = json.dumps(hashes, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def build_fingerprint(
     *,
     model_name: str,
@@ -570,6 +635,8 @@ def build_fingerprint(
     skills: Sequence[str],
     lessons_file: str | None,
     lessons_count: int,
+    cases: Sequence[GoldenCase] | None = None,
+    skills_self_select_enabled: bool = False,
 ) -> dict[str, object]:
     """本轮跑分的配置指纹（#187 UoW-2）：随报告归档，是对照可比性的依据。
 
@@ -579,14 +646,27 @@ def build_fingerprint(
     值：未显式指定时即组装缺省目录（与 assemble_harness 同一解析）。
     cases_file / lessons_file 是展示路径：函数注入（测试/编程调用）时为
     None，表示「未标注」，不冒充某个文件。
+
+    身份绑定（#274）：``casesContentSha256`` 是题集本体（全部判分相关
+    字段）的内容哈希——同路径同题数改题面也必变；``harnessContentSha256``
+    是平台三文件的内容哈希——同路径换内容必变；``skillsSelfSelect`` 记
+    自选开关。三项都进续跑指纹闸（见 ``_RESUME_FINGERPRINT_KEYS``）：
+    旧报告缺这三项（#274 之前的产物）与本轮必然不等，跨版本续跑被拒。
+    ``cases`` 未给（直接构造指纹的调用方）时 casesContentSha256 记
+    None，表示未标注。
     """
     return {
         "model": model_name,
         "passRule": PASS_RULE,
         "casesFile": {"path": cases_file, "count": case_count},
+        "casesContentSha256": (
+            cases_content_sha256(cases) if cases is not None else None
+        ),
         "corpus": corpus_fingerprint(corpus),
         "harnessDir": harness_dir or default_harness_directory(),
+        "harnessContentSha256": harness_content_sha256(harness_dir),
         "skills": list(skills),
+        "skillsSelfSelect": bool(skills_self_select_enabled),
         "lessons": {"file": lessons_file, "count": lessons_count},
     }
 
@@ -1475,14 +1555,18 @@ def load_resume_report(path: Path) -> dict[str, object]:
     return raw
 
 
-# 指纹闸逐项比对的键（#206 UoW-1）：与 build_fingerprint 的键集一致。
+# 指纹闸逐项比对的键（#206 UoW-1）：与 build_fingerprint 的键集一致；
+# #274 起含题集/harness 内容哈希与自选开关三项身份绑定。
 _RESUME_FINGERPRINT_KEYS: tuple[str, ...] = (
     "model",
     "passRule",
     "casesFile",
+    "casesContentSha256",
     "corpus",
     "harnessDir",
+    "harnessContentSha256",
     "skills",
+    "skillsSelfSelect",
     "lessons",
 )
 
@@ -2037,6 +2121,8 @@ async def run_answer_eval(
         skills=base_skills,
         lessons_file=lessons_file,
         lessons_count=len(lessons) if lessons else 0,
+        cases=loaded_cases,
+        skills_self_select_enabled=skills_self_select_enabled,
     )
     # 续跑行复用表（#206 UoW-1）：指纹闸通过后，旧行中已计分者按 id 备查；
     # 旧报告里本轮没有的题 id 不进本轮（按本轮题序拼回，多余者忽略）。

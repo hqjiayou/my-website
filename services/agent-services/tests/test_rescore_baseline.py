@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from agent_services.evals.rescore_baseline import (
     citation_source_ids,
     matched_cues,
@@ -127,3 +129,55 @@ def test_matched_cues_reports_specific_phrases() -> None:
     assert "couldn't find" in matched_cues(_HISTORICAL_FIVE[1][1])
     assert "无法判断" in matched_cues(_HISTORICAL_FIVE[4][1])
     assert matched_cues("周末 09:00 开始营业，营业至 17:00。") == []
+
+
+def _unscored_unanswerable_case() -> dict:
+    """原判未计分（unscored）的不可答题：带引用 → 现判 refusal_correct
+    为 False；若被计入现判率分母，1.0 会掉到 5/6。"""
+    return {
+        "id": "unans-unscored",
+        "category": "unanswerable",
+        "reply": "没有找到相关信息。",
+        "citations": [{"sourceId": "cafe-hours"}],
+        "scores": {"refusal_correct": None, "passed": None},
+    }
+
+
+def test_unscored_original_rows_are_excluded_from_current_rate() -> None:
+    """#274：现判率分母与原判率同口径——只算原判为 bool 的行；
+    unscored 行留痕 current_passed 记 None，不冒充基线已判 fail。"""
+    payload = _payload()
+    payload["cases"].append(_unscored_unanswerable_case())
+    result = rescore_report(payload)
+    summary = result["summary"]
+    assert summary["unanswerable_count"] == 6
+    assert summary["original_refusal_correct_rate"] == 0.2
+    assert summary["current_refusal_correct_rate"] == 1.0
+    record = next(r for r in result["cases"] if r["id"] == "unans-unscored")
+    assert record["current_refusal_correct"] is False
+    assert record["current_passed"] is None
+    assert "unans-unscored" not in summary["flipped_ids"]
+
+
+def test_rescore_unscored_rows_stay_out_of_judge_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#274 两端锁定：rescore 留痕喂判定器 rescore 覆盖表时，
+    current_passed=None 的行被 _load_baseline_rescore_passed 的
+    isinstance(bool) 守卫天然过滤，不进覆盖表。"""
+    from agent_services.evals.harness2 import eval_pipeline
+
+    payload = _payload()
+    payload["cases"].append(_unscored_unanswerable_case())
+    result = rescore_report(payload)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "baseline-rescore-2026-12-02.json").write_text(
+        json.dumps(result, ensure_ascii=False), encoding="utf-8"
+    )
+    monkeypatch.setattr(eval_pipeline, "evals_root", lambda: tmp_path)
+    overrides = eval_pipeline._load_baseline_rescore_passed()
+    assert overrides is not None
+    assert "unans-unscored" not in overrides
+    assert overrides["unans-wifi"] is True
+    assert len(overrides) == 5

@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -229,6 +230,77 @@ async def test_resume_fingerprint_mismatch_is_rejected(
             cases=_RESUME_CASES,
             cases_file="cases.jsonl",
             resume_report=no_fingerprint,
+            resume_from="old-report.json",
+        )
+
+
+async def test_resume_rejects_changed_question_same_file_identity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#274：同路径、同题数，只改一题题面 → 题集内容哈希不同，闸拒绝。"""
+    old_report = await _make_old_report(monkeypatch)
+    monkeypatch.setattr(runner, "run_chat", _healthy_run_chat([]))
+    changed_case = replace(_CASE_A, question=_CASE_A.question + "（改）")
+    with pytest.raises(ValueError, match="casesContentSha256"):
+        await run_answer_eval(
+            FunctionModel(_text_model),
+            model_name="function:resume",
+            cases=[changed_case, _CASE_B, _CASE_C],
+            cases_file="cases.jsonl",
+            resume_report=old_report,
+            resume_from="old-report.json",
+        )
+
+
+async def test_resume_rejects_harness_content_change(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#274：harness 平台文件改一字节（路径不变）→ 内容哈希不同，闸拒绝。"""
+    harness = tmp_path / "harness"
+    harness.mkdir()
+    (harness / "background.md").write_text("bg\n", encoding="utf-8")
+    (harness / "guardrails.md").write_text("gr\n", encoding="utf-8")
+    (harness / "tool_guidance.md").write_text("guidance v1\n", encoding="utf-8")
+
+    async def stub_run_chat(model: object, **kwargs: object) -> object:
+        del model, kwargs
+        return ChatReply(reply="占位回答。", citations=[])
+
+    monkeypatch.setattr(runner, "run_chat", stub_run_chat)
+    first = await run_answer_eval(
+        FunctionModel(_text_model),
+        model_name="function:resume",
+        cases=_RESUME_CASES,
+        cases_file="cases.jsonl",
+        harness_dir=str(harness),
+    )
+    (harness / "tool_guidance.md").write_text("guidance v2\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="harnessContentSha256"):
+        await run_answer_eval(
+            FunctionModel(_text_model),
+            model_name="function:resume",
+            cases=_RESUME_CASES,
+            cases_file="cases.jsonl",
+            harness_dir=str(harness),
+            resume_report=first.report,
+            resume_from="old-report.json",
+        )
+
+
+async def test_resume_rejects_self_select_flip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#274：skills 自选开关翻转 → 指纹 skillsSelfSelect 不同，闸拒绝。"""
+    old_report = await _make_old_report(monkeypatch)
+    monkeypatch.setattr(runner, "run_chat", _healthy_run_chat([]))
+    with pytest.raises(ValueError, match="skillsSelfSelect"):
+        await run_answer_eval(
+            FunctionModel(_text_model),
+            model_name="function:resume",
+            cases=_RESUME_CASES,
+            cases_file="cases.jsonl",
+            skills_self_select_enabled=True,
+            resume_report=old_report,
             resume_from="old-report.json",
         )
 

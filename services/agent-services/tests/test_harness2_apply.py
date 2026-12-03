@@ -77,6 +77,9 @@ def _report(
                 "harnessContentSha256": "0" * 64,
             },
             "case_coverage": {"total": 1, "scored": 1, "unscored": [], "blocked": []},
+            # #274：apply 侧除 acceptance 外还查 judge 本体；与 stamp 的
+            # 转写口径一致（acceptance 即 judge.passed）。
+            "judge": {"passed": eval_exit == 0, "conditions": []},
             "acceptance": eval_exit == 0,
         }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -423,6 +426,44 @@ def test_apply_rejects_acceptance_false(tmp_path: Path) -> None:
     with pytest.raises(ApplyCandidateError, match="acceptance"):
         build_plan(report, harness_dir=harness)
     assert platform_file_hashes(harness) == before
+
+
+def test_apply_rejects_legacy_binding_without_judge(tmp_path: Path) -> None:
+    """#274：#270 之前盖章的 binding 无 judge 字段（acceptance 即便为
+    True）→ 拒绝，须重跑 eval_pipeline 重新盖章。"""
+    harness = _write_harness(tmp_path / "harness")
+    before = platform_file_hashes(harness)
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nbody\n"},
+        harness=harness,
+    )
+    _rewrite_report(report, lambda payload: payload["eval_binding"].pop("judge"))
+
+    with pytest.raises(ApplyCandidateError, match="release judge verdict"):
+        build_plan(report, harness_dir=harness)
+    assert platform_file_hashes(harness) == before
+
+
+def test_apply_rejects_nonpassing_judge_despite_acceptance_true(
+    tmp_path: Path,
+) -> None:
+    """#274：手工构造 acceptance=True 但 judge.passed=False 的不一致
+    binding → 以 judge verdict 本体为准拒绝。"""
+    harness = _write_harness(tmp_path / "harness")
+    report = _report(
+        tmp_path,
+        {EDITABLE_PLATFORM_FILE: "# Tool guidance\nbody\n"},
+        harness=harness,
+    )
+
+    def mutate(payload: dict) -> None:
+        payload["eval_binding"]["judge"] = {"passed": False, "conditions": []}
+        payload["eval_binding"]["acceptance"] = True
+
+    _rewrite_report(report, mutate)
+    with pytest.raises(ApplyCandidateError, match="release judge verdict"):
+        build_plan(report, harness_dir=harness)
 
 
 def test_apply_plan_refuses_when_target_drifts_after_plan(tmp_path: Path) -> None:
