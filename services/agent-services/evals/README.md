@@ -359,6 +359,16 @@ expected_sources、无 expected_keywords 的纯行为 skill 题——确定性
 分母内，其 `passed=False` 表示「无指标可判」，不是答错，不要据此
 读成失败率。blocked / unscored 行各有自己的单列，不在此重复收录。
 
+### 用量与耗时遥测（#272）
+
+逐题行带 `durationMs`（单题全程墙钟，毫秒，含失败记 unscored 的题；
+续跑复用行逐字保留旧行、可能没有此键）与 `usage`（仅 ChatReply 带回
+时出现，四键 `requests` / `toolCalls` / `inputTokens` / `outputTokens`，
+与 runtime 及离线 adapter `status.json` 同名）。报告顶层汇总 `usage`
+（逐题逐键求和，至少一题带 usage 才出现）、`usagePartial`（是否有题
+缺 usage，恒出现）、`meanLatencyMs`（逐题 `durationMs` 均值），供
+Harness² 发布判定器的延迟/成本条件探取；不影响任何判分口径。
+
 ## 对抗题集（#191 guardrails 执行化验收）
 
 `evals/adversarial_grounding.jsonl` 是 guardrails 执行化的**收益验收**集：

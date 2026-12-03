@@ -44,6 +44,14 @@ EXTERNAL_DEPENDENCY_BLOCKED）改记 blocked，与 unscored 同级（不计分�
 旧行中已计分者逐字复用、其余题重跑，pace 只作用于实际执行的题；
 汇总新增 ``manualOnly`` 单列（已计分行中四指标全 None 的纯行为题，
 只呈现、不改聚合口径，见 ``run_answer_eval``）。
+
+用量与耗时遥测（#272）：逐题行记 ``durationMs``（主循环以 monotonic
+围住单题全程，含失败记 unscored 的题）与 ``usage``（仅 ChatReply 带，
+键名与 runtime ``usage_to_api`` 及离线 adapter ``status.json`` 同为
+requests/toolCalls/inputTokens/outputTokens）；报告顶层汇总 ``usage``
+（逐键求和，至少一题带 usage 才出现）/ ``usagePartial``（是否有题缺
+usage）/ ``meanLatencyMs``（逐题 durationMs 均值，保留一位小数），供
+Harness² 发布判定器条件⑦（延迟/成本）探取——判分口径逐字不动。
 """
 
 from __future__ import annotations
@@ -55,6 +63,7 @@ import json
 import logging
 import math
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -104,6 +113,9 @@ _EMBED_DIM = 2048
 # 此限记 unscored（见 _unscored_row），不拖垮整轮、也不无限等。真模型单题
 # （检索＋多轮工具）量级在分钟内，300 秒是宽松上限而非目标耗时。
 CASE_TIMEOUT_SECONDS = 300.0
+# 逐题 usage 的键名（#272）：与 runtime.usage_to_api 的产出及离线 adapter
+# status.json 逐字一致，报告侧只做透传与求和，不另立键名。
+USAGE_KEYS = ("requests", "toolCalls", "inputTokens", "outputTokens")
 
 logger = logging.getLogger(__name__)
 
@@ -925,6 +937,21 @@ async def _run_case(
         citations = None
         blocked_reason = "AI provider returned no reply."
         error_code = "EXTERNAL_DEPENDENCY_BLOCKED"
+    # 用量遥测（#272）：只有 ChatReply 带 usage（runtime 侧由 usage_to_api
+    # 产出的四键 dict）；ChatBlocked 与无回复兜底没有可归因的用量，不记
+    # usage、顶层汇总时计入 usagePartial。空 dict 视同缺失。
+    usage: dict[str, object] | None = None
+    if isinstance(outcome, ChatReply) and outcome.usage:
+        normalized: dict[str, object] = {}
+        for key in USAGE_KEYS:
+            value = outcome.usage.get(key)
+            normalized[key] = (
+                int(value)
+                if isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                else 0
+            )
+        usage = normalized
     citations = _jsonable_citations(citations)
     citation_source_ids = _citation_ids(citations)
     observed = _observed_sources(chunks, citation_source_ids)
@@ -976,6 +1003,9 @@ async def _run_case(
     # 形状与此前一致；blockedReason/errorCode/retrieved 已在上方照常保留。
     if provider_blocked:
         row["blocked"] = True
+    # 用量（#272）：只在 outcome 实际带回 usage 时出现，缺失不填 0。
+    if usage is not None:
+        row["usage"] = usage
     # 集合级标注只在用例带了才进报告，旧用例的报告形状不变。
     if case.expected_behavior:
         row["expectedBehavior"] = case.expected_behavior
@@ -2036,6 +2066,10 @@ async def run_answer_eval(
             if executed_count > 0 and pace_seconds > 0:
                 await asyncio.sleep(pace_seconds)
             executed_count += 1
+            # 逐题耗时（#272）：monotonic 围住解析＋执行＋失败兜底全程，
+            # 正常行与 unscored 行都记 durationMs；续跑复用行不经此路，
+            # 逐字保留旧行（可能无 durationMs，顶层均值按有键行算）。
+            case_started = time.monotonic()
             # 逐题隔离（#187 UoW-2）：单题异常/超时只记该题 unscored，
             # 不中断整轮、不记 0 分（见 _unscored_row 的口径）。
             try:
@@ -2059,6 +2093,7 @@ async def run_answer_eval(
             except Exception as exc:  # noqa: BLE001 — 单题失败隔离，整轮继续
                 logger.warning("eval case %s unscored: %s", case.id, exc)
                 row = _unscored_row(case, exc, timeout_seconds=case_timeout_seconds)
+            row["durationMs"] = int(round((time.monotonic() - case_started) * 1000))
             rows.append(row)
     finally:
         await service.close()
@@ -2115,6 +2150,34 @@ async def run_answer_eval(
     if warning_entries:
         summary["warningCount"] = len(warning_entries)
         summary["warningCases"] = warning_entries
+    # 遥测汇总（#272）：顶层 usage 是逐题 usage 的逐键求和——只在至少
+    # 一题带 usage 时出现（一题都没有时不写全 0，以免发布判定器把假 0
+    # 读成已验证的成本）；usagePartial 恒出现，标记是否有题缺 usage
+    # （blocked / unscored / 无回复题恒缺，续跑复用行按旧行实际键算）；
+    # meanLatencyMs 是逐题 durationMs 的均值（保留一位小数），按带
+    # durationMs 的行算。三者供 release_judge 条件⑦探取，判分不动。
+    usage_rows = [
+        row["usage"] for row in rows if isinstance(row.get("usage"), dict)
+    ]
+    telemetry: dict[str, object] = {"usagePartial": len(usage_rows) != len(rows)}
+    if usage_rows:
+        totals: dict[str, int] = {}
+        for key in USAGE_KEYS:
+            total = 0
+            for row_usage in usage_rows:
+                value = row_usage.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    total += int(value)
+            totals[key] = total
+        telemetry["usage"] = totals
+    durations = [
+        row["durationMs"]
+        for row in rows
+        if isinstance(row.get("durationMs"), (int, float))
+        and not isinstance(row.get("durationMs"), bool)
+    ]
+    if durations:
+        telemetry["meanLatencyMs"] = round(sum(durations) / len(durations), 1)
     report: dict[str, object] = {
         "model": model_name,
         "generatedAt": when.isoformat(),
@@ -2122,6 +2185,7 @@ async def run_answer_eval(
         "summary": summary,
         "cases": rows,
     }
+    report.update(telemetry)
     # 本轮注入标注：只在实际启用了对应注入时出现，缺省报告形状不变。
     # UoW-2 的配置指纹从这三个键与 model/passRule 取数扩展。
     if base_skills:
