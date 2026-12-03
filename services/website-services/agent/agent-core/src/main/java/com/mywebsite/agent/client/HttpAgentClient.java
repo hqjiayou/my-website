@@ -8,6 +8,7 @@ import com.mywebsite.agent.AgentHttpHeaders;
 import com.mywebsite.agent.dto.AgentChatRequest;
 import com.mywebsite.agent.dto.AgentChatResponse;
 import com.mywebsite.agent.dto.AgentCitation;
+import com.mywebsite.agent.dto.AgentEvalReports;
 import com.mywebsite.agent.dto.AgentExperienceExtractRequest;
 import com.mywebsite.agent.dto.AgentExperienceExtractResult;
 import com.mywebsite.agent.dto.AgentIndexedDocument;
@@ -381,6 +382,69 @@ public class HttpAgentClient implements AgentClient {
         // 旧版 agent-services 未回报该字段时按关处理（与 HarnessFiles 未回报口径一致）。
         boolean selfSelectEnabled = data.path("skills_self_select_enabled").asBoolean(false);
         return new AgentSkillCatalog(skills, selfSelectEnabled);
+    }
+
+    @Override
+    public AgentEvalReports evalReports() {
+        ensureTokenConfigured();
+        JsonNode body = exchangeWithRetry("GET", "/internal/v1/evals/reports", null);
+        JsonNode data = body.path("data");
+        List<AgentEvalReports.Entry> reports = readList(data.get("reports"), AgentEvalReports.Entry.class);
+        boolean truncated = data.path("truncated").asBoolean(false);
+        return new AgentEvalReports(reports, truncated);
+    }
+
+    @Override
+    public JsonNode evalReport(String name) {
+        if (!StringUtils.hasText(name)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
+        ensureTokenConfigured();
+        // 404 是正常业务结果（报告不存在 → 返回 null），不能走 exchangeWithRetry/
+        // mapErrorBody（会把 404 一律压成 SYSTEM_ERROR），故与 mcpReady 同法自管
+        // retrieve、不重试：仅 404 + REPORT_NOT_FOUND 转 null，其余错误仍走
+        // mapHttpError 既有口径。
+        String requestId = MDC.get(HttpRequestCorrelation.MDC_REQUEST_ID);
+        try {
+            RestClient.RequestHeadersSpec<?> spec = restClient
+                    .get()
+                    .uri("/internal/v1/evals/reports/{name}", name)
+                    .header(AgentHttpHeaders.INTERNAL_SERVICE_TOKEN, properties.getInternalServiceToken());
+            if (StringUtils.hasText(requestId)) {
+                spec = spec.header(HttpRequestCorrelation.X_REQUEST_ID, requestId);
+            }
+            String raw = spec.retrieve().body(String.class);
+            if (!StringUtils.hasText(raw)) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR);
+            }
+            JsonNode node = objectMapper.readTree(raw);
+            if (node.path("ok").isBoolean() && !node.path("ok").asBoolean()) {
+                throw mapErrorBody(node, 503);
+            }
+            return node.path("data");
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404 && isReportNotFound(ex)) {
+                return null;
+            }
+            throw mapHttpError(ex);
+        } catch (RestClientException ex) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
+        } catch (IOException ex) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
+        }
+    }
+
+    /** Python 详情端点的 404 扁平错误体识别：errorCode 为 REPORT_NOT_FOUND 才算「报告不存在」。 */
+    private boolean isReportNotFound(RestClientResponseException ex) {
+        try {
+            String responseBody = ex.getResponseBodyAsString();
+            if (StringUtils.hasText(responseBody)) {
+                return "REPORT_NOT_FOUND".equals(textOrNull(objectMapper.readTree(responseBody), "errorCode"));
+            }
+        } catch (IOException ignored) {
+            // 响应体不可解析时不算未找到，落回通用错误映射
+        }
+        return false;
     }
 
     private <T> List<T> readList(JsonNode node, Class<T> elementType) {

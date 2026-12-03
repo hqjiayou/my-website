@@ -1,7 +1,9 @@
 package com.mywebsite.agent.client;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.mywebsite.agent.dto.AgentChatRequest;
 import com.mywebsite.agent.dto.AgentChatResponse;
+import com.mywebsite.agent.dto.AgentEvalReports;
 import com.mywebsite.agent.dto.AgentExperienceExtractRequest;
 import com.mywebsite.agent.dto.AgentExperienceExtractResult;
 import com.mywebsite.agent.dto.AgentMcpReady;
@@ -51,6 +53,22 @@ public interface AgentClient {
      * 供平台货架页；与 {@link #listSkills()} 同一 Python 端点，旧方法口径不变。
      */
     AgentSkillCatalog skillCatalog();
+
+    /**
+     * 评测报告清单（Issue #276 UoW-2）：枚举 agent-services 本地 evals/reports
+     * 目录的只读摘要（评测/运行/实验/rescore 四类＋other），供后台「实验与
+     * 评测」页列表；与 {@link #skillCatalog()} 同口径，agent-services 不可用
+     * 时抛 BusinessException。
+     */
+    AgentEvalReports evalReports();
+
+    /**
+     * 单份评测报告全量 JSON（Issue #276 UoW-2，设计稿 R3 透传口径）：不做
+     * 全字段 DTO，原文 JsonNode 透传给管理面。报告不存在（Python 404
+     * REPORT_NOT_FOUND）时返回 {@code null}、不抛异常，由调用方转管理面
+     * not-found；其余失败抛 BusinessException。
+     */
+    JsonNode evalReport(String name);
 
     /**
      * 流式 chat：转发 agent-services 的应用层 SSE 事件。
