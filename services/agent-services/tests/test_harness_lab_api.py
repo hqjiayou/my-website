@@ -274,7 +274,10 @@ def test_report_detail_unknown_name_is_flat_404(tmp_path: Path, monkeypatch) -> 
 
 
 def test_report_routes_are_registered() -> None:
-    app = create_app(make_settings())
-    paths = {p for route in app.routes if (p := getattr(route, "path", None))}
+    # internal router 以 _IncludedRouter 惰性挂载，顶层 app.routes 枚举不到；
+    # 直接查 router 本体的路由表（prefix 已含在 route.path 内）。
+    from agent_services.api.internal import router
+
+    paths = {route.path for route in router.routes}
     assert "/internal/v1/evals/reports" in paths
     assert "/internal/v1/evals/reports/{name}" in paths
