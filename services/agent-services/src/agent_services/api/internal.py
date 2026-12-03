@@ -2,6 +2,7 @@ import base64
 import binascii
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -43,6 +44,7 @@ from agent_services.agent.visualization import VisualizationCollector
 from agent_services.api.errors import InternalApiError, external_failure_message
 from agent_services.auth.internal_token import require_internal_service_token
 from agent_services.config import Settings, retrieval_not_configured_message
+from agent_services.evals import report_store
 from agent_services.retrieval.embeddings import (
     EmbeddingClient,
     create_embedding_client_for,
@@ -249,6 +251,15 @@ def _skills_dir(request: Request) -> str:
     return settings.agent_skills_dir.strip() or default_skills_directory()
 
 
+def _reports_dir() -> Path:
+    """评测报告目录（#276）：解析口径在 evals.report_store。
+
+    Settings 暂无报告目录字段；与 _skills_dir 同为「配置优先、包内默认
+    兜底」的口径，只是配置载体落在 report_store 的 env 覆盖上。
+    """
+    return report_store.resolve_reports_dir()
+
+
 def _embedding_classes_for(
     request: Request, classes: list[EmbeddingClassCredentials] | None
 ) -> list[EmbeddingClass] | None:
@@ -389,6 +400,31 @@ async def list_skills(request: Request) -> dict[str, object]:
         skills_self_select_enabled=request.app.state.settings.agent_skills_self_select_enabled,
     )
     return {"ok": True, "data": payload.model_dump(by_alias=True)}
+
+
+@router.get("/evals/reports")
+async def list_eval_reports() -> dict[str, object]:
+    """评测报告清单（只读）：供后台「实验与评测」页列表（#276 UoW-1）。
+
+    只枚举 agent-services 本地 evals/reports；目录不存在返回空清单。
+    """
+    return {"ok": True, "data": report_store.list_reports(_reports_dir())}
+
+
+@router.get("/evals/reports/{name}")
+async def get_eval_report(name: str) -> dict[str, object]:
+    """单份评测报告全量（只读透传，不裁剪字段）。
+
+    名字须通过安全校验且在枚举集合内，否则 404（设计稿 R5）。
+    """
+    report = report_store.load_report(_reports_dir(), name)
+    if report is None:
+        raise InternalApiError(
+            status_code=404,
+            error_code="REPORT_NOT_FOUND",
+            message="Eval report not found.",
+        )
+    return {"ok": True, "data": report}
 
 
 @router.get("/health")
