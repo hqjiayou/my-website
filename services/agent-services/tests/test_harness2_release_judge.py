@@ -34,6 +34,11 @@ def _row(
     return row
 
 
+# 题集内容哈希夹具值（#274）：报告指纹与 binding coverage 同值，②才
+# 能核对通过；改一侧即模拟「换了一套题集」。
+_CASES_SHA = "e" * 64
+
+
 def _report(
     rows: list[dict[str, Any]],
     *,
@@ -43,6 +48,7 @@ def _report(
 ) -> dict[str, Any]:
     report: dict[str, Any] = {
         "model": "function:judge",
+        "fingerprint": {"casesContentSha256": _CASES_SHA},
         "summary": {
             "overall": overall
             or {
@@ -97,6 +103,7 @@ def _binding(
             "scored": len(rows),
             "unscored": [],
             "blocked": [],
+            "cases_content_sha256": _CASES_SHA,
         },
     }
 
@@ -378,4 +385,55 @@ def test_missing_baseline_marks_compare_conditions_unknown() -> None:
     conditions = _by_name(verdict)
     assert conditions["key_cases_no_regression"]["status"] == "unknown"
     assert conditions["verifiable_improvement"]["status"] == "unknown"
+    assert verdict["passed"] is False
+
+
+def test_case_set_hash_mismatch_fails_condition2() -> None:
+    """#274：题数对得上但题集内容哈希不同（换了一套题集评测）→ ② failed。"""
+    source = _source()
+    candidate = _candidate()
+    binding = _binding(source, candidate)
+    binding["case_coverage"]["cases_content_sha256"] = "f" * 64
+    verdict = judge_release(candidate, _baseline(), binding, source_report=source)
+    condition = _by_name(verdict)["case_set_complete"]
+    assert condition["status"] == "failed"
+    assert "cases_content_sha256" in condition["detail"]
+    assert verdict["passed"] is False
+
+
+def test_case_set_hash_missing_on_either_side_is_unknown_condition2() -> None:
+    """#274：旧盖章（binding 无题集哈希）或旧报告（指纹无题集哈希）→
+    ② unknown：题数虽对得上，题集身份无从验证，fail-closed。"""
+    source = _source()
+    candidate = _candidate()
+    binding = _binding(source, candidate)
+    del binding["case_coverage"]["cases_content_sha256"]
+    verdict = judge_release(candidate, _baseline(), binding, source_report=source)
+    condition = _by_name(verdict)["case_set_complete"]
+    assert condition["status"] == "unknown"
+    assert "identity unverified" in condition["detail"]
+    assert verdict["passed"] is False
+
+    candidate_no_fp = _candidate()
+    del candidate_no_fp["fingerprint"]
+    binding2 = _binding(source, candidate_no_fp)
+    verdict2 = judge_release(
+        candidate_no_fp, _baseline(), binding2, source_report=source
+    )
+    assert _by_name(verdict2)["case_set_complete"]["status"] == "unknown"
+    assert verdict2["passed"] is False
+
+
+def test_file_stamped_binding_without_path_is_unknown_condition1() -> None:
+    """#274：binding 的 eval_report_sha256 是文件级哈希（kind=file）但
+    判定未给落盘路径 → ① unknown，不拿 dict 哈希冒充核对通过。"""
+    source = _source()
+    candidate = _candidate()
+    binding = _binding(source, candidate)
+    binding["eval_report_sha256"] = "f" * 64
+    binding["eval_report_hash_kind"] = "file"
+    verdict = judge_release(candidate, _baseline(), binding, source_report=source)
+    condition = _by_name(verdict)["binding_hashes_consistent"]
+    assert condition["status"] == "unknown"
+    assert "file-stamped" in condition["detail"]
     assert verdict["passed"] is False

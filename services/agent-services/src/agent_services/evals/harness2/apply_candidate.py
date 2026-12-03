@@ -184,8 +184,12 @@ def assert_report_adoptable(
     强绑定（#267）：``exit_code==0`` 之外，还须 binding 的
     ``candidate_sha256`` / ``base_sha256`` 与报告现内容重算全等（盖章后
     改一个字节即 tamper 拒绝），且 ``acceptance is True``（评测侧判定：
-    无 unscored / blocked、指纹完整）。``--force-without-eval`` 是唯一
-    旁路，跳过 binding 全部校验。
+    无 unscored / blocked、指纹完整）。#274 起再查判定器 verdict 本体：
+    ``binding.judge.passed is True``——``acceptance`` 只是它的转写，手工
+    构造 acceptance=true 而无 judge（或 judge 未过）的 binding 在此被
+    拒；#270 之前盖章、无 judge 字段的旧 binding 同样被拒，须重跑
+    eval_pipeline 重新盖章。``--force-without-eval`` 是唯一旁路，跳过
+    binding 全部校验。
     """
     if payload.get("smoke") is True:
         raise ApplyCandidateError("refusing to apply smoke report (re-run without --smoke)")
@@ -248,6 +252,13 @@ def assert_report_adoptable(
             "eval_binding.acceptance is not true: the eval run was not a clean "
             "pass (unscored/blocked cases or incomplete fingerprint); "
             "refusing to apply (re-run eval_pipeline or pass --force-without-eval)"
+        )
+    judge = binding.get("judge")
+    if not isinstance(judge, Mapping) or judge.get("passed") is not True:
+        raise ApplyCandidateError(
+            "missing/non-passing release judge verdict: eval_binding.judge "
+            "is absent or judge.passed is not true; refusing to apply "
+            "(re-run eval_pipeline or pass --force-without-eval)"
         )
 
 

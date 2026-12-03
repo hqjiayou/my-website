@@ -64,7 +64,16 @@ def citation_source_ids(case: Mapping[str, Any]) -> list[str]:
 
 
 def rescore_report(payload: Mapping[str, Any]) -> dict[str, Any]:
-    """对报告内全部不可答题按现口径重判，返回留痕 dict（不写盘）。"""
+    """对报告内全部不可答题按现口径重判，返回留痕 dict（不写盘）。
+
+    现判率的分母与原判率同口径（#274）：只算原判 ``refusal_correct``
+    为 bool 的行。原判未计分（unscored，值为 None）的行在留痕里
+    ``current_passed`` 记 None 而非现判 bool——它在基线侧本就没有
+    「已判 fail」这回事，记 False 会被判定器的 rescore 覆盖表
+    （``eval_pipeline._load_baseline_rescore_passed`` 只收 bool）误收，
+    把基线通过率压低、放大候选的相对改善。``current_refusal_correct``
+    仍记现判值，供逐题对照看。
+    """
     records: list[dict[str, Any]] = []
     for case in payload.get("cases") or []:
         if not isinstance(case, Mapping) or case.get("category") != "unanswerable":
@@ -75,14 +84,16 @@ def rescore_report(payload: Mapping[str, Any]) -> dict[str, Any]:
             category="unanswerable", answer=reply, citation_source_ids=ids
         )
         scores = case.get("scores") if isinstance(case.get("scores"), Mapping) else {}
+        original = scores.get("refusal_correct")
         records.append(
             {
                 "id": str(case.get("id") or ""),
-                "original_refusal_correct": scores.get("refusal_correct"),
+                "original_refusal_correct": original,
                 "original_passed": scores.get("passed"),
-                # 不可答题 pass 只看 refusal_correct（见 PASS_RULE）。
+                # 不可答题 pass 只看 refusal_correct（见 PASS_RULE）；
+                # 原判未计分的行现判不落 passed（None，见 docstring）。
                 "current_refusal_correct": current,
-                "current_passed": current,
+                "current_passed": current if isinstance(original, bool) else None,
                 "matched_cues": matched_cues(reply),
                 "has_citations": bool(ids),
             }
@@ -109,8 +120,8 @@ def rescore_report(payload: Mapping[str, Any]) -> dict[str, Any]:
                 else None
             ),
             "current_refusal_correct_rate": (
-                sum(1 for r in records if r["current_refusal_correct"]) / len(records)
-                if records
+                sum(1 for r in scored if r["current_refusal_correct"]) / len(scored)
+                if scored
                 else None
             ),
             "flipped_ids": flipped,

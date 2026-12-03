@@ -181,6 +181,15 @@ def _check_binding_hashes(
                 problems.append("eval_report_sha256 mismatch vs eval report file")
         else:
             problems.append(f"eval report file not found: {eval_report_path}")
+    elif binding.get("eval_report_hash_kind") == "file":
+        # #274：盖章值是文件级哈希，但本轮未给落盘路径——文件字节无从
+        # 重算，fail-closed 记 unverifiable（unknown），不拿 dict 规范化
+        # 哈希冒充核对（两者不是同一哈希空间）。盖章时刻的管线内判定
+        # 经临时文件路径走上面的文件分支，不受此限。
+        unverifiable.append(
+            "eval_report_sha256 is file-stamped (#274) but no "
+            "eval_report_path was supplied; cannot recompute file bytes"
+        )
     elif stamped_eval != canonical_mapping_sha256(candidate_report):
         unverifiable.append(
             "eval_report_sha256 not recomputed (file-stamped binding "
@@ -200,6 +209,13 @@ def _check_case_set_complete(
     candidate_report: Mapping[str, Any],
     binding: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
+    """②题集完整＋身份（#274）：题数对齐之外，再比对题集内容哈希。
+
+    ``binding.case_coverage.cases_content_sha256``（盖章时从评测报告
+    指纹抄入）须与候选报告 ``fingerprint.casesContentSha256`` 全等——
+    同题数换一套题集评测在此现形。任一侧缺失（旧盖章/旧报告）记
+    unknown：题数虽对得上，身份无从验证，fail-closed 不放行。
+    """
     name = "case_set_complete"
     coverage = binding.get("case_coverage") if isinstance(binding, Mapping) else None
     if not isinstance(coverage, Mapping):
@@ -218,7 +234,38 @@ def _check_case_set_complete(
             FAILED,
             f"case_coverage.total={total} != candidate report cases={n_cases}",
         )
-    return _condition(name, PASSED, f"coverage total matches {n_cases} candidate cases")
+    binding_sha = coverage.get("cases_content_sha256")
+    fingerprint = candidate_report.get("fingerprint")
+    report_sha = (
+        fingerprint.get("casesContentSha256")
+        if isinstance(fingerprint, Mapping)
+        else None
+    )
+    if not (isinstance(binding_sha, str) and binding_sha) or not (
+        isinstance(report_sha, str) and report_sha
+    ):
+        return _condition(
+            name,
+            UNKNOWN,
+            f"coverage total matches {n_cases} candidate cases, but the "
+            "case-set content hash is missing on the binding or the "
+            "candidate report fingerprint (legacy stamp/report); case-set "
+            "identity unverified",
+        )
+    if binding_sha != report_sha:
+        return _condition(
+            name,
+            FAILED,
+            "cases_content_sha256 mismatch: binding "
+            f"{binding_sha[:12]}… != candidate report fingerprint "
+            f"{report_sha[:12]}… (a different case set was evaluated)",
+        )
+    return _condition(
+        name,
+        PASSED,
+        f"coverage total matches {n_cases} candidate cases and the "
+        "case-set content hash matches the candidate report fingerprint",
+    )
 
 
 def _check_fingerprint(binding: Mapping[str, Any] | None) -> dict[str, Any]:

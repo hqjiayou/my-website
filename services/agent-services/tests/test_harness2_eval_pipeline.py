@@ -23,6 +23,7 @@ from agent_services.evals.harness2.apply_candidate import (
     ApplyCandidateError,
     base_hashes_sha256,
     candidate_diff_sha256,
+    canonical_mapping_sha256,
 )
 from agent_services.evals.harness2.constants import EDITABLE_PLATFORM_FILE
 from agent_services.evals.harness2.eval_pipeline import (
@@ -36,6 +37,7 @@ from agent_services.evals.harness2.eval_pipeline import (
 from agent_services.evals.harness2.hashing import platform_file_hashes
 from agent_services.evals.run_answer_eval import (
     REGRESSION_EXIT,
+    harness_content_sha256,
     load_cases,
     run_answer_eval,
 )
@@ -252,6 +254,7 @@ def _fake_eval_report(scratch: Path, cases: list[dict]) -> dict:
             "model": "function:stamp",
             "passRule": "fixture",
             "casesFile": {"path": "evals/golden_qa.jsonl", "count": len(cases)},
+            "casesContentSha256": "c" * 64,
             "corpus": {"documents": 1, "sha256": "a" * 64},
             "harnessDir": str(scratch),
             "skills": [],
@@ -298,6 +301,7 @@ def test_stamp_binding_unscored_case_blocks_acceptance(tmp_path: Path) -> None:
         "scored": 1,
         "unscored": ["case-unscored"],
         "blocked": [],
+        "cases_content_sha256": "c" * 64,
     }
     assert binding["candidate_sha256"] == candidate_diff_sha256(
         payload["candidate_diff"]
@@ -406,9 +410,68 @@ def test_stamp_binding_clean_run_is_accepted(tmp_path: Path) -> None:
         "scored": 2,
         "unscored": [],
         "blocked": [],
+        "cases_content_sha256": "c" * 64,
     }
-    # 未落盘时 eval_report_sha256 退化为报告 dict 的规范化哈希，仍非空。
-    assert binding["eval_report_sha256"]
+    # 未落盘时 eval_report_sha256 恒为文件级（#274）：按 run_answer_eval
+    # 写盘格式序列化报告 dict 后的字节哈希，可逐字手算核对。
+    expected_file_sha = hashlib.sha256(
+        (json.dumps(eval_report, ensure_ascii=False, indent=2) + "\n").encode(
+            "utf-8"
+        )
+    ).hexdigest()
+    assert binding["eval_report_sha256"] == expected_file_sha
+    assert binding["eval_report_hash_kind"] == "file"
+
+
+def test_harness_content_hash_matches_harness2_fingerprint(tmp_path: Path) -> None:
+    """#274：run_answer_eval.harness_content_sha256 与 harness2 侧
+    _config_fingerprint 的 harnessContentSha256 口径逐字一致——两处
+    实现互不 import（依赖方向），靠本断言锁口径不漂移。"""
+    scratch = _write_source_harness(tmp_path / "scratch")
+    assert harness_content_sha256(str(scratch)) == canonical_mapping_sha256(
+        platform_file_hashes(scratch)
+    )
+    assert harness_content_sha256(str(tmp_path / "missing")) is None
+
+
+def test_stamp_binding_legacy_report_without_cases_hash_not_accepted(
+    tmp_path: Path,
+) -> None:
+    """#274：评测报告指纹无 casesContentSha256（旧报告）→ coverage 不带
+    题集哈希、判定器② unknown → acceptance False（fail-closed）。"""
+    scratch = _write_source_harness(tmp_path / "scratch")
+    eval_report = _fake_eval_report(
+        scratch,
+        [
+            _scored_row("case-a", "hours", True),
+            _scored_row("case-b", "unanswerable", True),
+        ],
+    )
+    del eval_report["fingerprint"]["casesContentSha256"]
+    eval_report["summary"] = {
+        "overall": {
+            "count": 2,
+            "retrieval_hit": 1.0,
+            "citation_precision": 1.0,
+            "keyword_coverage": 1.0,
+            "refusal_correct": 1.0,
+            "passed": 1.0,
+        },
+        "byCategory": {},
+    }
+    eval_report["usage"] = {"inputTokens": 100, "outputTokens": 50}
+    eval_report["meanLatencyMs"] = 120.0
+    binding = stamp_eval_binding(
+        _stamp_payload(scratch),
+        exit_code=0,
+        scratch_harness=scratch,
+        eval_report=eval_report,
+        baseline_report=_fake_baseline_report(),
+    )
+    assert "cases_content_sha256" not in binding["case_coverage"]
+    conditions = {item["name"]: item for item in binding["judge"]["conditions"]}
+    assert conditions["case_set_complete"]["status"] == "unknown"
+    assert binding["acceptance"] is False
 
 
 def test_stamp_binding_nonzero_exit_or_missing_fingerprint_not_accepted(
