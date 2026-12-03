@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from agent_services.evals.harness2.adapter import OfflineChatAdapter, read_run_status
+from agent_services.evals.harness2.budget import OptimizationBudget
 from agent_services.evals.harness2.hashing import dir_sha256, platform_file_hashes
 from agent_services.evals.harness2.proposer import OfflineProposer
 
@@ -48,6 +49,9 @@ class OfflineSequentialReport:
     selection_obj: Selection | None = None
     candidates: dict[str, RunView] = field(default_factory=dict)
     rollouts: dict[str, RunView] = field(default_factory=dict)
+    # 全局预算快照（#269）：run 结束时 OptimizationBudget.snapshot()；
+    # 未传预算时为空 dict。
+    budget: dict[str, Any] = field(default_factory=dict)
 
     def write_json(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -71,6 +75,7 @@ class OfflineSequentialReport:
             "selection": dict(self.selection),
             "selection_failed": self.selection_failed,
             "chosen_label": self.chosen_label,
+            "budget": dict(self.budget),
             "result": self.result,
         }
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -136,6 +141,7 @@ def run_sequential_k1_sync(
     production_harness: Path | None = None,
     library_dir: Path | None = None,
     smoke: bool = False,
+    budget: OptimizationBudget | None = None,
 ) -> OfflineSequentialReport:
     """同步跑 k 序贯链；生产 harness 只读哈希对照，绝不写入。"""
     from agent_services.agent.harness import default_harness_directory
@@ -161,6 +167,13 @@ def run_sequential_k1_sync(
 
     def run_id_of(label: str) -> str:
         return f"{adapter.spec.name}-{adapter.substrate.name}-seq{k}/{task_id}/{label}"
+
+    # 全局预算守门（#269）：新一轮递归开启前已耗尽/过期 → 抛
+    # OptimizationBudgetExhausted，由 task_stream 记为 skipped 停跑。
+    # 递归内部各 stage 的 rollout/propose 消耗由 adapter/proposer 的
+    # consume 点硬约束，不在此处逐 stage 拦截。
+    if budget is not None:
+        budget.raise_if_exhausted()
 
     bases = _roll_shared_bases(adapter, task_id, k, run_id_of)
     result: ModeResult = recursion.run_sequential(
@@ -261,6 +274,7 @@ def run_sequential_k1_sync(
         selection_obj=sel,
         candidates=dict(pool),
         rollouts=dict(result.rollouts),
+        budget=budget.snapshot() if budget is not None else {},
     )
 
 

@@ -24,6 +24,12 @@ from agent_services.agent.runtime import RunBudget
 from agent_services.config import Settings
 from agent_services.evals.harness2.adapter import OfflineChatAdapter
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
+from agent_services.evals.harness2.budget import (
+    DEFAULT_DEADLINE_SECONDS,
+    DEFAULT_MAX_PROPOSER_CALLS,
+    DEFAULT_MAX_ROLLOUTS,
+    OptimizationBudget,
+)
 from agent_services.evals.harness2.constants import HARNESS2_PINNED_SHA, HARNESS2_UV_WITH_SPEC
 from agent_services.evals.harness2.proposer import ModelOfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport
@@ -236,6 +242,35 @@ def _parser() -> argparse.ArgumentParser:
             "Default keeps production tool_guidance. Smoke reports are not adoptable."
         ),
     )
+    parser.add_argument(
+        "--max-rollouts",
+        type=int,
+        default=DEFAULT_MAX_ROLLOUTS,
+        help=(
+            "Global budget: max adapter rollouts for the whole run "
+            f"(default: {DEFAULT_MAX_ROLLOUTS}). Exhausted rollouts land as "
+            "BUDGET_EXCEEDED status.json and never count as delivered."
+        ),
+    )
+    parser.add_argument(
+        "--max-proposer-calls",
+        type=int,
+        default=DEFAULT_MAX_PROPOSER_CALLS,
+        help=(
+            "Global budget: max proposer model calls for the whole run "
+            f"(default: {DEFAULT_MAX_PROPOSER_CALLS})."
+        ),
+    )
+    parser.add_argument(
+        "--deadline-seconds",
+        type=float,
+        default=DEFAULT_DEADLINE_SECONDS,
+        help=(
+            "Global budget: wall-clock deadline in seconds from run start. "
+            "Default: none. When it passes, no new task/stage is started and "
+            "remaining tasks are reported as skipped (exit 1)."
+        ),
+    )
     return parser
 
 
@@ -263,6 +298,8 @@ async def _run(
     library_base: Path | None = None,
     retain_library: bool = False,
     smoke: bool = False,
+    budget: OptimizationBudget | None = None,
+    skipped_out: list[str] | None = None,
 ) -> list[OfflineSequentialReport]:
     # rollout 与 propose 共用同一 loop，避免 AsyncOpenAI 跨 asyncio.run 失效。
     async_runner = PersistentAsyncRunner(name="harness2-h0b")
@@ -295,6 +332,7 @@ async def _run(
             task_catalog=task_catalog,
             retrieval=retrieval,
             knowledge_client=knowledge_client,
+            optimization_budget=budget,
         )
         if smoke:
             (adapter.base_harness() / "tool_guidance.md").write_text(
@@ -312,7 +350,9 @@ async def _run(
                 domain=adapter.domain_of(task_ids[0]),
                 surface=adapter.substrate.surface(),
             )
-        proposer = ModelOfflineProposer(model, async_runner=async_runner)
+        proposer = ModelOfflineProposer(
+            model, async_runner=async_runner, optimization_budget=budget
+        )
         return await run_offline_task_stream(
             adapter,
             proposer,
@@ -323,6 +363,8 @@ async def _run(
             retain_library=retain_library,
             k=k,
             smoke=smoke,
+            budget=budget,
+            skipped_out=skipped_out,
         )
     finally:
         async_runner.close()
@@ -332,6 +374,21 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.k < 1:
         print(f"ERROR: --k must be positive, got {args.k!r}", file=sys.stderr, flush=True)
+        return FAIL_EXIT
+    if args.max_rollouts < 0 or args.max_proposer_calls < 0:
+        print(
+            "ERROR: --max-rollouts/--max-proposer-calls must be >= 0, got "
+            f"{args.max_rollouts!r}/{args.max_proposer_calls!r}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return FAIL_EXIT
+    if args.deadline_seconds is not None and args.deadline_seconds <= 0:
+        print(
+            f"ERROR: --deadline-seconds must be positive, got {args.deadline_seconds!r}",
+            file=sys.stderr,
+            flush=True,
+        )
         return FAIL_EXIT
 
     try:
@@ -398,6 +455,9 @@ def main(argv: list[str] | None = None) -> int:
             library_dir=args.library_dir,
             retain_library=retain_library,
             smoke=bool(args.smoke),
+            max_rollouts=args.max_rollouts,
+            max_proposer_calls=args.max_proposer_calls,
+            deadline_seconds=args.deadline_seconds,
         )
 
     with tempfile.TemporaryDirectory(prefix="harness2-h0b-") as tmp:
@@ -415,6 +475,9 @@ def main(argv: list[str] | None = None) -> int:
             library_dir=args.library_dir,
             retain_library=retain_library,
             smoke=bool(args.smoke),
+            max_rollouts=args.max_rollouts,
+            max_proposer_calls=args.max_proposer_calls,
+            deadline_seconds=args.deadline_seconds,
         )
 
 
@@ -439,6 +502,9 @@ def _execute(
     library_dir: Path | None = None,
     retain_library: bool = False,
     smoke: bool = False,
+    max_rollouts: int | None = DEFAULT_MAX_ROLLOUTS,
+    max_proposer_calls: int | None = DEFAULT_MAX_PROPOSER_CALLS,
+    deadline_seconds: float | None = DEFAULT_DEADLINE_SECONDS,
 ) -> int:
     multi = len(task_ids) > 1
     library_base: Path | None = None
@@ -446,12 +512,21 @@ def _execute(
         library_base = Path(library_dir)
     elif retain_library:
         library_base = work_dir / "offline_library"
+    # 全局预算在本函数构造：deadline 自此起算，不含 main 的模型解析耗时。
+    budget = OptimizationBudget(
+        max_rollouts=max_rollouts,
+        max_proposer_calls=max_proposer_calls,
+        deadline_seconds=deadline_seconds,
+    )
+    skipped: list[str] = []
     try:
         print(
             f"H0b model={spec} k={k} tasks={task_ids} pinned={HARNESS2_PINNED_SHA}"
             f" corpus={'on' if corpus_path else 'off'}"
             f" retain_library={retain_library}"
-            f" smoke={smoke}",
+            f" smoke={smoke}"
+            f" max_rollouts={max_rollouts} max_proposer_calls={max_proposer_calls}"
+            f" deadline_seconds={deadline_seconds}",
             flush=True,
         )
         reports = asyncio.run(
@@ -466,6 +541,8 @@ def _execute(
                 library_base=library_base,
                 retain_library=retain_library,
                 smoke=smoke,
+                budget=budget,
+                skipped_out=skipped,
             )
         )
     except Exception as exc:  # noqa: BLE001 — CLI 边界：打印后非零退出，不伪装报告
@@ -523,6 +600,16 @@ def _execute(
                 flush=True,
             )
             continue
+    if skipped:
+        # 预算耗尽/过期导致整题未跑：明确报原因并失败退出，不伪装完成。
+        print(
+            f"ERROR: optimization budget exhausted "
+            f"(reason={budget.exhausted_reason()}); "
+            f"skipped task(s): {skipped}",
+            file=sys.stderr,
+            flush=True,
+        )
+        exit_code = FAIL_EXIT
     return exit_code
 
 

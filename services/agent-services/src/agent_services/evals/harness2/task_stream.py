@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
 
 from agent_services.evals.harness2.adapter import OfflineChatAdapter
+from agent_services.evals.harness2.budget import (
+    OptimizationBudget,
+    OptimizationBudgetExhausted,
+)
 from agent_services.evals.harness2.proposer import OfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport, run_sequential_k1
 from agent_services.evals.harness2.validate import assert_safe_task_id
@@ -39,28 +43,46 @@ async def run_offline_task_stream(
     retain_library: bool,
     k: int = 1,
     smoke: bool = False,
+    budget: OptimizationBudget | None = None,
+    skipped_out: list[str] | None = None,
 ) -> list[OfflineSequentialReport]:
-    """逐题 ``run_sequential_k1``；选中候选经官方 reflect 提炼后入上游 Library。"""
+    """逐题 ``run_sequential_k1``；选中候选经官方 reflect 提炼后入上游 Library。
+
+    全局预算（#269）：每题开始前查 ``budget.exhausted_reason()``，耗尽/
+    过期则停跑——当前题起的剩余题 id 依次写入 ``skipped_out``（调用方
+    据此打印并定退出码），返回的报告列表只含真正开跑的题。
+    """
     work = Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
     reports: list[OfflineSequentialReport] = []
+    ids = [assert_safe_task_id(raw_id) for raw_id in task_ids]
 
-    for raw_id in task_ids:
-        task_id = assert_safe_task_id(raw_id)
+    for index, task_id in enumerate(ids):
+        if budget is not None and budget.exhausted_reason() is not None:
+            if skipped_out is not None:
+                skipped_out.extend(ids[index:])
+            break
         # context_dir() 仅在库非空（INDEX.md＋任一 EXPERIENCE.md）时返回目录；
         # 空库不传，避免给下题塞空 library/。
         library_dir: Path | None = library.context_dir() if library is not None else None
 
-        report = await run_sequential_k1(
-            adapter,
-            proposer,
-            task_id=task_id,
-            k=k,
-            work_dir=work / "tasks" / task_id,
-            production_harness=production_harness,
-            library_dir=library_dir,
-            smoke=smoke,
-        )
+        try:
+            report = await run_sequential_k1(
+                adapter,
+                proposer,
+                task_id=task_id,
+                k=k,
+                work_dir=work / "tasks" / task_id,
+                production_harness=production_harness,
+                library_dir=library_dir,
+                smoke=smoke,
+                budget=budget,
+            )
+        except OptimizationBudgetExhausted:
+            # runner 开跑前守门命中（与本函数的题前检查竞态时兜底）。
+            if skipped_out is not None:
+                skipped_out.extend(ids[index:])
+            break
         reports.append(report)
 
         # 为下一题积累：须成功、非 smoke、Selection 成功且有选中候选；

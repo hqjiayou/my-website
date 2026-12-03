@@ -535,7 +535,11 @@ $env:AI_PROVIDER_API_KEY = "sk-local"
 Docker 内访问宿主机 CLIProxy 时，把 `AI_PROVIDER_BASE_URL` 指到
 `http://host.docker.internal:8317/v1`（Windows/macOS Docker Desktop）。
 
-可选：`--smoke`（薄基线，不可采纳）、`--library-dir` / `--retain-library`。
+可选：`--smoke`（薄基线，不可采纳）、`--library-dir` / `--retain-library`、
+`--max-rollouts` / `--max-proposer-calls` / `--deadline-seconds`（全局预算
+硬上限，#269：缺省 200 / 200 / 不设；耗尽的 rollout 落
+`BUDGET_EXCEEDED` 不算交付，预算导致整题未跑时打印 skipped 列表并以
+退出码 **1** 退出；报告含 `budget` 快照）。
 
 ### H1 人工采纳 `candidate_diff`（#259）
 

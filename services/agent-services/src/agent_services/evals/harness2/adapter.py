@@ -20,6 +20,7 @@ from agent_services.agent.knowledge_tools import (
 from agent_services.agent.runtime import ChatBlocked, ChatReply, RunBudget, run_chat
 from agent_services.agent.todo_tools import TodoStore, build_todo_toolset
 from agent_services.evals.harness2.async_bridge import PersistentAsyncRunner
+from agent_services.evals.harness2.budget import BUDGET_ERROR_CODE, OptimizationBudget
 from agent_services.evals.harness2.constants import PLATFORM_FILES
 from agent_services.evals.harness2.surface import PlatformSubstrate
 from agent_services.evals.harness2.validate import (
@@ -176,6 +177,7 @@ class OfflineChatAdapter:
         knowledge_client: Any | None = None,
         experience_lessons: list | None = None,
         experience_lessons_enabled: bool | None = None,
+        optimization_budget: OptimizationBudget | None = None,
     ) -> None:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -186,6 +188,8 @@ class OfflineChatAdapter:
             history_max_chars=2_000,
         )
         self.agent_id = agent_id
+        # 全局预算（#269）：与 proposer 共享同一实例；None 表示不限。
+        self.optimization_budget = optimization_budget
         self.async_runner = async_runner or PersistentAsyncRunner(name="harness2-adapter")
         self.substrate = PlatformSubstrate()
         self.execution_count = 0
@@ -291,7 +295,22 @@ class OfflineChatAdapter:
         hdir = Path(harness_dir) if harness_dir is not None else self.base_harness()
         _require_platform_files(hdir)
 
-        probe = self._run_chat_sync(task_id, hdir, timeout=timeout)
+        if (
+            self.optimization_budget is not None
+            and not self.optimization_budget.try_consume_rollout()
+        ):
+            # 全局预算耗尽（#269）：不真跑 run_chat，落 BUDGET_EXCEEDED 的
+            # status.json 后照常返回 run_dir——目录存在但 ok=false，
+            # delivered()/score() 的既有关断口径自动生效。
+            probe = ProbeChatResult(
+                reply_text="blocked: optimization budget exhausted",
+                ok=False,
+                error_code=BUDGET_ERROR_CODE,
+                tools=[],
+                usage={},
+            )
+        else:
+            probe = self._run_chat_sync(task_id, hdir, timeout=timeout)
         (run_dir / "answer.txt").write_text(probe.reply_text, encoding="utf-8")
         (run_dir / "trajectory.md").write_text(
             _format_probe_trajectory(
