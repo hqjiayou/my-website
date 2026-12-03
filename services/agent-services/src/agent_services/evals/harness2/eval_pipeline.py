@@ -36,6 +36,7 @@ from agent_services.evals.harness2.apply_candidate import (
     load_report,
 )
 from agent_services.evals.harness2.hashing import file_sha256, platform_file_hashes
+from agent_services.evals.harness2.release_judge import JudgeConfig, judge_release
 from agent_services.evals.run_answer_eval import (
     BLOCKED_EXIT,
     REGRESSION_EXIT,
@@ -104,19 +105,6 @@ def assert_report_not_smoke(report: Mapping[str, Any] | Path | str) -> None:
         )
 
 
-# 与 run_answer_eval.build_fingerprint 的键集一致（同其 _RESUME_FINGERPRINT_KEYS）：
-# config_fingerprint 缺任一键即「指纹不完整」，acceptance 不成立。
-_FINGERPRINT_KEYS: tuple[str, ...] = (
-    "model",
-    "passRule",
-    "casesFile",
-    "corpus",
-    "harnessDir",
-    "skills",
-    "lessons",
-)
-
-
 def _case_coverage(eval_report: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """从评测报告 ``cases`` 行统计覆盖（#267）：scored/total＋unscored/blocked 题 id。
 
@@ -160,10 +148,40 @@ def _config_fingerprint(
     return fingerprint
 
 
-def _fingerprint_complete(fingerprint: Mapping[str, Any] | None) -> bool:
-    return fingerprint is not None and all(
-        key in fingerprint for key in _FINGERPRINT_KEYS
-    ) and bool(fingerprint.get("harnessContentSha256"))
+# 发布判定器（#270）的默认对照物：现行基线报告与 #268 的 rescore 留痕。
+# 显式 --baseline 优先；缺省读这两份归档，读不到则判定器⑤⑥为 unknown、
+# acceptance=False（fail-closed），缺失原因记在 verdict detail 里。
+_DEFAULT_BASELINE_NAME = "baseline.json"
+_DEFAULT_RESCORE_NAME = "baseline-rescore-2026-12-02.json"
+
+
+def _load_default_judge_baseline() -> dict[str, Any] | None:
+    path = evals_root() / "reports" / _DEFAULT_BASELINE_NAME
+    if not path.is_file():
+        return None
+    try:
+        return dict(load_baseline_report(path))
+    except ValueError:
+        return None
+
+
+def _load_baseline_rescore_passed() -> dict[str, bool] | None:
+    """rescore 留痕 → {题 id: current_passed}，供判定器覆盖基线拒答口径。"""
+    path = evals_root() / "reports" / _DEFAULT_RESCORE_NAME
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    cases = payload.get("cases") if isinstance(payload, Mapping) else None
+    if not isinstance(cases, list):
+        return None
+    overrides: dict[str, bool] = {}
+    for row in cases:
+        if isinstance(row, Mapping) and isinstance(row.get("current_passed"), bool):
+            overrides[str(row.get("id"))] = bool(row["current_passed"])
+    return overrides or None
 
 
 def stamp_eval_binding(
@@ -173,6 +191,8 @@ def stamp_eval_binding(
     scratch_harness: Path,
     eval_report: Mapping[str, Any] | None = None,
     eval_report_path: Path | None = None,
+    baseline_report: Mapping[str, Any] | None = None,
+    baseline_rescore_passed: Mapping[str, bool] | None = None,
 ) -> dict[str, Any]:
     """写入 / 返回强绑定 ``eval_binding``（#267），供 H1 默认门禁消费。
 
@@ -180,8 +200,11 @@ def stamp_eval_binding(
     ``candidate_sha256`` / ``base_sha256``（对报告现内容规范化哈希，盖章
     后篡改必被 H1 重算发现）、``eval_report_sha256``（评测报告 JSON 文件
     字节哈希；未落盘时退化为报告 dict 的规范化哈希）、
-    ``config_fingerprint``、``case_coverage`` 与总结论 ``acceptance``
-    （exit 0 且无 unscored/blocked 且指纹完整才 True）。
+    ``config_fingerprint``、``case_coverage``，以及发布判定器（#270）的
+    完整 ``judge`` verdict——``acceptance`` 即 ``judge.passed``（七条件
+    全过；基线/延迟数据缺失等无法验证的情形一律不通过，fail-closed）。
+    ``baseline_report`` 缺省为 None 时判定器⑤⑥为 unknown；管线入口会
+    兜底加载归档基线（见 ``run_eval_pipeline``）。
     """
     payload = load_report(report)
     raw_diff = payload.get("candidate_diff")
@@ -194,13 +217,6 @@ def stamp_eval_binding(
         eval_report_sha256 = canonical_mapping_sha256(eval_report)
     else:
         eval_report_sha256 = None
-    acceptance = bool(
-        int(exit_code) == 0
-        and coverage is not None
-        and not coverage["unscored"]
-        and not coverage["blocked"]
-        and _fingerprint_complete(fingerprint)
-    )
     binding = {
         "exit_code": int(exit_code),
         "scratch_harness": str(scratch_harness),
@@ -213,8 +229,24 @@ def stamp_eval_binding(
         "eval_report_sha256": eval_report_sha256,
         "config_fingerprint": fingerprint,
         "case_coverage": coverage,
-        "acceptance": acceptance,
     }
+    if eval_report is None:
+        verdict: dict[str, Any] = {
+            "passed": False,
+            "conditions": [],
+            "error": "eval report unavailable; release judge not run",
+        }
+    else:
+        verdict = judge_release(
+            eval_report,
+            baseline_report,
+            binding,
+            source_report=payload,
+            eval_report_path=eval_report_path,
+            config=JudgeConfig(baseline_rescore_passed=baseline_rescore_passed),
+        )
+    binding["judge"] = verdict
+    binding["acceptance"] = bool(verdict["passed"])
     if isinstance(report, dict):
         report["eval_binding"] = binding
         return binding
@@ -324,12 +356,22 @@ async def run_eval_pipeline(
         exit_code = _run_exit_code(eval_run.report)
         if not production_unchanged:
             exit_code = FAIL_EXIT
+        # 发布判定器（#270）的基线：显式 baseline 优先（与 baselineDiff
+        # 同一份），未给时兜底读归档基线；再缺则判定器⑤⑥ unknown、
+        # acceptance=False。rescore 覆盖同理兜底读 #268 留痕。
+        judge_baseline = (
+            baseline_report
+            if baseline_report is not None
+            else _load_default_judge_baseline()
+        )
         stamp_eval_binding(
             report,
             exit_code=exit_code,
             scratch_harness=scratch,
             eval_report=eval_run.report,
             eval_report_path=eval_run.json_path,
+            baseline_report=judge_baseline,
+            baseline_rescore_passed=_load_baseline_rescore_passed(),
         )
         return EvalPipelineResult(
             scratch_harness=scratch,
@@ -375,7 +417,9 @@ def _parser() -> argparse.ArgumentParser:
         "--baseline",
         type=Path,
         default=None,
-        help="Baseline answer-eval report JSON for pass-flip diff (exit 3 on pass→fail).",
+        help="Baseline answer-eval report JSON for pass-flip diff (exit 3 on "
+        "pass→fail). Also feeds the release judge (#270); when omitted, "
+        "the judge falls back to evals/reports/baseline.json.",
     )
     parser.add_argument(
         "--out",
