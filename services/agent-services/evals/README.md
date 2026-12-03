@@ -651,3 +651,19 @@ uv run --frozen --all-extras \
 `production_unchanged=True`；若生产哈希被改动则失败退出。单测：
 `tests/test_harness2_eval_pipeline.py`（夹具 + 假模型；故意毒 guidance
 相对基线出现 pass→fail）。
+
+### 管理端只读查看页「实验与评测」（#276）
+
+评测与实验产物可在 admin-web 的「实验与评测」页（工具组，路由
+`/ai/harness-lab`）只读查看，v1 覆盖两类：**评测报告**（`answer-eval-*.json`、
+`baseline.json`、rescore 留痕）与**三臂实验汇总**（`experiment-summary.json`）。
+数据链：前端 → Java `GET /api/admin/ai/harness-lab/reports[/{name}]` →
+agent-services internal `GET /internal/v1/evals/reports[/{name}]`，枚举与分类在
+`evals/report_store.py`（kind＝文件名模式优先＋内容嗅探兜底；详情在 Java 侧
+JSON 透传）。
+
+**数据边界（页面空态同此口径）**：页面只展示 agent-services 本地
+`evals/reports/` 已落盘的报告。优化运行的临时 `--work-dir` 产物跑完即焚、
+未落盘的运行不在此列；把报告写进该目录（各 CLI 的 `--out` /
+`--out-dir` 指过去）是它们出现在页面上的前提。页面不提供触发运行、
+采纳/发布或编辑删除——发布仍走 `apply_candidate` CLI 全门禁。
