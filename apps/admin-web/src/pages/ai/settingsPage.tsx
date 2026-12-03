@@ -643,7 +643,7 @@ export function AiSettingsPage() {
         <MovedOutLinkCard
           title={t('settings.chainPresets.title')}
           hint={t('settings.movedChainPresetsHint')}
-          to={ROUTES.ai.modelEntries}
+          to={`${ROUTES.ai.modelEntries}?tab=chains`}
         />
       </div>
     </section>

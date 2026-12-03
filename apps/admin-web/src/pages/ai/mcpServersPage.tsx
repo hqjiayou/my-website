@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowDown, ArrowUp, Info, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -340,12 +340,192 @@ function KvEditor({
   )
 }
 
+function EntryEditor({
+  draft,
+  canUpdate,
+  onChange,
+}: {
+  draft: EntryDraft
+  canUpdate: boolean
+  onChange: (patch: Partial<EntryDraft>) => void
+}) {
+  const { t } = useTranslation('aiAdmin')
+
+  return (
+    <div className="space-y-3">
+      {draft.transport === 'stdio' ? (
+        <div className="flex gap-2 rounded-lg border border-warning/35 bg-warning-muted px-3 py-2 text-xs text-warning-emphasis">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <p>{t('settings.mcp.stdioWarning')}</p>
+        </div>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField
+          required
+          label={t('settings.mcp.name')}
+          help={draft.isNew ? t('settings.mcp.nameHint') : t('settings.mcp.nameLocked')}
+        >
+          <input
+            className={`${adminFieldClass} font-mono`}
+            value={draft.name}
+            disabled={!canUpdate || !draft.isNew}
+            placeholder="my-server"
+            onChange={(event) => onChange({ name: event.target.value })}
+          />
+        </FormField>
+        <FormField label={t('settings.mcp.transport')}>
+          <select
+            className={adminFieldClass}
+            value={draft.transport}
+            disabled={!canUpdate}
+            onChange={(event) => onChange({ transport: event.target.value as McpTransport })}
+          >
+            <option value="http">{t('settings.mcp.transportHttp')}</option>
+            <option value="sse">sse</option>
+            <option value="stdio">stdio</option>
+          </select>
+        </FormField>
+      </div>
+
+      {draft.transport === 'stdio' ? (
+        <>
+          <FormField required label={t('settings.mcp.command')}>
+            <input
+              className={`${adminFieldClass} font-mono`}
+              value={draft.command}
+              disabled={!canUpdate}
+              placeholder="npx"
+              onChange={(event) => onChange({ command: event.target.value })}
+            />
+          </FormField>
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-admin-muted">{t('settings.mcp.args')}</span>
+            {draft.args.map((arg, argIndex) => (
+              <div key={argIndex} className="flex items-center gap-2">
+                <input
+                  className={`${adminFieldClass} flex-1 font-mono`}
+                  value={arg}
+                  disabled={!canUpdate}
+                  onChange={(event) => {
+                    const args = [...draft.args]
+                    args[argIndex] = event.target.value
+                    onChange({ args })
+                  }}
+                />
+                <button
+                  type="button"
+                  className={cn(adminDangerGhostButtonSmClass, 'shrink-0')}
+                  disabled={!canUpdate}
+                  onClick={() => onChange({ args: draft.args.filter((_, i) => i !== argIndex) })}
+                >
+                  {t('settings.mcp.kvRemove')}
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={adminGhostButtonClass}
+              disabled={!canUpdate}
+              onClick={() => onChange({ args: [...draft.args, ''] })}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t('settings.mcp.argsAdd')}
+            </button>
+          </div>
+          <FormField label={t('settings.mcp.cwd')}>
+            <input
+              className={`${adminFieldClass} font-mono`}
+              value={draft.cwd}
+              disabled={!canUpdate}
+              onChange={(event) => onChange({ cwd: event.target.value })}
+            />
+          </FormField>
+        </>
+      ) : (
+        <FormField
+          required={!draft.urlConfigured}
+          label={t('settings.mcp.url')}
+          help={
+            draft.urlConfigured
+              ? draft.urlHint
+                ? t('settings.mcp.urlHintConfigured', { hint: draft.urlHint })
+                : t('settings.mcp.urlConfigured')
+              : t('settings.mcp.urlHintEmpty')
+          }
+        >
+          <input
+            className={`${adminFieldClass} font-mono`}
+            type="password"
+            autoComplete="new-password"
+            value={draft.url}
+            disabled={!canUpdate}
+            placeholder={draft.urlConfigured ? t('settings.mcp.urlKeep') : 'https://example.com/mcp'}
+            onChange={(event) => onChange({ url: event.target.value })}
+          />
+        </FormField>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label={t('settings.mcp.toolPrefix')} help={t('settings.mcp.toolPrefixHint')}>
+          <input
+            className={`${adminFieldClass} font-mono`}
+            value={draft.toolPrefix}
+            disabled={!canUpdate}
+            onChange={(event) => onChange({ toolPrefix: event.target.value })}
+          />
+        </FormField>
+        <FormField label={t('settings.mcp.timeout')} help={t('settings.mcp.timeoutHint')}>
+          <input
+            className={adminFieldClass}
+            type="number"
+            min={1}
+            max={600}
+            step={1}
+            value={draft.timeoutText}
+            disabled={!canUpdate}
+            onChange={(event) => onChange({ timeoutText: event.target.value })}
+          />
+        </FormField>
+      </div>
+
+      <label className="flex items-center gap-2 text-sm text-admin">
+        <input
+          type="checkbox"
+          className="admin-check"
+          checked={draft.enabled}
+          disabled={!canUpdate}
+          onChange={(event) => onChange({ enabled: event.target.checked })}
+        />
+        {t('settings.mcp.enabled')}
+      </label>
+
+      {draft.transport === 'stdio' ? (
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-admin-muted">{t('settings.mcp.env')}</span>
+          <KvEditor
+            rows={draft.env}
+            disabled={!canUpdate}
+            onChange={(env) => onChange({ env, envTouched: true })}
+          />
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-admin-muted">{t('settings.mcp.headers')}</span>
+          <KvEditor
+            rows={draft.headers}
+            disabled={!canUpdate}
+            onChange={(headers) => onChange({ headers, headersTouched: true })}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
- * MCP 服务器全局注册表（Issue #192 UoW-4；Issue #214 UoW-5 自 AI 设置页搬为
- * 工具组独立页）：与运行配置共用同一行与推送管线。整表保存（顺序即注册
- * 顺序）；url 与 headers/env 的值按密钥语义处理：GET 只回 hint、编辑留空＝
- * 保留、显式动作才删键。推送状态同运行配置口径。
- * 写接口后端校验 admin:ai-model:update（aiRuntimeConfigUpdate）。
+ * MCP 全局注册表：条目多、单条表单重、保存却是整表提交。
+ * 因此交互按「先扫目录、再编当前条」拆开，而不是把所有表单同时摊开。
  */
 function McpServersCard() {
   const { t } = useTranslation('aiAdmin')
@@ -353,6 +533,7 @@ function McpServersCard() {
   const canUpdate = useHasPermission(PERMISSION_CODES.aiRuntimeConfigUpdate)
   const [drafts, setDrafts] = useState<EntryDraft[]>([])
   const [syncedVersion, setSyncedVersion] = useState<number | null>(null)
+  const [selectedLocalId, setSelectedLocalId] = useState<number | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [importText, setImportText] = useState('')
   const [removing, setRemoving] = useState<EntryDraft | null>(null)
@@ -363,12 +544,6 @@ function McpServersCard() {
     queryKey: ['ai', 'mcp-config'],
     queryFn: () => aiApi.getMcpConfig(),
   })
-
-  // 版本变化（首次加载、保存后回读）时用服务端脱敏视图重建草稿；编辑中不覆盖。
-  if (data && data.configVersion !== syncedVersion) {
-    setDrafts(data.servers.map(draftFromEntry))
-    setSyncedVersion(data.configVersion)
-  }
 
   const saveMutation = useMutation({
     mutationFn: (servers: AiMcpServerEntryInput[]) => aiApi.updateMcpConfig(servers),
@@ -390,6 +565,26 @@ function McpServersCard() {
     onError: (retryError: Error) => toast.error(retryError.message),
   })
 
+  // 版本变化（首次加载、保存后回读）时用服务端脱敏视图重建草稿；编辑中不覆盖。
+  useEffect(() => {
+    if (!data || data.configVersion === syncedVersion) return
+    const next = data.servers.map(draftFromEntry)
+    setDrafts(next)
+    setSyncedVersion(data.configVersion)
+    setSelectedLocalId(next[0]?.localId ?? null)
+  }, [data, syncedVersion])
+
+  const selected =
+    (selectedLocalId != null ? drafts.find((draft) => draft.localId === selectedLocalId) : null) ??
+    drafts[0] ??
+    null
+
+  useEffect(() => {
+    if (selected != null && selectedLocalId !== selected.localId) {
+      setSelectedLocalId(selected.localId)
+    }
+  }, [selected, selectedLocalId])
+
   function updateDraft(localId: number, patch: Partial<EntryDraft>) {
     setDrafts((current) =>
       current.map((draft) => (draft.localId === localId ? { ...draft, ...patch } : draft)),
@@ -405,6 +600,12 @@ function McpServersCard() {
       next.splice(target, 0, moved)
       return next
     })
+  }
+
+  function addDraft() {
+    const created = emptyEntryDraft()
+    setDrafts((current) => [...current, created])
+    setSelectedLocalId(created.localId)
   }
 
   function handleSave() {
@@ -438,377 +639,220 @@ function McpServersCard() {
 
   function applyImport(imported: EntryDraft[]) {
     setDrafts(imported)
+    setSelectedLocalId(imported[0]?.localId ?? null)
     setImportOpen(false)
     setImportText('')
     toast.success(t('settings.mcp.importDone', { count: imported.length }))
   }
 
   const pushStatus = data?.lastPushStatus ?? null
-  const hasStdio = drafts.some((draft) => draft.transport === 'stdio')
 
   return (
-    <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
+    <div className="space-y-4">
       {isPending ? (
         <div className="space-y-3" aria-hidden>
-          <div className="h-[76px] animate-pulse rounded-lg bg-admin-surface-muted" />
-          <div className="h-56 animate-pulse rounded-lg bg-admin-surface-muted" />
-          <div className="h-56 animate-pulse rounded-lg bg-admin-surface-muted" />
+          <div className="admin-skeleton h-12 w-full rounded-xl" />
+          <div className="admin-skeleton h-72 w-full rounded-xl" />
         </div>
       ) : isError ? (
         <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
-          <AlertCircle
-            className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis"
-            aria-hidden
-          />
+          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
             {error instanceof Error ? error.message : t('error')}
           </p>
-          <button
-            type="button"
-            className={adminSecondaryButtonSmClass}
-            onClick={() => void refetch()}
-          >
+          <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void refetch()}>
             <RefreshCw className="h-4 w-4" aria-hidden />
             {t('retry')}
           </button>
         </div>
       ) : data ? (
         <>
-          <div className="space-y-2 rounded-lg border border-admin px-4 py-3">
-            {data.configVersion === 0 ? (
-              <p className="text-sm text-admin-muted">{t('settings.runtimeConfig.pushNone')}</p>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-admin">
-                    {t('settings.runtimeConfig.pushTitle')}
-                  </span>
-                  {pushStatus === 'APPLIED' ? (
-                    <StatusTag
-                      status="APPLIED"
-                      tone="active"
-                      label={t('settings.runtimeConfig.pushApplied', { version: data.configVersion })}
-                    />
-                  ) : null}
-                  {pushStatus === 'BLOCKED' ? (
-                    <StatusTag
-                      status="BLOCKED"
-                      tone="warning"
-                      label={t('settings.runtimeConfig.pushBlocked')}
-                    />
-                  ) : null}
-                  {pushStatus === 'FAILED' ? (
-                    <StatusTag status="FAILED" tone="danger" label={t('settings.runtimeConfig.pushFailed')} />
-                  ) : null}
-                  {data.lastPushedAt ? (
-                    <span className="text-xs text-admin-muted">
-                      {t('settings.runtimeConfig.lastPushAtTag')}{' '}
-                      {new Date(data.lastPushedAt).toLocaleString()}
-                    </span>
-                  ) : null}
-                </div>
-                {data.lastPushMessage ? (
-                  <p className="text-xs text-admin-muted">{data.lastPushMessage}</p>
-                ) : null}
-                {(pushStatus === 'BLOCKED' || pushStatus === 'FAILED') && canUpdate ? (
-                  <button
-                    type="button"
-                    className={adminGhostButtonClass}
-                    disabled={retryMutation.isPending}
-                    onClick={() => retryMutation.mutate()}
-                  >
-                    <RefreshCw className="h-4 w-4" aria-hidden />
-                    {retryMutation.isPending
-                      ? t('settings.runtimeConfig.retrying')
-                      : t('settings.runtimeConfig.retryPush')}
-                  </button>
-                ) : null}
-              </>
-            )}
-          </div>
-
-          {hasStdio ? (
-            <div className="flex gap-2 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <p>{t('settings.mcp.stdioWarning')}</p>
+          {data.configVersion > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-admin bg-admin-surface px-4 py-3">
+              <span className="text-sm font-medium text-admin">{t('settings.runtimeConfig.pushTitle')}</span>
+              {pushStatus === 'APPLIED' ? (
+                <StatusTag
+                  status="APPLIED"
+                  tone="active"
+                  label={t('settings.runtimeConfig.pushApplied', { version: data.configVersion })}
+                />
+              ) : null}
+              {pushStatus === 'BLOCKED' ? (
+                <StatusTag
+                  status="BLOCKED"
+                  tone="warning"
+                  label={t('settings.runtimeConfig.pushBlocked')}
+                />
+              ) : null}
+              {pushStatus === 'FAILED' ? (
+                <StatusTag status="FAILED" tone="danger" label={t('settings.runtimeConfig.pushFailed')} />
+              ) : null}
+              {data.lastPushedAt ? (
+                <span className="text-xs text-admin-muted">
+                  {t('settings.runtimeConfig.lastPushAtTag')} {new Date(data.lastPushedAt).toLocaleString()}
+                </span>
+              ) : null}
+              {data.lastPushMessage ? (
+                <span className="basis-full text-xs text-admin-muted">{data.lastPushMessage}</span>
+              ) : null}
+              {(pushStatus === 'BLOCKED' || pushStatus === 'FAILED') && canUpdate ? (
+                <button
+                  type="button"
+                  className={adminGhostButtonClass}
+                  disabled={retryMutation.isPending}
+                  onClick={() => retryMutation.mutate()}
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden />
+                  {retryMutation.isPending
+                    ? t('settings.runtimeConfig.retrying')
+                    : t('settings.runtimeConfig.retryPush')}
+                </button>
+              ) : null}
             </div>
           ) : null}
 
           {drafts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-16 text-center">
               <span className="admin-empty-mark">
                 <Server className="h-6 w-6" aria-hidden />
               </span>
               <p className="text-sm font-medium text-admin">{t('settings.mcp.empty')}</p>
-              <p className="text-xs text-admin-muted">{t('settings.mcp.emptyHint')}</p>
               {canUpdate ? (
-                <button
-                  type="button"
-                  className={cn(adminPrimaryButtonClass, 'mt-2')}
-                  onClick={() => setDrafts((current) => [...current, emptyEntryDraft()])}
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  {t('settings.mcp.add')}
-                </button>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  <button type="button" className={adminPrimaryButtonClass} onClick={addDraft}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {t('settings.mcp.add')}
+                  </button>
+                  <button type="button" className={adminSecondaryButtonClass} onClick={() => setImportOpen(true)}>
+                    {t('settings.mcp.importJson')}
+                  </button>
+                </div>
               ) : null}
             </div>
           ) : (
-            <div className="space-y-3">
-              {drafts.map((draft, index) => (
-                <section key={draft.localId} className="space-y-3 rounded-lg border border-admin p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-admin">
-                      {draft.name.trim() || t('settings.mcp.unnamed')}
-                      <span className="ml-2 font-mono text-xs font-normal text-admin-muted">
-                        {draft.transport}
-                      </span>
-                    </span>
-                    {!draft.enabled ? (
-                      <StatusTag status="DISABLED" tone="danger" label={t('settings.mcp.disabledBadge')} />
-                    ) : null}
-                    {canUpdate ? (
-                      <>
+            <div className="@container/mcp grid items-start gap-4 @[48rem]:grid-cols-[16rem_minmax(0,1fr)]">
+              <aside className="rounded-xl border border-admin bg-admin-surface p-2">
+                <nav className="space-y-1" aria-label={t('settings.mcp.title')}>
+                  {drafts.map((draft, index) => {
+                    const active = selected?.localId === draft.localId
+                    return (
+                      <div
+                        key={draft.localId}
+                        className={cn(
+                          'flex items-start gap-1 rounded-lg px-1 py-1',
+                          active ? 'bg-primary/[0.12]' : 'hover:bg-admin-surface-muted',
+                        )}
+                      >
                         <button
                           type="button"
-                          className={cn(adminGhostButtonClass, 'shrink-0')}
-                          disabled={index === 0}
-                          aria-label={t('settings.mcp.moveUp')}
-                          onClick={() => moveDraft(index, -1)}
+                          className={cn(
+                            'admin-focus-ring min-w-0 flex-1 rounded-md px-2 py-2 text-left',
+                            active ? 'text-primary' : 'text-admin',
+                          )}
+                          onClick={() => setSelectedLocalId(draft.localId)}
                         >
-                          <ArrowUp className="h-4 w-4" aria-hidden />
+                          <span className="block truncate text-sm font-medium">
+                            {draft.name.trim() || t('settings.mcp.unnamed')}
+                          </span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-admin-muted">
+                            <span className="font-mono">{draft.transport}</span>
+                            {!draft.enabled ? (
+                              <StatusTag
+                                status="DISABLED"
+                                tone="danger"
+                                label={t('settings.mcp.disabledBadge')}
+                              />
+                            ) : null}
+                          </span>
                         </button>
+                        {canUpdate ? (
+                          <div className="flex shrink-0 flex-col gap-0.5 pt-1">
+                            <button
+                              type="button"
+                              className={cn(adminGhostButtonClass, 'h-7 w-7 px-0')}
+                              disabled={index === 0}
+                              aria-label={t('settings.mcp.moveUp')}
+                              onClick={() => moveDraft(index, -1)}
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                            <button
+                              type="button"
+                              className={cn(adminGhostButtonClass, 'h-7 w-7 px-0')}
+                              disabled={index === drafts.length - 1}
+                              aria-label={t('settings.mcp.moveDown')}
+                              onClick={() => moveDraft(index, 1)}
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </nav>
+                {canUpdate ? (
+                  <div className="mt-2 space-y-1 border-t border-admin p-2">
+                    <button
+                      type="button"
+                      className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
+                      onClick={addDraft}
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden />
+                      {t('settings.mcp.add')}
+                    </button>
+                    <button
+                      type="button"
+                      className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
+                      onClick={() => setImportOpen(true)}
+                    >
+                      {t('settings.mcp.importJson')}
+                    </button>
+                  </div>
+                ) : null}
+              </aside>
+
+              <div className="min-w-0 rounded-xl border border-admin bg-admin-surface p-4">
+                {selected ? (
+                  <>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="truncate text-sm font-semibold text-admin">
+                        {selected.name.trim() || t('settings.mcp.unnamed')}
+                      </h2>
+                      {canUpdate ? (
                         <button
                           type="button"
-                          className={cn(adminGhostButtonClass, 'shrink-0')}
-                          disabled={index === drafts.length - 1}
-                          aria-label={t('settings.mcp.moveDown')}
-                          onClick={() => moveDraft(index, 1)}
-                        >
-                          <ArrowDown className="h-4 w-4" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className={cn(adminDangerGhostButtonSmClass, 'shrink-0')}
-                          onClick={() => setRemoving(draft)}
+                          className={adminDangerGhostButtonSmClass}
+                          onClick={() => setRemoving(selected)}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden />
                           {t('settings.mcp.remove')}
                         </button>
-                      </>
-                    ) : null}
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <FormField
-                      required
-                      label={t('settings.mcp.name')}
-                      help={draft.isNew ? t('settings.mcp.nameHint') : t('settings.mcp.nameLocked')}
-                    >
-                      <input
-                        className={`${adminFieldClass} font-mono`}
-                        value={draft.name}
-                        disabled={!canUpdate || !draft.isNew}
-                        placeholder="my-server"
-                        onChange={(event) => updateDraft(draft.localId, { name: event.target.value })}
-                      />
-                    </FormField>
-                    <FormField label={t('settings.mcp.transport')}>
-                      <select
-                        className={adminFieldClass}
-                        value={draft.transport}
-                        disabled={!canUpdate}
-                        onChange={(event) =>
-                          updateDraft(draft.localId, {
-                            transport: event.target.value as McpTransport,
-                          })
-                        }
-                      >
-                        <option value="http">{t('settings.mcp.transportHttp')}</option>
-                        <option value="sse">sse</option>
-                        <option value="stdio">stdio</option>
-                      </select>
-                    </FormField>
-                  </div>
-
-                  {draft.transport === 'stdio' ? (
-                    <>
-                      <FormField required label={t('settings.mcp.command')}>
-                        <input
-                          className={`${adminFieldClass} font-mono`}
-                          value={draft.command}
-                          disabled={!canUpdate}
-                          placeholder="npx"
-                          onChange={(event) =>
-                            updateDraft(draft.localId, { command: event.target.value })
-                          }
-                        />
-                      </FormField>
-                      <div className="space-y-1.5">
-                        <span className="block text-xs font-medium text-admin-muted">
-                          {t('settings.mcp.args')}
-                        </span>
-                        {draft.args.map((arg, argIndex) => (
-                          <div key={argIndex} className="flex items-center gap-2">
-                            <input
-                              className={`${adminFieldClass} flex-1 font-mono`}
-                              value={arg}
-                              disabled={!canUpdate}
-                              onChange={(event) => {
-                                const args = [...draft.args]
-                                args[argIndex] = event.target.value
-                                updateDraft(draft.localId, { args })
-                              }}
-                            />
-                            <button
-                              type="button"
-                              className={cn(adminDangerGhostButtonSmClass, 'shrink-0')}
-                              disabled={!canUpdate}
-                              onClick={() =>
-                                updateDraft(draft.localId, {
-                                  args: draft.args.filter((_, i) => i !== argIndex),
-                                })
-                              }
-                            >
-                              {t('settings.mcp.kvRemove')}
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          className={adminGhostButtonClass}
-                          disabled={!canUpdate}
-                          onClick={() => updateDraft(draft.localId, { args: [...draft.args, ''] })}
-                        >
-                          <Plus className="h-4 w-4" aria-hidden />
-                          {t('settings.mcp.argsAdd')}
-                        </button>
-                      </div>
-                      <FormField label={t('settings.mcp.cwd')}>
-                        <input
-                          className={`${adminFieldClass} font-mono`}
-                          value={draft.cwd}
-                          disabled={!canUpdate}
-                          onChange={(event) => updateDraft(draft.localId, { cwd: event.target.value })}
-                        />
-                      </FormField>
-                    </>
-                  ) : (
-                    <FormField
-                      required={!draft.urlConfigured}
-                      label={t('settings.mcp.url')}
-                      help={
-                        draft.urlConfigured
-                          ? draft.urlHint
-                            ? t('settings.mcp.urlHintConfigured', { hint: draft.urlHint })
-                            : t('settings.mcp.urlConfigured')
-                          : t('settings.mcp.urlHintEmpty')
-                      }
-                    >
-                      <input
-                        className={`${adminFieldClass} font-mono`}
-                        type="password"
-                        autoComplete="new-password"
-                        value={draft.url}
-                        disabled={!canUpdate}
-                        placeholder={
-                          draft.urlConfigured ? t('settings.mcp.urlKeep') : 'https://example.com/mcp'
-                        }
-                        onChange={(event) => updateDraft(draft.localId, { url: event.target.value })}
-                      />
-                    </FormField>
-                  )}
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <FormField label={t('settings.mcp.toolPrefix')} help={t('settings.mcp.toolPrefixHint')}>
-                      <input
-                        className={`${adminFieldClass} font-mono`}
-                        value={draft.toolPrefix}
-                        disabled={!canUpdate}
-                        onChange={(event) =>
-                          updateDraft(draft.localId, { toolPrefix: event.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField label={t('settings.mcp.timeout')} help={t('settings.mcp.timeoutHint')}>
-                      <input
-                        className={adminFieldClass}
-                        type="number"
-                        min={1}
-                        max={600}
-                        step={1}
-                        value={draft.timeoutText}
-                        disabled={!canUpdate}
-                        onChange={(event) =>
-                          updateDraft(draft.localId, { timeoutText: event.target.value })
-                        }
-                      />
-                    </FormField>
-                  </div>
-
-                  <label className="flex items-center gap-2 text-sm text-admin">
-                    <input
-                      type="checkbox"
-                      className="admin-check"
-                      checked={draft.enabled}
-                      disabled={!canUpdate}
-                      onChange={(event) =>
-                        updateDraft(draft.localId, { enabled: event.target.checked })
-                      }
+                      ) : null}
+                    </div>
+                    <EntryEditor
+                      key={selected.localId}
+                      draft={selected}
+                      canUpdate={canUpdate}
+                      onChange={(patch) => updateDraft(selected.localId, patch)}
                     />
-                    {t('settings.mcp.enabled')}
-                  </label>
-
-                  {draft.transport === 'stdio' ? (
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium text-admin-muted">
-                        {t('settings.mcp.env')}
-                      </span>
-                      <KvEditor
-                        rows={draft.env}
-                        disabled={!canUpdate}
-                        onChange={(env) =>
-                          updateDraft(draft.localId, { env, envTouched: true })
-                        }
-                      />
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium text-admin-muted">
-                        {t('settings.mcp.headers')}
-                      </span>
-                      <KvEditor
-                        rows={draft.headers}
-                        disabled={!canUpdate}
-                        onChange={(headers) =>
-                          updateDraft(draft.localId, { headers, headersTouched: true })
-                        }
-                      />
-                    </div>
-                  )}
-                </section>
-              ))}
+                  </>
+                ) : null}
+              </div>
             </div>
           )}
 
           <PermissionGate code={PERMISSION_CODES.aiRuntimeConfigUpdate}>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={adminSecondaryButtonClass}
-                onClick={() => setDrafts((current) => [...current, emptyEntryDraft()])}
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                {t('settings.mcp.add')}
-              </button>
-              <button
-                type="button"
-                className={adminSecondaryButtonClass}
-                onClick={() => setImportOpen(true)}
-              >
-                {t('settings.mcp.importJson')}
-              </button>
-            </div>
-            <div className={adminFormActionsClass}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {drafts.length === 0 ? null : (
+                <button
+                  type="button"
+                  className={adminSecondaryButtonClass}
+                  onClick={() => setImportOpen(true)}
+                >
+                  {t('settings.mcp.importJson')}
+                </button>
+              )}
               <button
                 type="button"
                 className={adminPrimaryButtonClass}
@@ -830,19 +874,15 @@ function McpServersCard() {
           onClose={() => setImportOpen(false)}
           size="m"
         >
-          <p className="text-sm text-admin-muted">{t('settings.mcp.importDescription')}</p>
           <textarea
-            className={`${adminFieldClass} mt-3 min-h-40 font-mono text-xs`}
+            className={`${adminFieldClass} min-h-40 font-mono text-xs`}
             value={importText}
             placeholder={t('settings.mcp.importPlaceholder')}
             onChange={(event) => setImportText(event.target.value)}
+            autoFocus
           />
           <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setImportOpen(false)}
-            >
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setImportOpen(false)}>
               {t('settings.mcp.importCancel')}
             </button>
             <button
@@ -871,20 +911,21 @@ function McpServersCard() {
             })}
           </p>
           <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setRemoving(null)}
-            >
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setRemoving(null)}>
               {t('settings.mcp.cancel')}
             </button>
             <button
               type="button"
               className={adminDangerButtonMdClass}
               onClick={() => {
-                setDrafts((current) =>
-                  current.filter((item) => item.localId !== removing.localId),
-                )
+                const removedId = removing.localId
+                setDrafts((current) => {
+                  const next = current.filter((item) => item.localId !== removedId)
+                  setSelectedLocalId((prev) =>
+                    prev === removedId ? (next[0]?.localId ?? null) : prev,
+                  )
+                  return next
+                })
                 setRemoving(null)
               }}
             >
@@ -904,11 +945,7 @@ function McpServersCard() {
         >
           <p className="text-sm text-admin">{t('settings.mcp.confirmClearAll')}</p>
           <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setClearAllOpen(false)}
-            >
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setClearAllOpen(false)}>
               {t('settings.mcp.cancel')}
             </button>
             <button
@@ -938,11 +975,7 @@ function McpServersCard() {
             {t('settings.mcp.importReplaceConfirm', { count: pendingImport.length })}
           </p>
           <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setPendingImport(null)}
-            >
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setPendingImport(null)}>
               {t('settings.mcp.cancel')}
             </button>
             <button
@@ -959,24 +992,18 @@ function McpServersCard() {
           </div>
         </FormDialog>
       ) : null}
-    </article>
+    </div>
   )
 }
 
-/**
- * MCP 独立页（Issue #214 UoW-5）：工具组页面，内容即上面的注册表卡片；
- * 页头承接原卡片内的标题与说明（settings.mcp.title / description），
- * AI 设置页原位置只留跳转卡。后端沿用 #192 的 /admin/ai/mcp-config 通道。
- */
+/** MCP 独立页：注册表整表保存；页头只留标题，不放概念说明。 */
 export function AiMcpServersPage() {
   const { t } = useTranslation('aiAdmin')
 
   return (
-    <section className="admin-content-form">
-      <AdminPageHeader title={t('settings.mcp.title')} description={t('settings.mcp.description')} />
-      <div className="space-y-4">
-        <McpServersCard />
-      </div>
+    <section className="admin-content-data">
+      <AdminPageHeader title={t('settings.mcp.title')} />
+      <McpServersCard />
     </section>
   )
 }

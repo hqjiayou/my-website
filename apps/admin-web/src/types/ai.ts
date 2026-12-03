@@ -9,6 +9,8 @@ export interface ProxyServicesStatus {
   accounts: ProxyServicesAccount[]
   /** 代理进程里正在生效的按账号 pacing。拿不到时为 null。某一项为 0 表示该闸关闭。 */
   accountPacing: ProxyServicesAccountPacing | null
+  /** 代理 routing.force-model-prefix。读不到时为 null。 */
+  forceModelPrefix: boolean | null
 }
 
 export interface ProxyServicesAccountPacing {
@@ -96,32 +98,91 @@ export interface AiModelEntry {
   derived: boolean
   /** 派生来源：'PROXY'＝CLI 代理派生；人工登记为 null。 */
   derivedSource: string | null
+  /** 所属通道；null 为尚未归属通道的存量行。 */
+  channelId: number | null
 }
 
-/** CLI 派生条目同步报告（#214 UoW-2 / #248）。status: OK / PROXY_UNAVAILABLE / SNAPSHOT_UNAVAILABLE / NO_CLIENT_KEY。 */
+/**
+ * CLI 派生条目同步报告（#214 UoW-2 / #248）。status: OK / PROXY_UNAVAILABLE / SNAPSHOT_UNAVAILABLE /
+ * NO_CLIENT_KEY / PREFIX_FAILED。
+ */
 export interface AiCliEntrySyncReport {
   status: string
   proxyReady: boolean
   created: number
-  /** 同 spec 人工 CLI 行原地认领为派生（#248）。 */
+  /** 存量无通道 CLI 行按模型 id 原地归到通道（id 不变）。 */
   claimed: number
   reactivated: number
   deactivated: number
   unchanged: number
   skippedNoClientKey: number
+  prefixAssigned: number
+  /** 路由前缀没写成功的账号数；该通道请求会找不到这些账号。 */
+  prefixFailed: number
+  /** 代理 force-model-prefix；读不到时为 null。 */
+  prefixEnforced: boolean | null
 }
 
+/** 条目只写在 API_KEY 通道下：key、地址、模式都取自通道；modelSpec 可只写模型 id，服务端补通道协议前缀。 */
 export interface AiModelEntryWriteInput {
+  channelId: number
   displayName: string
   modelSpec: string
-  apiKey?: string
-  baseUrl?: string | null
   embeddingSpec?: string | null
   enabled: boolean
   defaultEntry: boolean
   version?: number | null
-  mode?: string
   alias?: string | null
+}
+
+export type AiModelBrand = 'openai' | 'anthropic' | 'google' | 'meta'
+
+export type AiModelChannelAuthType = 'OAUTH' | 'API_KEY'
+
+/** 已接入的通道类型（预留类型后端不返回）。cpaProvider / cpaPrefix 只有 OAUTH 类有值。 */
+export interface AiModelChannelType {
+  type: string
+  brand: AiModelBrand
+  authType: AiModelChannelAuthType
+  entryMode: 'CLI' | 'KEY'
+  /** 例如 'openai:' / 'anthropic:' / 'google:' / 'azure:'。 */
+  protocolPrefix: string
+  /** 代理账号的 provider（codex / claude / antigravity / meta）。 */
+  cpaProvider: string | null
+  /** 写进该通道账号的路由前缀（codex-oauth / claude-oauth / antigravity / muse-oauth）。 */
+  cpaPrefix: string | null
+}
+
+/** 通道行，不含 apiKey 正文。OAUTH 通道由 CLI 同步建立，key 是代理客户端 key。 */
+export interface AiModelChannel {
+  id: number
+  channelType: string
+  brand: AiModelBrand
+  authType: AiModelChannelAuthType
+  displayName: string
+  apiKeyConfigured: boolean
+  apiKeyHint: string
+  baseUrl: string | null
+  entryCount: number
+  enabledEntryCount: number
+  version: number
+  updatedAt: string | null
+}
+
+export interface AiModelChannelCatalog {
+  types: AiModelChannelType[]
+  channels: AiModelChannel[]
+  /** 尚未归属通道的存量条目数。 */
+  unassignedEntryCount: number
+}
+
+/** 只用于 API_KEY 类通道。更新时 apiKey 留空即保留原值，channelType 须与原值一致。 */
+export interface AiModelChannelWriteInput {
+  channelType: string
+  displayName: string
+  apiKey?: string
+  baseUrl?: string | null
+  version?: number | null
 }
 
 /**

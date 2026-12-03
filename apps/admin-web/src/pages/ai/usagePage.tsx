@@ -176,7 +176,7 @@ export function AiUsagePage() {
 
   return (
     <section className="admin-content-data space-y-4">
-      <AdminPageHeader title={t('usage.title')} description={t('usage.description')} />
+      <AdminPageHeader title={t('usage.title')} />
 
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
         <div className="space-y-1.5">

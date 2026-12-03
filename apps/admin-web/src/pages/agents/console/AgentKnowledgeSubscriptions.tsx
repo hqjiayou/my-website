@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
@@ -12,6 +13,7 @@ import {
   adminGhostButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiKnowledgeBase } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
@@ -118,26 +120,6 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-admin">
-            {t('workspace.configKnowledge.subscriptionsTitle')}
-          </h3>
-          <p className="mt-1 text-xs text-admin-muted">{t('workspace.configKnowledge.subscriptionsHint')}</p>
-        </div>
-        <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
-          <button
-            type="button"
-            className={adminSecondaryButtonClass}
-            disabled={!canManage || linkMutation.isPending}
-            onClick={() => setPickerOpen(true)}
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            {t('workspace.configKnowledge.addSubscription')}
-          </button>
-        </PermissionGate>
-      </div>
-
       {basesQuery.isPending ? (
         <p className="text-sm text-admin-muted">{t('workspace.loading')}</p>
       ) : basesQuery.isError ? (
@@ -148,26 +130,35 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
           </button>
         </div>
       ) : linked.length === 0 ? (
-        <p className="text-sm text-admin-muted">{t('workspace.configKnowledge.noLinked')}</p>
+        <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
+          {t('workspace.configKnowledge.noLinked')}
+        </p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-admin">
           {linked.map((base) => {
             const owned = base.agentId === agentId
             return (
-              <li key={base.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-admin">
-                    {base.name}
+              <li key={base.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to={`${ROUTES.ai.knowledgeBases}?base=${base.id}`}
+                      className="truncate text-sm font-medium text-admin hover:text-primary hover:underline"
+                    >
+                      {base.name}
+                    </Link>
                     {owned ? (
                       <StatusTag status="info" tone="info" label={t('list.subscriptions.own')} />
-                    ) : (
-                      <StatusTag status="neutral" tone="neutral" label={t('workspace.configKnowledge.linkedTag')} />
-                    )}
+                    ) : null}
                   </div>
                   <p className="text-xs text-admin-muted">
-                    {t('list.subscriptions.owner', { name: base.ownerAgentName ?? `#${base.agentId}` })}
-                    {' · '}
                     {t('list.subscriptions.documents', { count: base.documentCount })}
+                    {owned ? null : (
+                      <>
+                        {' · '}
+                        {t('list.subscriptions.owner', { name: base.ownerAgentName ?? `#${base.agentId}` })}
+                      </>
+                    )}
                   </p>
                 </div>
                 {!owned && canManage ? (
@@ -185,6 +176,18 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
           })}
         </ul>
       )}
+
+      <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
+        <button
+          type="button"
+          className={adminSecondaryButtonClass}
+          disabled={!canManage || linkMutation.isPending}
+          onClick={() => setPickerOpen(true)}
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+          {t('workspace.configKnowledge.addSubscription')}
+        </button>
+      </PermissionGate>
 
       <ResourcePickerDrawer
         open={pickerOpen}

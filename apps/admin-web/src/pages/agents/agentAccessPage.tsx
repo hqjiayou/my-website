@@ -8,6 +8,7 @@ import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
 import type { AiAgentChain, AiChainMode, AiModelEntry } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { modelIdFromSpec } from '@/utils/modelSpec'
 
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
 
@@ -75,7 +76,7 @@ function PlatformEntryCard({
       {entry ? (
         <div className="space-y-2">
           <p className="text-sm font-medium text-admin">{entry.displayName}</p>
-          <p className="font-mono text-xs text-admin-muted break-all">{entry.modelSpec}</p>
+          <p className="font-mono text-xs text-admin-muted break-all">{modelIdFromSpec(entry.modelSpec)}</p>
           <div className="flex flex-wrap gap-1.5">
             <StatusTag status="ACTIVE" label={t('aiWorkspace.runtime.enabled')} />
             <StatusTag status="info" tone="info" label={t('aiWorkspace.chainPreset.defaultMark')} />
@@ -125,7 +126,9 @@ function AgentChainSummaryCard({
                   <span className="text-admin-muted">{t('access.chainMembers', { count: ids.length })}</span>
                   <span className="text-admin">
                     {t('aiWorkspace.chainPreset.primaryMark')}：
-                    {primary ? primary.displayName || primary.modelSpec : `#${primaryId}`}
+                    {primary
+                      ? primary.displayName || modelIdFromSpec(primary.modelSpec)
+                      : `#${primaryId}`}
                   </span>
                 </>
               )}

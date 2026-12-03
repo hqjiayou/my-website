@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Plus, RefreshCw, Server, Sparkles, Wrench } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Activity, ChevronRight, Plus, RefreshCw, X } from 'lucide-react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { ResourcePickerDrawer, Spinner, StatusTag } from '@/components/admin'
-import { adminGhostButtonClass, adminSecondaryButtonClass } from '@/components/admin/controls'
+import {
+  adminGhostButtonClass,
+  adminPrimaryButtonClass,
+  adminSecondaryButtonClass,
+} from '@/components/admin/controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
 import { cn } from '@/lib/cn'
 import { PermissionGate } from '@/router/permission'
-import type { AiMcpSelectionMode, AiRuntimeLimits } from '@/types/ai'
+import type { AiMcpSelectionMode, AiPreviewSkill, AiRuntimeLimits } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 
 import { modelIdFromSpec } from '@/utils/modelSpec'
@@ -42,7 +46,7 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
   const probe = probeQuery.data
 
   return (
-    <div className="mt-3 border-t border-admin pt-3">
+    <div className="pt-1">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -87,24 +91,190 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
   )
 }
 
-function LimitBar({ label, value, unlimitedLabel }: { label: string; value: number | null; unlimitedLabel: string }) {
-  const capped = value != null && value > 0
-  const percent = capped ? Math.min(100, Math.max(8, Math.round((Math.log10(value + 1) / 5) * 100))) : 100
+/**
+ * Agent 自有默认技能集：与 Prompt 副本同存 agent 行、同一个保存接口。
+ * 这里只改 defaultSkillIds，systemPrompt / temperature 原样回传服务端值。
+ */
+function DefaultSkillsSection({ agentId }: { agentId: number }) {
+  const { t } = useTranslation('aiAdmin')
+  const { t: tSites } = useTranslation('sites')
+  const queryClient = useQueryClient()
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  const configQueryKey = ['sites', agentId, 'ai', 'prompt'] as const
+  const configQuery = useQuery({
+    queryKey: configQueryKey,
+    queryFn: () => aiApi.getAgentPromptConfig(agentId),
+  })
+  const catalogQuery = useQuery({
+    queryKey: ['ai', 'skill-catalog'],
+    queryFn: () => aiApi.getSkillCatalog(),
+  })
+  const previewSkillsQuery = useQuery({
+    queryKey: ['sites', agentId, 'ai', 'preview', 'skills'],
+    queryFn: () => aiApi.listPreviewSkills(agentId),
+  })
+
+  const server = configQuery.data
+  const serverIds = server?.defaultSkillIds ?? []
+  const current = draft ?? serverIds
+  const dirty = draft != null && draft.join(',') !== serverIds.join(',')
+  useUnsavedDirtyKey(`agent-skills-${agentId}`, dirty)
+
+  const skillCatalog: AiPreviewSkill[] = useMemo(() => {
+    const fromPlatform = catalogQuery.data?.skills ?? []
+    if (fromPlatform.length > 0) {
+      return fromPlatform.map((skill) => ({ id: skill.id, description: skill.description, version: skill.version }))
+    }
+    return previewSkillsQuery.data ?? []
+  }, [catalogQuery.data, previewSkillsQuery.data])
+  const catalogById = useMemo(() => new Map(skillCatalog.map((skill) => [skill.id, skill])), [skillCatalog])
+
+  const saveMutation = useMutation({
+    mutationFn: (ids: string[]) =>
+      aiApi.updateAgentPromptConfig(agentId, {
+        systemPrompt: server?.systemPrompt ?? null,
+        temperature: server?.temperature ?? null,
+        defaultSkillIds: ids,
+      }),
+    onSuccess: (config) => {
+      queryClient.setQueryData(configQueryKey, config)
+      setDraft(null)
+      void queryClient.invalidateQueries({ queryKey: ['sites'] })
+      toast.success(t('prompts.saved'))
+    },
+    onError: (saveError: Error) => toast.error(saveError.message),
+  })
+
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="text-admin-muted">{label}</span>
-        <span className="font-mono font-medium tabular-nums text-admin">
-          {value ?? unlimitedLabel}
-        </span>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold text-admin">{t('prompts.defaultSkills')}</h3>
+        <span className="text-xs text-admin-muted">{t('prompts.defaultSkillsHint')}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {dirty ? (
+            <>
+              <span className="text-xs font-medium text-warning-emphasis" role="status">
+                {tSites('aiWorkspace.chainPreset.dirty')}
+              </span>
+              <button
+                type="button"
+                className={adminGhostButtonClass}
+                disabled={saveMutation.isPending}
+                onClick={() => setDraft(null)}
+              >
+                {t('prompts.discard')}
+              </button>
+            </>
+          ) : null}
+          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+            <button
+              type="button"
+              className={adminSecondaryButtonClass}
+              disabled={!server}
+              onClick={() => setPickerOpen(true)}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t('prompts.pickSkills')}
+            </button>
+            <button
+              type="button"
+              className={adminPrimaryButtonClass}
+              disabled={!dirty || saveMutation.isPending}
+              onClick={() => saveMutation.mutate(current)}
+            >
+              {saveMutation.isPending ? <Spinner /> : null}
+              {t('prompts.save')}
+            </button>
+          </PermissionGate>
+        </div>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-admin-surface-muted">
-        <div
-          className={cn('h-full rounded-full', capped ? 'bg-primary' : 'bg-success')}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-    </div>
+
+      {configQuery.isPending ? (
+        <p className="text-xs text-admin-muted">{tSites('aiWorkspace.loading')}</p>
+      ) : configQuery.isError ? (
+        <div className="text-xs text-danger-emphasis" role="alert">
+          <p>{configQuery.error instanceof Error ? configQuery.error.message : tSites('aiWorkspace.error')}</p>
+          <button type="button" className="mt-1 underline" onClick={() => void configQuery.refetch()}>
+            {tSites('aiWorkspace.retry')}
+          </button>
+        </div>
+      ) : current.length === 0 ? (
+        <p className="text-xs text-admin-muted">{t('prompts.noSkills')}</p>
+      ) : (
+        <ul className="flex flex-wrap gap-1.5">
+          {current.map((skillId) => {
+            const meta = catalogById.get(skillId)
+            return (
+              <li
+                key={skillId}
+                title={meta?.description ?? t('prompts.skillMissing')}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2.5 font-mono text-xs',
+                  meta ? 'border-admin text-admin' : 'border-warning/40 bg-warning-muted text-warning-emphasis',
+                )}
+              >
+                {skillId}
+                {meta?.version ? <span className="text-admin-muted">v{meta.version}</span> : null}
+                <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+                  <button
+                    type="button"
+                    className="admin-focus-ring rounded-full p-0.5 text-admin-muted hover:bg-admin-surface-muted hover:text-admin"
+                    aria-label={`${t('prompts.removeSkill')} ${skillId}`}
+                    onClick={() => setDraft(current.filter((id) => id !== skillId))}
+                  >
+                    <X className="h-3 w-3" aria-hidden />
+                  </button>
+                </PermissionGate>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <ResourcePickerDrawer
+        open={pickerOpen}
+        title={t('prompts.skillPickerTitle')}
+        description={t('prompts.skillPickerHint')}
+        items={skillCatalog}
+        getId={(skill) => skill.id}
+        getAccessibleName={(skill) => (skill.version ? `${skill.id} v${skill.version}` : skill.id)}
+        initialSelectedIds={current.filter((id) => catalogById.has(id))}
+        alreadySelectedIds={[]}
+        alreadySelectedSelectable
+        searchText={(skill) => `${skill.id} ${skill.description ?? ''} ${skill.version ?? ''}`}
+        columns={[
+          {
+            id: 'id',
+            header: t('prompts.skillColId'),
+            cell: (skill) => (
+              <SkillCatalogItem id={skill.id} version={skill.version} description={skill.description} />
+            ),
+          },
+          {
+            id: 'version',
+            header: t('prompts.skillColVersion'),
+            cell: (skill) => skill.version ?? '—',
+          },
+        ]}
+        isLoading={catalogQuery.isPending && previewSkillsQuery.isPending}
+        isError={catalogQuery.isError && previewSkillsQuery.isError}
+        errorMessage={t('prompts.catalogUnavailable')}
+        onRetry={() => {
+          void catalogQuery.refetch()
+          void previewSkillsQuery.refetch()
+        }}
+        confirmLabel={t('prompts.applySkills')}
+        onConfirm={(ids) => {
+          const known = ids.filter((id) => catalogById.has(id))
+          const preservedUnknown = current.filter((id) => !catalogById.has(id))
+          setDraft([...known, ...preservedUnknown])
+          setPickerOpen(false)
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
+    </section>
   )
 }
 
@@ -202,22 +372,39 @@ function McpSelectionSection({
   ]
 
   return (
-    <section className="mt-4 space-y-3 border-t border-admin pt-4">
+    <section className="space-y-3 border-t border-admin pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-info-muted text-info-emphasis">
-          <Wrench className="h-4 w-4" aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-admin">
-            {t('aiWorkspace.runtime.mcpSelection.title')}
-          </h3>
-          <p className="text-xs text-admin-muted">{t('aiWorkspace.runtime.mcpSelection.editableHint')}</p>
+        <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.runtime.mcpSelection.title')}</h3>
+        <div className="ml-auto flex items-center gap-2">
+          {serverDirty ? (
+            <>
+              <span className="text-xs font-medium text-warning-emphasis" role="status">
+                {t('aiWorkspace.chainPreset.dirty')}
+              </span>
+              <button
+                type="button"
+                className={adminGhostButtonClass}
+                disabled={saveMutation.isPending}
+                onClick={() => setDraft(null)}
+              >
+                {t('aiWorkspace.runtime.mcpSelection.discard')}
+              </button>
+            </>
+          ) : null}
+          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+            <button
+              type="button"
+              className={adminPrimaryButtonClass}
+              disabled={saveMutation.isPending || customEmpty || !serverDirty}
+              onClick={() => saveMutation.mutate()}
+            >
+              {saveMutation.isPending ? <Spinner /> : null}
+              {saveMutation.isPending
+                ? t('aiWorkspace.runtime.mcpSelection.saving')
+                : t('aiWorkspace.runtime.mcpSelection.save')}
+            </button>
+          </PermissionGate>
         </div>
-        {serverDirty ? (
-          <span className="ml-auto rounded-full bg-warning-muted px-2 py-0.5 text-xs font-medium text-warning-emphasis">
-            {t('aiWorkspace.chainPreset.dirty')}
-          </span>
-        ) : null}
       </div>
 
       {selectionQuery.isPending ? (
@@ -327,38 +514,6 @@ function McpSelectionSection({
               t('aiWorkspace.runtime.mcpSelection.effectiveEmpty')
             )}
           </p>
-
-          {customEmpty ? (
-            <p className="text-xs text-warning-emphasis">
-              {t('aiWorkspace.runtime.mcpSelection.customEmpty')}
-            </p>
-          ) : null}
-
-          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
-                disabled={saveMutation.isPending || customEmpty || !serverDirty}
-                onClick={() => saveMutation.mutate()}
-              >
-                {saveMutation.isPending ? <Spinner /> : null}
-                {saveMutation.isPending
-                  ? t('aiWorkspace.runtime.mcpSelection.saving')
-                  : t('aiWorkspace.runtime.mcpSelection.save')}
-              </button>
-              {serverDirty ? (
-                <button
-                  type="button"
-                  className={adminGhostButtonClass}
-                  disabled={saveMutation.isPending}
-                  onClick={() => setDraft(null)}
-                >
-                  {t('aiWorkspace.runtime.mcpSelection.discard')}
-                </button>
-              ) : null}
-            </div>
-          </PermissionGate>
         </div>
       )}
 
@@ -410,8 +565,20 @@ function McpSelectionSection({
   )
 }
 
-/** Agent 运行时只读面板：Provider / Fallback / MCP / Skills / 预算（不含凭证）。 */
-export function AgentAiRuntimePanel({ agentId }: { agentId: number }) {
+function StatusCell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-1.5 px-3 py-2.5">
+      <p className="text-xs text-admin-muted">{label}</p>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * agent-services 当前实际生效的运行态（只读，不含凭证）：Provider / 检索 / MCP / 预算 / 已加载技能。
+ * 与上面的可编辑配置分开，避免把只读状态误当作配置入口。
+ */
+function RuntimeStatusSection({ agentId }: { agentId: number }) {
   const { t } = useTranslation('sites')
   const runtimeQuery = useQuery({
     queryKey: ['sites', agentId, 'ai', 'runtime'],
@@ -422,191 +589,149 @@ export function AgentAiRuntimePanel({ agentId }: { agentId: number }) {
     queryFn: () => aiApi.listPreviewSkills(agentId),
     enabled: runtimeQuery.data?.reachable === true,
   })
-
-  if (runtimeQuery.isPending) {
-    return <p className="text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
-  }
-  if (runtimeQuery.isError) {
-    return (
-      <div className="text-sm text-danger-emphasis">
-        <p>{t('aiWorkspace.runtime.loadError')}</p>
-        <button type="button" className="mt-1 underline" onClick={() => void runtimeQuery.refetch()}>
-          {t('aiWorkspace.retry')}
-        </button>
-      </div>
-    )
-  }
-
   const runtime = runtimeQuery.data
-  const header = (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0 space-y-1">
-        <span className="inline-flex rounded-full bg-admin-surface-muted px-2 py-0.5 text-xs font-medium text-admin-muted">
-          {t('aiWorkspace.runtime.readonlyBadge')}
-        </span>
-        <p className="text-sm text-admin-muted">{t('aiWorkspace.runtime.hint')}</p>
-      </div>
-      <button
-        type="button"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-admin px-2.5 py-1.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted disabled:opacity-50"
-        disabled={runtimeQuery.isFetching}
-        onClick={() => void runtimeQuery.refetch()}
-      >
-        <RefreshCw className={cn('h-3.5 w-3.5', runtimeQuery.isFetching && 'animate-spin')} aria-hidden />
-        {t('aiWorkspace.runtime.refresh')}
-      </button>
-    </div>
-  )
-
-  if (!runtime.reachable || !runtime.status) {
-    return (
-      <div>
-        {header}
-        <p
-          className="rounded-xl border border-warning/30 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis"
-          role="alert"
-        >
-          {t('aiWorkspace.runtime.unreachable', { code: runtime.errorCode ?? 'SYSTEM_ERROR' })}
-        </p>
-        <McpSelectionSection agentId={agentId} fallbackServers={[]} />
-      </div>
-    )
-  }
-
-  const status = runtime.status
+  const status = runtime?.reachable ? runtime.status : null
 
   return (
-    <div>
-      {header}
-      <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-xl border border-admin bg-admin-surface p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Server className="h-4 w-4" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.runtime.provider')}</h3>
-              <p className="truncate font-mono text-xs text-admin-muted">
-                {status.provider ? modelIdFromSpec(status.provider) : '—'}
-              </p>
-            </div>
-            <StatusTag
-              className="ml-auto"
-              status={status.providerStatus ?? 'UNKNOWN'}
-              tone={runtimeStatusTone(status.providerStatus)}
-              label={status.providerStatus ?? t('aiWorkspace.runtime.statusUnknown')}
-            />
-          </div>
-          <p className="text-xs leading-5 text-admin-muted">
-            {t('aiWorkspace.runtime.fallbacks', {
-              ids: status.fallbackProviders.length ? status.fallbackProviders.map(modelIdFromSpec).join(', ') : '—',
-            })}
-          </p>
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-admin bg-admin-surface px-3 py-2">
-            <span className="text-xs text-admin-muted">{t('aiWorkspace.runtime.retrieval')}</span>
-            <StatusTag
-              status={status.retrievalStatus ?? 'UNKNOWN'}
-              tone={runtimeStatusTone(status.retrievalStatus)}
-              label={status.retrievalStatus ?? t('aiWorkspace.runtime.statusUnknown')}
-            />
-          </div>
-          {status.retrievalStatus === 'BLOCKED' && status.retrievalBlockedReason ? (
-            <p className="mt-2 text-xs text-warning-emphasis" role="status">
-              {status.retrievalBlockedReason}
-            </p>
-          ) : null}
-        </section>
-
-        <section className="rounded-xl border border-admin bg-admin-surface p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-info-muted text-info-emphasis">
-              <Wrench className="h-4 w-4" aria-hidden />
-            </span>
-            <h3 className="text-sm font-semibold text-admin">MCP</h3>
-            <StatusTag
-              className="ml-auto"
-              status={status.mcpStatus ?? 'UNKNOWN'}
-              tone={runtimeStatusTone(status.mcpStatus)}
-              label={status.mcpStatus ?? t('aiWorkspace.runtime.statusUnknown')}
-            />
-          </div>
-          {status.mcpServers.length === 0 ? (
-            <p className="text-xs text-admin-muted">{t('aiWorkspace.runtime.noMcp')}</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {status.mcpServers.map((server) => (
-                <li
-                  key={server.name}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-admin bg-admin-surface px-3 py-2 text-xs"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={cn('h-1.5 w-1.5 shrink-0 rounded-full', server.enabled ? 'bg-admin-success' : 'bg-admin-muted-foreground')}
-                      aria-hidden
-                    />
-                    <span className="truncate font-mono text-admin">{server.name}</span>
-                  </span>
-                  <span className={server.enabled ? 'text-success-emphasis' : 'text-admin-muted'}>
-                    {t(server.enabled ? 'aiWorkspace.runtime.enabled' : 'aiWorkspace.runtime.disabled')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <McpReadyProbe agentId={agentId} />
-        </section>
-
-        <section className="rounded-xl border border-admin bg-admin-surface p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-muted text-warning-emphasis">
-              <Activity className="h-4 w-4" aria-hidden />
-            </span>
-            <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.runtime.limits.title')}</h3>
-          </div>
-          <div className="space-y-3">
-            {LIMIT_KEYS.map((key) => (
-              <LimitBar
-                key={key}
-                label={t(`aiWorkspace.runtime.limits.${key}`)}
-                value={status.limits[key]}
-                unlimitedLabel={t('aiWorkspace.runtime.limits.unlimited')}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-admin bg-admin-surface p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success-muted text-success-emphasis">
-              <Sparkles className="h-4 w-4" aria-hidden />
-            </span>
-            <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.preview.skills.title')}</h3>
-            {skillsQuery.data ? (
-              <span className="ml-auto rounded-md bg-admin-surface px-2 py-0.5 font-mono text-xs text-admin-muted">
-                {skillsQuery.data.length}
-              </span>
-            ) : null}
-          </div>
-          {skillsQuery.isPending ? (
-            <p className="text-xs text-admin-muted">{t('aiWorkspace.loading')}</p>
-          ) : skillsQuery.isError ? (
-            <p className="text-xs text-danger-emphasis" role="alert">
-              {t('aiWorkspace.preview.skills.error')}
-            </p>
-          ) : skillsQuery.data.length === 0 ? (
-            <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.skills.empty')}</p>
-          ) : (
-            <ul className="space-y-2">
-              {skillsQuery.data.map((skill) => (
-                <li key={skill.id} className="rounded-lg border border-admin bg-admin-surface px-3 py-2">
-                  <SkillCatalogItem id={skill.id} version={skill.version} description={skill.description} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+    <section className="space-y-3 border-t border-admin pt-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.runtime.statusTitle')}</h3>
+        <span className="rounded-full bg-admin-surface-muted px-2 py-0.5 text-xs font-medium text-admin-muted">
+          {t('aiWorkspace.runtime.readonlyBadge')}
+        </span>
+        <button
+          type="button"
+          className={cn(adminGhostButtonClass, 'ml-auto gap-1.5')}
+          disabled={runtimeQuery.isFetching}
+          onClick={() => void runtimeQuery.refetch()}
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', runtimeQuery.isFetching && 'animate-spin')} aria-hidden />
+          {t('aiWorkspace.runtime.refresh')}
+        </button>
       </div>
-      <McpSelectionSection agentId={agentId} fallbackServers={status.mcpServers} />
+
+      {runtimeQuery.isPending ? (
+        <p className="text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+      ) : runtimeQuery.isError ? (
+        <div className="text-sm text-danger-emphasis" role="alert">
+          <p>{t('aiWorkspace.runtime.loadError')}</p>
+          <button type="button" className="mt-1 underline" onClick={() => void runtimeQuery.refetch()}>
+            {t('aiWorkspace.retry')}
+          </button>
+        </div>
+      ) : !status ? (
+        <p className="rounded-lg border border-warning/30 bg-warning-muted px-3 py-2 text-sm text-warning-emphasis" role="alert">
+          {t('aiWorkspace.runtime.unreachable', { code: runtime?.errorCode ?? 'SYSTEM_ERROR' })}
+        </p>
+      ) : (
+        <>
+          <div className="grid divide-y divide-border rounded-lg border border-admin sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <StatusCell label={t('aiWorkspace.runtime.provider')}>
+              <div className="flex items-center gap-2">
+                <span className="truncate font-mono text-sm text-admin">
+                  {status.provider ? modelIdFromSpec(status.provider) : '—'}
+                </span>
+                <StatusTag
+                  className="ml-auto"
+                  status={status.providerStatus ?? 'UNKNOWN'}
+                  tone={runtimeStatusTone(status.providerStatus)}
+                  label={status.providerStatus ?? t('aiWorkspace.runtime.statusUnknown')}
+                />
+              </div>
+              {status.fallbackProviders.length > 0 ? (
+                <p className="truncate text-xs text-admin-muted">
+                  {t('aiWorkspace.runtime.fallbacks', {
+                    ids: status.fallbackProviders.map(modelIdFromSpec).join(', '),
+                  })}
+                </p>
+              ) : null}
+            </StatusCell>
+            <StatusCell label={t('aiWorkspace.runtime.retrieval')}>
+              <StatusTag
+                status={status.retrievalStatus ?? 'UNKNOWN'}
+                tone={runtimeStatusTone(status.retrievalStatus)}
+                label={status.retrievalStatus ?? t('aiWorkspace.runtime.statusUnknown')}
+              />
+              {status.retrievalStatus === 'BLOCKED' && status.retrievalBlockedReason ? (
+                <p className="text-xs text-warning-emphasis">{status.retrievalBlockedReason}</p>
+              ) : null}
+            </StatusCell>
+            <StatusCell label="MCP">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusTag
+                  status={status.mcpStatus ?? 'UNKNOWN'}
+                  tone={runtimeStatusTone(status.mcpStatus)}
+                  label={status.mcpStatus ?? t('aiWorkspace.runtime.statusUnknown')}
+                />
+                {status.mcpServers.length > 0 ? (
+                  <span className="truncate font-mono text-xs text-admin-muted">
+                    {status.mcpServers.filter((server) => server.enabled).map((server) => server.name).join(', ')}
+                  </span>
+                ) : null}
+              </div>
+              <McpReadyProbe agentId={agentId} />
+            </StatusCell>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-3 lg:grid-cols-5">
+            {LIMIT_KEYS.map((key) => (
+              <div key={key} className="flex items-baseline justify-between gap-2">
+                <dt className="text-admin-muted">{t(`aiWorkspace.runtime.limits.${key}`)}</dt>
+                <dd className="font-mono font-medium tabular-nums text-admin">
+                  {status.limits[key] ?? t('aiWorkspace.runtime.limits.unlimited')}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <details className="group">
+            <summary className="admin-focus-ring cursor-pointer list-none text-xs font-medium text-admin-muted hover:text-admin">
+              <span className="inline-flex items-center gap-1">
+                <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" aria-hidden />
+                {t('aiWorkspace.runtime.loadedSkills', { count: skillsQuery.data?.length ?? 0 })}
+              </span>
+            </summary>
+            {skillsQuery.isPending ? (
+              <p className="mt-2 text-xs text-admin-muted">{t('aiWorkspace.loading')}</p>
+            ) : skillsQuery.isError ? (
+              <p className="mt-2 text-xs text-danger-emphasis" role="alert">
+                {t('aiWorkspace.preview.skills.error')}
+              </p>
+            ) : skillsQuery.data.length === 0 ? (
+              <p className="mt-2 text-xs text-admin-muted">{t('aiWorkspace.preview.skills.empty')}</p>
+            ) : (
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {skillsQuery.data.map((skill) => (
+                  <li key={skill.id} className="rounded-lg border border-admin px-3 py-2">
+                    <SkillCatalogItem id={skill.id} version={skill.version} description={skill.description} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        </>
+      )}
+    </section>
+  )
+}
+
+/**
+ * Agent「技能 / MCP」：上半是本 Agent 可编辑的默认技能与 MCP 选择，下半是只读运行态。
+ * MCP 选择存在 Java 侧，agent-services 不可达时也照常可编辑。
+ */
+export function AgentAiRuntimePanel({ agentId }: { agentId: number }) {
+  const runtimeQuery = useQuery({
+    queryKey: ['sites', agentId, 'ai', 'runtime'],
+    queryFn: () => aiApi.getRuntime(agentId),
+  })
+  const fallbackServers = runtimeQuery.data?.status?.mcpServers ?? []
+
+  return (
+    <div className="space-y-4">
+      <DefaultSkillsSection agentId={agentId} />
+      <McpSelectionSection agentId={agentId} fallbackServers={fallbackServers} />
+      <RuntimeStatusSection agentId={agentId} />
     </div>
   )
 }
+

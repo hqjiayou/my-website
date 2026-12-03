@@ -108,7 +108,11 @@ def _build_primary(spec: str, *, api_key: str, base_url: str) -> Model:
             max_retries=0,
             timeout=60.0,
         )
-        return OpenAIChatModel(spec.removeprefix("openai:"), provider=OpenAIProvider(openai_client=client))
+        provider = OpenAIProvider(openai_client=client)
+        model_name = spec.removeprefix("openai:")
+        # 代理通道前缀（如 codex-oauth/gpt-6-sol）只管路由；能力画像按前缀推断，须用真实模型 id。
+        _, _, bare_model = model_name.rpartition("/")
+        return OpenAIChatModel(model_name, provider=provider, profile=provider.model_profile(bare_model))
     if spec.startswith("anthropic:") and api_key:
         return _build_anthropic(spec.removeprefix("anthropic:"), api_key=api_key, base_url=base_url)
     if spec.startswith("azure:") and (api_key or base_url):

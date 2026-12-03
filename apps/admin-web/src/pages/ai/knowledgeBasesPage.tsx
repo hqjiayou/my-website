@@ -1,7 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, ChevronDown, ChevronRight, FileText, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import {
+  AlertCircle,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { agentApi } from '@/api'
@@ -10,6 +21,7 @@ import { queryKeys } from '@/utils/http/queryKeys'
 import {
   AdminPageHeader,
   DataTable,
+  FilterTabs,
   FormDialog,
   Spinner,
   StatusTag,
@@ -17,29 +29,164 @@ import {
 } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
+  adminFieldClass,
   adminFormActionsClass,
+  adminGhostButtonClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
+  adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
-import { PermissionGate } from '@/router/permission'
+import { PermissionGate, useHasPermission } from '@/router/permission'
 import type {
   AiKnowledgeAgentStat,
+  AiKnowledgeBase,
   AiKnowledgeReembedConflict,
   AiKnowledgeReembedResult,
 } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { isApiError } from '@/utils/http/apiError'
 
-import { AiAgentScope } from './aiAgentScope'
 import { EmbeddingRegistrationCard } from './embeddingRegistrationCard'
 
+type DetailPanel = 'docs' | 'links' | 'embedding'
+
+const PANEL_KEYS: DetailPanel[] = ['docs', 'links', 'embedding']
+
+function parseBaseId(raw: string | null): number | null {
+  if (raw == null || raw === '') return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+function parsePanel(raw: string | null): DetailPanel {
+  if (raw === 'links' || raw === 'embedding' || raw === 'docs') return raw
+  return 'docs'
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+/**
+ * 平台知识空间页：主从布局（左目录 / 右详情），文档·关联·嵌入三分区。
+ * 去掉「先选站点再选空间」叠层；智能体工作区仍用自己的关联页维护订阅。
+ */
 export function AiKnowledgeBasesPage() {
   const { t } = useTranslation('aiAdmin')
+  const canCreate = useHasPermission(PERMISSION_CODES.aiKbCreate)
+  const canUpdate = useHasPermission(PERMISSION_CODES.aiKbUpdate)
+  const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [spaceQuery, setSpaceQuery] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [createName, setCreateName] = useState('')
+  const [createOwnerId, setCreateOwnerId] = useState('')
+  const [confirmingReembed, setConfirmingReembed] = useState(false)
   const [result, setResult] = useState<AiKnowledgeReembedResult | null>(null)
   const [conflicts, setConflicts] = useState<AiKnowledgeReembedConflict[] | null>(null)
-  const [confirmingReembed, setConfirmingReembed] = useState(false)
+  const [overviewOpen, setOverviewOpen] = useState(false)
+  const [failuresOpen, setFailuresOpen] = useState(true)
+
+  const selectedBaseId = parseBaseId(searchParams.get('base'))
+  const panel = parsePanel(searchParams.get('panel'))
+
+  const basesQuery = useQuery({
+    queryKey: queryKeys.ai.knowledgeBases,
+    queryFn: () => aiApi.listAllKnowledgeBases(),
+  })
+  const sitesQuery = useQuery({
+    queryKey: queryKeys.sites.list({ pageNum: 1, pageSize: 100 }),
+    queryFn: () => agentApi.listSites({ pageNum: 1, pageSize: 100 }),
+  })
+  const overviewQuery = useQuery({
+    queryKey: queryKeys.ai.knowledgeOverview,
+    queryFn: () => aiApi.getKnowledgeOverview(),
+  })
+
+  const bases = useMemo(
+    () => [...(basesQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [basesQuery.data],
+  )
+  const sites = sitesQuery.data?.records ?? []
+  const overview = overviewQuery.data
+
+  const filteredBases = useMemo(() => {
+    const q = spaceQuery.trim().toLowerCase()
+    if (!q) return bases
+    return bases.filter((base) => {
+      const hay = `${base.name} ${base.ownerAgentName ?? ''} ${base.agentId}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [bases, spaceQuery])
+
+  const resolvedBase =
+    (selectedBaseId != null ? bases.find((base) => base.id === selectedBaseId) : null) ??
+    bases[0] ??
+    null
+
+  const selectBase = (baseId: number | null, nextPanel?: DetailPanel) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (baseId == null) next.delete('base')
+        else next.set('base', String(baseId))
+        const panelValue = nextPanel ?? parsePanel(next.get('panel'))
+        if (panelValue === 'docs') next.delete('panel')
+        else next.set('panel', panelValue)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const setPanel = (nextPanel: DetailPanel) => {
+    if (resolvedBase == null) return
+    selectBase(resolvedBase.id, nextPanel)
+  }
+
+  useEffect(() => {
+    // URL 无 base 或指向已删空间时，落回目录第一项
+    if (bases.length === 0) return
+    if (selectedBaseId == null || !bases.some((base) => base.id === selectedBaseId)) {
+      selectBase(bases[0].id, panel)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在目录与 URL 失配时纠偏
+  }, [bases, selectedBaseId, panel])
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeBases })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeOverview })
+  }
+
+  const [deletingBase, setDeletingBase] = useState<AiKnowledgeBase | null>(null)
+
+  const createMutation = useMutation({
+    mutationFn: (input: { ownerId: number; name: string }) =>
+      aiApi.createKnowledgeBase(input.ownerId, input.name),
+    onSuccess: (base) => {
+      toast.success(t('knowledgeBases.create.done'))
+      setCreating(false)
+      setCreateName('')
+      invalidate()
+      selectBase(base.id, 'docs')
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (base: AiKnowledgeBase) => aiApi.deleteKnowledgeBase(base.agentId, base.id),
+    onSuccess: () => {
+      toast.success(t('knowledgeBases.delete.done'))
+      setDeletingBase(null)
+      invalidate()
+      selectBase(null)
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
 
   const reembedMutation = useMutation({
     mutationFn: () => aiApi.reembedKnowledge(),
@@ -52,6 +199,7 @@ export function AiKnowledgeBasesPage() {
         return
       }
       toast.success(t('knowledgeBases.reembed.done'))
+      invalidate()
     },
     onError: (error: Error) => {
       setResult(null)
@@ -59,412 +207,50 @@ export function AiKnowledgeBasesPage() {
     },
   })
 
-  return (
-    <section className="admin-content-data">
-      <AdminPageHeader
-        title={t('knowledgeBases.title')}
-        description={t('knowledgeBases.description')}
-        action={
-          <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
-            <button
-              type="button"
-              className={adminPrimaryButtonClass}
-              disabled={reembedMutation.isPending}
-              onClick={() => setConfirmingReembed(true)}
-            >
-              {reembedMutation.isPending
-                ? t('knowledgeBases.reembed.working')
-                : t('knowledgeBases.reembed.action')}
-            </button>
-          </PermissionGate>
-        }
-      />
-      {conflicts ? (
-        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
-          <p>{t('knowledgeBases.reembed.conflicts')}</p>
-          <ul className="mt-2 list-disc pl-5">
-            {conflicts.map((conflict) => (
-              <li key={conflict.agentId}>
-                {conflict.agentId}: {conflict.dimensions}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {result ? (
-        <div className="mb-4 rounded-lg border border-admin bg-admin-surface px-4 py-3 text-sm text-admin">
-          <p>{t('knowledgeBases.reembed.usage')}</p>
-          <p className="mt-2">
-            {t('knowledgeBases.reembed.sites')} {result.sites}
-            {' · '}
-            {t('knowledgeBases.reembed.documents')} {result.documents}
-            {' · '}
-            {t('knowledgeBases.reembed.dimensions')} {result.dimensions ?? '—'}
-            {' · '}
-            {result.recreatedSchema
-              ? t('knowledgeBases.reembed.recreated')
-              : t('knowledgeBases.reembed.notRecreated')}
-          </p>
-          {result.failed.length > 0 ? (
-            <div className="mt-2">
-              <p>{t('knowledgeBases.reembed.failed')}</p>
-              <ul className="mt-1 list-disc pl-5">
-                {result.failed.map((failure) => (
-                  <li key={`${failure.agentId}-${failure.sourceId}`}>
-                    {failure.agentId} / {failure.sourceId}: {failure.error}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-      <KnowledgeOverviewSection />
-      <KnowledgeBasesAdminSection />
-      <article className="rounded-xl border border-admin bg-admin-surface p-5">
-        <AiAgentScope>{(agentId) => <AgentAiKnowledgePanel agentId={agentId} />}</AiAgentScope>
-      </article>
-      {confirmingReembed ? (
-        <FormDialog
-          title={t('knowledgeBases.reembed.confirmTitle')}
-          closeLabel={t('knowledgeBases.cancel')}
-          onClose={() => setConfirmingReembed(false)}
-          size="s"
-          danger
-        >
-          <p className="text-sm text-admin">{t('knowledgeBases.reembed.confirm')}</p>
-          <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setConfirmingReembed(false)}
-            >
-              {t('knowledgeBases.cancel')}
-            </button>
-            <button
-              type="button"
-              className={adminDangerButtonMdClass}
-              disabled={reembedMutation.isPending}
-              onClick={() => reembedMutation.mutate()}
-            >
-              {reembedMutation.isPending ? <Spinner /> : null}
-              {t('knowledgeBases.reembed.action')}
-            </button>
-          </div>
-        </FormDialog>
-      ) : null}
-    </section>
-  )
-}
-
-function KnowledgeBasesAdminSection() {
-  const { t } = useTranslation('aiAdmin')
-  const queryClient = useQueryClient()
-  const [linkTargets, setLinkTargets] = useState<Record<number, string>>({})
-  const [unlinkTarget, setUnlinkTarget] = useState<{
-    baseId: number
-    baseName: string
-    targetAgentId: number
-    targetName: string
-  } | null>(null)
-  const [embeddingBaseId, setEmbeddingBaseId] = useState<number | null>(null)
-  const [expandedBaseId, setExpandedBaseId] = useState<number | null>(null)
-  const basesQuery = useQuery({
-    queryKey: queryKeys.ai.knowledgeBases,
-    queryFn: () => aiApi.listAllKnowledgeBases(),
-  })
-  const sitesQuery = useQuery({
-    queryKey: queryKeys.sites.list({ pageNum: 1, pageSize: 100 }),
-    queryFn: () => agentApi.listSites({ pageNum: 1, pageSize: 100 }),
-  })
-  const sites = sitesQuery.data?.records ?? []
-  const agentName = (agentId: number) =>
-    sites.find((site) => site.id === agentId)?.agentName ?? `#${agentId}`
-
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeBases })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeOverview })
-  }
-  const linkMutation = useMutation({
-    mutationFn: (input: { baseId: number; targetAgentId: number }) =>
-      aiApi.linkKnowledgeBase(input.baseId, input.targetAgentId),
-    onSuccess: () => {
-      toast.success(t('knowledgeBases.bases.linked'))
-      invalidate()
-    },
-    onError: (error: Error) => toast.error(error.message),
-  })
-  const unlinkMutation = useMutation({
-    mutationFn: (input: { baseId: number; targetAgentId: number }) =>
-      aiApi.unlinkKnowledgeBase(input.baseId, input.targetAgentId),
-    onSuccess: () => {
-      setUnlinkTarget(null)
-      toast.success(t('knowledgeBases.bases.unlinked'))
-      invalidate()
-    },
-    onError: (error: Error) => toast.error(error.message),
-  })
-
-  const bases = basesQuery.data ?? []
-  if (bases.length === 0) {
-    return null
-  }
-  const selectedBase = bases.find((base) => base.id === embeddingBaseId) ?? bases[0]
-  return (
-    <article className="mb-4 rounded-xl border border-admin bg-admin-surface p-5">
-      <h2 className="text-sm font-semibold text-admin">{t('knowledgeBases.bases.title')}</h2>
-      <p className="mt-1 text-xs text-admin-muted">{t('knowledgeBases.bases.hint')}</p>
-      <div className="mt-3 space-y-3">
-        {bases.map((base) => {
-          const candidates = sites.filter(
-            (site) => site.id !== base.agentId && !base.linkedAgentIds.includes(site.id),
-          )
-          const chosen = linkTargets[base.id] ?? (candidates[0] ? String(candidates[0].id) : '')
-          return (
-            <div key={base.id} className="flex items-start gap-3 rounded-lg border border-admin px-3 py-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-muted text-info-emphasis">
-                <BookOpen className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-semibold text-admin">{base.name}</span>
-                  {base.isDefault ? (
-                    <StatusTag status="DEFAULT" tone="neutral" label={t('knowledgeBases.bases.defaultBadge')} />
-                  ) : null}
-                  <span className="text-xs text-admin-muted">
-                    {t('knowledgeBases.bases.owner')} {base.ownerAgentName ?? `#${base.agentId}`}
-                    {' · '}
-                    {t('knowledgeBases.bases.documents')} {base.documentCount}
-                    {' · '}
-                    {t('knowledgeBases.bases.sharedWith')} {base.linkedAgentIds.length}
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-admin-muted">{t('knowledgeBases.bases.sharedWith')}</span>
-                  {base.linkedAgentIds.length === 0 ? (
-                    <span className="text-xs text-admin-muted">{t('knowledgeBases.bases.none')}</span>
-                  ) : (
-                    base.linkedAgentIds.map((linkedAgentId) => (
-                      <span
-                        key={linkedAgentId}
-                        className="flex items-center gap-1 rounded-full bg-info-muted py-0.5 pl-2 pr-1 text-xs text-info-emphasis"
-                      >
-                        {agentName(linkedAgentId)}
-                        <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
-                          <button
-                            type="button"
-                            className="rounded-full p-0.5 text-danger-emphasis transition hover:bg-danger-muted disabled:opacity-50"
-                            title={t('knowledgeBases.bases.unlink')}
-                            disabled={unlinkMutation.isPending}
-                            onClick={() =>
-                              setUnlinkTarget({
-                                baseId: base.id,
-                                baseName: base.name,
-                                targetAgentId: linkedAgentId,
-                                targetName: agentName(linkedAgentId),
-                              })
-                            }
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </PermissionGate>
-                      </span>
-                    ))
-                  )}
-                  {candidates.length > 0 ? (
-                    <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
-                      <span className="flex items-center gap-1">
-                        <select
-                          className="rounded-lg border border-admin bg-admin-surface px-2 py-1 text-xs text-admin"
-                          value={chosen}
-                          onChange={(event) =>
-                            setLinkTargets((prev) => ({ ...prev, [base.id]: event.target.value }))
-                          }
-                        >
-                          {candidates.map((site) => (
-                            <option key={site.id} value={site.id}>
-                              {site.agentName}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="rounded-lg border border-admin bg-admin-surface px-2 py-1 text-xs text-admin disabled:opacity-50"
-                          disabled={linkMutation.isPending || !chosen}
-                          onClick={() =>
-                            linkMutation.mutate({ baseId: base.id, targetAgentId: Number(chosen) })
-                          }
-                        >
-                          {t('knowledgeBases.bases.link')}
-                        </button>
-                      </span>
-                    </PermissionGate>
-                  ) : null}
-                </div>
-                <div className="mt-2">
-                  <button
-                    type="button"
-                    className="flex items-center gap-1 text-xs text-admin-muted transition hover:text-admin"
-                    onClick={() => setExpandedBaseId(expandedBaseId === base.id ? null : base.id)}
-                  >
-                    {expandedBaseId === base.id ? (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    )}
-                    {t('knowledgeBases.bases.documents')} {base.documentCount}
-                  </button>
-                  {expandedBaseId === base.id ? (
-                    <BaseDocumentsList baseId={base.id} ownerAgentId={base.agentId} />
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      <div className="mt-5 border-t border-admin pt-4">
-        <h3 className="text-sm font-semibold text-admin">{t('knowledgeBases.bases.embeddingTitle')}</h3>
-        <p className="mt-1 text-xs text-admin-muted">{t('knowledgeBases.bases.embeddingHint')}</p>
-        <select
-          className="mt-3 w-72 max-w-full rounded-lg border border-admin bg-admin-surface px-2 py-1.5 text-sm text-admin"
-          value={selectedBase.id}
-          onChange={(event) => setEmbeddingBaseId(Number(event.target.value))}
-          aria-label={t('knowledgeBases.bases.embeddingPick')}
-        >
-          {bases.map((base) => (
-            <option key={base.id} value={base.id}>
-              {base.name} · {t('knowledgeBases.bases.owner')} {base.ownerAgentName ?? `#${base.agentId}`}
-            </option>
-          ))}
-        </select>
-        <div className="mt-3">
-          <EmbeddingRegistrationCard key={selectedBase.id} baseId={selectedBase.id} />
-        </div>
-      </div>
-      {unlinkTarget ? (
-        <FormDialog
-          title={t('knowledgeBases.bases.unlinkConfirmTitle')}
-          closeLabel={t('knowledgeBases.cancel')}
-          onClose={() => setUnlinkTarget(null)}
-          size="s"
-          danger
-        >
-          <p className="text-sm text-admin">
-            {t('knowledgeBases.bases.unlinkConfirm', {
-              name: unlinkTarget.targetName,
-              base: unlinkTarget.baseName,
-            })}
-          </p>
-          <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setUnlinkTarget(null)}
-            >
-              {t('knowledgeBases.cancel')}
-            </button>
-            <button
-              type="button"
-              className={adminDangerButtonMdClass}
-              disabled={unlinkMutation.isPending}
-              onClick={() =>
-                unlinkMutation.mutate({
-                  baseId: unlinkTarget.baseId,
-                  targetAgentId: unlinkTarget.targetAgentId,
-                })
-              }
-            >
-              {unlinkMutation.isPending ? <Spinner /> : null}
-              {t('knowledgeBases.bases.unlink')}
-            </button>
-          </div>
-        </FormDialog>
-      ) : null}
-    </article>
-  )
-}
-
-/**
- * 按空间只读文档列表（Issue #209 UoW-5 管理面空间视角）：以空间创建者为 viewer
- * 复用既有文档列表接口，只展示标题与索引状态，不提供任何写操作——文档写入仍限
- * 创建者在自己的工作区维护，订阅者只读消费，此处与之同一口径。
- */
-function BaseDocumentsList({ baseId, ownerAgentId }: { baseId: number; ownerAgentId: number }) {
-  const { t } = useTranslation('aiAdmin')
-  const documentsQuery = useQuery({
-    queryKey: queryKeys.ai.knowledgeDocuments(baseId),
-    queryFn: () => aiApi.listKnowledgeDocuments(ownerAgentId, { baseId, pageNum: 1, pageSize: 20 }),
-  })
-  const items = documentsQuery.data?.records ?? []
-  if (documentsQuery.isLoading) {
-    return null
-  }
-  if (items.length === 0) {
-    return <p className="mt-2 text-xs text-admin-muted">{t('knowledgeBases.bases.none')}</p>
-  }
-  return (
-    <ul className="mt-2 space-y-1">
-      {items.map((item) => (
-        <li
-          key={item.id}
-          className="flex items-center gap-2 rounded-lg border border-admin px-3 py-2"
-        >
-          <FileText className="h-3.5 w-3.5 shrink-0 text-admin-muted" />
-          <span className="min-w-0 flex-1 truncate text-xs text-admin">{item.title}</span>
-          <span
-            className="shrink-0"
-            title={item.indexStatus === 'FAILED' ? (item.indexError ?? undefined) : undefined}
-          >
-            <StatusTag
-              status={item.indexStatus}
-              tone={
-                item.indexStatus === 'INDEXED'
-                  ? 'active'
-                  : item.indexStatus === 'FAILED'
-                    ? 'danger'
-                    : 'warning'
-              }
-              label={
-                item.indexStatus === 'INDEXED'
-                  ? t('knowledgeBases.overview.indexed')
-                  : item.indexStatus === 'FAILED'
-                    ? t('knowledgeBases.overview.failed')
-                    : t('knowledgeBases.overview.pending')
-              }
-            />
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
-
-function KnowledgeOverviewSection() {
-  const { t } = useTranslation('aiAdmin')
-  const queryClient = useQueryClient()
-  const [confirmingRetry, setConfirmingRetry] = useState(false)
-  const overviewQuery = useQuery({
-    queryKey: queryKeys.ai.knowledgeOverview,
-    queryFn: () => aiApi.getKnowledgeOverview(),
-  })
   const retryMutation = useMutation({
     mutationFn: () => aiApi.reindexFailedKnowledge(),
     onSuccess: (res) => {
-      setConfirmingRetry(false)
-      toast.success(
-        `${t('knowledgeBases.overview.retryDone')} ${res.succeeded}/${res.attempted}`,
-      )
+      toast.success(`${t('knowledgeBases.overview.retryDone')} ${res.succeeded}/${res.attempted}`)
       void queryClient.invalidateQueries({ queryKey: queryKeys.ai.knowledgeOverview })
     },
     onError: (error: Error) => toast.error(error.message),
   })
+  const [confirmingRetry, setConfirmingRetry] = useState(false)
+
+  const stats = overview
+    ? [
+        {
+          key: 'total',
+          label: t('knowledgeBases.overview.total'),
+          value: overview.totalDocuments,
+          valueClassName: 'text-admin',
+        },
+        {
+          key: 'indexed',
+          label: t('knowledgeBases.overview.indexed'),
+          value: overview.indexedDocuments,
+          valueClassName: 'text-success-emphasis',
+        },
+        {
+          key: 'failed',
+          label: t('knowledgeBases.overview.failed'),
+          value: overview.failedDocuments,
+          valueClassName: overview.failedDocuments > 0 ? 'text-danger-emphasis' : 'text-admin',
+        },
+        {
+          key: 'stale',
+          label: t('knowledgeBases.overview.stale'),
+          value: overview.staleDocuments,
+          valueClassName: overview.staleDocuments > 0 ? 'text-warning-emphasis' : 'text-admin',
+        },
+        {
+          key: 'spaces',
+          label: t('knowledgeBases.overview.spaces'),
+          value: bases.length,
+          valueClassName: 'text-admin',
+        },
+      ]
+    : null
 
   const overviewColumns = useMemo<DataTableColumn<AiKnowledgeAgentStat>[]>(
     () => [
@@ -512,74 +298,137 @@ function KnowledgeOverviewSection() {
     [t],
   )
 
-  const overview = overviewQuery.data
-  if (!overview) {
-    return null
-  }
-  // 设计稿的「知识库数（按智能体）」格缺对应 i18n 文案，按红线不编造文案，省略该格（见报告）。
-  const stats: { key: string; label: string; value: number; valueClassName: string }[] = [
+  const panelTabs = [
     {
-      key: 'total',
-      label: t('knowledgeBases.overview.total'),
-      value: overview.totalDocuments,
-      valueClassName: 'text-admin',
+      key: 'docs',
+      label: t('knowledgeBases.panel.docs'),
+      count: resolvedBase?.documentCount,
     },
     {
-      key: 'indexed',
-      label: t('knowledgeBases.overview.indexed'),
-      value: overview.indexedDocuments,
-      valueClassName: 'text-success-emphasis',
+      key: 'links',
+      label: t('knowledgeBases.panel.links'),
+      count: resolvedBase?.linkedAgentIds.length,
     },
     {
-      key: 'failed',
-      label: t('knowledgeBases.overview.failed'),
-      value: overview.failedDocuments,
-      valueClassName: overview.failedDocuments > 0 ? 'text-danger-emphasis' : 'text-admin',
-    },
-    {
-      key: 'stale',
-      label: t('knowledgeBases.overview.stale'),
-      value: overview.staleDocuments,
-      valueClassName: overview.staleDocuments > 0 ? 'text-warning-emphasis' : 'text-admin',
+      key: 'embedding',
+      label: t('knowledgeBases.panel.embedding'),
     },
   ]
+
+  const openCreate = () => {
+    setCreateName('')
+    setCreateOwnerId(sites[0] ? String(sites[0].id) : '')
+    setCreating(true)
+  }
+
   return (
-    <>
-      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.key} className="rounded-xl border border-admin bg-admin-surface p-4">
-            <div className={cn('text-2xl font-bold leading-none tabular-nums', stat.valueClassName)}>
-              {stat.value}
-            </div>
-            <div className="mt-1 text-xs text-admin-muted">{stat.label}</div>
-          </div>
-        ))}
-      </div>
-      <article className="mb-3 overflow-hidden rounded-xl border border-admin bg-admin-surface">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin px-4 py-3">
-          <h2 className="text-sm font-semibold text-admin">{t('knowledgeBases.overview.title')}</h2>
-          <span className="text-xs text-admin-muted">
-            {t('knowledgeBases.overview.storage')} {formatBytes(overview.originalBytes)}
-          </span>
-        </div>
-        <DataTable
-          className="rounded-none border-0"
-          columns={overviewColumns}
-          data={overview.sites}
-          rowKey={(site) => site.agentId}
-        />
-      </article>
-      {overview.recentFailures.length > 0 ? (
-        <article className="overflow-hidden rounded-xl border border-admin bg-admin-surface">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin px-4 py-3">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-danger-emphasis">
-              <span className="h-2 w-2 rounded-full bg-danger" />
-              {t('knowledgeBases.overview.recentFailures')}
-            </h3>
-            <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
+    <section className="admin-content-data @container/knowledge">
+      <AdminPageHeader
+        title={t('knowledgeBases.title')}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {canUpdate ? (
               <button
                 type="button"
                 className={adminSecondaryButtonClass}
+                disabled={reembedMutation.isPending}
+                onClick={() => setConfirmingReembed(true)}
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden />
+                {reembedMutation.isPending
+                  ? t('knowledgeBases.reembed.working')
+                  : t('knowledgeBases.reembed.action')}
+              </button>
+            ) : null}
+            {canCreate ? (
+              <button type="button" className={adminPrimaryButtonClass} onClick={openCreate}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {t('knowledgeBases.create.action')}
+              </button>
+            ) : null}
+          </div>
+        }
+      />
+
+      {conflicts ? (
+        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
+          <p>{t('knowledgeBases.reembed.conflicts')}</p>
+          <ul className="mt-2 list-disc pl-5">
+            {conflicts.map((conflict) => (
+              <li key={conflict.agentId}>
+                {conflict.agentId}: {conflict.dimensions}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {result ? (
+        <div className="mb-4 rounded-lg border border-admin bg-admin-surface px-4 py-3 text-sm text-admin">
+          <p>{t('knowledgeBases.reembed.usage')}</p>
+          <p className="mt-2">
+            {t('knowledgeBases.reembed.sites')} {result.sites}
+            {' · '}
+            {t('knowledgeBases.reembed.documents')} {result.documents}
+            {' · '}
+            {t('knowledgeBases.reembed.dimensions')} {result.dimensions ?? '—'}
+            {' · '}
+            {result.recreatedSchema
+              ? t('knowledgeBases.reembed.recreated')
+              : t('knowledgeBases.reembed.notRecreated')}
+          </p>
+          {result.failed.length > 0 ? (
+            <div className="mt-2">
+              <p>{t('knowledgeBases.reembed.failed')}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {result.failed.map((failure) => (
+                  <li key={`${failure.agentId}-${failure.sourceId}`}>
+                    {failure.agentId} / {failure.sourceId}: {failure.error}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {stats ? (
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {stats.map((stat) => (
+            <div key={stat.key} className="rounded-xl border border-admin bg-admin-surface px-4 py-3">
+              <div className={cn('text-2xl font-bold leading-none tabular-nums', stat.valueClassName)}>
+                {stat.value}
+              </div>
+              <div className="mt-1 text-xs text-admin-muted">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+      ) : overviewQuery.isPending ? (
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-hidden>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="admin-skeleton h-16 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : null}
+
+      {overview && overview.recentFailures.length > 0 ? (
+        <article className="mb-4 overflow-hidden rounded-xl border border-danger/30 bg-admin-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin px-4 py-3">
+            <button
+              type="button"
+              className="flex items-center gap-2 text-sm font-semibold text-danger-emphasis"
+              onClick={() => setFailuresOpen((open) => !open)}
+            >
+              {failuresOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              <span className="h-2 w-2 rounded-full bg-danger" aria-hidden />
+              {t('knowledgeBases.overview.recentFailures')}
+              <span className="text-xs font-normal text-admin-muted tabular-nums">
+                {overview.recentFailures.length}
+              </span>
+            </button>
+            <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
+              <button
+                type="button"
+                className={adminSecondaryButtonSmClass}
                 disabled={retryMutation.isPending}
                 onClick={() => setConfirmingRetry(true)}
               >
@@ -589,31 +438,376 @@ function KnowledgeOverviewSection() {
               </button>
             </PermissionGate>
           </div>
-          <div>
-            {overview.recentFailures.map((failure) => (
-              <div
-                key={failure.documentId}
-                className="flex items-center gap-3 border-b border-admin px-4 py-3 last:border-b-0"
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger-muted text-danger-emphasis">
-                  <FileText className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-admin">{failure.title}</div>
-                  {failure.indexError ? (
-                    <div className="truncate text-xs text-danger-emphasis" title={failure.indexError}>
-                      {failure.indexError}
-                    </div>
-                  ) : null}
+          {failuresOpen ? (
+            <div>
+              {overview.recentFailures.map((failure) => (
+                <div
+                  key={failure.documentId}
+                  className="flex items-center gap-3 border-b border-admin px-4 py-3 last:border-b-0"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger-muted text-danger-emphasis">
+                    <FileText className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-admin">{failure.title}</div>
+                    {failure.indexError ? (
+                      <div className="truncate text-xs text-danger-emphasis" title={failure.indexError}>
+                        {failure.indexError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <span className="shrink-0 rounded-full bg-admin-surface-muted px-2 py-0.5 text-xs text-admin-muted">
+                    {failure.agentName ?? `#${failure.agentId}`}
+                  </span>
                 </div>
-                <span className="shrink-0 rounded-full bg-admin-surface-muted px-2 py-0.5 text-xs text-admin-muted">
-                  {failure.agentName ?? `#${failure.agentId}`}
-                </span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : null}
         </article>
       ) : null}
+
+      {overview && overview.sites.length > 0 ? (
+        <div className="mb-4">
+          <button
+            type="button"
+            className="flex items-center gap-1 text-xs font-medium text-admin-muted transition hover:text-admin"
+            onClick={() => setOverviewOpen((open) => !open)}
+          >
+            {overviewOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            {t('knowledgeBases.overview.byAgent')}
+            <span className="tabular-nums">
+              · {t('knowledgeBases.overview.storage')} {formatBytes(overview.originalBytes)}
+            </span>
+          </button>
+          {overviewOpen ? (
+            <article className="mt-2 overflow-hidden rounded-xl border border-admin bg-admin-surface">
+              <DataTable
+                className="rounded-none border-0"
+                columns={overviewColumns}
+                data={overview.sites}
+                rowKey={(site) => site.agentId}
+              />
+            </article>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid items-start gap-4 @[56rem]:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside className="rounded-xl border border-admin bg-admin-surface p-2">
+          <div className="space-y-2 p-2">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-admin-muted" />
+              <input
+                className="admin-field-chrome h-9 w-full rounded-lg border border-admin bg-admin-surface pr-3 pl-9 text-sm text-admin outline-none placeholder:text-admin-muted"
+                value={spaceQuery}
+                onChange={(event) => setSpaceQuery(event.target.value)}
+                placeholder={t('knowledgeBases.searchPlaceholder')}
+                aria-label={t('knowledgeBases.searchPlaceholder')}
+              />
+            </label>
+            {canCreate ? (
+              <button
+                type="button"
+                className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
+                onClick={openCreate}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                {t('knowledgeBases.create.action')}
+              </button>
+            ) : null}
+          </div>
+          {basesQuery.isPending ? (
+            <div className="space-y-2 p-2" aria-hidden>
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="admin-skeleton h-12 w-full" />
+              ))}
+            </div>
+          ) : basesQuery.isError ? (
+            <div className="m-2 flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-muted px-3 py-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-emphasis" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-danger-emphasis">
+                  {basesQuery.error instanceof Error
+                    ? basesQuery.error.message
+                    : t('knowledgeBases.loadFailed')}
+                </p>
+                <button
+                  type="button"
+                  className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+                  onClick={() => void basesQuery.refetch()}
+                >
+                  {t('retry')}
+                </button>
+              </div>
+            </div>
+          ) : filteredBases.length === 0 ? (
+            <p className="px-3 py-8 text-center text-sm text-admin-muted">
+              {bases.length === 0 ? t('knowledgeBases.empty') : t('knowledgeBases.searchEmpty')}
+            </p>
+          ) : (
+            <nav className="space-y-1" aria-label={t('knowledgeBases.navLabel')}>
+              {filteredBases.map((base) => {
+                const selected = resolvedBase?.id === base.id
+                return (
+                  <button
+                    key={base.id}
+                    type="button"
+                    onClick={() => selectBase(base.id, panel)}
+                    className={cn(
+                      'admin-focus-ring flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition',
+                      selected
+                        ? 'bg-primary/[0.12] text-primary'
+                        : 'text-admin hover:bg-admin-surface-muted',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                        selected ? 'bg-primary/15 text-primary' : 'bg-info-muted text-info-emphasis',
+                      )}
+                    >
+                      <BookOpen className="h-4 w-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-medium">{base.name}</span>
+                        {base.isDefault ? (
+                          <StatusTag
+                            status="DEFAULT"
+                            tone="neutral"
+                            label={t('knowledgeBases.bases.defaultBadge')}
+                          />
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-admin-muted">
+                        {base.ownerAgentName ?? `#${base.agentId}`}
+                        {' · '}
+                        {t('knowledgeBases.bases.documents')} {base.documentCount}
+                        {' · '}
+                        {t('knowledgeBases.bases.sharedWith')} {base.linkedAgentIds.length}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </nav>
+          )}
+        </aside>
+
+        <div className="min-w-0">
+          {basesQuery.isPending ? (
+            <div className="space-y-4" aria-hidden>
+              <div className="admin-skeleton h-24 w-full" />
+              <div className="admin-skeleton h-64 w-full" />
+            </div>
+          ) : resolvedBase == null ? (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-16 text-center">
+              <span className="admin-empty-mark">
+                <BookOpen className="h-6 w-6" aria-hidden />
+              </span>
+              <p className="text-sm font-medium text-admin">{t('knowledgeBases.noSelection')}</p>
+              <p className="text-xs text-admin-muted">{t('knowledgeBases.noSelectionHint')}</p>
+              {canCreate ? (
+                <button type="button" className={cn(adminPrimaryButtonClass, 'mt-2')} onClick={openCreate}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {t('knowledgeBases.create.action')}
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-admin bg-admin-surface px-4 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="truncate text-base font-semibold text-admin">{resolvedBase.name}</h2>
+                      {resolvedBase.isDefault ? (
+                        <StatusTag
+                          status="DEFAULT"
+                          tone="neutral"
+                          label={t('knowledgeBases.bases.defaultBadge')}
+                        />
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs text-admin-muted">
+                      {t('knowledgeBases.bases.owner')}{' '}
+                      {resolvedBase.ownerAgentName ?? `#${resolvedBase.agentId}`}
+                      {' · '}
+                      {t('knowledgeBases.bases.documents')} {resolvedBase.documentCount}
+                      {' · '}
+                      {t('knowledgeBases.bases.sharedWith')} {resolvedBase.linkedAgentIds.length}
+                    </p>
+                  </div>
+                  {!resolvedBase.isDefault && canUpdate ? (
+                    <PermissionGate code={PERMISSION_CODES.aiKbDelete}>
+                      <button
+                        type="button"
+                        className={adminGhostButtonClass}
+                        onClick={() => setDeletingBase(resolvedBase)}
+                      >
+                        {t('knowledgeBases.delete.action')}
+                      </button>
+                    </PermissionGate>
+                  ) : null}
+                </div>
+                <div className="mt-3">
+                  <FilterTabs
+                    tabs={panelTabs}
+                    activeKey={panel}
+                    onChange={(key) => {
+                      if (PANEL_KEYS.includes(key as DetailPanel)) setPanel(key as DetailPanel)
+                    }}
+                  />
+                </div>
+              </div>
+
+              {panel === 'docs' ? (
+                <div className="rounded-xl border border-admin bg-admin-surface p-4">
+                  <AgentAiKnowledgePanel
+                    key={`${resolvedBase.agentId}-${resolvedBase.id}`}
+                    agentId={resolvedBase.agentId}
+                    lockedBaseId={resolvedBase.id}
+                  />
+                </div>
+              ) : null}
+
+              {panel === 'links' ? (
+                <SpaceLinksPanel
+                  base={resolvedBase}
+                  sites={sites}
+                  agentName={(id) => sites.find((site) => site.id === id)?.agentName ?? `#${id}`}
+                  onChanged={invalidate}
+                />
+              ) : null}
+
+              {panel === 'embedding' ? (
+                <div className="rounded-xl border border-admin bg-admin-surface p-4">
+                  <EmbeddingRegistrationCard key={resolvedBase.id} baseId={resolvedBase.id} />
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {creating ? (
+        <FormDialog
+          title={t('knowledgeBases.create.title')}
+          closeLabel={t('knowledgeBases.cancel')}
+          onClose={() => setCreating(false)}
+          size="s"
+        >
+          <p className="mb-3 text-sm text-admin-muted">{t('knowledgeBases.create.hint')}</p>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.create.name')}</span>
+            <input
+              className={adminFieldClass}
+              value={createName}
+              onChange={(event) => setCreateName(event.target.value)}
+              placeholder={t('knowledgeBases.create.namePlaceholder')}
+              autoFocus
+            />
+          </label>
+          <label className="mt-3 block space-y-1.5">
+            <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.create.owner')}</span>
+            <select
+              className={adminFieldClass}
+              value={createOwnerId}
+              onChange={(event) => setCreateOwnerId(event.target.value)}
+            >
+              {sites.length === 0 ? (
+                <option value="">{t('knowledgeBases.create.noOwners')}</option>
+              ) : (
+                sites.map((site) => (
+                  <option key={site.id} value={site.id}>
+                    {site.agentName}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          <div className={adminFormActionsClass}>
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setCreating(false)}>
+              {t('knowledgeBases.cancel')}
+            </button>
+            <button
+              type="button"
+              className={adminPrimaryButtonClass}
+              disabled={
+                createMutation.isPending || !createName.trim() || !createOwnerId || sites.length === 0
+              }
+              onClick={() =>
+                createMutation.mutate({
+                  ownerId: Number(createOwnerId),
+                  name: createName.trim(),
+                })
+              }
+            >
+              {createMutation.isPending ? <Spinner /> : null}
+              {t('knowledgeBases.create.submit')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+
+      {deletingBase ? (
+        <FormDialog
+          title={t('knowledgeBases.delete.title')}
+          closeLabel={t('knowledgeBases.cancel')}
+          onClose={() => setDeletingBase(null)}
+          size="s"
+          danger
+        >
+          <p className="text-sm text-admin">
+            {t('knowledgeBases.delete.confirm', { name: deletingBase.name })}
+          </p>
+          <div className={adminFormActionsClass}>
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeletingBase(null)}>
+              {t('knowledgeBases.cancel')}
+            </button>
+            <button
+              type="button"
+              className={adminDangerButtonMdClass}
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate(deletingBase)}
+            >
+              {deleteMutation.isPending ? <Spinner /> : null}
+              {t('knowledgeBases.delete.action')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+
+      {confirmingReembed ? (
+        <FormDialog
+          title={t('knowledgeBases.reembed.confirmTitle')}
+          closeLabel={t('knowledgeBases.cancel')}
+          onClose={() => setConfirmingReembed(false)}
+          size="s"
+          danger
+        >
+          <p className="text-sm text-admin">{t('knowledgeBases.reembed.confirm')}</p>
+          <div className={adminFormActionsClass}>
+            <button
+              type="button"
+              className={adminSecondaryButtonClass}
+              onClick={() => setConfirmingReembed(false)}
+            >
+              {t('knowledgeBases.cancel')}
+            </button>
+            <button
+              type="button"
+              className={adminDangerButtonMdClass}
+              disabled={reembedMutation.isPending}
+              onClick={() => reembedMutation.mutate()}
+            >
+              {reembedMutation.isPending ? <Spinner /> : null}
+              {t('knowledgeBases.reembed.action')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+
       {confirmingRetry ? (
         <FormDialog
           title={t('knowledgeBases.overview.retryConfirmTitle')}
@@ -635,7 +829,10 @@ function KnowledgeOverviewSection() {
               type="button"
               className={adminDangerButtonMdClass}
               disabled={retryMutation.isPending}
-              onClick={() => retryMutation.mutate()}
+              onClick={() => {
+                setConfirmingRetry(false)
+                retryMutation.mutate()
+              }}
             >
               {retryMutation.isPending ? <Spinner /> : null}
               {t('knowledgeBases.overview.retryAll')}
@@ -643,6 +840,151 @@ function KnowledgeOverviewSection() {
           </div>
         </FormDialog>
       ) : null}
-    </>
+    </section>
+  )
+}
+
+function SpaceLinksPanel({
+  base,
+  sites,
+  agentName,
+  onChanged,
+}: {
+  base: AiKnowledgeBase
+  sites: Array<{ id: number; agentName: string }>
+  agentName: (id: number) => string
+  onChanged: () => void
+}) {
+  const { t } = useTranslation('aiAdmin')
+  const canUpdate = useHasPermission(PERMISSION_CODES.aiKbUpdate)
+  const [linkTarget, setLinkTarget] = useState('')
+  const [unlinkTarget, setUnlinkTarget] = useState<{ id: number; name: string } | null>(null)
+
+  const candidates = sites.filter(
+    (site) => site.id !== base.agentId && !base.linkedAgentIds.includes(site.id),
+  )
+  const chosen = linkTarget || (candidates[0] ? String(candidates[0].id) : '')
+
+  const linkMutation = useMutation({
+    mutationFn: (targetAgentId: number) => aiApi.linkKnowledgeBase(base.id, targetAgentId),
+    onSuccess: () => {
+      toast.success(t('knowledgeBases.bases.linked'))
+      setLinkTarget('')
+      onChanged()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+  const unlinkMutation = useMutation({
+    mutationFn: (targetAgentId: number) => aiApi.unlinkKnowledgeBase(base.id, targetAgentId),
+    onSuccess: () => {
+      setUnlinkTarget(null)
+      toast.success(t('knowledgeBases.bases.unlinked'))
+      onChanged()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  return (
+    <div className="rounded-xl border border-admin bg-admin-surface p-4">
+      <p className="text-xs text-admin-muted">{t('knowledgeBases.bases.hint')}</p>
+      <div className="mt-3 space-y-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-admin px-3 py-2.5">
+          <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.bases.owner')}</span>
+          <span className="text-sm text-admin">{base.ownerAgentName ?? `#${base.agentId}`}</span>
+          <StatusTag status="info" tone="info" label={t('knowledgeBases.bases.ownerBadge')} />
+        </div>
+        {base.linkedAgentIds.length === 0 ? (
+          <p className="px-1 py-2 text-sm text-admin-muted">{t('knowledgeBases.bases.noneLinked')}</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-admin">
+            {base.linkedAgentIds.map((linkedAgentId) => (
+              <li
+                key={linkedAgentId}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-admin">{agentName(linkedAgentId)}</div>
+                  <div className="text-xs text-admin-muted">{t('knowledgeBases.bases.subscriber')}</div>
+                </div>
+                {canUpdate ? (
+                  <button
+                    type="button"
+                    className={adminGhostButtonClass}
+                    disabled={unlinkMutation.isPending}
+                    onClick={() =>
+                      setUnlinkTarget({ id: linkedAgentId, name: agentName(linkedAgentId) })
+                    }
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                    {t('knowledgeBases.bases.unlink')}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {canUpdate && candidates.length > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-admin pt-4">
+          <select
+            className={cn(adminFieldClass, 'w-56')}
+            value={chosen}
+            onChange={(event) => setLinkTarget(event.target.value)}
+            aria-label={t('knowledgeBases.bases.linkPick')}
+          >
+            {candidates.map((site) => (
+              <option key={site.id} value={site.id}>
+                {site.agentName}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={adminSecondaryButtonClass}
+            disabled={linkMutation.isPending || !chosen}
+            onClick={() => linkMutation.mutate(Number(chosen))}
+          >
+            {linkMutation.isPending ? <Spinner /> : null}
+            <Plus className="h-4 w-4" aria-hidden />
+            {t('knowledgeBases.bases.link')}
+          </button>
+        </div>
+      ) : null}
+
+      {unlinkTarget ? (
+        <FormDialog
+          title={t('knowledgeBases.bases.unlinkConfirmTitle')}
+          closeLabel={t('knowledgeBases.cancel')}
+          onClose={() => setUnlinkTarget(null)}
+          size="s"
+          danger
+        >
+          <p className="text-sm text-admin">
+            {t('knowledgeBases.bases.unlinkConfirm', {
+              name: unlinkTarget.name,
+              base: base.name,
+            })}
+          </p>
+          <div className={adminFormActionsClass}>
+            <button
+              type="button"
+              className={adminSecondaryButtonClass}
+              onClick={() => setUnlinkTarget(null)}
+            >
+              {t('knowledgeBases.cancel')}
+            </button>
+            <button
+              type="button"
+              className={adminDangerButtonMdClass}
+              disabled={unlinkMutation.isPending}
+              onClick={() => unlinkMutation.mutate(unlinkTarget.id)}
+            >
+              {unlinkMutation.isPending ? <Spinner /> : null}
+              {t('knowledgeBases.bases.unlink')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+    </div>
   )
 }

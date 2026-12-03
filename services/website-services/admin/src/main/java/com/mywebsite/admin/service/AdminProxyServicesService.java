@@ -28,4 +28,17 @@ public interface AdminProxyServicesService {
      * 当成「远端无模型」。管理面展示仍用 {@link #usage()} 的宽松口径。
      */
     AdminProxyServicesUsageDto usageSnapshotForSync();
+
+    /**
+     * 给代理账号写路由前缀（{@code PATCH /v8/management/credentials/fields}）：之后请求模型名
+     * 带 {@code prefix/} 只命中带该前缀的账号，即把请求钉在一个通道上。失败抛
+     * {@code EXTERNAL_DEPENDENCY_BLOCKED}。
+     */
+    void assignCredentialPrefix(String credentialName, String prefix);
+
+    /**
+     * 代理的 {@code routing.force-model-prefix}：true 时不带前缀的请求不会落到带前缀的账号。
+     * 读不到时返回 null（未知，不当成关闭）。
+     */
+    Boolean forceModelPrefixEnabled();
 }

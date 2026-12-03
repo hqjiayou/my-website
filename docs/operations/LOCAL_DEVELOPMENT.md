@@ -109,7 +109,7 @@ docker compose up -d --build
 | API | `http://127.0.0.1:8317` |
 | 管理口令 | `PROXY_INTERNAL_SERVICE_TOKEN`，本地默认 `（本地自设随机值，无默认值）`（与 `services/proxy-services/.env` 同名；Compose 注入为 `MANAGEMENT_PASSWORD`） |
 
-后台页 `/agent/api`（agent 菜单里的 API 管理）点新增后选择 GPT CLI（Codex）、Claude、Gemini（Antigravity）或 Muse（Meta）的图标并跳转登录，Cursor 没有登录入口。登录成功的账号成为面板，可选中查看成功/失败次数、额度和放出的模型。调用地址是 `http://127.0.0.1:8317/v1`，客户端 key 在同一页签发。请求里的 `model` 决定走哪个已登录账号。对话用模型入口 CLI 记录，`baseUrl` 填该地址，`apiKey` 填页面上任意一把客户端 key。自架 Compose 里 admin 用 `http://proxy-services:8317`。
+后台「模型 API 管理」页（`/ai/model-entries`）的「模型通道」里选 Codex OAuth、Claude OAuth、Antigravity 或 Muse Code OAuth 通道登录，Cursor 没有登录入口。登录成功的账号挂在对应通道下，可查看成功/失败次数、额度和放出的模型。打开页面会自动同步：给每个账号写通道路由前缀（`codex-oauth`／`claude-oauth`／`antigravity`／`muse-oauth`），并把「通道 × 模型」物化为 CLI 条目（spec 形如 `openai:codex-oauth/gpt-5.5`），调用地址与客户端 key 由同步自动写入，不用手填。`config.yaml` 开着 `routing.force-model-prefix: true`，不带前缀的请求不会落到带前缀的账号上。自架 Compose 里 admin 用 `http://proxy-services:8317`。
 
 ## 5. 前端（两个）
 

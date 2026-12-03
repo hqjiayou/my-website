@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, AlertTriangle, Check, Copy, ExternalLink, Plus } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, Copy, ExternalLink, Plus, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -18,19 +18,22 @@ import {
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import { PermissionGate, useHasPermission } from '@/router/permission'
-import type { ProxyLoginProvider, ProxyServicesAccountPacing } from '@/types/ai'
+import type { AiModelBrand, ProxyLoginProvider, ProxyServicesAccountPacing } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 import { ProviderIcon } from './providerIcon'
-import {
-  LOGIN_OPTIONS,
-  isLoginProvider,
-  isReady,
-  providerLabel,
-  providerTileClass,
-} from './proxyServicesShared'
+import { brandTileClass, isReady } from './proxyServicesShared'
 
 type PendingLogin = { provider: ProxyLoginProvider; url: string; state: string }
+
+/** 要登录的 OAuth 通道：provider 是代理账号的 provider，label / note 取自通道类型。 */
+export type ProxyLoginTarget = {
+  provider: ProxyLoginProvider
+  brand: AiModelBrand
+  label: string
+  note: string
+}
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
 
@@ -127,24 +130,21 @@ function ApiKeyCopyButton({ value }: { value: string }) {
 }
 
 /**
- * CLI 代理登录流程（模型页「添加 → 添加 CLI 账号」打开）：供应商选择弹窗、
- * 跳转上游登录、轮询登录结果；登录成功后失效代理与条目缓存并触发一次
- * 派生同步，新账号的厂商页签与派生条目随之出现。原为代理面板内嵌流程，
- * 模型页改版（双模式页签）后抽为页级组件。
+ * OAuth 通道登录流程（模型通道详情的「登录账号 / 重新登录」打开）：打开即发起
+ * 该通道 provider 的登录并跳转上游、轮询登录结果；登录成功后失效代理与通道/条目
+ * 缓存并触发一次派生同步，新账号、通道与派生条目随之出现。
  */
 export function ProxyLoginFlow({
-  open,
-  provider,
+  target,
   onClose,
 }: {
-  open: boolean
-  /** 给定供应商时打开即直接发起该供应商的登录（账号面板的「重新登录」）；null 时先选供应商。 */
-  provider?: ProxyLoginProvider | null
+  target: ProxyLoginTarget | null
   onClose: () => void
 }) {
   const { t } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
   const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null)
+  const provider = target?.provider ?? null
 
   const loginMutation = useMutation({
     mutationFn: (loginProvider: ProxyLoginProvider) => aiApi.startProxyLogin(loginProvider),
@@ -158,15 +158,15 @@ export function ProxyLoginFlow({
   const { mutate: startLoginMutate } = loginMutation
   const autoStartedFor = useRef<string | null>(null)
   useEffect(() => {
-    if (!open) {
+    if (!provider) {
       autoStartedFor.current = null
       return
     }
-    if (provider && autoStartedFor.current !== provider) {
+    if (autoStartedFor.current !== provider) {
       autoStartedFor.current = provider
       startLoginMutate(provider)
     }
-  }, [open, provider, startLoginMutate])
+  }, [provider, startLoginMutate])
 
   useEffect(() => {
     if (!pendingLogin) return
@@ -193,9 +193,14 @@ export function ProxyLoginFlow({
             void queryClient.invalidateQueries({ queryKey: ['admin', 'proxy-services', 'usage'] })
             void aiApi
               .syncCliModelEntries()
-              .then(() => queryClient.invalidateQueries({ queryKey: ['ai', 'model-entries'] }))
+              .then(() =>
+                Promise.all([
+                  queryClient.invalidateQueries({ queryKey: queryKeys.ai.modelEntries }),
+                  queryClient.invalidateQueries({ queryKey: queryKeys.ai.modelChannels }),
+                ]),
+              )
               .catch(() => {
-                // 同步失败静默：下次打开模型页会再同步。
+                // 同步失败静默：下次打开模型通道页会再同步。
               })
             onClose()
             return
@@ -215,58 +220,144 @@ export function ProxyLoginFlow({
     }
   }, [pendingLogin, queryClient, t, onClose])
 
-  if (!open) return null
+  if (!target) return null
 
   return (
     <FormDialog
-      title={t('proxyServices.chooseTitle')}
-      description={pendingLogin ? undefined : t('proxyServices.chooseHint')}
+      title={t('proxyServices.loginTitle', { label: target.label })}
       closeLabel={t('proxyServices.close')}
       onClose={onClose}
     >
-      {pendingLogin ? (
-        <div className="flex flex-col items-start gap-3">
-          {isLoginProvider(pendingLogin.provider) ? (
-            <ProviderIcon id={pendingLogin.provider} className="h-8 w-8 text-admin" />
-          ) : null}
-          <p className="text-sm text-admin">{providerLabel(pendingLogin.provider, t)}</p>
-          <p className="flex items-center gap-2 text-sm text-admin-muted">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning" />
-            {t('proxyServices.loginWaiting')}
-          </p>
-          <a className={adminSecondaryButtonClass} href={pendingLogin.url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="h-4 w-4" />
-            {t('proxyServices.loginOpen')}
-          </a>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {LOGIN_OPTIONS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              disabled={loginMutation.isPending || pendingLogin !== null}
-              onClick={() => loginMutation.mutate(option.id)}
-              className="admin-focus-ring flex flex-col items-center gap-2 rounded-xl border border-admin bg-admin-surface px-2 py-4 text-admin transition hover:border-primary/55 hover:shadow-admin-pop disabled:opacity-60"
-            >
-              <span className={cn('flex h-[42px] w-[42px] items-center justify-center rounded-xl', providerTileClass(option.id))}>
-                <ProviderIcon id={option.id} className="h-[21px] w-[21px]" />
-              </span>
-              <span className="text-sm font-semibold">{t(option.titleKey)}</span>
-              <span className="text-center text-xs text-admin-muted">{t(option.noteKey)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="mt-4 text-xs text-admin-muted">{t('proxyServices.loginCursor')}</p>
+      <div className="flex flex-col items-start gap-3">
+        <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', brandTileClass(target.brand))}>
+          <ProviderIcon id={target.brand} className="h-5 w-5" />
+        </span>
+        <p className="text-sm text-admin-muted">{target.note}</p>
+        {pendingLogin ? (
+          <>
+            <p className="flex items-center gap-2 text-sm text-admin-muted">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning" />
+              {t('proxyServices.loginWaiting')}
+            </p>
+            <a className={adminSecondaryButtonClass} href={pendingLogin.url} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-4 w-4" />
+              {t('proxyServices.loginOpen')}
+            </a>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={adminPrimaryButtonClass}
+            disabled={loginMutation.isPending}
+            onClick={() => loginMutation.mutate(target.provider)}
+          >
+            {loginMutation.isPending ? <Spinner /> : <Zap className="h-4 w-4" />}
+            {t('proxyServices.loginAction')}
+          </button>
+        )}
+      </div>
     </FormDialog>
   )
 }
 
+/** 代理服务状态卡（模型页「代理服务」分区）：地址、进程与管理口、强制路由前缀。 */
+export function ProxyStatusCard() {
+  const { t } = useTranslation('aiAdmin')
+  const statusQuery = useQuery({
+    queryKey: ['admin', 'proxy-services'],
+    queryFn: () => aiApi.getProxyServices(),
+  })
+  const status = statusQuery.data
+
+  const forcePrefix =
+    status?.forceModelPrefix === true
+      ? { tone: 'active' as const, label: t('proxyServices.forcePrefixOn') }
+      : status?.forceModelPrefix === false
+        ? { tone: 'warning' as const, label: t('proxyServices.forcePrefixOff') }
+        : { tone: 'neutral' as const, label: t('proxyServices.forcePrefixUnknown') }
+
+  return (
+    <section className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
+      <h3 className="text-base font-semibold text-admin">{t('proxyServices.statusTitle')}</h3>
+      {statusQuery.isError ? (
+        <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
+          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-danger-emphasis">{t('error')}</p>
+            <button type="button" className={cn(adminSecondaryButtonSmClass, 'mt-2')} onClick={() => void statusQuery.refetch()}>
+              {t('retry')}
+            </button>
+          </div>
+        </div>
+      ) : !status ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="space-y-2">
+              <div className="admin-skeleton h-3 w-20" />
+              <div className="admin-skeleton h-5 w-32" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0">
+              <dt className="text-xs text-admin-muted">{t('proxyServices.baseUrlLabel')}</dt>
+              <dd className="mt-1">
+                {status.baseUrl ? (
+                  <CopyableText value={status.baseUrl} className="font-mono text-sm" />
+                ) : (
+                  <span className="text-sm text-admin-muted">{t('proxyServices.port')}</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-admin-muted">{t('proxyServices.processLabel')}</dt>
+              <dd className="mt-1">
+                <StatusTag
+                  status={status.reachable ? 'active' : 'danger'}
+                  tone={status.reachable ? 'active' : 'danger'}
+                  label={status.reachable ? t('proxyServices.running') : t('proxyServices.unreachable')}
+                />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-admin-muted">{t('proxyServices.managementLabel')}</dt>
+              <dd className="mt-1">
+                <StatusTag
+                  status={status.managementConfigured ? 'active' : 'warning'}
+                  tone={status.managementConfigured ? 'active' : 'warning'}
+                  label={
+                    status.managementConfigured
+                      ? t('proxyServices.managementOn')
+                      : t('proxyServices.managementMissing')
+                  }
+                />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-admin-muted">{t('proxyServices.forcePrefixLabel')}</dt>
+              <dd className="mt-1">
+                <StatusTag status={forcePrefix.tone} tone={forcePrefix.tone} label={forcePrefix.label} />
+              </dd>
+            </div>
+          </dl>
+          {status.forceModelPrefix === false ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/[0.09] px-3.5 py-2.5 text-sm text-admin">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+              <p>{t('proxyServices.forcePrefixOffHint')}</p>
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  )
+}
+
 /**
- * 客户端 key 面板（模型页 CLI 模式左栏末位页签的内容）：代理调用地址与
- * 就绪状态、pacing 条、客户端 key 的登记/删除（列表脱敏）。账号本身的
- * 管理（登录、派生条目）在厂商页签里，本面板只管调用凭证与网关状态。
+ * 客户端 key 面板（模型页「代理服务」分区）：代理调用地址与就绪状态、
+ * pacing 条、客户端 key 的登记/删除（列表脱敏）。账号本身的管理（登录、
+ * 派生条目）在模型通道详情里，本面板只管调用凭证与网关状态。
  */
 export function ProxyClientKeysPane() {
   const { t } = useTranslation('aiAdmin')

@@ -32,12 +32,14 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 | V57–V64 | 知识库解耦（#209 系列）：V57 空间化第一步、V58 同步问题表换 `base_id` 键、V59 媒体平台化（#212）、V60 配置预设（#211）、V61 嵌入类作用域改知识空间、V62 模型入口平台化（#210）、V63 对话链预设、V64 删文档 `agent_id` 列 |
 | V65/V66 | `agent_kind` 类型维度（#213 UoW-A）；平台区菜单种子（#213 UoW-C） |
 | V67–V73 | 平台区重构（#214/#215）：V67 菜单四组重组、V68 入口 CLI 派生标记 `derived_source`、V69 agent 自有双链、V70 Prompt 模板与 agent 本地副本、V71 Skills 货架菜单、V72 删退役引用列、V73 退役「API 管理」菜单 |
+| V75 | 模型通道 `agent_model_channel`（凭据真相）＋`agent_model_entry.channel_id`；存量 KEY 条目按 spec 前缀 1:1 迁成 API 通道，CLI 行留空待同步认领 |
 
 ## 平台区与模型管理（#214/#215）
 
 - 菜单自 V67 起四组结构：**AGENT／模型／工具／统计**（分组父节点为结构容器，AI 用量归统计组）。
-- **模型 API 管理**（菜单「模型」，页面 `/ai/model-entries`）：平台模型入口 `ai_model_entry`（`/api/admin/ai/model-entries`，响应不含 key 正文）＋对话链模板分节＋网关访问 Key 分节。入口分 KEY（直连，条目自带 `api_key`，配置 `AI_MODEL_ENTRY_SECRET` 时 AES-GCM 存储）与 CLI（代理）两种模式（V35 `mode` 列，存量默认 KEY）。
-- CLI 条目由代理账号派生物化（V68 `derived_source`）：打开页面时 `POST .../model-entries/sync-cli` 同步，派生行只读；同步走专用可信快照 `usageSnapshotForSync`，快照不可用时返回 SNAPSHOT_UNAVAILABLE 且不批量停用派生行；同 spec 的存量人工 CLI 行原地认领为派生行（id 不变，报告含 claimed 计数）。
+- **模型 API 管理**（菜单「模型」，页面 `/ai/model-entries`）：三层 **品牌 → 通道 → 模型**（V75）。通道 `agent_model_channel` 是凭据真相（`/api/admin/ai/model-channels`，GET 目录＋API 通道 POST/PUT/DELETE，响应不含 key 正文）；条目 `agent_model_entry`（`/api/admin/ai/model-entries`）必须挂在通道下，条目上的 `api_key`/`base_url` 是通道凭据的物化副本（通道换 key/改地址同事务改写其全部条目），所以组链、预览、网关、嵌入类读条目的路径不变；`mode` 由通道类型推出（OAUTH→CLI、API_KEY→KEY）。
+- 通道类型枚举 `AdminAiModelChannelConstants.ChannelType`：已接入 Codex OAuth／OpenAI API／Azure OpenAI／Claude OAuth／Anthropic API／Antigravity／Gemini API／Muse Code OAuth；Gemini CLI、Vertex AI、Meta API 仅预留（`supported=false`，接口不返回、不可创建）。OAuth 通道每类最多一条（部分唯一索引），只由 CLI 同步创建；人工只能建 API_KEY 通道、只能往 API_KEY 通道加条目；`modelSpec` 可只填模型 id，服务端补通道协议前缀，前缀与通道不符拒绝。通道下仍有条目时不能删。
+- CLI 条目由代理账号派生物化（V68 `derived_source`）：打开页面时 `POST .../model-entries/sync-cli` 同步，派生行只读。派生单位是「OAuth 通道 × 模型」：同步给每个 CPA 账号写通道路由前缀（`PATCH /v8/management/credentials/fields`，codex-oauth／claude-oauth／antigravity／muse-oauth），条目 spec 为 `openai:{前缀}/{模型 id}`，同名模型在两个通道是两条；前缀写失败报告 `PREFIX_FAILED`。同步走专用可信快照 `usageSnapshotForSync`，快照不可用时返回 SNAPSHOT_UNAVAILABLE 且不批量停用派生行；V75 前无通道的存量 CLI 行按模型 id 由第一个发布该模型的通道原地认领（id 不变，报告含 claimed 计数），未被认领的人工行不动。代理状态与同步报告带 `force-model-prefix` 实况（本产品要求开启，见 `services/proxy-services/config.yaml`）。
 - 代理服务本体端点不变（`/api/admin/ai/proxy-services`：进程与已登录账号、pacing 生效值透传、客户端 API key、CLI 登录）；旧「API 管理」页已退役（V73 菜单软删，`/agent/api` 与 `/ai/proxy-services` 旧路由重定向到模型页），网关访问 Key 管理 `gateway_access_key`（`/api/admin/ai/gateway-access-keys`，签发明文仅一次性返回、只存 SHA-256）自 #215 起挂在模型页分节。
 - **Prompt 模板**（工具组，页面 `/ai/prompt-templates`）：V70 把配置预设的 prompt 部分升为独立资产 `agent_prompt_template`（`/api/admin/ai/prompt-templates`）；agent 侧改存本地副本（`prompt_system_prompt`/`prompt_temperature`＋来源留痕 `prompt_template_id`）与自有技能集 `default_skill_ids`，套用模板即拷贝、之后互不联动。配置预设已退役（表保留备查、停读停写，引用列 V72 已删）。
 - **MCP**（工具组独立页 `/ai/mcp-servers`，#214 UoW-5 自 AI 设置页搬出）：全局注册表存 `agent_runtime_config.mcp_servers_json`（`/api/admin/ai/mcp-config`），per-agent 三态选择 INHERIT／OFF／CUSTOM（`agent_ai_mcp_selection`）。

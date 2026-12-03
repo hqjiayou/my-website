@@ -89,11 +89,10 @@ export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
   const showDetail = selectedId != null
 
   return (
-    <div className="@container/runs flex h-full min-h-0 flex-col gap-3">
-      <p className="shrink-0 text-xs leading-5 text-admin-muted">{t('aiWorkspace.conversations.sourceBanner')}</p>
+    <div className="@container/runs flex h-full min-h-0 flex-col">
       <div
         className={cn(
-          'grid min-h-0 flex-1 overflow-hidden rounded-xl border border-admin',
+          'grid min-h-0 flex-1 overflow-hidden rounded-xl border border-admin bg-admin-surface',
           'grid-cols-1',
           '@[48rem]:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]',
         )}
@@ -106,6 +105,10 @@ export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
             showDetail && 'hidden @[48rem]:flex',
           )}
         >
+          <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-admin px-3.5 py-2.5">
+            <h2 className="text-sm font-semibold text-admin">{t('aiWorkspace.conversations.listTitle')}</h2>
+            <span className="text-xs tabular-nums text-admin-muted">{total}</span>
+          </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {isPending ? (
               <ul>
@@ -201,7 +204,10 @@ export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
           )}
         >
           {!showDetail ? (
-            <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.conversations.selectHint')}</p>
+            <div className="m-auto flex flex-col items-center gap-1 px-4 text-center">
+              <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.selectHint')}</p>
+              <p className="text-xs text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
+            </div>
           ) : (
             <>
               <div className="shrink-0 space-y-2 border-b border-admin px-4 py-3">
@@ -234,7 +240,6 @@ export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
                     ) : null}
                   </div>
                 ) : null}
-                <p className="text-xs leading-5 text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
               </div>
               {messagesPending ? (
                 <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>

@@ -15,6 +15,9 @@ import type {
   AiExperienceLessonStatus,
   AiMcpConfig,
   AiMcpServerEntryInput,
+  AiModelChannel,
+  AiModelChannelCatalog,
+  AiModelChannelWriteInput,
   AiModelEntry,
   AiModelEntryWriteInput,
   AiPromptTemplate,
@@ -90,6 +93,32 @@ export const aiPlatformApi = {
         params: { state },
       })
       .then(unwrapData)
+  },
+
+  /** 模型通道目录：已接入的类型＋现有通道＋未归属通道的存量条目数。 */
+  listModelChannels(): Promise<AiModelChannelCatalog> {
+    return httpClient.get<HttpMessageBody<AiModelChannelCatalog>>('/admin/ai/model-channels').then(unwrapData)
+  },
+
+  /** 只建 API_KEY 类通道；OAUTH 通道由 CLI 同步建立。 */
+  createModelChannel(input: AiModelChannelWriteInput): Promise<AiModelChannel> {
+    return httpClient
+      .post<HttpMessageBody<AiModelChannel>, AiModelChannelWriteInput>('/admin/ai/model-channels', input)
+      .then(unwrapData)
+  },
+
+  /** 改 key / 地址会同步到该通道全部条目。 */
+  updateModelChannel(id: number, input: AiModelChannelWriteInput): Promise<AiModelChannel> {
+    return httpClient
+      .put<HttpMessageBody<AiModelChannel>, AiModelChannelWriteInput>(`/admin/ai/model-channels/${id}`, input)
+      .then(unwrapData)
+  },
+
+  /** 通道下还有条目时服务端 409 拒绝。 */
+  deleteModelChannel(id: number): Promise<void> {
+    return httpClient
+      .delete<HttpMessageBody<null | void>>(`/admin/ai/model-channels/${id}`)
+      .then(unwrapVoid)
   },
 
   listModelEntries(): Promise<AiModelEntry[]> {

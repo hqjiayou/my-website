@@ -44,6 +44,17 @@ public class AdminAiModelEntryEntity extends AbstractAuditableEntity {
     /** 派生来源标记（Issue #214 UoW-2）：null＝人工登记；PROXY＝CLI 代理派生（管理面只读）。 */
     private String derivedSource;
 
+    /** 所属通道（V75）；apiKey/baseUrl 是通道凭据的物化副本。null＝存量 CLI 行待同步归属。 */
+    private Long channelId;
+
+    public Long getChannelId() {
+        return channelId;
+    }
+
+    public void setChannelId(Long channelId) {
+        this.channelId = channelId;
+    }
+
     public String getDisplayName() {
         return displayName;
     }

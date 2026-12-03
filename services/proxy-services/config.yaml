@@ -18,3 +18,8 @@ server:
 access:
     api-keys:
         - "CHANGE_ME-cliproxy-client-key"
+
+# admin 同步给每个 OAuth 账号写通道前缀（codex-oauth/…、antigravity/… 等），模型入口按前缀固定通道。
+# 打开后不带前缀的请求不会落到带前缀的账号上，避免跨通道串用额度。
+routing:
+    force-model-prefix: true

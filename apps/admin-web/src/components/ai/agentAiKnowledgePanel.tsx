@@ -98,7 +98,17 @@ function toUploadItems(files: File[]): UploadItem[] {
   })
 }
 
-export function AgentAiKnowledgePanel({ agentId }: { agentId: number }) {
+/**
+ * Agent / 平台知识文档面板。
+ * `lockedBaseId` 由知识中心主从详情传入：锁定到该空间，隐藏空间切换与新建/删空间，避免与左侧目录重复。
+ */
+export function AgentAiKnowledgePanel({
+  agentId,
+  lockedBaseId,
+}: {
+  agentId: number
+  lockedBaseId?: number
+}) {
   const { t } = useTranslation('sites')
   const queryClient = useQueryClient()
   const [filters, setFilters] = useState<{ pageNum: number; pageSize: number; status: AiKnowledgeStatus | '' }>({
@@ -140,8 +150,11 @@ export function AgentAiKnowledgePanel({ agentId }: { agentId: number }) {
     setUploadMode(next)
     setUploadModeChosen(true)
   }
-  const [selectedBaseId, setSelectedBaseId] = useState<number | null>(null)
+  const [selectedBaseId, setSelectedBaseId] = useState<number | null>(lockedBaseId ?? null)
   const [newBaseName, setNewBaseName] = useState<string | null>(null)
+  if (lockedBaseId != null && selectedBaseId !== lockedBaseId) {
+    setSelectedBaseId(lockedBaseId)
+  }
   const [dragging, setDragging] = useState(false)
   const [deletingDoc, setDeletingDoc] = useState<AiKnowledgeListItem | null>(null)
   const [deletingBase, setDeletingBase] = useState<{ id: number; name: string } | null>(null)
@@ -570,32 +583,34 @@ export function AgentAiKnowledgePanel({ agentId }: { agentId: number }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-admin bg-card-muted/50 px-3 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm">
-            <span className="shrink-0 text-xs font-medium text-admin-muted">
-              {t('aiWorkspace.knowledge.baseLabel')}
-            </span>
-            <select
-              className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
-              value={selectedBaseId == null ? '' : String(selectedBaseId)}
-              onChange={(event) => {
-                setSelectedBaseId(event.target.value === '' ? null : Number(event.target.value))
-                setFilters((prev) => ({ ...prev, pageNum: 1 }))
-              }}
-            >
-              <option value="">{t('aiWorkspace.knowledge.baseAll')}</option>
-              {bases.map((base) => (
-                <option key={base.id} value={base.id}>
-                  {base.name}
-                  {base.isDefault ? ` (${t('aiWorkspace.knowledge.baseDefault')})` : ''}
-                  {base.owned
-                    ? ''
-                    : ` · ${t('aiWorkspace.knowledge.sharedBadge')}${
-                        base.ownerAgentName ? ` · ${base.ownerAgentName}` : ''
-                      }`}
-                </option>
-              ))}
-            </select>
-          </label>
+          {lockedBaseId == null ? (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="shrink-0 text-xs font-medium text-admin-muted">
+                {t('aiWorkspace.knowledge.baseLabel')}
+              </span>
+              <select
+                className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
+                value={selectedBaseId == null ? '' : String(selectedBaseId)}
+                onChange={(event) => {
+                  setSelectedBaseId(event.target.value === '' ? null : Number(event.target.value))
+                  setFilters((prev) => ({ ...prev, pageNum: 1 }))
+                }}
+              >
+                <option value="">{t('aiWorkspace.knowledge.baseAll')}</option>
+                {bases.map((base) => (
+                  <option key={base.id} value={base.id}>
+                    {base.name}
+                    {base.isDefault ? ` (${t('aiWorkspace.knowledge.baseDefault')})` : ''}
+                    {base.owned
+                      ? ''
+                      : ` · ${t('aiWorkspace.knowledge.sharedBadge')}${
+                          base.ownerAgentName ? ` · ${base.ownerAgentName}` : ''
+                        }`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <select
             className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
             value={filters.status}
@@ -620,32 +635,34 @@ export function AgentAiKnowledgePanel({ agentId }: { agentId: number }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PermissionGate code={PERMISSION_CODES.aiKbCreate}>
-            {newBaseName == null ? (
-              <button type="button" className={adminSecondaryButtonClass} onClick={() => setNewBaseName('')}>
-                {t('aiWorkspace.knowledge.baseNew')}
-              </button>
-            ) : (
-              <span className="flex items-center gap-1">
-                <input
-                  className="w-36 rounded-lg border border-admin px-2 py-1.5 text-sm"
-                  value={newBaseName}
-                  onChange={(event) => setNewBaseName(event.target.value)}
-                  placeholder={t('aiWorkspace.knowledge.baseNamePlaceholder')}
-                />
-                <button
-                  type="button"
-                  className={adminPrimaryButtonClass}
-                  disabled={!newBaseName.trim() || createBaseMutation.isPending}
-                  onClick={() => createBaseMutation.mutate(newBaseName.trim())}
-                >
-                  {createBaseMutation.isPending ? <Spinner /> : null}
-                  {t('aiWorkspace.knowledge.baseCreate')}
+            {lockedBaseId == null ? (
+              newBaseName == null ? (
+                <button type="button" className={adminSecondaryButtonClass} onClick={() => setNewBaseName('')}>
+                  {t('aiWorkspace.knowledge.baseNew')}
                 </button>
-                <button type="button" className={adminSecondaryButtonClass} onClick={() => setNewBaseName(null)}>
-                  {t('aiWorkspace.knowledge.baseCancel')}
-                </button>
-              </span>
-            )}
+              ) : (
+                <span className="flex items-center gap-1">
+                  <input
+                    className="w-36 rounded-lg border border-admin px-2 py-1.5 text-sm"
+                    value={newBaseName}
+                    onChange={(event) => setNewBaseName(event.target.value)}
+                    placeholder={t('aiWorkspace.knowledge.baseNamePlaceholder')}
+                  />
+                  <button
+                    type="button"
+                    className={adminPrimaryButtonClass}
+                    disabled={!newBaseName.trim() || createBaseMutation.isPending}
+                    onClick={() => createBaseMutation.mutate(newBaseName.trim())}
+                  >
+                    {createBaseMutation.isPending ? <Spinner /> : null}
+                    {t('aiWorkspace.knowledge.baseCreate')}
+                  </button>
+                  <button type="button" className={adminSecondaryButtonClass} onClick={() => setNewBaseName(null)}>
+                    {t('aiWorkspace.knowledge.baseCancel')}
+                  </button>
+                </span>
+              )
+            ) : null}
             <button
               type="button"
               className={adminSecondaryButtonClass}
@@ -665,7 +682,7 @@ export function AgentAiKnowledgePanel({ agentId }: { agentId: number }) {
               {t('aiWorkspace.knowledge.create')}
             </button>
           </PermissionGate>
-          {selectedBase?.owned && !selectedBase.isDefault ? (
+          {lockedBaseId == null && selectedBase?.owned && !selectedBase.isDefault ? (
             <PermissionGate code={PERMISSION_CODES.aiKbDelete}>
               <button
                 type="button"

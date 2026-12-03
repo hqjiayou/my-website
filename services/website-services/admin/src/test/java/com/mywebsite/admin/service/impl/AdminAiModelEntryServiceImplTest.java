@@ -7,8 +7,11 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mywebsite.admin.dto.AdminAiModelEntryDtos.AdminAiModelEntryDto;
+import com.mywebsite.admin.constant.AdminAiModelChannelConstants.ChannelType;
 import com.mywebsite.admin.dto.AdminAiModelEntryDtos.AdminAiModelEntryWriteRequest;
+import com.mywebsite.admin.entity.AdminAiModelChannelEntity;
 import com.mywebsite.admin.entity.AdminAiModelEntryEntity;
+import com.mywebsite.admin.mapper.AdminAiModelChannelMapper;
 import com.mywebsite.admin.mapper.AdminAiModelEntryMapper;
 import com.mywebsite.agent.dto.AgentModelSelection;
 import com.mywebsite.agent.service.AgentEmbeddingClassService;
@@ -37,6 +40,9 @@ class AdminAiModelEntryServiceImplTest {
     private AdminAiModelEntryMapper modelEntryMapper;
 
     @Mock
+    private AdminAiModelChannelMapper channelMapper;
+
+    @Mock
     private ModelEntryCipher cipher;
 
     @Mock
@@ -50,7 +56,7 @@ class AdminAiModelEntryServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new AdminAiModelEntryServiceImpl(
-                modelEntryMapper, cipher, embeddingClassService, chainPresetService);
+                modelEntryMapper, channelMapper, cipher, embeddingClassService, chainPresetService);
         // 无默认入口的用例走不到解密，stub 放宽避免 strict stub 误报
         lenient().when(cipher.decrypt(any())).thenAnswer(invocation -> {
             String raw = invocation.getArgument(0);
@@ -299,53 +305,118 @@ class AdminAiModelEntryServiceImplTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    private AdminAiModelChannelEntity givenChannel(long id, ChannelType type) {
+        AdminAiModelChannelEntity channel = new AdminAiModelChannelEntity();
+        channel.setId(id);
+        channel.setChannelType(type.name());
+        channel.setDisplayName(type.label());
+        channel.setApiKey("enc:channel-key-" + id);
+        channel.setBaseUrl(type.oauth() ? "http://proxy/v1" : null);
+        lenient().when(channelMapper.selectById(id)).thenReturn(channel);
+        return channel;
+    }
+
+    private static AdminAiModelEntryWriteRequest write(long channelId, String spec, boolean asDefault, String alias) {
+        return new AdminAiModelEntryWriteRequest(channelId, "Display", spec, null, true, asDefault, 0, alias);
+    }
+
+    private ArgumentCaptor<AdminAiModelEntryEntity> captureInsert(long newId) {
+        ArgumentCaptor<AdminAiModelEntryEntity> captor = ArgumentCaptor.forClass(AdminAiModelEntryEntity.class);
+        when(modelEntryMapper.insert(captor.capture()))
+                .thenAnswer(invocation -> {
+                    captor.getValue().setId(newId);
+                    return 1;
+                });
+        lenient().when(modelEntryMapper.selectById(newId)).thenAnswer(invocation -> captor.getValue());
+        return captor;
+    }
+
     @Test
     void createEntryRejectsAliasAlreadyTakenByAnotherEntry() {
+        givenChannel(7L, ChannelType.GEMINI_API);
         when(modelEntryMapper.selectCount(any())).thenReturn(1L);
 
-        AdminAiModelEntryWriteRequest request = new AdminAiModelEntryWriteRequest(
-                "Display",
-                "google:gemini-3-flash-preview",
-                "sk-live-key",
-                null,
-                null,
-                true,
-                false,
-                null,
-                null,
-                "taken-alias");
-
-        assertThatThrownBy(() -> service.createEntry(request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.createEntry(write(7L, "gemini-3-flash-preview", false, "taken-alias")))
+                .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createEntryStopsWritingAgentScope() {
         // 平台化后新建入口：agent_id 停写、无来源标注，不再校验任何 agent 存在性。
-        ArgumentCaptor<AdminAiModelEntryEntity> captor = ArgumentCaptor.forClass(AdminAiModelEntryEntity.class);
-        when(modelEntryMapper.insert(captor.capture()))
-                .thenAnswer(invocation -> {
-                    captor.getValue().setId(42L);
-                    return 1;
-                });
-        AdminAiModelEntryEntity saved = entry(42L, null, "google:gemini-3-flash-preview", false);
-        when(modelEntryMapper.selectById(42L)).thenReturn(saved);
-        lenient().when(cipher.encrypt(any())).thenReturn("enc:stored");
+        givenChannel(7L, ChannelType.GEMINI_API);
+        ArgumentCaptor<AdminAiModelEntryEntity> captor = captureInsert(42L);
 
-        AdminAiModelEntryDto dto = service.createEntry(new AdminAiModelEntryWriteRequest(
-                "Display",
-                "google:gemini-3-flash-preview",
-                "sk-live-key",
-                null,
-                null,
-                true,
-                false,
-                null,
-                "KEY",
-                null));
+        AdminAiModelEntryDto dto = service.createEntry(write(7L, "google:gemini-3-flash-preview", false, null));
 
         assertThat(captor.getValue().getAgentId()).isNull();
         assertThat(captor.getValue().getSourceAgentId()).isNull();
         assertThat(dto.sourceAgentId()).isNull();
+    }
+
+    @Test
+    void createEntryTakesCredentialsAndModeFromChannelAndCompletesSpecPrefix() {
+        givenChannel(7L, ChannelType.ANTHROPIC_API);
+        ArgumentCaptor<AdminAiModelEntryEntity> captor = captureInsert(42L);
+
+        AdminAiModelEntryDto dto = service.createEntry(write(7L, "claude-sonnet-5-5", false, null));
+
+        AdminAiModelEntryEntity saved = captor.getValue();
+        assertThat(saved.getChannelId()).isEqualTo(7L);
+        assertThat(saved.getModelSpec()).isEqualTo("anthropic:claude-sonnet-5-5");
+        assertThat(saved.getApiKey()).isEqualTo("enc:channel-key-7");
+        assertThat(saved.getMode()).isEqualTo("KEY");
+        assertThat(dto.channelId()).isEqualTo(7L);
+    }
+
+    @Test
+    void createEntryKeepsColonInsideModelIdForOpenAiCompatibleChannel() {
+        givenChannel(7L, ChannelType.OPENAI_API);
+        ArgumentCaptor<AdminAiModelEntryEntity> captor = captureInsert(42L);
+
+        service.createEntry(write(7L, "llama3:8b", false, null));
+
+        assertThat(captor.getValue().getModelSpec()).isEqualTo("openai:llama3:8b");
+    }
+
+    @Test
+    void createEntryRejectsSpecOfAnotherProtocol() {
+        givenChannel(7L, ChannelType.OPENAI_API);
+
+        assertThatThrownBy(() -> service.createEntry(write(7L, "anthropic:claude-x", false, null)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void embeddingSpecMustMatchChannelProtocol() {
+        givenChannel(7L, ChannelType.OPENAI_API);
+        ArgumentCaptor<AdminAiModelEntryEntity> captor = captureInsert(42L);
+
+        AdminAiModelEntryDto dto = service.createEntry(new AdminAiModelEntryWriteRequest(
+                7L, "Display", "gpt-5.5", "text-embedding-3-small", true, false, null, null));
+        assertThat(captor.getValue().getEmbeddingSpec()).isEqualTo("openai:text-embedding-3-small");
+        assertThat(dto.embeddingSpec()).isEqualTo("openai:text-embedding-3-small");
+
+        assertThatThrownBy(() -> service.createEntry(new AdminAiModelEntryWriteRequest(
+                        7L, "Display", "gpt-5.5", "google:text-embedding-004", true, false, null, null)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void createEntryRejectsOauthChannel() {
+        // OAuth 通道的条目只由 CLI 同步生成，人工不能往里加模型。
+        givenChannel(3L, ChannelType.CODEX_OAUTH);
+
+        assertThatThrownBy(() -> service.createEntry(write(3L, "gpt-5.5", false, null)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void createEntryRejectsChannelWithoutUsableKey() {
+        AdminAiModelChannelEntity channel = givenChannel(7L, ChannelType.OPENAI_API);
+        channel.setApiKey(null);
+
+        assertThatThrownBy(() -> service.createEntry(write(7L, "gpt-5.5", false, null)))
+                .isInstanceOf(BusinessException.class);
     }
 
     @Test
@@ -360,18 +431,15 @@ class AdminAiModelEntryServiceImplTest {
         otherSourceDefault.setMode("KEY");
         AdminAiModelEntryEntity target = entry(5L, null, "google:new-default", false);
         target.setMode("KEY");
+        givenChannel(7L, ChannelType.GEMINI_API);
 
         lenient().when(modelEntryMapper.selectById(5L)).thenReturn(target);
         // DB 对 clearOtherDefaults 的「同来源 × 同模式 × 默认位」查询只会回同组旧默认；
         // 异组两条不落入该 wrapper 的过滤条件，不出现在结果里。
         when(modelEntryMapper.selectList(any())).thenReturn(List.of(oldGroupDefault));
         when(modelEntryMapper.updateById(any(AdminAiModelEntryEntity.class))).thenReturn(1);
-        lenient().when(cipher.encrypt(any())).thenReturn("enc:stored");
 
-        AdminAiModelEntryDto dto = service.updateEntry(
-                5L,
-                new AdminAiModelEntryWriteRequest(
-                        "New default", "google:new-default", null, null, null, true, true, 0, "KEY", null));
+        AdminAiModelEntryDto dto = service.updateEntry(5L, write(7L, "google:new-default", true, null));
 
         assertThat(dto.defaultEntry()).isTrue();
         assertThat(target.getDefaultEntry()).isTrue();

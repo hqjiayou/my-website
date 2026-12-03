@@ -620,8 +620,10 @@ public class AgentAiServiceImpl implements AgentAiService {
         }
         String actualModel = runMeta == null ? null : runMeta.model();
         if (StringUtils.hasText(actualModel)) {
+            // 执行层回报可能是裸模型名，也可能带通道路由前缀；与条目 label 都剥到裸 id 再比。
+            String actual = modelLabel(actualModel.trim());
             List<ChainLink> matches = links.stream()
-                    .filter(link -> actualModel.trim().equals(modelLabel(link.selection().spec())))
+                    .filter(link -> actual.equals(modelLabel(link.selection().spec())))
                     .toList();
             if (matches.size() == 1) {
                 return matches.get(0).id();
@@ -788,13 +790,22 @@ public class AgentAiServiceImpl implements AgentAiService {
         return request.model().spec().trim();
     }
 
-    /** spec（provider:model）取冒号后模型名作展示；无冒号用原文。 */
-    private static String modelLabel(String spec) {
+    /**
+     * 展示与用量匹配用的裸模型 id：剥协议前缀，再剥通道路由前缀。
+     * {@code openai:antigravity/gemini-3-flash} → {@code gemini-3-flash}；
+     * 执行层回报的 {@code antigravity/gemini-3-flash} 或裸名也落到同一结果。
+     */
+    static String modelLabel(String spec) {
         if (spec == null) {
             return null;
         }
-        int idx = spec.indexOf(':');
-        return idx >= 0 && idx + 1 < spec.length() ? spec.substring(idx + 1) : spec;
+        String rest = spec;
+        int colon = rest.indexOf(':');
+        if (colon >= 0 && colon + 1 < rest.length()) {
+            rest = rest.substring(colon + 1);
+        }
+        int slash = rest.lastIndexOf('/');
+        return slash >= 0 && slash + 1 < rest.length() ? rest.substring(slash + 1) : rest;
     }
 
     /**

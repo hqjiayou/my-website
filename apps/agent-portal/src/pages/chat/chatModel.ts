@@ -186,6 +186,17 @@ export function speechLang(text: string): string {
   return 'zh-TW'
 }
 
+/** 气泡上的模型标签：剥协议与通道路由前缀，只留裸模型 id。 */
+export function modelLabel(spec: string | null | undefined): string {
+  if (!spec) return ''
+  const afterProtocol = (() => {
+    const idx = spec.indexOf(':')
+    return idx >= 0 ? spec.slice(idx + 1) : spec
+  })()
+  const slash = afterProtocol.lastIndexOf('/')
+  return slash >= 0 ? afterProtocol.slice(slash + 1) : afterProtocol
+}
+
 export function formatTurnTime(value: string | null | undefined): string {
   if (!value) return ''
   const date = new Date(value)

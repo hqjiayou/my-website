@@ -12,8 +12,8 @@ import { AgentAiPreviewChat } from './agentAiPreviewChat'
 import { AgentAiRuntimePanel } from './agentAiRuntimePanel'
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
 
-/** 需要占满视口剩余高度的面板（预览 / 对话记录）。 */
-const FILL_HEIGHT_PANELS = new Set(['agentPreview', 'agentConversations', 'agentKnowledge'])
+/** 调试 / 运行记录：吃满工作台剩余视口高度（父级 grid 1fr + min-h-0）。 */
+const FILL_HEIGHT_PANELS = new Set(['agentPreview', 'agentConversations'])
 
 /**
  * Agent 一级页：原 AgentAiPage 的五个子页签提升为工作台一级路由后的挂载壳。
@@ -34,7 +34,7 @@ function agentPanelPage(
       <section
         className={
           fillHeight
-            ? 'flex min-h-[28rem] flex-1 flex-col'
+            ? 'flex h-full min-h-0 flex-1 flex-col'
             : 'w-full'
         }
       >
@@ -42,7 +42,7 @@ function agentPanelPage(
           <article
             className={
               fillHeight
-                ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-admin bg-admin-surface p-4 sm:p-5'
+                ? 'flex h-full min-h-0 flex-1 flex-col'
                 : 'rounded-xl border border-admin bg-admin-surface p-4 sm:p-5'
             }
           >

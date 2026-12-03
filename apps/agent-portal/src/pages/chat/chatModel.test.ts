@@ -8,6 +8,7 @@ import {
   citationLabel,
   conversationPath,
   formatTurnTime,
+  modelLabel,
   readRouteConversationId,
   speechLang,
   speechText,
@@ -117,6 +118,15 @@ describe('storedProcessSteps / toStoredTurns', () => {
     expect(turns[1].providerStatus).toBe('LIVE')
     expect(turns[1].process).toEqual([{ kind: 'thinking', id: 't1', text: '...' }])
     expect(turns[1].requestedModel).toBe('m1')
+  })
+})
+
+describe('modelLabel', () => {
+  it('剥掉协议与通道路由前缀', () => {
+    expect(modelLabel('openai:antigravity/gemini-3-flash')).toBe('gemini-3-flash')
+    expect(modelLabel('antigravity/gemini-3-flash')).toBe('gemini-3-flash')
+    expect(modelLabel('gemini-3-flash')).toBe('gemini-3-flash')
+    expect(modelLabel('google:gemini-3-flash-preview')).toBe('gemini-3-flash-preview')
   })
 })
 

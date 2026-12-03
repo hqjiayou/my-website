@@ -7,14 +7,18 @@ public final class AdminProxyServicesDtos {
 
     private AdminProxyServicesDtos() {}
 
-    /** 不含管理密钥与客户端 key。accountPacing 来自代理管理 API 的生效值；拿不到时为 null。 */
+    /**
+     * 不含管理密钥与客户端 key。accountPacing 来自代理管理 API 的生效值；拿不到时为 null。
+     * forceModelPrefix 为代理 routing.force-model-prefix，读不到时为 null。
+     */
     public record AdminProxyServicesStatusDto(
             String name,
             String baseUrl,
             boolean reachable,
             boolean managementConfigured,
             List<AdminProxyServicesAccountDto> accounts,
-            AdminProxyServicesAccountPacingDto accountPacing) {}
+            AdminProxyServicesAccountPacingDto accountPacing,
+            Boolean forceModelPrefix) {}
 
     /**
      * 代理进程里正在生效的按账号 pacing。某一项为 0 表示该闸关闭。

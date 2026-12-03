@@ -118,104 +118,101 @@ export function AiPromptTemplatesPage() {
 
   return (
     <section className="admin-content-data">
-      <AdminPageHeader title={t('promptTemplates.title')} description={t('promptTemplates.description')} />
-      <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-sm text-admin-muted">{t('promptTemplates.hint')}</p>
+      <AdminPageHeader
+        title={t('promptTemplates.title')}
+        action={
           <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
             <button type="button" className={adminPrimaryButtonClass} onClick={openNewDraft}>
               {t('promptTemplates.add')}
             </button>
           </PermissionGate>
-        </div>
+        }
+      />
 
-        {templatesQuery.isPending ? (
-          <div className="space-y-2" aria-hidden>
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-11 animate-pulse rounded-lg bg-admin-surface-muted" />
-            ))}
-          </div>
-        ) : templatesQuery.isError ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
+      {templatesQuery.isPending ? (
+        <div className="space-y-2 rounded-xl border border-admin bg-admin-surface p-4" aria-hidden>
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="admin-skeleton h-11 w-full" />
+          ))}
+        </div>
+      ) : templatesQuery.isError ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
+        >
+          <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" />
+          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">{t('promptTemplates.loadFailed')}</p>
+          <button
+            type="button"
+            className={adminSecondaryButtonSmClass}
+            onClick={() => void templatesQuery.refetch()}
           >
-            <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" />
-            <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
-              {t('promptTemplates.loadFailed')}
-            </p>
-            <button
-              type="button"
-              className={adminSecondaryButtonSmClass}
-              onClick={() => void templatesQuery.refetch()}
-            >
-              {t('retry')}
+            {t('retry')}
+          </button>
+        </div>
+      ) : templates.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-16 text-center">
+          <span className="admin-empty-mark">
+            <FileText className="h-6 w-6" />
+          </span>
+          <p className="text-sm font-medium text-admin">{t('promptTemplates.empty')}</p>
+          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+            <button type="button" className={`${adminPrimaryButtonClass} mt-2`} onClick={openNewDraft}>
+              {t('promptTemplates.add')}
             </button>
-          </div>
-        ) : templates.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
-            <span className="admin-empty-mark">
-              <FileText className="h-6 w-6" />
-            </span>
-            <p className="text-sm font-medium text-admin">{t('promptTemplates.empty')}</p>
-            <p className="text-xs text-admin-muted">{t('promptTemplates.emptyHint')}</p>
-            <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-              <button type="button" className={`${adminPrimaryButtonClass} mt-2`} onClick={openNewDraft}>
-                {t('promptTemplates.add')}
-              </button>
-            </PermissionGate>
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {templates.map((template) => (
-              <li
-                key={template.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-admin bg-admin-surface-muted px-3 py-2"
-              >
-                <span className="text-sm font-semibold text-admin">{template.name}</span>
-                <span className="min-w-0 max-w-xl flex-1 truncate text-xs text-admin-muted">
+          </PermissionGate>
+        </div>
+      ) : (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-admin bg-admin-surface">
+          {templates.map((template) => (
+            <li
+              key={template.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-admin-surface-muted"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-admin">{template.name}</div>
+                <div className="mt-0.5 truncate text-xs text-admin-muted">
                   {template.systemPrompt?.trim()
                     ? template.systemPrompt.trim()
                     : t('promptTemplates.noPrompt')}
-                </span>
-                <span className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-admin-muted">
-                  <span>
-                    {t('promptTemplates.temperatureTag', {
-                      value: template.temperature == null ? '—' : String(template.temperature),
-                    })}
-                  </span>
-                  <span aria-hidden>·</span>
-                  <span>{new Date(template.updatedAt).toLocaleString()}</span>
-                </span>
-                <span className="ml-auto flex gap-1">
-                  <button
-                    type="button"
-                    className={adminGhostButtonClass}
-                    disabled={!canUpdate}
-                    onClick={() => setDraft(draftFromTemplate(template))}
-                  >
-                    {t('promptTemplates.edit')}
-                  </button>
-                  <button
-                    type="button"
-                    className={adminDangerGhostButtonSmClass}
-                    disabled={!canUpdate}
-                    onClick={() => setDeleting(template)}
-                  >
-                    {t('promptTemplates.delete')}
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
+                </div>
+              </div>
+              <span className="text-xs tabular-nums text-admin-muted">
+                {t('promptTemplates.temperatureTag', {
+                  value: template.temperature == null ? '—' : String(template.temperature),
+                })}
+                <span aria-hidden> · </span>
+                {new Date(template.updatedAt).toLocaleString()}
+              </span>
+              <span className="flex gap-1">
+                <button
+                  type="button"
+                  className={adminGhostButtonClass}
+                  disabled={!canUpdate}
+                  onClick={() => setDraft(draftFromTemplate(template))}
+                >
+                  {t('promptTemplates.edit')}
+                </button>
+                <button
+                  type="button"
+                  className={adminDangerGhostButtonSmClass}
+                  disabled={!canUpdate}
+                  onClick={() => setDeleting(template)}
+                >
+                  {t('promptTemplates.delete')}
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {draft ? (
         <FormDialog
           title={draft.id == null ? t('promptTemplates.editorNew') : t('promptTemplates.editorEdit')}
           closeLabel={t('promptTemplates.cancel')}
           onClose={() => setDraft(null)}
+          placement="end"
         >
           <div className="space-y-4">
             <FormField

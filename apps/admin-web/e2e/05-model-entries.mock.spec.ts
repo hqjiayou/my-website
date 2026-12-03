@@ -3,15 +3,16 @@ import { expect, test } from '@playwright/test'
 import { loginWithMocks } from './mockApi'
 
 /**
- * 模型 API CLI/KEY 双模式（Mock API）。
+ * 模型 API 管理：品牌 → 通道 → 模型（Mock API）。
  *
- * 覆盖：mode URL、非法 mode 规范化、KEY 无明文密钥、derived 只读。
+ * 覆盖：tab URL、非法 tab / 旧 mode 规范化、通道选中 URL、OAuth 详情（路由前缀、账号、
+ * 去前缀的派生模型）、API 通道无明文密钥、未连接 OAuth 占位、代理分区前缀强制状态。
  * 真实后端接口本次未验证。
  *
  * 运行：npx playwright test -c playwright.mock.config.ts
  */
-test.describe('Model entries CLI/KEY modes (mock API)', () => {
-  test('mode URL, invalid mode, KEY hint, derived readonly', async ({ page }) => {
+test.describe('Model channels (mock API)', () => {
+  test('tab URL, channel selection, OAuth / API details, proxy status', async ({ page }) => {
     const consoleErrors: string[] = []
     page.on('pageerror', (error) => consoleErrors.push(error.message))
     page.on('console', (msg) => {
@@ -21,46 +22,53 @@ test.describe('Model entries CLI/KEY modes (mock API)', () => {
     await loginWithMocks(page)
 
     await page.goto('/ai/model-entries')
-    await page.waitForURL(/\/ai\/model-entries\?mode=CLI/)
+    await page.waitForURL(/\/ai\/model-entries\?tab=channels/)
     await expect(page.getByRole('heading', { name: 'Model API Management' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: /CLI/ })).toBeVisible()
-    await expect(page.getByRole('tab', { name: /API Key/ })).toBeVisible()
-    await expect(page.getByText('gpt-test-cli').first()).toBeVisible()
-    await expect(page.getByText('Derived').first()).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Model channels' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Chain templates' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Proxy service' })).toBeVisible()
 
-    await page.getByRole('tab', { name: /API Key/ }).click()
-    await page.waitForURL(/\/ai\/model-entries\?mode=KEY/)
+    // 默认选中树序第一项：Codex OAuth。
+    await expect(page.getByRole('heading', { name: 'Codex OAuth' })).toBeVisible()
+    await expect(page.getByText('codex-oauth', { exact: true })).toBeVisible()
+    await expect(page.getByText('demo@example.com')).toBeVisible()
+    await expect(page.getByText('gpt-test-cli', { exact: true })).toBeVisible()
+    await expect(page.getByText('openai:codex-oauth/gpt-test-cli')).toHaveCount(0)
+
+    await page.getByRole('button', { name: /OpenAI Main/ }).click()
+    await page.waitForURL(/channel=11/)
     await expect(page.getByText('Mock Model')).toBeVisible()
-    await expect(page.getByText('openai:gpt-test')).toBeVisible()
     await expect(page.getByText('sk-…test')).toBeVisible()
     await expect(page.getByText(/sk-[a-zA-Z0-9]{8,}/)).toHaveCount(0)
     await expect(page.locator('input[type="password"]')).toHaveCount(0)
 
-    await page.getByRole('tab', { name: /CLI/ }).click()
-    await page.waitForURL(/\/ai\/model-entries\?mode=CLI/)
     await page.goBack()
-    await page.waitForURL(/\/ai\/model-entries\?mode=KEY/)
-    await expect(page.getByText('Mock Model')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Codex OAuth' })).toBeVisible()
     await page.goForward()
-    await page.waitForURL(/\/ai\/model-entries\?mode=CLI/)
+    await page.waitForURL(/channel=11/)
+    await expect(page.getByText('Mock Model')).toBeVisible()
 
-    await page.goto('/ai/model-entries?mode=BOGUS')
-    await page.waitForURL(/\/ai\/model-entries\?mode=CLI/)
-    await expect(page.getByText('gpt-test-cli').first()).toBeVisible()
+    await page.goto('/ai/model-entries?channel=type:CLAUDE_OAUTH')
+    await expect(page.getByRole('heading', { name: 'Claude OAuth' })).toBeVisible()
+    await expect(page.getByText('Not connected').first()).toBeVisible()
 
     await page.goto('/ai/model-entries?mode=KEY')
-    await page.waitForURL(/\/ai\/model-entries\?mode=KEY/)
+    await page.waitForURL(/\/ai\/model-entries\?tab=channels$/)
+
+    await page.goto('/ai/model-entries?tab=BOGUS')
+    await page.waitForURL(/\/ai\/model-entries\?tab=channels$/)
+
+    await page.goto('/ai/model-entries?tab=proxy')
+    await expect(page.getByRole('heading', { name: 'Proxy status' })).toBeVisible()
+    await expect(page.getByText('Force route prefix')).toBeVisible()
     await page.reload()
-    await page.waitForURL(/\/ai\/model-entries\?mode=KEY/)
-    await expect(page.getByText('Mock Model')).toBeVisible()
+    await page.waitForURL(/tab=proxy/)
 
-    await page.goto('/ai/model-entries?mode=CLI')
-    await page.waitForURL(/\/ai\/model-entries\?mode=CLI/)
-    await page.getByRole('button', { name: 'Row actions' }).first().click()
-    await page.getByRole('menuitem', { name: 'View' }).click()
-    await expect(page.getByText(/Derived entries are synced automatically/i)).toBeVisible()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Chain templates' }).click()
+    await page.waitForURL(/tab=chains/)
+    await expect(page.getByText('Chat chain templates')).toBeVisible()
 
+    await page.goto('/ai/model-entries?tab=channels&channel=11')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.screenshot({ path: 'e2e/artifacts/model-entries-1440.png', fullPage: true })
 

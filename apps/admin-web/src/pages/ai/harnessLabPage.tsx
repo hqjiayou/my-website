@@ -163,7 +163,6 @@ export function AiHarnessLabPage() {
     <section className="admin-content-data space-y-4">
       <AdminPageHeader
         title={t('harnessLab.title')}
-        description={t('harnessLab.description')}
         action={
           <button
             type="button"
@@ -199,7 +198,6 @@ export function AiHarnessLabPage() {
               <FileText className="h-6 w-6" aria-hidden />
             </span>
             <p className="text-sm font-medium text-admin">{t('harnessLab.emptyTitle')}</p>
-            <p className="max-w-md text-xs text-admin-muted">{t('harnessLab.emptyHint')}</p>
           </div>
         </article>
       ) : (

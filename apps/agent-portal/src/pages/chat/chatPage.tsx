@@ -18,6 +18,7 @@ import {
   conversationPath,
   formatTurnTime,
   MAX_MESSAGE_CHARS,
+  modelLabel,
   PROVIDER_STATUS_TEXT,
   readRouteConversationId,
   sessionTimeZoneField,
@@ -1449,7 +1450,9 @@ export function ChatPage() {
                       ) : (
                         <div>
                           {message.requestedModel ? (
-                            <p className="mb-1 font-mono text-[11px] text-gpt-muted">{message.requestedModel}</p>
+                            <p className="mb-1 font-mono text-[11px] text-gpt-muted">
+                              {modelLabel(message.requestedModel)}
+                            </p>
                           ) : null}
                           {message.pending && !message.content && !hasProcess ? (
                             <p className="animate-pulse text-base text-gpt-muted">正在思考…</p>

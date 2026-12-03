@@ -56,13 +56,14 @@ const MODEL_ENTRY_KEY = {
   embeddingSpec: null,
   version: 1,
   updatedAt: '2026-11-09T00:00:00Z',
+  channelId: 11,
 }
 
 /** CLI 派生行：只读；mock 故意不带 apiKey 明文。 */
 const MODEL_ENTRY_CLI = {
   id: 2,
   displayName: 'gpt-test-cli',
-  modelSpec: 'openai:gpt-test-cli',
+  modelSpec: 'openai:codex-oauth/gpt-test-cli',
   mode: 'CLI',
   enabled: true,
   defaultEntry: false,
@@ -76,6 +77,7 @@ const MODEL_ENTRY_CLI = {
   embeddingSpec: null,
   version: 1,
   updatedAt: '2026-11-09T00:00:00Z',
+  channelId: 10,
 }
 
 const MODEL_ENTRY_DISABLED = {
@@ -89,6 +91,49 @@ const MODEL_ENTRY_DISABLED = {
 }
 
 const MODEL_ENTRIES = [MODEL_ENTRY_KEY, MODEL_ENTRY_CLI, MODEL_ENTRY_DISABLED]
+
+const MODEL_CHANNEL_TYPES = [
+  { type: 'CODEX_OAUTH', brand: 'openai', authType: 'OAUTH', entryMode: 'CLI', protocolPrefix: 'openai:', cpaProvider: 'codex', cpaPrefix: 'codex-oauth' },
+  { type: 'OPENAI_API', brand: 'openai', authType: 'API_KEY', entryMode: 'KEY', protocolPrefix: 'openai:', cpaProvider: null, cpaPrefix: null },
+  { type: 'AZURE_OPENAI', brand: 'openai', authType: 'API_KEY', entryMode: 'KEY', protocolPrefix: 'azure:', cpaProvider: null, cpaPrefix: null },
+  { type: 'CLAUDE_OAUTH', brand: 'anthropic', authType: 'OAUTH', entryMode: 'CLI', protocolPrefix: 'openai:', cpaProvider: 'claude', cpaPrefix: 'claude-oauth' },
+  { type: 'ANTHROPIC_API', brand: 'anthropic', authType: 'API_KEY', entryMode: 'KEY', protocolPrefix: 'anthropic:', cpaProvider: null, cpaPrefix: null },
+  { type: 'ANTIGRAVITY', brand: 'google', authType: 'OAUTH', entryMode: 'CLI', protocolPrefix: 'openai:', cpaProvider: 'antigravity', cpaPrefix: 'antigravity' },
+  { type: 'GEMINI_API', brand: 'google', authType: 'API_KEY', entryMode: 'KEY', protocolPrefix: 'google:', cpaProvider: null, cpaPrefix: null },
+  { type: 'MUSE_CODE_OAUTH', brand: 'meta', authType: 'OAUTH', entryMode: 'CLI', protocolPrefix: 'openai:', cpaProvider: 'meta', cpaPrefix: 'muse-oauth' },
+]
+
+/** OAuth 通道 key 是代理客户端 key，同样只回末尾提示。 */
+const MODEL_CHANNELS = [
+  {
+    id: 10,
+    channelType: 'CODEX_OAUTH',
+    brand: 'openai',
+    authType: 'OAUTH',
+    displayName: 'Codex OAuth',
+    apiKeyConfigured: true,
+    apiKeyHint: 'cli-…key',
+    baseUrl: 'http://127.0.0.1:8317/v1',
+    entryCount: 1,
+    enabledEntryCount: 1,
+    version: 1,
+    updatedAt: '2026-11-09T00:00:00Z',
+  },
+  {
+    id: 11,
+    channelType: 'OPENAI_API',
+    brand: 'openai',
+    authType: 'API_KEY',
+    displayName: 'OpenAI Main',
+    apiKeyConfigured: true,
+    apiKeyHint: 'sk-…test',
+    baseUrl: 'https://api.openai.com/v1',
+    entryCount: 2,
+    enabledEntryCount: 1,
+    version: 1,
+    updatedAt: '2026-11-09T00:00:00Z',
+  },
+]
 
 const AGENT_B = {
   ...AGENT,
@@ -181,6 +226,7 @@ const PROXY_STATUS = {
   managementConfigured: true,
   accounts: [PROXY_ACCOUNT],
   accountPacing: null,
+  forceModelPrefix: true,
 }
 
 const PROXY_USAGE = {
@@ -393,8 +439,15 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
           deactivated: 0,
           unchanged: 1,
           skippedNoClientKey: 0,
+          prefixAssigned: 0,
+          prefixFailed: 0,
+          prefixEnforced: true,
         }),
       )
+      return
+    }
+    if (path === '/admin/ai/model-channels' && method === 'GET') {
+      await json(route, ok({ types: MODEL_CHANNEL_TYPES, channels: MODEL_CHANNELS, unassignedEntryCount: 0 }))
       return
     }
     if (path === '/admin/ai/model-entries' && method === 'GET') {

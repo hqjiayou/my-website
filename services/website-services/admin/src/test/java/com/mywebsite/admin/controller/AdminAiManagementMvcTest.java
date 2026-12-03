@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mywebsite.admin.entity.AdminAiConversationEntity;
 import com.mywebsite.admin.entity.AdminAiMessageEntity;
+import com.mywebsite.admin.entity.AdminAiModelChannelEntity;
 import com.mywebsite.admin.entity.AdminAiModelEntryEntity;
 import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.entity.AdminAiPromptProfileEntity;
@@ -29,6 +30,7 @@ import com.mywebsite.admin.mapper.AdminAgentMapper;
 import com.mywebsite.admin.mapper.AdminAiConversationMapper;
 import com.mywebsite.admin.mapper.AdminAiKnowledgeDocumentMapper;
 import com.mywebsite.admin.mapper.AdminAiMessageMapper;
+import com.mywebsite.admin.mapper.AdminAiModelChannelMapper;
 import com.mywebsite.admin.mapper.AdminAiModelEntryMapper;
 import com.mywebsite.admin.mapper.AdminAiPromptProfileMapper;
 import com.mywebsite.admin.mapper.AdminAiPromptTemplateMapper;
@@ -44,6 +46,7 @@ import com.mywebsite.agent.dto.AgentSkillSummary;
 import com.mywebsite.agent.dto.AgentTodoItem;
 import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
+import com.mywebsite.infra.crypto.ModelEntryCipher;
 import com.nimbusds.jose.jwk.RSAKey;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -97,6 +100,12 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     private AdminAiModelEntryMapper modelEntryMapper;
 
     @Autowired
+    private AdminAiModelChannelMapper modelChannelMapper;
+
+    @Autowired
+    private ModelEntryCipher modelEntryCipher;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @MockBean
@@ -111,6 +120,45 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     @BeforeEach
     void clearModelEntries() {
         modelEntryMapper.delete(new LambdaQueryWrapper<AdminAiModelEntryEntity>());
+        modelChannelMapper.delete(new LambdaQueryWrapper<AdminAiModelChannelEntity>());
+    }
+
+    /** 建一个 API_KEY 通道（凭据真相），返回 channelId。 */
+    private long createKeyChannel(String token, String channelType, String apiKey, String baseUrl) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("channelType", channelType);
+        body.put("displayName", channelType);
+        body.put("apiKey", apiKey);
+        body.put("baseUrl", baseUrl);
+        MvcResult created = mockMvc.perform(post("/api/admin/ai/model-channels")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MAPPER.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.apiKeyConfigured").value(true))
+                .andReturn();
+        assertThat(created.getResponse().getContentAsString()).doesNotContain(apiKey);
+        return MAPPER.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
+    }
+
+    /** CLI 条目只由代理同步派生、管理面不能手建：夹具按同步写库的形态直插（OAuth 通道 + 条目）。 */
+    private long insertCliEntry(String displayName, String spec) {
+        AdminAiModelChannelEntity channel = new AdminAiModelChannelEntity();
+        channel.setChannelType("MUSE_CODE_OAUTH");
+        channel.setDisplayName("Muse Code OAuth");
+        channel.setApiKey(modelEntryCipher.encrypt("client-key"));
+        modelChannelMapper.insert(channel);
+        AdminAiModelEntryEntity entry = new AdminAiModelEntryEntity();
+        entry.setChannelId(channel.getId());
+        entry.setDisplayName(displayName);
+        entry.setModelSpec(spec);
+        entry.setApiKey(channel.getApiKey());
+        entry.setMode("CLI");
+        entry.setEnabled(true);
+        entry.setDefaultEntry(true);
+        entry.setDerivedSource("PROXY");
+        modelEntryMapper.insert(entry);
+        return entry.getId();
     }
 
     private String tokenFor(long userId) throws Exception {
@@ -231,22 +279,10 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         long agentId = createSite(token);
         // 自备站点 CLI 默认入口：链为空会诚实 BLOCKED、到不了 agentClient mock；
         // 本类每方法前清空入口表（见 clearModelEntries），不能再靠其他方法的残留。
-        ObjectNode cliEntry = MAPPER.createObjectNode();
-        cliEntry.put("displayName", "CLI default");
-        cliEntry.put("modelSpec", "openai:muse-wonder-1.0");
-        cliEntry.put("apiKey", "client-key");
-        cliEntry.put("mode", "CLI");
-        cliEntry.put("enabled", true);
-        cliEntry.put("defaultEntry", true);
-        MvcResult cliCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(cliEntry)))
-                .andExpect(status().isOk())
-                .andReturn();
+        long cliId = insertCliEntry("CLI default", "openai:muse-wonder-1.0");
         // 链预设口径（Issue #210 UoW-7）：把入口装进该 agent 的链预设，预览才组得出链
         givenAgentChain(token, agentId,
-                MAPPER.readTree(cliCreated.getResponse().getContentAsString()).path("data").path("id").asLong());
+                cliId);
         doAnswer(invocation -> {
                     AgentStreamListener listener = invocation.getArgument(1);
                     listener.onEvent("START", "{\"ok\":true}");
@@ -277,22 +313,10 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         String token = tokenFor(500L);
         long agentId = createSite(token);
         // 同 previewStreamForwardsAgentEvents：自备站点 CLI 默认入口，保证链非空。
-        ObjectNode cliEntry = MAPPER.createObjectNode();
-        cliEntry.put("displayName", "CLI default");
-        cliEntry.put("modelSpec", "openai:muse-wonder-1.0");
-        cliEntry.put("apiKey", "client-key");
-        cliEntry.put("mode", "CLI");
-        cliEntry.put("enabled", true);
-        cliEntry.put("defaultEntry", true);
-        MvcResult cliCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(cliEntry)))
-                .andExpect(status().isOk())
-                .andReturn();
+        long cliId = insertCliEntry("CLI default", "openai:muse-wonder-1.0");
         // 链预设口径（Issue #210 UoW-7）：把入口装进该 agent 的链预设，预览才组得出链
         givenAgentChain(token, agentId,
-                MAPPER.readTree(cliCreated.getResponse().getContentAsString()).path("data").path("id").asLong());
+                cliId);
         ArgumentCaptor<AgentChatRequest> captor = ArgumentCaptor.forClass(AgentChatRequest.class);
         String cardJson = "{\"kind\":\"weather\",\"payload\":{\"current\":{\"temperatureC\":12.3}}}";
         doAnswer(invocation -> {
@@ -328,22 +352,10 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         String token = tokenFor(500L);
         long agentId = createSite(token);
         // 自备站点 CLI 默认入口，保证链非空（同 previewStreamForwardsAgentEvents）。
-        ObjectNode cliEntry = MAPPER.createObjectNode();
-        cliEntry.put("displayName", "CLI default");
-        cliEntry.put("modelSpec", "openai:muse-wonder-1.0");
-        cliEntry.put("apiKey", "client-key");
-        cliEntry.put("mode", "CLI");
-        cliEntry.put("enabled", true);
-        cliEntry.put("defaultEntry", true);
-        MvcResult cliCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(cliEntry)))
-                .andExpect(status().isOk())
-                .andReturn();
+        long cliId = insertCliEntry("CLI default", "openai:muse-wonder-1.0");
         // 链预设口径（Issue #210 UoW-7）：把入口装进该 agent 的链预设，预览才组得出链
         givenAgentChain(token, agentId,
-                MAPPER.readTree(cliCreated.getResponse().getContentAsString()).path("data").path("id").asLong());
+                cliId);
         ArgumentCaptor<AgentChatRequest> captor = ArgumentCaptor.forClass(AgentChatRequest.class);
         doAnswer(invocation -> {
                     AgentStreamListener listener = invocation.getArgument(1);
@@ -399,22 +411,10 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         String token = tokenFor(500L);
         long agentId = createSite(token);
         // 同 previewStreamForwardsAgentEvents：自备站点 CLI 默认入口，保证链非空。
-        ObjectNode cliEntry = MAPPER.createObjectNode();
-        cliEntry.put("displayName", "CLI default");
-        cliEntry.put("modelSpec", "openai:muse-wonder-1.0");
-        cliEntry.put("apiKey", "client-key");
-        cliEntry.put("mode", "CLI");
-        cliEntry.put("enabled", true);
-        cliEntry.put("defaultEntry", true);
-        MvcResult cliCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(cliEntry)))
-                .andExpect(status().isOk())
-                .andReturn();
+        long cliId = insertCliEntry("CLI default", "openai:muse-wonder-1.0");
         // 链预设口径（Issue #210 UoW-7）：把入口装进该 agent 的链预设，预览才组得出链
         givenAgentChain(token, agentId,
-                MAPPER.readTree(cliCreated.getResponse().getContentAsString()).path("data").path("id").asLong());
+                cliId);
         ArgumentCaptor<AgentChatRequest> captor = ArgumentCaptor.forClass(AgentChatRequest.class);
         doAnswer(invocation -> {
                     AgentStreamListener listener = invocation.getArgument(1);
@@ -452,22 +452,10 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         long agentId = createSite(token);
         // 先给站点配一个 CLI 默认入口：链为空已改为诚实 BLOCKED（见 previewStreamBlocksWhenModeChainEmpty），
         // 本用例关注的是 skills=[] 原样透传、不发进程默认 skills，与模型选择无关。
-        ObjectNode cliEntry = MAPPER.createObjectNode();
-        cliEntry.put("displayName", "CLI default");
-        cliEntry.put("modelSpec", "openai:muse-wonder-1.0");
-        cliEntry.put("apiKey", "client-key");
-        cliEntry.put("mode", "CLI");
-        cliEntry.put("enabled", true);
-        cliEntry.put("defaultEntry", true);
-        MvcResult cliCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(cliEntry)))
-                .andExpect(status().isOk())
-                .andReturn();
+        long cliId = insertCliEntry("CLI default", "openai:muse-wonder-1.0");
         // 链预设口径（Issue #210 UoW-7）：把入口装进该 agent 的链预设，预览才组得出链
         givenAgentChain(token, agentId,
-                MAPPER.readTree(cliCreated.getResponse().getContentAsString()).path("data").path("id").asLong());
+                cliId);
         ArgumentCaptor<AgentChatRequest> captor = ArgumentCaptor.forClass(AgentChatRequest.class);
         doAnswer(invocation -> {
                     AgentStreamListener listener = invocation.getArgument(1);
@@ -655,26 +643,12 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data.modelSpec").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.data.available").value(false));
 
-        ObjectNode cliEntry = MAPPER.createObjectNode();
-        cliEntry.put("displayName", "CLI default");
-        cliEntry.put("modelSpec", "openai:muse-wonder-1.0");
-        cliEntry.put("apiKey", "client-key");
-        cliEntry.put("mode", "CLI");
-        cliEntry.put("enabled", true);
-        cliEntry.put("defaultEntry", true);
-        MvcResult cliCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(cliEntry)))
-                .andExpect(status().isOk())
-                .andReturn();
-        long cliId =
-                MAPPER.readTree(cliCreated.getResponse().getContentAsString()).path("data").path("id").asLong();
+        long cliId = insertCliEntry("CLI default", "openai:muse-wonder-1.0");
 
         ObjectNode keyEntry = MAPPER.createObjectNode();
+        keyEntry.put("channelId", createKeyChannel(token, "OPENAI_API", "sk-live-key", null));
         keyEntry.put("displayName", "KEY default");
         keyEntry.put("modelSpec", "openai:gpt-4o-mini");
-        keyEntry.put("apiKey", "sk-live-key");
         keyEntry.put("enabled", true);
         keyEntry.put("defaultEntry", true);
         MvcResult keyCreated = mockMvc.perform(post("/api/admin/ai/model-entries")
@@ -719,9 +693,10 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data.modelSpec").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.data.available").value(false));
 
+        // 代理派生的 CLI 条目只读：账号下线由同步停用，管理面不能删。
         mockMvc.perform(delete("/api/admin/ai/model-entries/" + cliId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                .andExpect(status().isOk());
+                .andExpect(status().isConflict());
         mockMvc.perform(delete("/api/admin/ai/model-entries/" + keyId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
@@ -733,11 +708,12 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         long agentId = createSite(token);
         String secret = "super-secret-key";
 
+        // 凭据真相在通道（V75）：key 与地址写在通道上，条目只引用 channelId。
+        long geminiChannelId = createKeyChannel(token, "GEMINI_API", secret, "https://example.test/v1");
         ObjectNode create = MAPPER.createObjectNode();
+        create.put("channelId", geminiChannelId);
         create.put("displayName", "Gemini");
         create.put("modelSpec", "google:gemini-3-flash-preview");
-        create.put("apiKey", secret);
-        create.put("baseUrl", "https://example.test/v1");
         create.put("enabled", true);
         create.put("defaultEntry", true);
         MvcResult created = mockMvc.perform(post("/api/admin/ai/model-entries")
@@ -757,9 +733,9 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         givenAgentChain(token, agentId, id);
 
         ObjectNode update = MAPPER.createObjectNode();
+        update.put("channelId", geminiChannelId);
         update.put("displayName", "Gemini flash");
-        update.put("modelSpec", "google:gemini-3-flash-preview");
-        update.put("baseUrl", "");
+        update.put("modelSpec", "gemini-3-flash-preview");
         update.put("enabled", true);
         update.put("defaultEntry", true);
         update.put("version", version);
@@ -770,7 +746,8 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.displayName").value("Gemini flash"))
                 .andExpect(jsonPath("$.data.apiKeyHint").value("…-key"))
-                .andExpect(jsonPath("$.data.baseUrl").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.modelSpec").value("google:gemini-3-flash-preview"))
+                .andExpect(jsonPath("$.data.baseUrl").value("https://example.test/v1"))
                 .andReturn();
         assertThat(updated.getResponse().getContentAsString()).doesNotContain(secret);
 
@@ -793,7 +770,7 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         mockMvc.perform(asyncDispatch(streamed)).andExpect(status().isOk());
         assertThat(captor.getValue().model().spec()).isEqualTo("google:gemini-3-flash-preview");
         assertThat(captor.getValue().model().apiKey()).isEqualTo(secret);
-        assertThat(captor.getValue().model().baseUrl()).isNull();
+        assertThat(captor.getValue().model().baseUrl()).isEqualTo("https://example.test/v1");
 
         when(agentClient.runtimeStatus()).thenReturn(new AgentRuntimeStatus(
                 "blocked",
@@ -816,9 +793,9 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                         .value(org.hamcrest.Matchers.containsString("RETRIEVAL_DATABASE_URL")));
 
         ObjectNode second = MAPPER.createObjectNode();
+        second.put("channelId", createKeyChannel(token, "OPENAI_API", "another-secret-key", null));
         second.put("displayName", "OpenAI");
         second.put("modelSpec", "openai:gpt-4o-mini");
-        second.put("apiKey", "another-secret-key");
         second.put("enabled", true);
         second.put("defaultEntry", true);
         mockMvc.perform(post("/api/admin/ai/model-entries")
@@ -840,9 +817,9 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .doesNotContain("enc:v1:");
 
         ObjectNode agentEntry = MAPPER.createObjectNode();
+        agentEntry.put("channelId", createKeyChannel(token, "GEMINI_API", "agent-secret-key", null));
         agentEntry.put("displayName", "Agent Gemini");
         agentEntry.put("modelSpec", "google:gemini-3-flash-preview");
-        agentEntry.put("apiKey", "agent-secret-key");
         agentEntry.put("enabled", true);
         agentEntry.put("defaultEntry", true);
         mockMvc.perform(post("/api/admin/ai/model-entries")
@@ -1090,10 +1067,9 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     private long createPreviewEntry(String token, long agentId, String name, String spec, boolean defaultEntry)
             throws Exception {
         ObjectNode entry = MAPPER.createObjectNode();
+        entry.put("channelId", createKeyChannel(token, "OPENAI_API", "sk-" + name, null));
         entry.put("displayName", name);
         entry.put("modelSpec", spec);
-        entry.put("apiKey", "sk-" + name);
-        entry.put("mode", "KEY");
         entry.put("enabled", true);
         entry.put("defaultEntry", defaultEntry);
         MvcResult created = mockMvc.perform(post("/api/admin/ai/model-entries")

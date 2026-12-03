@@ -1,115 +1,127 @@
-import type { AiModelEntry } from '@/types/ai'
+import type { AiModelBrand, AiModelChannel, AiModelChannelType, AiModelEntry } from '@/types/ai'
 import { modelIdFromSpec } from '@/utils/modelSpec'
 
-/** URL / FilterTabs 双模式：非法值规范化为 CLI。 */
-export type ModelEntryMode = 'CLI' | 'KEY'
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+/** URL `?tab=` 分区；非法值由页面 replace 规范化为 channels。 */
+export type ModelPageTab = 'channels' | 'chains' | 'proxy'
+
+export function parseModelPageTab(raw: string | null | undefined): ModelPageTab | null {
+  return raw === 'channels' || raw === 'chains' || raw === 'proxy' ? raw : null
+}
+
+/**
+ * URL `?channel=` 选中项：`<id>` 为通道行；`type:<TYPE>` 为尚未建行的 OAuth 类型占位
+ * （同步建行后同一参数解析到该通道）；`unassigned` 为未归属通道的存量条目。
+ */
+type ChannelSelection =
+  | { kind: 'channel'; id: number }
+  | { kind: 'type'; type: string }
+  | { kind: 'unassigned' }
+
+export function parseChannelSelection(raw: string | null | undefined): ChannelSelection | null {
+  if (!raw) return null
+  if (raw === 'unassigned') return { kind: 'unassigned' }
+  if (raw.startsWith('type:')) return { kind: 'type', type: raw.slice('type:'.length) }
+  const id = Number(raw)
+  return Number.isInteger(id) && id > 0 ? { kind: 'channel', id } : null
+}
+
+export const BRAND_ORDER: AiModelBrand[] = ['openai', 'anthropic', 'google', 'meta']
+
+export const BRAND_NAMES: Record<AiModelBrand, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  google: 'Google',
+  meta: 'Meta',
+}
+
+export function channelTypeLabel(type: string, t: Translate) {
+  return t(`modelChannels.types.${type}`, { defaultValue: type })
+}
+
+export function channelTypeNote(type: string, t: Translate) {
+  return t(`modelChannels.typeNotes.${type}`, { defaultValue: '' })
+}
+
+/** OAuth 通道一类一行，用类型名；API 通道可有多行，用各自的显示名。 */
+export function channelLabel(channel: AiModelChannel, t: Translate) {
+  if (channel.authType === 'OAUTH') return channelTypeLabel(channel.channelType, t)
+  return channel.displayName.trim() || channelTypeLabel(channel.channelType, t)
+}
+
+/** 通道下展示的模型 id：去掉协议前缀；OAuth 通道再去掉路由前缀（openai:codex-oauth/gpt-5.5 → gpt-5.5）。 */
+export function channelModelId(spec: string, type: AiModelChannelType | undefined) {
+  if (!type) return modelIdFromSpec(spec)
+  const prefix = type.cpaPrefix ? `${type.protocolPrefix}${type.cpaPrefix}/` : type.protocolPrefix
+  return spec.startsWith(prefix) ? spec.slice(prefix.length) : modelIdFromSpec(spec)
+}
+
+/** 链/概览上的成员名：「通道 · 模型」。同模型在两个通道是两条，只写模型名分不开。 */
+export function entryFaceLabel(
+  entry: AiModelEntry,
+  channels: AiModelChannel[],
+  types: AiModelChannelType[],
+  t: Translate,
+) {
+  const channel = entry.channelId == null ? null : channels.find((item) => item.id === entry.channelId) ?? null
+  const type = channel ? types.find((item) => item.type === channel.channelType) : undefined
+  const model = entry.displayName.trim() || channelModelId(entry.modelSpec, type) || entry.modelSpec
+  return channel ? `${channelLabel(channel, t)} · ${model}` : model
+}
+
+/** 账号额度：优先总 usedPercent；没有时取各模型观测值里最高的。 */
+export function accountQuotaPercent(account: {
+  usedPercent: number | null
+  modelUsedPercent: Record<string, number>
+}): number | null {
+  if (account.usedPercent != null) return account.usedPercent
+  const values = Object.values(account.modelUsedPercent)
+  if (values.length === 0) return null
+  return Math.max(...values)
+}
 
 export type ModelEntryDraft = {
   id: number | null
+  channelId: number
+  modelId: string
   displayName: string
-  modelSpec: string
-  apiKey: string
-  baseUrl: string
   sourceAgentId: number | null
   embeddingSpec: string
   enabled: boolean
   defaultEntry: boolean
-  mode: string
   alias: string
   version: number | null
-  apiKeyHint: string | null
 }
 
-export const KEY_VENDOR_NAMES: Record<string, string> = {
-  google: 'Google',
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  azure: 'Azure',
-}
-
-export const KNOWN_KEY_VENDORS = ['google', 'openai', 'anthropic', 'azure']
-export const CLI_VENDOR_ORDER = ['codex', 'claude', 'antigravity', 'meta']
-
-export function parseModelEntryMode(raw: string | null | undefined): ModelEntryMode {
-  return raw === 'KEY' ? 'KEY' : 'CLI'
-}
-
-export function emptyDraft(makeDefault: boolean, specPrefixValue = ''): ModelEntryDraft {
+export function emptyDraft(channelId: number, makeDefault: boolean): ModelEntryDraft {
   return {
     id: null,
+    channelId,
+    modelId: '',
     displayName: '',
-    modelSpec: specPrefixValue,
-    apiKey: '',
-    baseUrl: '',
     sourceAgentId: null,
     embeddingSpec: '',
     enabled: true,
     defaultEntry: makeDefault,
-    mode: 'KEY',
     alias: '',
     version: null,
-    apiKeyHint: null,
   }
 }
 
-export function draftFromEntry(entry: AiModelEntry): ModelEntryDraft {
+export function draftFromEntry(entry: AiModelEntry, channelId: number, type: AiModelChannelType): ModelEntryDraft {
   return {
     id: entry.id,
+    channelId,
+    modelId: channelModelId(entry.modelSpec, type),
     displayName: entry.displayName,
-    modelSpec: entry.modelSpec,
-    apiKey: '',
-    baseUrl: entry.baseUrl ?? '',
     sourceAgentId: entry.sourceAgentId,
     embeddingSpec: entry.embeddingSpec ?? '',
     enabled: entry.enabled,
     defaultEntry: entry.defaultEntry,
-    mode: entry.mode ?? 'KEY',
     alias: entry.alias ?? '',
     version: entry.version,
-    apiKeyHint: entry.apiKeyHint,
   }
-}
-
-export function keyVendorName(prefix: string) {
-  return KEY_VENDOR_NAMES[prefix] ?? (prefix ? prefix.charAt(0).toUpperCase() + prefix.slice(1) : prefix)
-}
-
-/** 家族图标砖：按 spec 协议前缀映射色板 token。CLI 厂商砖走 ProviderIcon，不经这里。 */
-export function familyTile(prefix: string): { letter: string; className: string } {
-  if (prefix === 'google') return { letter: 'G', className: 'bg-info/12 text-info' }
-  if (prefix === 'openai') return { letter: 'O', className: 'bg-chart-2/12 text-chart-2' }
-  if (prefix === 'anthropic') return { letter: 'A', className: 'bg-chart-3/12 text-chart-3' }
-  if (prefix === 'azure') return { letter: 'Az', className: 'bg-chart-1/12 text-chart-1' }
-  return { letter: 'M', className: 'bg-admin-surface-muted text-admin-muted' }
-}
-
-export function cliModelSpec(modelId: string) {
-  const trimmed = modelId.trim()
-  if (!trimmed) return trimmed
-  return trimmed.includes(':') ? trimmed : `openai:${trimmed}`
-}
-
-export function specPrefix(spec: string) {
-  return spec.split(':')[0]?.trim().toLowerCase() || 'other'
-}
-
-/**
- * CLI 条目的厂商推断（账号匹配不到时用）：按模型名约定归类，与登录供应商
- * 的 provider id 对齐（claude→claude、gemini→antigravity、llama/meta→meta，
- * 其余默认 codex——CLI 派生 spec 由系统统一盖 openai 前缀，GPT 系为主）。
- */
-export function inferredCliProvider(entry: AiModelEntry): string {
-  const id = modelIdFromSpec(entry.modelSpec).toLowerCase()
-  if (id.startsWith('claude')) return 'claude'
-  if (id.startsWith('gemini') || id.startsWith('antigravity')) return 'antigravity'
-  if (id.startsWith('llama') || id.startsWith('meta-')) return 'meta'
-  return 'codex'
-}
-
-export function matchesLocalQuery(haystacks: Array<string | null | undefined>, query: string) {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return true
-  return haystacks.some((value) => (value ?? '').toLowerCase().includes(needle))
 }
 
 export function formatEntryUpdatedAt(value: string | null | undefined) {

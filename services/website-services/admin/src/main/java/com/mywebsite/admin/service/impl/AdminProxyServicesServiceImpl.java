@@ -45,6 +45,11 @@ public class AdminProxyServicesServiceImpl implements AdminProxyServicesService 
 
     private static final String ACCOUNT_PACING_PATH = "/v8/management/routing/account-pacing";
 
+    private static final String CREDENTIAL_FIELDS_PATH = "/v8/management/credentials/fields";
+
+    // v8 的 /config/** 读的是配置文件、键缺省时 404；v0 这条返回运行时生效值。
+    private static final String FORCE_MODEL_PREFIX_PATH = "/v0/management/force-model-prefix";
+
     private static final Set<String> LOGIN_PROVIDERS = Set.of("codex", "claude", "antigravity", "meta");
 
     private static final Pattern OAUTH_STATE = Pattern.compile("[A-Za-z0-9_-]{16,80}");
@@ -80,14 +85,15 @@ public class AdminProxyServicesServiceImpl implements AdminProxyServicesService 
         String baseUrl = normalizeBaseUrl(properties.getBaseUrl());
         boolean managementConfigured = StringUtils.hasText(properties.getManagementKey());
         if (baseUrl == null) {
-            return new AdminProxyServicesStatusDto(NAME, "", false, managementConfigured, List.of(), null);
+            return new AdminProxyServicesStatusDto(NAME, "", false, managementConfigured, List.of(), null, null);
         }
         boolean reachable = probe(baseUrl);
         boolean ready = reachable && managementConfigured;
         List<AdminProxyServicesAccountDto> accounts = ready ? accounts(baseUrl) : List.of();
         AdminProxyServicesAccountPacingDto accountPacing = ready ? accountPacing(baseUrl) : null;
+        Boolean forceModelPrefix = ready ? forceModelPrefixEnabled() : null;
         return new AdminProxyServicesStatusDto(
-                NAME, baseUrl, reachable, managementConfigured, accounts, accountPacing);
+                NAME, baseUrl, reachable, managementConfigured, accounts, accountPacing, forceModelPrefix);
     }
 
     @Override
@@ -179,6 +185,43 @@ public class AdminProxyServicesServiceImpl implements AdminProxyServicesService 
     public AdminProxyServicesUsageDto usageSnapshotForSync() {
         String baseUrl = requireBaseUrl();
         return buildUsage(baseUrl, accountsRequired(baseUrl), true);
+    }
+
+    @Override
+    public void assignCredentialPrefix(String credentialName, String prefix) {
+        String baseUrl = requireBaseUrl();
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("name", credentialName, "prefix", prefix));
+            HttpResponse<String> response = send("PATCH", baseUrl + CREDENTIAL_FIELDS_PATH, body);
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw unavailable();
+            }
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw unavailable();
+        }
+    }
+
+    @Override
+    public Boolean forceModelPrefixEnabled() {
+        String baseUrl = normalizeBaseUrl(properties.getBaseUrl());
+        if (baseUrl == null || !StringUtils.hasText(properties.getManagementKey())) {
+            return null;
+        }
+        try {
+            HttpResponse<String> response = send("GET", baseUrl + FORCE_MODEL_PREFIX_PATH, null);
+            if (response.statusCode() != 200 || !StringUtils.hasText(response.body())) {
+                return null;
+            }
+            JsonNode node = objectMapper.readTree(response.body());
+            if (node.isObject()) {
+                node = node.has("force-model-prefix") ? node.get("force-model-prefix") : node.path("value");
+            }
+            return node.isBoolean() ? node.asBoolean() : null;
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     /**

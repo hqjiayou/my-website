@@ -1,9 +1,13 @@
 package com.mywebsite.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.mywebsite.admin.constant.AdminAiModelChannelConstants.ChannelType;
+import com.mywebsite.admin.constant.AdminAiModelChannelMessageKeys;
 import com.mywebsite.admin.dto.AdminAiModelEntryDtos.AdminAiModelEntryDto;
 import com.mywebsite.admin.dto.AdminAiModelEntryDtos.AdminAiModelEntryWriteRequest;
+import com.mywebsite.admin.entity.AdminAiModelChannelEntity;
 import com.mywebsite.admin.entity.AdminAiModelEntryEntity;
+import com.mywebsite.admin.mapper.AdminAiModelChannelMapper;
 import com.mywebsite.admin.mapper.AdminAiModelEntryMapper;
 import com.mywebsite.admin.service.AdminAiChainPresetService;
 import com.mywebsite.admin.service.AdminAiModelEntryService;
@@ -29,16 +33,19 @@ import org.springframework.util.StringUtils;
 public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
 
     private final AdminAiModelEntryMapper modelEntryMapper;
+    private final AdminAiModelChannelMapper channelMapper;
     private final ModelEntryCipher cipher;
     private final AgentEmbeddingClassService embeddingClassService;
     private final AdminAiChainPresetService chainPresetService;
 
     public AdminAiModelEntryServiceImpl(
             AdminAiModelEntryMapper modelEntryMapper,
+            AdminAiModelChannelMapper channelMapper,
             ModelEntryCipher cipher,
             AgentEmbeddingClassService embeddingClassService,
             AdminAiChainPresetService chainPresetService) {
         this.modelEntryMapper = modelEntryMapper;
+        this.channelMapper = channelMapper;
         this.cipher = cipher;
         this.embeddingClassService = embeddingClassService;
         this.chainPresetService = chainPresetService;
@@ -59,18 +66,17 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
     @Override
     @Transactional
     public AdminAiModelEntryDto createEntry(AdminAiModelEntryWriteRequest request) {
-        if (!StringUtils.hasText(request.apiKey())) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST);
-        }
+        AdminAiModelChannelEntity channel = requireApiKeyChannel(request.channelId());
+        ChannelType type = ChannelType.supportedOf(channel.getChannelType()).orElseThrow();
         boolean asDefault = asDefault(request);
         if (asDefault) {
             // 新入口一律平台原生来源：默认位在平台原生来源 × 模式内互斥。
-            clearOtherDefaults(null, null, normalizeMode(request.mode()));
+            clearOtherDefaults(null, null, type.entryMode());
         }
         String alias = normalizeAlias(request.alias());
         requireAliasAvailable(alias, null);
         AdminAiModelEntryEntity entry = new AdminAiModelEntryEntity();
-        apply(entry, request, request.apiKey().trim(), asDefault, alias);
+        apply(entry, request, channel, type, asDefault, alias);
         try {
             modelEntryMapper.insert(entry);
         } catch (DuplicateKeyException ex) {
@@ -87,18 +93,16 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
         }
         AdminAiModelEntryEntity entry = requireEntry(id);
         requireNotDerived(entry);
+        AdminAiModelChannelEntity channel = requireApiKeyChannel(request.channelId());
+        ChannelType type = ChannelType.supportedOf(channel.getChannelType()).orElseThrow();
         boolean asDefault = asDefault(request);
         if (asDefault) {
             // 默认位在该入口自己的来源 × 模式内互斥（与 V62 的来源唯一索引同口径）。
-            clearOtherDefaults(entry.getSourceAgentId(), id, normalizeMode(request.mode()));
-        }
-        String apiKey = StringUtils.hasText(request.apiKey()) ? request.apiKey().trim() : decryptKey(entry);
-        if (!StringUtils.hasText(apiKey)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST);
+            clearOtherDefaults(entry.getSourceAgentId(), id, type.entryMode());
         }
         String alias = normalizeAlias(request.alias());
         requireAliasAvailable(alias, id);
-        apply(entry, request, apiKey, asDefault, alias);
+        apply(entry, request, channel, type, asDefault, alias);
         entry.setVersion(request.version());
         try {
             int updated = modelEntryMapper.updateById(entry);
@@ -268,26 +272,79 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
         return Boolean.TRUE.equals(request.enabled()) && Boolean.TRUE.equals(request.defaultEntry());
     }
 
+    /**
+     * 凭据、地址、模式都取自通道（V75）：条目上的 api_key/base_url 是通道凭据的物化副本，
+     * 通道换 key 时由 {@code AdminAiModelChannelServiceImpl} 统一改写。
+     */
     private void apply(
             AdminAiModelEntryEntity entry,
             AdminAiModelEntryWriteRequest request,
-            String apiKey,
+            AdminAiModelChannelEntity channel,
+            ChannelType type,
             boolean asDefault,
             String alias) {
+        entry.setChannelId(channel.getId());
         entry.setDisplayName(request.displayName().trim());
-        entry.setModelSpec(normalizeSpec(request.modelSpec()));
-        entry.setApiKey(cipher.encrypt(apiKey));
-        entry.setBaseUrl(normalizeBaseUrl(request.baseUrl()));
+        entry.setModelSpec(specForChannel(type, request.modelSpec()));
+        entry.setApiKey(channel.getApiKey());
+        entry.setBaseUrl(channel.getBaseUrl());
         // 入口平台化（Issue #210 UoW-6）：agent_id 停写恒空；来源标注 sourceAgentId
         // 只由 V62 迁移落、新建与编辑都不写（编辑时实体自带值原样回写）。
         entry.setAgentId(null);
-        String mode = normalizeMode(request.mode());
-        entry.setMode(mode);
-        // CLI 的 key 是进代理的客户端 key，不能拿来做嵌入。
-        entry.setEmbeddingSpec("CLI".equals(mode) ? null : normalizeOptionalSpec(request.embeddingSpec()));
+        entry.setMode(type.entryMode());
+        entry.setEmbeddingSpec(embeddingSpecForChannel(type, request.embeddingSpec()));
         entry.setEnabled(request.enabled());
         entry.setDefaultEntry(asDefault);
         entry.setAlias(alias);
+    }
+
+    /** 人工条目只能挂 API_KEY 类通道，且通道须有可解密的 key；OAUTH 通道的条目只由 CLI 同步生成。 */
+    private AdminAiModelChannelEntity requireApiKeyChannel(Long channelId) {
+        AdminAiModelChannelEntity channel = channelId == null ? null : channelMapper.selectById(channelId);
+        if (channel == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        ChannelType type = ChannelType.supportedOf(channel.getChannelType())
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.BAD_REQUEST.getCode(), AdminAiModelChannelMessageKeys.TYPE_UNSUPPORTED));
+        if (type.oauth()) {
+            throw new BusinessException(ErrorCode.CONFLICT.getCode(), AdminAiModelChannelMessageKeys.OAUTH_MANAGED);
+        }
+        if (!StringUtils.hasText(cipher.decrypt(channel.getApiKey()))) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST.getCode(), AdminAiModelChannelMessageKeys.API_KEY_REQUIRED);
+        }
+        return channel;
+    }
+
+    /**
+     * 只写模型 id 时补通道协议前缀；已带前缀则必须是该通道的协议（Gemini 兼认 {@code google-gla:}），
+     * 防止把 Anthropic 模型挂到 OpenAI 通道下。
+     */
+    static String specForChannel(ChannelType type, String raw) {
+        String value = normalizeSpec(raw);
+        if (value.startsWith(type.protocolPrefix())
+                || (type == ChannelType.GEMINI_API && value.startsWith("google-gla:"))) {
+            return value;
+        }
+        for (ChannelType other : ChannelType.values()) {
+            if (value.startsWith(other.protocolPrefix())) {
+                throw new BusinessException(
+                        ErrorCode.BAD_REQUEST.getCode(), AdminAiModelChannelMessageKeys.SPEC_PREFIX_MISMATCH);
+            }
+        }
+        if (value.startsWith("google-gla:")) {
+            throw new BusinessException(
+                    ErrorCode.BAD_REQUEST.getCode(), AdminAiModelChannelMessageKeys.SPEC_PREFIX_MISMATCH);
+        }
+        return normalizeSpec(type.protocolPrefix() + value);
+    }
+
+    /** 嵌入与对话同一通道协议；空表示不登记嵌入。裸 id 补通道前缀，协议不符拒绝。 */
+    static String embeddingSpecForChannel(ChannelType type, String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        return specForChannel(type, raw);
     }
 
     /** 空/空白 → null（清空 alias）；否则 trim 转小写并校验格式。对外模型名，供网关 UoW-2 选模型用。 */
@@ -373,14 +430,8 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
                 normalizeMode(entry.getMode()),
                 entry.getAlias(),
                 StringUtils.hasText(entry.getDerivedSource()),
-                entry.getDerivedSource());
-    }
-
-    private static String normalizeOptionalSpec(String raw) {
-        if (!StringUtils.hasText(raw)) {
-            return null;
-        }
-        return normalizeSpec(raw);
+                entry.getDerivedSource(),
+                entry.getChannelId());
     }
 
     private static String normalizeSpec(String raw) {
@@ -395,7 +446,7 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
         return value;
     }
 
-    private static String normalizeBaseUrl(String raw) {
+    static String normalizeBaseUrl(String raw) {
         if (!StringUtils.hasText(raw)) {
             return null;
         }

@@ -276,6 +276,25 @@ def test_entry_passes_anthropic_and_azure_keys(monkeypatch: pytest.MonkeyPatch) 
     assert captured["azure"] == ("my-deployment", "azure-key", "https://example.openai.azure.com")
 
 
+def test_openai_compatible_channel_prefix_keeps_real_model_profile() -> None:
+    from pydantic_ai.models.openai import OpenAIChatModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+
+    handle = create_model_for_entry(
+        spec="openai:codex-oauth/gpt-6-sol",
+        api_key="client-key",
+        base_url="http://127.0.0.1:8317/v1",
+    )
+    assert handle.live
+    assert isinstance(handle.model, OpenAIChatModel)
+    assert handle.model.model_name == "codex-oauth/gpt-6-sol"
+    bare = OpenAIChatModel("gpt-6-sol", provider=OpenAIProvider(api_key="x"))
+    # context_window 由 genai-prices 按完整模型名查表，带前缀查不到；本服务不读它。
+    capabilities = {k: v for k, v in handle.model.profile.items() if k != "context_window"}
+    assert capabilities == {k: v for k, v in bare.profile.items() if k != "context_window"}
+    assert handle.model.profile.get("openai_supports_phase") is True
+
+
 def test_entry_failure_does_not_echo_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(model_name: str, *, api_key: str | None, base_url: str | None) -> Model:
         raise RuntimeError(f"rejected {api_key}")

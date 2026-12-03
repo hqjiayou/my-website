@@ -5,7 +5,7 @@ import { useOutletContext } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { agentApi } from '@/api'
-import { Spinner, StatusTag } from '@/components/admin'
+import { Spinner } from '@/components/admin'
 import { adminFieldClass, adminPrimaryButtonClass } from '@/components/admin/controls'
 import { useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
@@ -65,17 +65,13 @@ export function AgentBasicPage() {
   }
 
   return (
-    <section className="w-full space-y-3">
-      <article className="rounded-xl border border-admin bg-admin-surface p-5">
-        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-admin pb-3">
-          <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
-          <span className="font-mono text-xs text-admin-muted">#{site.id}</span>
-          <span className="text-xs text-admin-muted">·</span>
+    <section className="w-full min-w-0">
+      <article className="rounded-xl border border-admin bg-admin-surface p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-admin pb-3">
+          <h2 className="text-sm font-semibold text-admin">{t('workspace.settings.basicSection')}</h2>
           <span className="text-xs text-admin-muted">
-            {t('list.columns.updatedAt')} {formatDateTime(site.updatedAt)}
-          </span>
-          <span className="text-xs text-admin-muted">·</span>
-          <span className="text-xs text-admin-muted">
+            <span className="font-mono">#{site.id}</span>
+            {' · '}
             {t('basic.versionLabel')} {site.version}
           </span>
         </div>

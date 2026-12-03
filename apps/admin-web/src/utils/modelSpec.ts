@@ -1,21 +1,23 @@
-/** CLI 入口存在库里的协议前缀。页面上展示模型 id 时去掉它。 */
+/**
+ * 展示用裸模型 id：先剥协议前缀，再剥通道路由前缀。
+ * `openai:antigravity/gemini-3-flash` → `gemini-3-flash`；执行层回报的裸名或带前缀名同口径。
+ */
 export function modelIdFromSpec(spec: string) {
-  return spec.startsWith('openai:') ? spec.slice('openai:'.length) : spec
-}
-
-/** 请求 spec 与执行层回报的 model 同口径比较：回报可能是裸 model_name，也可能带 provider 前缀。 */
-export function isSameModel(requestedSpec: string, served: string): boolean {
-  const partOf = (spec: string) => {
+  const afterProtocol = (() => {
     const idx = spec.indexOf(':')
     return idx >= 0 ? spec.slice(idx + 1) : spec
-  }
+  })()
+  const slash = afterProtocol.lastIndexOf('/')
+  return slash >= 0 ? afterProtocol.slice(slash + 1) : afterProtocol
+}
+
+/** 请求 spec 与执行层回报的 model 同口径比较：回报可能是裸 model_name，也可能带通道/协议前缀。 */
+export function isSameModel(requestedSpec: string, served: string): boolean {
   const requested = requestedSpec.trim()
   const actual = served.trim()
   return (
     actual === requested ||
-    actual === partOf(requested) ||
-    modelIdFromSpec(actual) === modelIdFromSpec(requested) ||
-    partOf(actual) === partOf(requested)
+    modelIdFromSpec(actual) === modelIdFromSpec(requested)
   )
 }
 

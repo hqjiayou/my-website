@@ -17,18 +17,17 @@ import {
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import { PermissionGate, useHasPermission } from '@/router/permission'
-import type { AiChainPreset, AiModelEntry } from '@/types/ai'
+import type { AiChainPreset } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { queryKeys } from '@/utils/http/queryKeys'
+
+import { entryFaceLabel } from './modelEntriesShared'
 
 type Draft = {
   id: number | null
   name: string
   entryIds: number[]
   version: number | null
-}
-
-function entryLabel(entry: AiModelEntry): string {
-  return entry.displayName ? `${entry.displayName} · ${entry.modelSpec}` : entry.modelSpec
 }
 
 /**
@@ -48,11 +47,24 @@ export function ChainPresetsCard() {
     queryFn: () => aiApi.listChainPresets(),
   })
   const entriesQuery = useQuery({
-    queryKey: ['ai', 'model-entries'],
+    queryKey: queryKeys.ai.modelEntries,
     queryFn: () => aiApi.listModelEntries(),
+  })
+  const channelsQuery = useQuery({
+    queryKey: queryKeys.ai.modelChannels,
+    queryFn: () => aiApi.listModelChannels(),
   })
   const entries = entriesQuery.data ?? []
   const entryById = new Map(entries.map((entry) => [entry.id, entry]))
+  const channels = channelsQuery.data?.channels ?? []
+  const types = channelsQuery.data?.types ?? []
+
+  // 成员名读作「通道 · 模型」：同一模型 id 在两个通道是两条入口，只看模型名分不出来。
+  function entryLabel(entryId: number): string {
+    const entry = entryById.get(entryId)
+    if (!entry) return `#${entryId}`
+    return entryFaceLabel(entry, channels, types, t)
+  }
 
   // 列表呈现按模式分行（DESIGN_SYSTEM §10 组链可视化）：成员按其入口 mode 分组，
   // 组内保持名单原序，模式行只渲染有成员者，行序按成员首次出现的模式。
@@ -224,7 +236,7 @@ export function ChainPresetsCard() {
                               >
                                 <div className="flex items-center gap-1.5">
                                   <span className="truncate text-[13px] font-semibold text-admin">
-                                    {entry ? entry.displayName || entry.modelSpec : `#${entryId}`}
+                                    {entryLabel(entryId)}
                                   </span>
                                   {primary ? (
                                     <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
@@ -280,7 +292,7 @@ export function ChainPresetsCard() {
                       onChange={() => toggleMember(entry.id)}
                     />
                     <span className={cn(!entry.enabled && 'text-admin-muted')}>
-                      {entryLabel(entry)}
+                      {entryLabel(entry.id)}
                       <span className="ml-1 text-xs text-admin-muted">
                         {(entry.mode ?? 'KEY') === 'CLI' ? 'CLI' : 'KEY'}
                         {entry.defaultEntry ? ` · ${t('settings.chainPresets.defaultMark')}` : ''}
@@ -302,9 +314,7 @@ export function ChainPresetsCard() {
                   {draft.entryIds.map((entryId, index) => (
                     <li key={entryId} className="flex items-center gap-2 text-sm text-admin">
                       <span className="w-6 text-admin-muted">{index + 1}.</span>
-                      <span className="flex-1">
-                        {entryById.get(entryId) ? entryLabel(entryById.get(entryId)!) : `#${entryId}`}
-                      </span>
+                      <span className="flex-1">{entryLabel(entryId)}</span>
                       <button
                         type="button"
                         className={adminGhostButtonClass}

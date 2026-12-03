@@ -46,6 +46,7 @@ export const queryKeys = {
     knowledgeDocuments: (baseId: number | string) =>
       ['ai', 'knowledge-bases', baseId, 'documents'] as const,
     modelEntries: ['ai', 'model-entries'] as const,
+    modelChannels: ['ai', 'model-channels'] as const,
     promptTemplates: ['ai', 'prompt-templates'] as const,
     skillCatalog: ['ai', 'skill-catalog'] as const,
     harnessLabReports: ['ai', 'harness-lab', 'reports'] as const,
