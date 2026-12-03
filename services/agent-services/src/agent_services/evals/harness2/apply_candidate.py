@@ -2,6 +2,9 @@
 
 默认只允许写 ``tool_guidance.md``。无 ``--apply --yes`` 不写盘；``--dry-run``
 只打印拟写内容与哈希对照。不进生产 chat，不自动 apply。
+
+退出码（#275 M-11）：本 CLI 只有 0 成功／1 失败两档——没有 BLOCKED
+与回归语义，用法错误与业务失败同归 1。跨 CLI 对照表见 evals/README。
 """
 
 from __future__ import annotations
@@ -426,7 +429,11 @@ def apply_plan(plan: ApplyPlan, *, dry_run: bool) -> ApplyResult:
                 "rebuild the plan against the current harness)"
             )
 
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        # 备份戳带毫秒（#275 L-05）：秒级同名会让同秒两次顺序 apply 的
+        # 第二次备份覆写第一次，此后 --rollback 该路径恢复的便不是它
+        # 声称的那次 apply 前状态。
+        now = datetime.now(timezone.utc)
+        stamp = now.strftime("%Y%m%dT%H%M%S") + f".{now.microsecond // 1000:03d}Z"
         # 备份写在 harness 目录外，避免污染 dir_sha256 / 弄脏生产树。
         backup_root = plan.target_harness.parent / f".{plan.target_harness.name}-bak-{stamp}"
         backups: dict[str, str] = {}
@@ -632,8 +639,15 @@ def main(argv: list[str] | None = None) -> int:
             if args.harness_dir is not None
             else Path(default_harness_directory())
         )
+        # rollback 同样取 apply 锁（#275 L-06）：与并发 apply 互斥，锁
+        # 纪律与写入路径一致。--force-unlock 与 --rollback 同传时已在
+        # 上方 force-unlock 分支先行报错，不会走到这里误删他锁。
         try:
-            restored = rollback_from_backup(args.rollback, harness_dir=target)
+            lock_path, lock_fd = _acquire_apply_lock(target)
+            try:
+                restored = rollback_from_backup(args.rollback, harness_dir=target)
+            finally:
+                _release_apply_lock(lock_path, lock_fd)
         except ApplyCandidateError as exc:
             print(f"ERROR: {exc}", file=sys.stderr, flush=True)
             return FAIL_EXIT

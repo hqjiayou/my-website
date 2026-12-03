@@ -265,3 +265,48 @@ async def test_three_arm_rejects_overlapping_task_sets(tmp_path: Path) -> None:
         )
     # 拒绝发生在任何臂开跑前：不产出汇总。
     assert not (tmp_path / "out" / "experiment-summary.json").exists()
+
+
+def test_experiment_cli_rejects_out_dir_inside_production_harness(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--out-dir 防呆（#275 L-22）：产物目录落进生产 harness 内先于模型解析拒绝。"""
+    from agent_services.evals.harness2.experiment_run import main
+
+    tasks = tmp_path / "tasks.jsonl"
+    tasks.write_text(
+        json.dumps({"id": "opt-1", "question": "First multi-step site procedure"}) + "\n",
+        encoding="utf-8",
+    )
+    validation = tmp_path / "validation.jsonl"
+    validation.write_text(
+        json.dumps(
+            {
+                "id": "val-1",
+                "question": "北窗咖啡每周哪一天公休？",
+                "expected_sources": ["cafe-hours"],
+                "expected_keywords": ["周二"],
+                "category": "hours",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    prod = tmp_path / "harness"
+    prod.mkdir()
+
+    code = main(
+        [
+            "--tasks-file",
+            str(tasks),
+            "--validation-cases",
+            str(validation),
+            "--production-harness",
+            str(prod),
+            "--out-dir",
+            str(prod / "experiment-out"),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "--out-dir" in captured.err

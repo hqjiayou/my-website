@@ -437,3 +437,89 @@ def test_file_stamped_binding_without_path_is_unknown_condition1() -> None:
     assert condition["status"] == "unknown"
     assert "file-stamped" in condition["detail"]
     assert verdict["passed"] is False
+
+
+# ---------------------------------------------------------------------------
+# Issue #275：⑥ fail-closed 化（M-09）/ pass 率分母（L-07）/ ⑤真空拒绝（L-08）
+# ---------------------------------------------------------------------------
+
+
+def test_missing_aggregate_metric_on_candidate_fails_condition6() -> None:
+    """⑥（#275 M-09）：候选缺一个聚合指标 → failed，不再 skipped 豁免。"""
+    source = _source()
+    candidate = _candidate()
+    del candidate["summary"]["overall"]["keyword_coverage"]
+    verdict = judge_release(
+        candidate, _baseline(), _binding(source, candidate), source_report=source
+    )
+    condition = _by_name(verdict)["verifiable_improvement"]
+    assert condition["status"] == "failed"
+    assert "keyword_coverage" in condition["detail"]
+    assert "not verifiable" in condition["detail"]
+    assert verdict["passed"] is False
+
+
+def test_non_numeric_aggregate_metric_on_baseline_fails_condition6() -> None:
+    """⑥（#275 M-09）：基线侧指标写成字符串（非数值）同样记 failed。"""
+    source = _source()
+    candidate = _candidate()
+    baseline = _baseline()
+    baseline["summary"]["overall"]["retrieval_hit"] = "n/a"
+    verdict = judge_release(
+        candidate, baseline, _binding(source, candidate), source_report=source
+    )
+    condition = _by_name(verdict)["verifiable_improvement"]
+    assert condition["status"] == "failed"
+    assert "retrieval_hit" in condition["detail"]
+    assert verdict["passed"] is False
+
+
+def test_pass_rate_denominator_includes_unjudged_rows() -> None:
+    """⑥ pass 率分母（#275 L-07）：缺 passed 的行进分母不算 pass。
+
+    候选 3 题中 ans-2 无 scores.passed：旧口径分母剔除它得 2/2=1.0
+    （相对基线 2/3 有改善）；新口径 2/3，与基线持平 → 无改善 failed。
+    """
+    source = _source()
+    candidate = _report(
+        [
+            _row("key-1", "unanswerable", True),
+            _row("ans-1", "hours", True),
+            {"id": "ans-2", "category": "menu", "scores": {}},
+        ]
+    )
+    verdict = judge_release(
+        candidate, _baseline(), _binding(source, candidate), source_report=source
+    )
+    condition = _by_name(verdict)["verifiable_improvement"]
+    assert condition["status"] == "failed"
+    assert "did not improve" in condition["detail"]
+    assert verdict["passed"] is False
+
+
+def test_key_cases_vacuous_when_no_baseline_key_case_passed() -> None:
+    """⑤（#275 L-08）：基线关键题无一 pass → compared=0 记 unknown，不真空放行。"""
+    source = _source()
+    candidate = _candidate()
+    baseline = _report(
+        [
+            _row("key-1", "unanswerable", False),
+            _row("ans-1", "hours", True),
+            _row("ans-2", "menu", True),
+        ],
+        overall={
+            "count": 3,
+            "retrieval_hit": 0.94,
+            "citation_precision": 0.97,
+            "keyword_coverage": 0.85,
+            "refusal_correct": 1.0,
+            "passed": 2 / 3,
+        },
+    )
+    verdict = judge_release(
+        candidate, baseline, _binding(source, candidate), source_report=source
+    )
+    condition = _by_name(verdict)["key_cases_no_regression"]
+    assert condition["status"] == "unknown"
+    assert "compared=0" in condition["detail"]
+    assert verdict["passed"] is False

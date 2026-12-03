@@ -69,4 +69,4 @@ alwaysApply: false
 - 在 Python 持久化 conversation / prompt / KB 主数据 / 业务实体。
 - 为无 Provider 或 blocked 状态伪造 LIVE 成功响应。
 - 引入 LangChain 或平行 HTTP/Agent 框架。
-- Harness²：装 `.[bridge]` / LiteLLM；调 substrate/cli/demo/schedule/selection/library；同步对话内嵌全量递归；自动改全局生产 `harness/`。
+- Harness²：装 `.[bridge]` / LiteLLM；调 substrate/cli/demo/schedule（selection/library 已自 #266 解禁，口径见上方白名单节）；同步对话内嵌全量递归；自动改全局生产 `harness/`。

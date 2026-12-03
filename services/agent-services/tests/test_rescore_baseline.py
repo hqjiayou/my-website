@@ -181,3 +181,46 @@ def test_rescore_unscored_rows_stay_out_of_judge_overrides(
     assert "unans-unscored" not in overrides
     assert overrides["unans-wifi"] is True
     assert len(overrides) == 5
+
+
+# ---------------------------------------------------------------------------
+# #275 M-11 / L-23：main 对坏输入干净报错退出 1（旧口径：缺失 2、坏 JSON traceback）
+# ---------------------------------------------------------------------------
+
+
+def test_main_missing_baseline_returns_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agent_services.evals.rescore_baseline import main
+
+    code = main(
+        ["--baseline", str(tmp_path / "nope.json"), "--out", str(tmp_path / "out.json")]
+    )
+    assert code == 1
+    assert "ERROR" in capsys.readouterr().err
+
+
+def test_main_bad_json_returns_1_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agent_services.evals.rescore_baseline import main
+
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    out = tmp_path / "out.json"
+    code = main(["--baseline", str(bad), "--out", str(out)])
+    assert code == 1
+    assert "ERROR" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_main_non_object_root_returns_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agent_services.evals.rescore_baseline import main
+
+    arr = tmp_path / "arr.json"
+    arr.write_text("[1, 2, 3]", encoding="utf-8")
+    code = main(["--baseline", str(arr), "--out", str(tmp_path / "out.json")])
+    assert code == 1
+    assert "ERROR" in capsys.readouterr().err

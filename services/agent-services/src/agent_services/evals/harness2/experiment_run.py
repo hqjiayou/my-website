@@ -200,6 +200,21 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
         return FAIL_EXIT
+    if args.out_dir is not None:
+        # --out-dir 防呆（#275 L-22）：产物目录落进生产 harness 目录内
+        # 会污染被哈希看护的生产树，先于任何执行拒绝。
+        out_resolved = Path(args.out_dir).resolve()
+        production_resolved = production.resolve()
+        if out_resolved == production_resolved or (
+            production_resolved in out_resolved.parents
+        ):
+            print(
+                "ERROR: --out-dir must not point inside the production "
+                f"harness directory: {args.out_dir}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return FAIL_EXIT
     corpus_path = Path(args.corpus) if args.corpus is not None else None
     if corpus_path is not None and not corpus_path.is_file():
         print(f"ERROR: --corpus is not a file: {corpus_path}", file=sys.stderr, flush=True)
@@ -208,7 +223,12 @@ def main(argv: list[str] | None = None) -> int:
     settings = Settings()
     model, spec, blocked = resolve_live_model(settings)
     if blocked or model is None:
-        print(blocked or blocked_text("AI model is not configured (missing AI_MODEL)."), flush=True)
+        # BLOCKED 横幅走 stderr（#275 M-11），与 run_offline 同口径。
+        print(
+            blocked or blocked_text("AI model is not configured (missing AI_MODEL)."),
+            file=sys.stderr,
+            flush=True,
+        )
         return BLOCKED_EXIT
 
     out_dir = Path(args.out_dir) if args.out_dir is not None else _default_out_dir()
