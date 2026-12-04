@@ -123,9 +123,9 @@ export interface AiCliEntrySyncReport {
   prefixEnforced: boolean | null
 }
 
-/** 条目只写在 API_KEY 通道下：key、地址、模式都取自通道；modelSpec 可只写模型 id，服务端补通道协议前缀。 */
+/** 新建条目只写在 API_KEY 通道下：key、地址、模式都取自通道；仅更新无通道存量条目时可省略 channelId。 */
 export interface AiModelEntryWriteInput {
-  channelId: number
+  channelId?: number
   displayName: string
   modelSpec: string
   embeddingSpec?: string | null

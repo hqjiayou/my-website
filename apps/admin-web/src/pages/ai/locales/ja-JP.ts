@@ -492,7 +492,6 @@ export default {
   },
   harnessLab: {
     title: '実験と評価',
-    description: 'Harness² オフラインパイプラインの読み取り専用ビューア：agent-services に既に保存された evals/reports のレポートだけを表示し、実行のトリガーやオンライン公開は行いません。',
     refresh: '更新',
     tabEvals: '評価レポート',
     tabExperiments: '三臂実験',
@@ -500,7 +499,6 @@ export default {
     detailLoadFailed: 'レポート詳細の読み込みに失敗しました',
     truncatedNotice: 'レポート数がサーバーの上限を超えたため、一覧は最新分のみに切り詰められています。',
     emptyTitle: 'レポートはありません',
-    emptyHint: 'このページは agent-services ローカルの evals/reports ディレクトリに現存するレポートファイルだけを表示します。一時ディレクトリで実行したランの成果物はディレクトリごと破棄され、レポートを書き出していないランはここに表示されません。記録に残す場合はレポートの出力パスを明示してください。',
     colName: 'レポート',
     colModel: 'モデル',
     colGeneratedAt: '生成日時',

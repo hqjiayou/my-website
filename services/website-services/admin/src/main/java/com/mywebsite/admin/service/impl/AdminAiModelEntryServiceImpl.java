@@ -66,6 +66,9 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
     @Override
     @Transactional
     public AdminAiModelEntryDto createEntry(AdminAiModelEntryWriteRequest request) {
+        if (request.channelId() == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
         AdminAiModelChannelEntity channel = requireApiKeyChannel(request.channelId());
         ChannelType type = ChannelType.supportedOf(channel.getChannelType()).orElseThrow();
         boolean asDefault = asDefault(request);
@@ -93,16 +96,36 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
         }
         AdminAiModelEntryEntity entry = requireEntry(id);
         requireNotDerived(entry);
-        AdminAiModelChannelEntity channel = requireApiKeyChannel(request.channelId());
-        ChannelType type = ChannelType.supportedOf(channel.getChannelType()).orElseThrow();
         boolean asDefault = asDefault(request);
-        if (asDefault) {
-            // 默认位在该入口自己的来源 × 模式内互斥（与 V62 的来源唯一索引同口径）。
-            clearOtherDefaults(entry.getSourceAgentId(), id, type.entryMode());
+        AdminAiModelChannelEntity channel = null;
+        ChannelType type = null;
+        String legacyMode = null;
+        if (request.channelId() != null) {
+            channel = requireApiKeyChannel(request.channelId());
+            type = ChannelType.supportedOf(channel.getChannelType()).orElseThrow();
+            if (asDefault) {
+                // 默认位在该入口自己的来源 × 模式内互斥（与 V62 的来源唯一索引同口径）。
+                clearOtherDefaults(entry.getSourceAgentId(), id, type.entryMode());
+            }
+        } else {
+            if (entry.getChannelId() != null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST);
+            }
+            if (!StringUtils.hasText(decryptKey(entry))) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST);
+            }
+            legacyMode = normalizeMode(entry.getMode());
+            if (asDefault) {
+                clearOtherDefaults(entry.getSourceAgentId(), id, legacyMode);
+            }
         }
         String alias = normalizeAlias(request.alias());
         requireAliasAvailable(alias, id);
-        apply(entry, request, channel, type, asDefault, alias);
+        if (request.channelId() != null) {
+            apply(entry, request, channel, type, asDefault, alias);
+        } else {
+            applyLegacy(entry, request, legacyMode, asDefault, alias);
+        }
         entry.setVersion(request.version());
         try {
             int updated = modelEntryMapper.updateById(entry);
@@ -296,6 +319,32 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
         entry.setEnabled(request.enabled());
         entry.setDefaultEntry(asDefault);
         entry.setAlias(alias);
+    }
+
+    /**
+     * 无通道存量条目的兼容更新：凭据、地址与原始 mode 留在条目自身，只更新
+     * 展示名、spec、嵌入 spec、启用态、默认位与 alias。
+     */
+    private void applyLegacy(
+            AdminAiModelEntryEntity entry,
+            AdminAiModelEntryWriteRequest request,
+            String legacyMode,
+            boolean asDefault,
+            String alias) {
+        entry.setDisplayName(request.displayName().trim());
+        entry.setModelSpec(normalizeSpec(request.modelSpec()));
+        entry.setAgentId(null);
+        entry.setEmbeddingSpec("CLI".equals(legacyMode) ? null : normalizeOptionalSpec(request.embeddingSpec()));
+        entry.setEnabled(request.enabled());
+        entry.setDefaultEntry(asDefault);
+        entry.setAlias(alias);
+    }
+
+    private static String normalizeOptionalSpec(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        return normalizeSpec(raw);
     }
 
     /** 人工条目只能挂 API_KEY 类通道，且通道须有可解密的 key；OAUTH 通道的条目只由 CLI 同步生成。 */

@@ -15,6 +15,7 @@ import com.mywebsite.admin.mapper.AdminAiModelChannelMapper;
 import com.mywebsite.admin.mapper.AdminAiModelEntryMapper;
 import com.mywebsite.agent.dto.AgentModelSelection;
 import com.mywebsite.agent.service.AgentEmbeddingClassService;
+import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
 import com.mywebsite.infra.crypto.ModelEntryCipher;
 import java.util.List;
@@ -316,7 +317,7 @@ class AdminAiModelEntryServiceImplTest {
         return channel;
     }
 
-    private static AdminAiModelEntryWriteRequest write(long channelId, String spec, boolean asDefault, String alias) {
+    private static AdminAiModelEntryWriteRequest write(Long channelId, String spec, boolean asDefault, String alias) {
         return new AdminAiModelEntryWriteRequest(channelId, "Display", spec, null, true, asDefault, 0, alias);
     }
 
@@ -417,6 +418,46 @@ class AdminAiModelEntryServiceImplTest {
 
         assertThatThrownBy(() -> service.createEntry(write(7L, "gpt-5.5", false, null)))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void createEntryRejectsMissingChannel() {
+        assertThatThrownBy(() -> service.createEntry(write(null, "gpt-5.5", false, null)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.BAD_REQUEST.getCode()));
+    }
+
+    @Test
+    void updateEntryWithoutChannelKeepsLegacyCredentialsAndMode() {
+        AdminAiModelEntryEntity target = entry(5L, null, "vendor:old-model", false);
+        target.setDisplayName("Old display");
+        target.setBaseUrl("https://legacy.example/v1");
+        target.setMode("KEY");
+        when(modelEntryMapper.selectById(5L)).thenReturn(target);
+        when(modelEntryMapper.updateById(any(AdminAiModelEntryEntity.class))).thenReturn(1);
+
+        AdminAiModelEntryDto dto = service.updateEntry(5L, write(null, "vendor:new-model", false, null));
+
+        assertThat(target.getApiKey()).isEqualTo("enc:key-5");
+        assertThat(target.getBaseUrl()).isEqualTo("https://legacy.example/v1");
+        assertThat(target.getMode()).isEqualTo("KEY");
+        assertThat(target.getDisplayName()).isEqualTo("Display");
+        assertThat(target.getModelSpec()).isEqualTo("vendor:new-model");
+        assertThat(dto.channelId()).isNull();
+    }
+
+    @Test
+    void updateEntryWithChannelRejectsMissingChannelInRequest() {
+        AdminAiModelEntryEntity target = entry(5L, null, "openai:gpt-5.5", false);
+        target.setChannelId(7L);
+        target.setMode("KEY");
+        when(modelEntryMapper.selectById(5L)).thenReturn(target);
+
+        assertThatThrownBy(() -> service.updateEntry(5L, write(null, "openai:gpt-5.5", false, null)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.BAD_REQUEST.getCode()));
     }
 
     @Test

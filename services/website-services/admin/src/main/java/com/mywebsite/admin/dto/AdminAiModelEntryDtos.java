@@ -37,9 +37,10 @@ public final class AdminAiModelEntryDtos {
      * 写入请求不再带 agent 作用域：入口一律平台注册（Issue #210 UoW-6）。
      * 条目挂在 API_KEY 类通道下（V75）：key、地址、模式都取自通道；{@code modelSpec}
      * 可只写模型 id，服务端补通道协议前缀。OAUTH 通道的条目只由 CLI 同步生成。
+     * {@code channelId} 可空仅用于更新本身无通道的存量条目；新建仍必须挂通道。
      */
     public record AdminAiModelEntryWriteRequest(
-            @NotNull Long channelId,
+            Long channelId,
             @NotBlank @Size(max = 128) String displayName,
             @NotBlank @Size(max = 256) String modelSpec,
             @Size(max = 256) String embeddingSpec,
