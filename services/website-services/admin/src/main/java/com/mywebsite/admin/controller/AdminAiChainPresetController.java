@@ -24,8 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 对话链模板库 CRUD（Issue #210 UoW-7 引入，#214 UoW-3 降级为模板）。权限码复用
- * 模型入口口径（{@code admin:ai-model:read}，与 AdminAiModelEntryController 的读写
- * 同码一致），不新增 RBAC 种子。模板不再被 agent 引用（套用是拷贝），删除无拦截；
+ * 模型入口口径（读 {@code admin:ai-model:read}、写 {@code admin:ai-model:update}），
+ * 不新增 RBAC 种子。模板不再被 agent 引用（套用是拷贝），删除无拦截；
  * agent 自有链的读写见 {@code AdminAgentChainController}。
  */
 @RestController
@@ -57,7 +57,7 @@ public class AdminAiChainPresetController {
     }
 
     @PostMapping
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "新建对话链预设")
     public ResponseEntity<HttpMessageBody<AdminAiChainPresetDto>> create(
             @Valid @RequestBody AdminAiChainPresetCreateRequest request) {
@@ -66,7 +66,7 @@ public class AdminAiChainPresetController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "更新对话链预设（名称与成员及顺序）")
     public ResponseEntity<HttpMessageBody<AdminAiChainPresetDto>> update(
             @PathVariable long id, @Valid @RequestBody AdminAiChainPresetUpdateRequest request) {
@@ -75,7 +75,7 @@ public class AdminAiChainPresetController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "软删链模板（模板不被引用，无引用拦截）")
     public ResponseEntity<HttpMessageBody<Void>> delete(@PathVariable long id) {
         chainPresetService.deletePreset(id);

@@ -197,8 +197,8 @@ public class AdminAiModelEntryServiceImpl implements AdminAiModelEntryService {
      *
      * <p>链内置化后（Issue #214 UoW-3）链由 agent 自有字段决定：按模式取该 agent
      * 的有序 entry ids（已删除的自动落选、停用的过滤，成员顺序即名单序），交
-     * {@code ModelChainResolver.resolveMemberChain} 按既有规则组链（mode 过滤、
-     * 默认/备援序、坏主用整链空）。UoW-6 的来源分层过渡组链整体退役，
+     * {@code ModelChainResolver.resolveMemberChain} 组链（mode 过滤、名单首位主用、
+     * 坏主用整链空；#249 甲）。UoW-6 的来源分层过渡组链整体退役，
      * {@code source_agent_id} 只作来源标注、不再参与组链。agent 未配该模式链时链为空。
      */
     private List<ChainLink> chainLinks(long agentId, String mode) {

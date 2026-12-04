@@ -61,7 +61,7 @@ public class AdminAgentController {
     }
 
     @PostMapping
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:create')")
     @Operation(summary = "创建站点")
     public ResponseEntity<HttpMessageBody<AdminAgentDetailDto>> create(
             @Valid @RequestBody AdminAgentCreateRequest request) {
@@ -69,7 +69,7 @@ public class AdminAgentController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "更新站点")
     public ResponseEntity<HttpMessageBody<AdminAgentDetailDto>> update(
             @PathVariable long id, @Valid @RequestBody AdminAgentUpdateRequest request) {
@@ -78,7 +78,7 @@ public class AdminAgentController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:delete')")
     @Operation(summary = "删除站点（软删除）")
     public ResponseEntity<HttpMessageBody<Void>> delete(@PathVariable long id) {
         adminAgentService.deleteSite(id);
@@ -86,7 +86,7 @@ public class AdminAgentController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:status')")
     @Operation(summary = "变更站点状态")
     public ResponseEntity<HttpMessageBody<AdminAgentDetailDto>> updateStatus(
             @PathVariable long id, @Valid @RequestBody AdminAgentStatusUpdateRequest request) {
@@ -95,7 +95,7 @@ public class AdminAgentController {
     }
 
     @PutMapping("/{id}/kind")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "变更站点类型（kind：SITE=站点型 / AI_ONLY=纯 AI 型）")
     public ResponseEntity<HttpMessageBody<AdminAgentDetailDto>> updateKind(
             @PathVariable long id, @Valid @RequestBody AdminAgentKindUpdateRequest request) {

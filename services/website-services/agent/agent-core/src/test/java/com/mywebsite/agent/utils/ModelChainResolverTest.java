@@ -109,7 +109,7 @@ class ModelChainResolverTest {
     // ===== 成员链形态（Issue #210 UoW-7 起，#214 UoW-3 成员来源改 agent 自有链）：成员整体即链，顺序为成员序 =====
 
     @Test
-    void presetChainUsesFirstDefaultInPresetOrderAsPrimary() {
+    void memberChainUsesListHeadAsPrimaryRegardlessOfDefaultEntry() {
         List<ResolvedLink> chain = ModelChainResolver.resolveMemberChain(
                 List.of(
                         keyEntry(4, "openai:alt", false),
@@ -117,12 +117,12 @@ class ModelChainResolverTest {
                         keyEntry(2, "anthropic:alt", false)),
                 null);
 
-        // 预设序内第一个默认作主用并提到链首，其余保持预设序备援
-        assertThat(chain).extracting(ResolvedLink::id).containsExactly(1L, 4L, 2L);
+        // #249 甲：名单序即链序，首位为主用；defaultEntry 不提升、不重排
+        assertThat(chain).extracting(ResolvedLink::id).containsExactly(4L, 1L, 2L);
     }
 
     @Test
-    void presetChainFiltersModeAndClosesBackupsInsideIt() {
+    void memberChainFiltersModeAndKeepsListOrder() {
         List<ResolvedLink> chain = ModelChainResolver.resolveMemberChain(
                 List.of(
                         keyEntry(3, "google:key-default", true),
@@ -135,10 +135,11 @@ class ModelChainResolverTest {
     }
 
     @Test
-    void presetChainIsEmptyWithoutDefaultOrWithBrokenPrimary() {
+    void memberChainAllowsAllNonDefaultAndPoisonsOnBrokenHead() {
         assertThat(ModelChainResolver.resolveMemberChain(
                         List.of(keyEntry(2, "google:b", false)), null))
-                .isEmpty();
+                .extracting(ResolvedLink::id)
+                .containsExactly(2L);
         assertThat(ModelChainResolver.resolveMemberChain(
                         List.of(
                                 entry(1, "google:a", null, true, "KEY", null),

@@ -166,6 +166,73 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         return AdminTestJwtSigner.signAdminAccess(pk, "test-issuer", "ADMIN", userId);
     }
 
+    /** 写接口须 ai-model:update：仅有 read 的角色对 create/update/delete/sync-cli 均 403。 */
+    @Test
+    void modelEntryWritesForbiddenWithoutUpdatePermission() throws Exception {
+        jdbcTemplate.update(
+                "INSERT INTO admin_role_permission (admin_role_id, admin_permission_id, deleted, created_at, updated_at, version)"
+                        + " VALUES (1, 62, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)");
+        String token = tokenFor(100L);
+
+        mockMvc.perform(get("/api/admin/ai/model-entries").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("channelId", 1);
+        body.put("displayName", "x");
+        body.put("modelSpec", "gpt-test");
+        body.put("enabled", true);
+        body.put("defaultEntry", false);
+        mockMvc.perform(post("/api/admin/ai/model-entries")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MAPPER.writeValueAsString(body)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/admin/ai/model-entries/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MAPPER.writeValueAsString(body)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/admin/ai/model-entries/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/ai/model-entries/sync-cli")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
+    /** 写接口须 ai-prompt:update：仅有 read 的角色对模板 create/update/delete 均 403。 */
+    @Test
+    void promptTemplateWritesForbiddenWithoutUpdatePermission() throws Exception {
+        jdbcTemplate.update(
+                "INSERT INTO admin_role_permission (admin_role_id, admin_permission_id, deleted, created_at, updated_at, version)"
+                        + " VALUES (1, 55, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)");
+        String token = tokenFor(100L);
+
+        mockMvc.perform(get("/api/admin/ai/prompt-templates").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+
+        ObjectNode createBody = MAPPER.createObjectNode();
+        createBody.put("name", "x");
+        createBody.put("systemPrompt", "p");
+        createBody.put("temperature", 0.5);
+        ObjectNode updateBody = createBody.deepCopy();
+        updateBody.put("version", 0);
+        mockMvc.perform(post("/api/admin/ai/prompt-templates")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MAPPER.writeValueAsString(createBody)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/admin/ai/prompt-templates/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MAPPER.writeValueAsString(updateBody)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/admin/ai/prompt-templates/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void knowledgeCrudAndCrossSite404() throws Exception {
         String token = tokenFor(500L);

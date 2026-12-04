@@ -23,9 +23,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Prompt 模板 CRUD（Issue #214 UoW-4）。权限码沿 ai-prompt 既有口径
- * （{@code admin:ai-prompt:read}），不新增 RBAC 种子；取代已退役的配置预设
- * 端点（{@code /api/admin/ai/config-presets}，#211）。
+ * Prompt 模板 CRUD（Issue #214 UoW-4）。读 {@code admin:ai-prompt:read}、写
+ * {@code admin:ai-prompt:update}（V17 已种子）；取代已退役的配置预设端点
+ * （{@code /api/admin/ai/config-presets}，#211）。
  */
 @RestController
 @RequestMapping("/api/admin/ai/prompt-templates")
@@ -56,7 +56,7 @@ public class AdminAiPromptTemplateController {
     }
 
     @PostMapping
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:update')")
     @Operation(summary = "新建 Prompt 模板")
     public ResponseEntity<HttpMessageBody<AdminAiPromptTemplateDto>> create(
             @Valid @RequestBody AdminAiPromptTemplateCreateRequest request) {
@@ -65,7 +65,7 @@ public class AdminAiPromptTemplateController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:update')")
     @Operation(summary = "更新 Prompt 模板（不影响已套用的 agent 本地副本）")
     public ResponseEntity<HttpMessageBody<AdminAiPromptTemplateDto>> update(
             @PathVariable long id, @Valid @RequestBody AdminAiPromptTemplateUpdateRequest request) {
@@ -74,7 +74,7 @@ public class AdminAiPromptTemplateController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:update')")
     @Operation(summary = "软删 Prompt 模板（已套用 agent 的本地副本不受影响）")
     public ResponseEntity<HttpMessageBody<Void>> delete(@PathVariable long id) {
         promptTemplateService.softDeleteTemplate(id);

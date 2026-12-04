@@ -13,12 +13,12 @@ last_verified: 2026-10-10
 | Me / Menus | `GET /auth/me`、`GET /menus`（无菜单写） | `rbacApi` |
 | Roles / Permissions | `/roles` CRUD 与权限绑定；`GET /permissions`（不在后台创建权限码） | `rbacApi` |
 | Users | `/users`、`/users/{id}/roles`… | `rbacApi`（**不是** legacy `userApi`） |
-| Sites | `/sites` CRUD + `/status` | `siteApi` FORCE REAL |
+| Sites / Agents | `/api/admin/agents`：读 list/detail 用 `admin:agent:list`；写分码 create／update／delete／status（含 kind→update）；前端 `PERMISSION_CODES` 同码 | `agentApi` FORCE REAL |
 | Appearance | `/sites/{id}/appearance` GET/PUT | `appearanceApi` |
 | Media | `/sites/{id}/media` | `mediaApi` |
 | Contents | `/sites/{id}/contents` | `contentApi` |
 | AI Model Channel | `/ai/model-channels` GET 目录 `{types, channels, unassignedEntryCount}`（只返回已接入类型）、POST 建 API_KEY 通道（`channelType, displayName, apiKey` 必填，`baseUrl` 可选）、`/{id}` PUT（`version` 必填，`apiKey` 留空保留原值，改 key/地址同事务改写其全部条目）/DELETE（仍有条目 409）。OAuth 通道只由 `sync-cli` 维护，写接口拒绝（409）。响应不含 key 正文。权限读 `admin:ai-model:read`、写 `admin:ai-model:update` | `aiApi` FORCE REAL |
-| AI Model Entry | `/ai/model-entries`（平台级，不按站点）GET/POST、`/{id}` PUT/DELETE。写入体 `channelId` 必填，不再收 `apiKey`/`baseUrl`/`mode`（凭据取自通道、模式由通道类型推出；只能写 API_KEY 通道；`modelSpec` 可只填模型 id，服务端补通道协议前缀）。响应带 `channelId`，不含 `apiKey`，只有 `apiKeyConfigured` 与 `apiKeyHint`。`POST /ai/model-entries/sync-cli` 报告新增 `prefixAssigned/prefixFailed/prefixEnforced`、状态新增 `PREFIX_FAILED`。读写 DTO 含 `alias`（对外模型名，经 `normalizeAlias` 归一化为小写、格式 `^[a-z0-9][a-z0-9_-]{1,63}$`，留空清除；同名冲突 409，网关对外选模型用，见 UoW-2）。权限 `admin:ai-model:read` / `admin:ai-model:update`。启用且 `defaultEntry` 的那一条由 Java 注入站点对话与预览；没有则 Python 回退 `AI_MODEL` | `aiApi` FORCE REAL |
+| AI Model Entry | `/ai/model-entries`（平台级，不按站点）GET/POST、`/{id}` PUT/DELETE。新建 `channelId` 必填；更新时 `channelId` 可省略——仅当条目本身尚无通道（V75 未回填的存量 KEY 行）走 legacy 路径（保留条目自身凭据/mode/baseUrl）；有通道条目漏传 `channelId` → 400。写入体不再收 `apiKey`/`baseUrl`/`mode`（凭据取自通道、模式由通道类型推出；只能写 API_KEY 通道；`modelSpec` 可只填模型 id，服务端补通道协议前缀）。响应带 `channelId`，不含 `apiKey`，只有 `apiKeyConfigured` 与 `apiKeyHint`。`POST /ai/model-entries/sync-cli` 报告新增 `prefixAssigned/prefixFailed/prefixEnforced`、状态新增 `PREFIX_FAILED`。读写 DTO 含 `alias`（对外模型名，经 `normalizeAlias` 归一化为小写、格式 `^[a-z0-9][a-z0-9_-]{1,63}$`，留空清除；同名冲突 409，网关对外选模型用，见 UoW-2）。权限读 `admin:ai-model:read`、写（含 sync-cli）`admin:ai-model:update`。Agent 自有链经 `ModelChainResolver.resolveMemberChain`（#249 甲：名单首位为主用，不看平台 `defaultEntry`）注入站点对话与预览；`defaultEntry` 仅服务入口管理与两层形态 `resolveChain`。链空时诚实 BLOCKED，不静默回退 | `aiApi` FORCE REAL |
 | Gateway Access Key | `/ai/gateway-access-keys` GET 列表、POST 签发、`/{id}/revoke` POST 吊销。读 DTO 不含 `keyHash` 与明文；签发响应额外带明文 `apiKey`（`mwgw_` 前缀，仅此一次返回，之后不可再取回，只存 SHA-256 哈希与尾 4 位 `keyHint`）。吊销幂等（已吊销重复调用保持原样）。权限 `admin:ai-model:read` / `admin:ai-model:update`（复用模型入口权限码）。对外网关认证用途在 UoW-2 | `aiApi` FORCE REAL |
 | AI Prompt | `/sites/{id}/ai/prompt-profile` | `aiApi` FORCE REAL |
 | AI Knowledge | `/sites/{id}/ai/knowledge-documents` | `aiApi` FORCE REAL |

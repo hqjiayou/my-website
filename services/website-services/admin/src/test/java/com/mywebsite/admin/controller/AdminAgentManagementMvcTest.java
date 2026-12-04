@@ -251,6 +251,41 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(status().isForbidden());
     }
 
+    /** 删站须 agent:delete：仅有 list 的角色对 DELETE 403。 */
+    @Test
+    void deleteForbiddenWithOnlyListPermission() throws Exception {
+        String adminToken = tokenFor(500L);
+        long agentId = createAgent(adminToken, "del_list");
+
+        jdbcTemplate.update(
+                "INSERT INTO admin_role_permission (admin_role_id, admin_permission_id, deleted, created_at, updated_at, version)"
+                        + " VALUES (1, 25, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)");
+        String listOnlyToken = tokenFor(100L);
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId).header(HttpHeaders.AUTHORIZATION, "Bearer " + listOnlyToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/admin/agents/" + agentId).header(HttpHeaders.AUTHORIZATION, "Bearer " + listOnlyToken))
+                .andExpect(status().isForbidden());
+    }
+
+    /** 持有 agent:delete 时可软删（与 createForbidden 对称）。 */
+    @Test
+    void deleteAllowedWithDeletePermission() throws Exception {
+        String adminToken = tokenFor(500L);
+        long agentId = createAgent(adminToken, "del_ok");
+
+        jdbcTemplate.update(
+                "INSERT INTO admin_role_permission (admin_role_id, admin_permission_id, deleted, created_at, updated_at, version)"
+                        + " VALUES (1, 25, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),"
+                        + " (1, 29, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)");
+        String deleteToken = tokenFor(100L);
+
+        mockMvc.perform(delete("/api/admin/agents/" + agentId).header(HttpHeaders.AUTHORIZATION, "Bearer " + deleteToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/agents/" + agentId).header(HttpHeaders.AUTHORIZATION, "Bearer " + deleteToken))
+                .andExpect(status().isNotFound());
+    }
+
     @Test
     void detailNotFound() throws Exception {
         mockMvc.perform(get("/api/admin/agents/999999").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(500L)))

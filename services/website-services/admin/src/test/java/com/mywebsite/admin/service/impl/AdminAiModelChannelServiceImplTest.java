@@ -15,6 +15,7 @@ import com.mywebsite.admin.entity.AdminAiModelChannelEntity;
 import com.mywebsite.admin.entity.AdminAiModelEntryEntity;
 import com.mywebsite.admin.mapper.AdminAiModelChannelMapper;
 import com.mywebsite.admin.mapper.AdminAiModelEntryMapper;
+import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
 import com.mywebsite.infra.crypto.ModelEntryCipher;
 import java.util.List;
@@ -54,6 +55,7 @@ class AdminAiModelChannelServiceImplTest {
         AdminAiModelChannelEntity channel = channel(7L, ChannelType.OPENAI_API, "enc:old", null);
         when(channelMapper.selectById(7L)).thenReturn(channel);
         when(channelMapper.updateById(any(AdminAiModelChannelEntity.class))).thenReturn(1);
+        when(entryMapper.updateById(any(AdminAiModelEntryEntity.class))).thenReturn(1);
         AdminAiModelEntryEntity a = entry(1L, 7L);
         AdminAiModelEntryEntity b = entry(2L, 7L);
         when(entryMapper.selectList(any())).thenReturn(List.of(a, b));
@@ -66,6 +68,21 @@ class AdminAiModelChannelServiceImplTest {
         assertThat(a.getBaseUrl()).isEqualTo(channel.getBaseUrl());
         verify(entryMapper).updateById(a);
         verify(entryMapper).updateById(b);
+    }
+
+    @Test
+    void updateKeyFailsWhenEntryOptimisticLockMisses() {
+        AdminAiModelChannelEntity channel = channel(7L, ChannelType.OPENAI_API, "enc:old", null);
+        when(channelMapper.selectById(7L)).thenReturn(channel);
+        when(channelMapper.updateById(any(AdminAiModelChannelEntity.class))).thenReturn(1);
+        when(entryMapper.selectList(any())).thenReturn(List.of(entry(1L, 7L)));
+        when(entryMapper.updateById(any(AdminAiModelEntryEntity.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> service.updateChannel(7L, new AdminAiModelChannelWriteRequest(
+                        "OPENAI_API", "OpenAI", "sk-new", null, 3)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo(ErrorCode.CONFLICT.getCode());
     }
 
     @Test

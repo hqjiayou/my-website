@@ -85,15 +85,27 @@ public final class ModelChainResolver {
     }
 
     /**
-     * 成员链组链（Issue #210 UoW-7 引入，#214 UoW-3 正名）：{@code members} 是
-     * 一份显式有序成员快照（调用方已按名单顺序取入口并过滤停用/已删；名单来源
-     * #210 时为 agent 引用的对话链预设，#214 UoW-3 起为 agent 自有链字段）。
-     * 规则与两层形态同一份：按 {@code mode} 过滤后，成员序内第一个默认入口作主用，
-     * 主用不存在或凭证组装不出时整链为空；其后按成员序依次备援，凭证组装不出的跳过。
-     * 等价于把成员整体作优先层、平台层为空调用 {@link #resolveChain}。
+     * 成员链组链（Issue #210 UoW-7 引入，#214 UoW-3 正名；#249 甲收敛主用口径）：
+     * {@code members} 是一份显式有序成员快照（调用方已按名单顺序取入口并过滤停用/已删；
+     * 名单来源 #214 UoW-3 起为 agent 自有链字段）。按 {@code mode} 过滤后，
+     * <strong>名单首位作主用</strong>（不再看平台 {@code defaultEntry}），其后按名单序备援；
+     * 主用凭证组装不出时整链为空（ADR-0004），备援不得越过坏主用顶上；凭证组装不出的备援跳过。
+     * 平台 {@code defaultEntry} 仍服务两层形态 {@link #resolveChain} 与入口管理，不参与 Agent 对话组链主用判定。
      */
     public static List<ResolvedLink> resolveMemberChain(List<EntrySnapshot> members, String mode) {
-        return resolveChain(members, List.of(), mode);
+        List<EntrySnapshot> filtered = filterMode(members, mode);
+        if (filtered.isEmpty()) {
+            return List.of();
+        }
+        EntrySnapshot primary = filtered.get(0);
+        AgentModelSelection primarySelection = toSelection(primary);
+        if (primarySelection == null) {
+            return List.of();
+        }
+        List<ResolvedLink> chain = new ArrayList<>();
+        chain.add(linkOf(primary, primarySelection));
+        appendLinks(chain, filtered, primary.id());
+        return List.copyOf(chain);
     }
 
     private static List<EntrySnapshot> filterMode(List<EntrySnapshot> entries, String mode) {

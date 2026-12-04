@@ -48,7 +48,7 @@ public class AdminAiModelEntryController {
     }
 
     @PostMapping("/sync-cli")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "按 CLI 代理当前账号/模型清单同步派生条目（Issue #214 UoW-2）")
     public ResponseEntity<HttpMessageBody<AdminAiCliEntrySyncReportDto>> syncCli() {
         return ResponseEntity.ok(new HttpMessageBody<>(
@@ -56,7 +56,7 @@ public class AdminAiModelEntryController {
     }
 
     @PostMapping
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "新增模型入口")
     public ResponseEntity<HttpMessageBody<AdminAiModelEntryDto>> create(
             @Valid @RequestBody AdminAiModelEntryWriteRequest request) {
@@ -65,7 +65,7 @@ public class AdminAiModelEntryController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "更新模型入口；apiKey 留空则保留原密钥")
     public ResponseEntity<HttpMessageBody<AdminAiModelEntryDto>> update(
             @PathVariable long id, @Valid @RequestBody AdminAiModelEntryWriteRequest request) {
@@ -74,7 +74,7 @@ public class AdminAiModelEntryController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "删除模型入口")
     public ResponseEntity<HttpMessageBody<Void>> delete(@PathVariable long id) {
         adminAiModelEntryService.deleteEntry(id);

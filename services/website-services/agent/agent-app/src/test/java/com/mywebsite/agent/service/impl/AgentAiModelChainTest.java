@@ -54,8 +54,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 /**
  * 站点对话带入的入口生效链：与 admin selectionChain 同规则。链内置化后
  * （Issue #214 UoW-3）链由 agent 自有字段决定：按模式各一份有序 entry ids
- * （V69；迁移时从 #210 的链预设引用逐字拷入，之后与模板脱钩），名单序内
- * 第一个默认作主用，其后按名单序备援；夹具以 {@link #givenOwnChain} 声明
+ * （V69；迁移时从 #210 的链预设引用逐字拷入，之后与模板脱钩），名单首位作主用
+ * （#249 甲，不看 defaultEntry），其后按名单序备援；夹具以 {@link #givenOwnChain} 声明
  * 两模式名单（入口未标 mode 按 KEY 归属，与 V35 列默认同口径）。
  */
 @ExtendWith(MockitoExtension.class)
@@ -235,7 +235,7 @@ class AgentAiModelChainTest {
     }
 
     @Test
-    void chatFallsToLaterDefaultWhenOwnChainStartsWithNonDefault() {
+    void chatKeepsListOrderWhenHeadIsNonDefault() {
         givenOwnChain(List.of(
                 entry(4L, "openai:agent-alt", false),
                 entry(1L, "google:global-default", true),
@@ -243,10 +243,10 @@ class AgentAiModelChainTest {
 
         AgentChatRequest request = capturedRequest();
 
-        assertThat(request.model().spec()).isEqualTo("google:global-default");
+        assertThat(request.model().spec()).isEqualTo("openai:agent-alt");
         assertThat(request.fallbackModels())
                 .extracting(selection -> selection.spec())
-                .containsExactly("openai:agent-alt", "anthropic:global-alt");
+                .containsExactly("google:global-default", "anthropic:global-alt");
     }
 
     @Test

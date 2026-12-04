@@ -28,8 +28,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * 对话生效链（Issue #210 UoW-7 起、#214 UoW-3 内置化）：链由 agent 自有链
- * 决定——按模式名单序取启用成员，名单序内第一个默认作主用，其后按名单序
- * 备援；坏主用整链不启用。夹具以 {@link #givenChainMembers} 声明各模式成员
+ * 决定——按模式名单序取启用成员，名单首位作主用（#249 甲，不看 defaultEntry），
+ * 其后按名单序备援；坏主用整链不启用。夹具以 {@link #givenChainMembers} 声明各模式成员
  * （入口未标 mode 按 KEY 归属；entry 的第二参数来源标注自 UoW-7 起不再参与
  * 组链、仅留痕）。与平台化前旧链的逐条等价由
  * {@link AdminAiChainPresetEquivalenceTest} 钉死。
@@ -139,7 +139,7 @@ class AdminAiModelEntryServiceImplTest {
 
     @Test
     void chainFollowsOwnChainOrderWithPrimaryFirst() {
-        // 名单序即组链序：第一个默认作主用，其后按名单序备援
+        // 名单序即组链序：首位为主用（#249 甲），其后按名单序备援
         givenChainMembers(
                 10L,
                 List.of(
@@ -168,7 +168,7 @@ class AdminAiModelEntryServiceImplTest {
     }
 
     @Test
-    void chainFallsToLaterDefaultWhenOwnChainStartsWithNonDefault() {
+    void chainKeepsListOrderWhenHeadIsNonDefault() {
         givenChainMembers(
                 10L,
                 List.of(
@@ -179,19 +179,21 @@ class AdminAiModelEntryServiceImplTest {
         List<AgentModelSelection> chain = service.selectionChain(10L);
 
         assertThat(specs(chain))
-                .containsExactly("google:global-default", "openai:agent-alt", "anthropic:global-alt");
+                .containsExactly("openai:agent-alt", "google:global-default", "anthropic:global-alt");
+        assertThat(chain.get(0).apiKey()).isEqualTo("key-4");
     }
 
     @Test
-    void chainIsEmptyWithoutAnyDefault() {
+    void chainAllowsAllNonDefaultMembers() {
         givenChainMembers(
                 10L,
                 List.of(
                         entry(4L, 10L, "openai:agent-alt", false),
                         entry(2L, null, "anthropic:global-alt", false)));
 
-        assertThat(service.selectionChain(10L)).isEmpty();
-        assertThat(service.currentSelection(10L)).isNull();
+        List<AgentModelSelection> chain = service.selectionChain(10L);
+        assertThat(specs(chain)).containsExactly("openai:agent-alt", "anthropic:global-alt");
+        assertThat(service.currentSelection(10L).spec()).isEqualTo("openai:agent-alt");
     }
 
     @Test

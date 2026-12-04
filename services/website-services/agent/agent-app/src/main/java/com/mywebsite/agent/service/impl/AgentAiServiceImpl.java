@@ -839,7 +839,7 @@ public class AgentAiServiceImpl implements AgentAiService {
      * {@code AdminAiModelEntryServiceImpl.selectionChain} 共用同一份实现，不再两处手写）。
      * 链内置化后（Issue #214 UoW-3）链取自 agent 自有字段：按模式各一份有序
      * entry ids（V69），按名单序取启用入口交 {@code resolveMemberChain} 组链；首元是
-     * 主用（名单序内第一个默认），主用坏掉整链为空（ADR-0004）；agent 未配该模式
+     * 主用（#249 甲：名单首位，不看 defaultEntry），主用坏掉整链为空（ADR-0004）；agent 未配该模式
      * 链时链为空。#210 的链预设引用（chain_preset_id）自 UoW-3 起不再参与解析、
      * 列已于 UoW-7（Flyway V72）删除，预设降级为模板（套用即拷贝）。UoW-6 的
      * 来源分层过渡组链整体退役，{@code source_agent_id} 不再参与组链。

@@ -21,8 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 嵌入类登记（Issue #126 UoW-1；scope 于 Issue #209 UoW-3 改知识空间）。
- * 读写均挂 ai-model:read——与模型入口写口的现行执法口径一致
- * （kou 2026-11-03 拍板，区别于运行配置的 update）。
+ * 读 ai-model:read、写 ai-model:update（与模型入口 / 通道写口同口径）。
  * 登记行只引用模型入口，响应不含任何 key。
  */
 @RestController
@@ -47,7 +46,7 @@ public class AdminAiEmbeddingClassController {
     }
 
     @PutMapping
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-model:update')")
     @Operation(summary = "整表保存嵌入类登记：有序 entry 清单整体替换该 scope（数组序＝优先级，上限 4 类）")
     public ResponseEntity<HttpMessageBody<List<AdminEmbeddingClassDto>>> replace(
             @RequestParam(name = "baseId", required = false) Long baseId,

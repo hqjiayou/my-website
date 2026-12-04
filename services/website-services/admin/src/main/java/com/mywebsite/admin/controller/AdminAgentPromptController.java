@@ -26,8 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
  * agent Prompt 配置（Issue #214 UoW-4）：Prompt 是 agent 自有数据——本地副本
  * （systemPrompt＋temperature）＋自有默认 skill 集存 agent 行，工作台提示词
  * 面板读写本组端点；保存即生效（正式对话、试聊同口径随之变化）。模板套用/
- * 另存走拷贝语义，与模板库脱钩。权限码沿 ai-prompt 既有口径
- * （{@code admin:ai-prompt:read}），不新造。取代 #213 的
+ * 另存走拷贝语义，与模板库脱钩。读 {@code admin:ai-prompt:read}、写
+ * {@code admin:ai-prompt:update}（V17 已种子）。取代 #213 的
  * {@code /config-preset} 引用端点（已删）。
  */
 @RestController
@@ -51,7 +51,7 @@ public class AdminAgentPromptController {
     }
 
     @PutMapping
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:update')")
     @Operation(summary = "整表保存本地副本与自有技能集（空白 prompt/空集为清空；不改来源留痕）")
     public ResponseEntity<HttpMessageBody<AdminAgentPromptConfigDto>> update(
             @PathVariable long agentId, @Valid @RequestBody AdminAgentPromptConfigUpdateRequest request) {
@@ -60,7 +60,7 @@ public class AdminAgentPromptController {
     }
 
     @PostMapping("/load-template")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:update')")
     @Operation(summary = "从 Prompt 模板套用（拷贝模板的 prompt 部分覆盖本地副本，自有技能集不动）")
     public ResponseEntity<HttpMessageBody<AdminAgentPromptConfigDto>> loadTemplate(
             @PathVariable long agentId, @Valid @RequestBody AdminAgentPromptLoadTemplateRequest request) {
@@ -70,7 +70,7 @@ public class AdminAgentPromptController {
     }
 
     @PostMapping("/save-as-template")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:update')")
     @Operation(summary = "把本地副本另存为 Prompt 模板（返回新建模板，留痕指向它）")
     public ResponseEntity<HttpMessageBody<AdminAiPromptTemplateDto>> saveAsTemplate(
             @PathVariable long agentId, @Valid @RequestBody AdminAgentPromptSaveAsTemplateRequest request) {

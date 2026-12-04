@@ -126,7 +126,10 @@ public class AdminAiModelChannelServiceImpl implements AdminAiModelChannelServic
             for (AdminAiModelEntryEntity entry : entriesOf(id)) {
                 entry.setApiKey(channel.getApiKey());
                 entry.setBaseUrl(baseUrl);
-                entryMapper.updateById(entry);
+                // 与通道本体同口径：乐观锁冲突时整单失败，避免通道已换 key、条目仍留旧凭据。
+                if (entryMapper.updateById(entry) == 0) {
+                    throw new BusinessException(ErrorCode.CONFLICT);
+                }
             }
         }
         AdminAiModelChannelEntity saved = requireChannel(id);
