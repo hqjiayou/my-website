@@ -13,7 +13,7 @@ disable-model-invocation: true
 ## 开始（一次）
 
 1. 读调用链和相邻代码；范围大时先派 `codebase-explorer`。
-2. 按 `architecture-planner` 的输出格式写方案，并读它的验收项写法。验收项每条标执行者：`admin-backend` / `admin-frontend` / `portal-frontend` / `agent-services` / 主会话。跨模块按 Flyway → Java → `agent` 契约 DTO → Python → admin-web / agent-portal 排序；同一层里先做最可能被证伪的那一项。五类高风险项写明主张，以及哪条测试或哪条请求会证伪。
+2. 按 `architecture-planner` 的输出格式写方案，并读它的验收项写法；验收项需可证伪（对照 `.agents/skills/requirements-functional-audit/SKILL.md` 需求质量段，不把歧义句写进范围）。验收项每条标执行者：`admin-backend` / `admin-frontend` / `portal-frontend` / `agent-services` / 主会话。跨模块按 Flyway → Java → `agent` 契约 DTO → Python → admin-web / agent-portal 排序；同一层里先做最可能被证伪的那一项。五类高风险项写明主张，以及哪条测试或哪条请求会证伪。
 3. 建 `.cursor/runs/dev-<slug>.md`，`status: confirm`，写入验收项和 `round: 0 / <验收项数 × 3，最多 30>`。
 4. 用 AskQuestion 请用户确认验收项。**确认前不改代码。** 用户改了就更新验收项再问。
 5. 确认后改成 `status: running`，进入第一轮。
@@ -37,7 +37,7 @@ disable-model-invocation: true
 
 ## 收尾
 
-验收项全勾后派 `integration-reviewer`。交给它的只有本次 diff、验收项、相关契约路径。它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，然后把结果并进结论。BLOCKER / HIGH 追加为新验收项继续；没有就 `status: done`，按下面交代。
+验收项全勾后派 `integration-reviewer`。派工说明写明 `.agents/skills/requirements-functional-audit/SKILL.md`，并只交本次 diff、验收项、相关契约路径（触达安全/API 时按 `AGENTS.md` 表追加对应 Skill 路径）。它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，然后把结果并进结论。BLOCKER / HIGH 追加为新验收项继续；没有就 `status: done`，按下面交代。
 
 审查结论是**唯一**允许追加验收项的来源。顺带看到的缺陷、未做功能按 `.cursor/README.md`「发现问题怎么办」**当场开 GitHub Issue**，号码记进运行状态「已转 Issue」，不在本次做。
 

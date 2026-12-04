@@ -70,7 +70,7 @@
 
 ### 阶段 → Skill（强制加载）
 
-不依赖模型「觉得相关再读」。进入下表任一阶段时，**先 Read** 对应 `.agents/skills/<name>/SKILL.md`（可多选），再改代码或下审查结论。工作流 `/dev` `/fix` `/review` `/hunt` `/pair` 必须按此表执行；派 subagent 时把 Skill 路径写进派工说明。
+不依赖模型「觉得相关再读」。进入下表任一阶段时，**先 Read** 对应 `.agents/skills/<name>/SKILL.md`（可多选），再改代码或下审查结论。工作流 `/dev` `/fix` `/review` `/audit` `/hunt` `/pair` 必须按此表执行；派 subagent 时把 Skill 路径写进派工说明。
 
 Claude Code / Codex 不加载 `.cursor/rules/`、`.cursor/skills/`（工作流）与 `.cursor/hooks.json`：本表与下方「硬约束」列即其约束来源，按改动路径自行 Read 对应 Rule；工作流闸门、stop 续跑与 guard 只在 Cursor 生效。
 
@@ -84,7 +84,8 @@ Claude Code / Codex 不加载 `.cursor/rules/`、`.cursor/skills/`（工作流�
 | 编码 | 新产品视觉方向（已有页除外） | `ui-ux-pro-max` | 已有页：`DESIGN_SYSTEM.md`，禁止 `impeccable init` |
 | 编码 | 明确要求视觉审查 / polish | `impeccable` | 同上；不另建 PRODUCT.md/DESIGN.md |
 | 规范检查 | 与上列编码同路径 | 同路径语言 / 前端 Skill | Rules + 工作流验证表（lint/test） |
-| 代码审查 | 任意 diff 收尾 | （走 `integration-reviewer`） | `project.mdc` + 命中的模块 Rules |
+| 代码审查 | 任意 diff 收尾（`/review`；`/dev` `/fix` `/hunt` 收尾） | `requirements-functional-audit` + 走 `integration-reviewer` 四层（代码质量在 reviewer，不另装 `code-review-and-quality`） | `project.mdc` + 命中的模块 Rules |
+| 需求功能审计 | `/audit`、模块或整仓分段盘点 | `requirements-functional-audit`（走 `area-reviewer` 功能完善审查；需求分析不另装 `spec-driven-development`） | CURRENT_STATE / 契约 / `project.mdc` |
 | 安全审查 | diff 触及鉴权、输入、会话、SQL、密钥、外部响应 | `security-and-hardening` | reviewer 安全条 + hooks |
 | 故障修复 | `/fix`、复现失败、根因未明 | `systematic-debugging` | `/fix` 红绿同轮、「不能跳过」 |
 

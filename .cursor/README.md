@@ -26,8 +26,8 @@
 | [`admin-frontend`](agents/admin-frontend.md) | admin-web UI、mock→real、i18n |
 | [`portal-frontend`](agents/portal-frontend.md) | agent-portal 用户端 UI、AI 对话、模式切换、移动端 |
 | [`agent-services`](agents/agent-services.md) | Python runtime、SSE、RAG、MCP/Skills/Todo |
-| [`integration-reviewer`](agents/integration-reviewer.md) | 变更审查四层：单文件、逻辑、功能、模块 |
-| [`area-reviewer`](agents/area-reviewer.md) | 按域：缺陷判定标准，或功能完善盘点 |
+| [`integration-reviewer`](agents/integration-reviewer.md) | 变更审查四层：单文件、逻辑、功能、模块（挂 `requirements-functional-audit`） |
+| [`area-reviewer`](agents/area-reviewer.md) | 按域：缺陷判定，或需求功能审计 / 完善盘点（挂同一 Skill） |
 
 ## Skills（两套，职责不同）
 
@@ -40,8 +40,8 @@
 | [`/dev`](skills/dev/SKILL.md) | 全自动开发一个需求 | 开始时确认验收项 | 是 | 验收项全过，且本次 diff 审查无 BLOCKER / HIGH |
 | [`/fix`](skills/fix/SKILL.md) | 修一个已知问题 | 不参与（复现不了才问） | 是 | 复现测试转绿、模块测试全过、审查无 BLOCKER / HIGH |
 | [`/hunt`](skills/hunt/SKILL.md) | 一段范围的长期缺陷审查 | 给范围 | 是 | 一整轮没有新的真实缺陷，且本段改动审查无 BLOCKER / HIGH |
-| [`/review`](skills/review/SKILL.md) | 审一次改动 | 选要修的结论 | 否 | 出完报告；选中的结论转 `/fix` |
-| [`/audit`](skills/audit/SKILL.md) | 盘点一段功能齐不齐 | 选要做的条目 | 否 | 出完清单；选中的条目转 `/dev` |
+| [`/review`](skills/review/SKILL.md) | 审一次改动（含需求↔代码核验） | 选要修的结论 | 否 | 出完报告；选中的结论转 `/fix` |
+| [`/audit`](skills/audit/SKILL.md) | 模块/域需求功能审计与完善盘点 | 选要做的条目 | 否 | 出完清单；选中的条目转 `/dev` |
 | [`/pair`](skills/pair/SKILL.md) | 和你结对开发 | 每一步 | 否 | 你说停；说「剩下交给你」转 `/dev` |
 
 `/review` 和 `/audit` 只读；要改动时转成会续跑的 `/fix` 或 `/dev`，那时才建运行状态。

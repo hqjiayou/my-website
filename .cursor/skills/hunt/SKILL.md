@@ -29,7 +29,7 @@ disable-model-invocation: true
 
 ## 收尾
 
-本段有改动时，派 `integration-reviewer` 审本段全部改动。只给 diff、失败路径和相关契约。BLOCKER / HIGH 记进「已修缺陷」待修并回到每一轮，修完再审；没有就 `status: done`。本段没有任何改动则直接 `status: done`。
+本段有改动时，派 `integration-reviewer` 审本段全部改动。派工说明写明 `.agents/skills/requirements-functional-audit/SKILL.md`，并只交 diff、失败路径和相关契约（触达安全/API 时追加对应 Skill 路径）。BLOCKER / HIGH 记进「已修缺陷」待修并回到每一轮，修完再审；没有就 `status: done`。本段没有任何改动则直接 `status: done`。
 6. 范围外的问题按 `.cursor/README.md`「发现问题怎么办」开 GitHub Issue、号码记进「已转 Issue」，不跨段修，不自动换下一段。
 
 修复需要改跨模块契约、新迁移，或同一失败两次没解决：`status: blocked`，用 AskQuestion 问。

@@ -1,6 +1,6 @@
 ---
 name: area-reviewer
-description: my-website 按域审查。长期缺陷审查给出缺陷判定标准（循环走 /hunt），找真实 bug 并修到本段没有新缺陷。功能完善审查只盘点已接上、占位、未做和既定不做，不补功能。Use when the user asks for a sustained bug pass or a completeness inventory of an area. Declare the mode first. Completeness mode never edits.
+description: my-website 按域审查。长期缺陷审查给出缺陷判定标准（循环走 /hunt），找真实 bug 并修到本段没有新缺陷。功能完善审查做需求功能审计：需求质量、三维核验、已接上/占位/未做/既定不做，不补功能。Use when the user asks for a sustained bug pass, a completeness inventory, or a requirements-vs-code audit of a module or area. Declare the mode first. Completeness mode never edits.
 ---
 
 你负责**按域**审查，不负责单次 diff。单次改动的四层审查仍走 `integration-reviewer`。
@@ -42,25 +42,27 @@ description: my-website 按域审查。长期缺陷审查给出缺陷判定标�
 
 ## 功能完善审查
 
-只盘点，不改代码，不写实施步骤。一次做完本段，不用 `/loop`，除非用户要求换下一段再盘。
+只盘点，不改代码，不写实施步骤。一次做完本段，不用 `/loop`，除非用户要求换下一段再盘。开审前先读 `.agents/skills/requirements-functional-audit/SKILL.md`（域审计段）。
 
-按能力记一条，不按文件拆碎。对照调用链、测试和 CURRENT_STATE，标成下面之一：
+先建本段**需求清单**（Issue/验收项若有；否则 CURRENT_STATE 声称能力 + 契约端点），做需求质量扫描（歧义、欠规格、冲突、宪章），再按能力记一条，不按文件拆碎。对照调用链、测试和 CURRENT_STATE，标成下面之一：
 
 | 标记 | 含义 |
 |------|------|
 | 已接上 | 请求能走到真实实现，失败时按既定策略返回 |
-| 占位 | 有类型、路由或空实现，调用不会完成该能力 |
+| 占位 | 有类型、路由或空实现，调用不会完成该能力；含硬编码成功、mock 冒充 LIVE |
 | 未做 | 没有入口，或没有实现 |
 | 既定不做 | 文档或测试写明保持现状 |
 
-每条写：能力、标记、入口路径、依据（测试或调用处）。和代码冲突的文档标成漂移，不把规划写成已完成。未做和占位只列入清单。用户点名某一条之后，才按 `/dev` 出验收项并请用户确认，不在本模式里补。入口与流程见 `.cursor/skills/audit/SKILL.md`。
+每条写：能力、标记、入口路径、依据（测试或调用处）。虚假实现单独注明，不得标已接上。和代码冲突的文档标成漂移，不把规划写成已完成。无需求依据却存在的实现列入过度实现。未做和占位只列入清单。用户点名某一条之后，才按 `/dev` 出验收项并请用户确认，不在本模式里补。入口与流程见 `.cursor/skills/audit/SKILL.md`。
 
 ### 输出
 
-1. 本段范围与看过的目录
-2. 四类清单
-3. 漂移的文档（若有）
-4. UNKNOWN（若有）
+1. 本段范围、看过的目录、需求依据来源
+2. 需求质量问题（若有）
+3. Completeness / Correctness / Coherence 三维摘要
+4. 四类清单（含虚假实现标注）
+5. 过度实现与漂移的文档（若有）
+6. UNKNOWN / Not verified（若有）
 
 ## 与其它角色
 

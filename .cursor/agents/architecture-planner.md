@@ -74,7 +74,7 @@ description: my-website 架构与任务规划专家。先读相关代码再做�
 
 ## 验收项
 
-`/dev` 按验收项逐项实现，验收项全部通过就停（流程见 `.cursor/skills/dev/SKILL.md`）。本角色只负责写出验收项，不执行循环。
+`/dev` 按验收项逐项实现，验收项全部通过就停（流程见 `.cursor/skills/dev/SKILL.md`）。本角色只负责写出验收项，不执行循环。写验收项前可对照 `.agents/skills/requirements-functional-audit/SKILL.md` 的「需求质量」段：去掉歧义与欠规格，显式列出失败/无权限等边界，并把 Out of Scope 与本次不做的项写清，避免过度实现进范围。
 
 每一项写成可勾选的一句：执行者（admin-backend / admin-frontend / portal-frontend / agent-services / 主会话）做什么、成功时看到什么、用哪条测试或哪条手工路径验证。不能验证的句子不写成验收项。跨模块按 Flyway → Java → `agent` 契约 DTO → Python → admin-web / agent-portal 排序。同一层里，先写最可能被证伪的那一项。
 
