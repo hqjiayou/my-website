@@ -11,7 +11,7 @@ disable-model-invocation: true
 ## 每一步
 
 1. 用一句话复述这一步要改什么、改哪些文件。范围不清时问一句再动手。
-2. 只改这一步。按改动路径遵守对应 agent 文件（`admin-backend` / `admin-frontend` / `agent-services`）的 Scope 与 Forbidden；读调用链后再改。
+2. 只改这一步。按改动路径遵守对应 agent 文件（`admin-backend` / `admin-frontend` / `agent-services`）的 Scope 与 Forbidden；按 `AGENTS.md`「阶段 → Skill（强制加载）」Read 对应 `.agents/skills/*/SKILL.md`；读调用链后再改。
 3. 快速验证，只跑覆盖本步的最小集合：
    - Java：`mvn -pl <模块> -am test "-Dtest=<类>" "-Dsurefire.failIfNoSpecifiedTests=false"`
    - Python：`uv run python -m pytest -q <测试文件>`

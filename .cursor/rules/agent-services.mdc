@@ -8,6 +8,8 @@ alwaysApply: false
 
 权威：[`ADR-0004`](../../docs/decisions/ADR-0004-ai-must-fail-honestly-without-provider.md)、[`ADR-0005`](../../docs/decisions/ADR-0005-java-business-truth-python-ai-execution.md) 与本文件（原《Agent 服务技术选型与架构设计 V1》已于 2026-10-29 移除，见 git 历史；不要再引用该文档）。
 
+编码与规范检查前先 Read `.agents/skills/python-patterns/SKILL.md`（`AGENTS.md`「阶段 → Skill」）；与本文件冲突以本文件为准。
+
 ## 边界
 
 - **只做 AI Execution**：模型调用、agent loop、tool 调度、RAG、telemetry。

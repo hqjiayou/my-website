@@ -8,6 +8,8 @@ alwaysApply: false
 
 Router 目录细则见 `admin-web-router.mdc`；全局样式分层见 `admin-web-styles.mdc`；页面/元素的设计规范见 `admin-web-design.mdc` 与 `docs/admin-web/DESIGN_SYSTEM.md`（新增或修改页面、组件、布局时必读必遵）。
 
+编码与规范检查前先 Read `.agents/skills/vercel-react-best-practices/SKILL.md`（`AGENTS.md`「阶段 → Skill」）；与本文件冲突以本文件为准。
+
 ## API
 
 - 页面 / 普通组件不要直接散落 `axios` / `fetch`；走现有 `api` 与 HTTP client 层。

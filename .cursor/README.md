@@ -48,7 +48,7 @@
 
 ### 能力库（`../.agents/skills/`）
 
-按需加载的专业能力（UI / React / API / 安全 / 语言 / 调试；含 `impeccable`）。安装清单、风险裁定、更新与回滚见 [`../.agents/SKILLS_MANIFEST.md`](../.agents/SKILLS_MANIFEST.md)。不替代本目录工作流，也不改 Rules / Harness。
+阶段能力补充。**何时必须加载**以根目录 [`AGENTS.md`](../AGENTS.md)「阶段 → Skill（强制加载）」为准（`/dev` `/fix` `/review` `/hunt` `/pair` 已引用）；安装与风险见 [`../.agents/SKILLS_MANIFEST.md`](../.agents/SKILLS_MANIFEST.md)。不替代本目录工作流，也不改 Rules / Harness。与 Rules / 契约冲突时以 Rules / 契约为准。
 
 Agents 只写「谁做、能改哪里、怎么验证」；循环和停法只写在对应 skill；Rules 不复制二者。勾选前要哪份证据，见「不能跳过」。
 

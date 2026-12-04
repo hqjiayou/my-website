@@ -14,7 +14,7 @@ disable-model-invocation: true
    - 未提交：`git status --short` 与 `git diff`（含已暂存 `git diff --cached`）
    - 分支：`git diff <基线>...HEAD`
    - 只取本次任务相关的路径；与本次无关的历史改动列出来请用户确认是否纳入，不默认一起审。
-2. 派 `integration-reviewer`。交给它的只有改动集路径、任务目标、相关契约。按改动范围选层：单文件 / 逻辑 / 功能 / 模块。
+2. 派 `integration-reviewer`。交给它的只有改动集路径、任务目标、相关契约。按改动范围选层：单文件 / 逻辑 / 功能 / 模块。diff 触及鉴权、输入、会话、SQL、密钥或外部响应时，主会话先 **Read** `.agents/skills/security-and-hardening/SKILL.md`，并在派工说明里要求 reviewer 按该 Skill 与既有安全条一并检查；触及公开 API / 契约时同样 **Read** `.agents/skills/api-and-interface-design/SKILL.md`。
 3. 它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，把结果并进结论。然后原样转述：问题按严重级别排列，每条带层级、路径、为什么、最小修改建议，以及是否建议合并。没有实质问题就明确写通过。
 4. 有 BLOCKER / HIGH 时，用 AskQuestion（多选）问用户要修哪几条。不问 MEDIUM / LOW 以外的扩展改进。
 

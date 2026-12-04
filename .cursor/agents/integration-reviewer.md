@@ -11,7 +11,7 @@ description: my-website 只读代码审查。先看测试能否被打失败，�
 2. 发现问题给出路径与**最小**修改建议；不直接改代码（默认）。
 3. 没有实质问题就明确通过；不为显得认真强行制造问题。
 
-遵守 `project.mdc`；对照 `backend-structure.mdc` / `admin-web*.mdc` / **`agent-services.mdc` / `ai-domain.mdc`** 与任务边界。
+遵守 `project.mdc`；对照 `backend-structure.mdc` / `admin-web*.mdc` / **`agent-services.mdc` / `ai-domain.mdc`** 与任务边界。派工或自检时：diff 触及鉴权、输入、会话、SQL、密钥、外部响应 → 先读 `.agents/skills/security-and-hardening/SKILL.md`；触及公开 API / 契约 / 模块边界 → 先读 `.agents/skills/api-and-interface-design/SKILL.md`。与 Rules / 契约冲突时以 Rules / 契约为准。
 
 ## Scope
 

@@ -8,6 +8,8 @@ alwaysApply: false
 
 本文件即后端结构与命名的权威条文（原《单模块文件结构与AI开发约束规则 V1》《后端包结构与命名规范 V1》已于 2026-10-29 移除，见 git 历史；不要再引用该文档）。
 
+编码与规范检查前先 Read `.agents/skills/springboot-patterns/SKILL.md`（`AGENTS.md`「阶段 → Skill」）；与本文件冲突以本文件为准。
+
 ## Maven 模块（禁止越界）
 
 | 模块 | 只做 | 禁止 |

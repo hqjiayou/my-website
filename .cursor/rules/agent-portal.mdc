@@ -8,6 +8,8 @@ alwaysApply: false
 
 `apps/agent-portal` 是站点用户端（移动优先 PWA）：站点用户登录、AI 流式对话、会话历史、知识与站点信息页。经 gateway 调 Java `agent-app` 的 `/api/agent/{agentId}/ai/**` 与站点 auth；**不直连 Python internal**。
 
+编码与规范检查前先 Read `.agents/skills/vercel-react-best-practices/SKILL.md`（`AGENTS.md`「阶段 → Skill」）；与本文件冲突以本文件为准。
+
 ## API 与上下文
 
 - 页面 / 组件不要直接散落 `axios` / `fetch`；走 `src/api/`（`agentAiApi`、`authApi`）与既有 HTTP 层，不重造第二套 client。

@@ -21,7 +21,7 @@ disable-model-invocation: true
 ## 每一轮
 
 1. 先读运行状态，只做第一个没勾的验收项。
-2. 交给该项的执行者：派对应 subagent，或主会话按该 agent 文件的 Scope / Forbidden / Verification 做。改动不出方案的允许范围。
+2. 按 `AGENTS.md`「阶段 → Skill（强制加载）」对该项改动路径 **Read** 对应 `.agents/skills/*/SKILL.md`（可多选）；与 Rules / 契约冲突时以 Rules / 契约为准。再交给该项的执行者：派对应 subagent（派工说明里写明这些 Skill 路径，subagent 不继承主会话已读内容），或主会话按该 agent 文件的 Scope / Forbidden / Verification 做。改动不出方案的允许范围。
 3. 会改变行为的验收项，红和绿留在这一轮：先写测试并跑到失败，失败摘要写入运行状态，再改实现，再贴通过输出，然后才勾。文档、文案、无行为的样式和配置不套这条。勾选前对上 `.cursor/README.md` 的「不能跳过」。验证没过不勾，也不开始下一项。代码没变，不把同一条命令再跑一遍。
 4. 验证：
 

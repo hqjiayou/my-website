@@ -60,15 +60,43 @@
 
 | 层级 | 职责 |
 |------|------|
-| 本文 / CURRENT_STATE / 契约 | 项目事实与全局约束 |
-| `.cursor/rules/` | 模块级、文件级开发规范 |
-| `.cursor/skills/` | 工作流入口（`/dev` 等），定义怎么完成任务 |
-| [`.agents/skills/`](.agents/skills/) | **按需**专业能力（UI / React / API / 安全 / 语言 / 调试）；清单见 [`.agents/SKILLS_MANIFEST.md`](.agents/SKILLS_MANIFEST.md) |
+| 本文 / CURRENT_STATE / 契约 | 项目事实与全局约束（Cursor / Claude Code / Codex **共用**；Claude 经根目录 `CLAUDE.md` → `@AGENTS.md`） |
+| `.cursor/rules/` | 模块级、文件级**硬约束**（落点、边界、设计系统）；与 Skill 冲突时以 Rules / 契约 / 本文为准 |
+| `.cursor/skills/` | 工作流入口（`/dev` `/fix` `/hunt` `/review` 等）与 Harness 闸门；定义怎么完成任务 |
+| [`.agents/skills/`](.agents/skills/) | 阶段能力补充；权威副本，清单见 [`.agents/SKILLS_MANIFEST.md`](.agents/SKILLS_MANIFEST.md) |
 | MCP / CLI | 外部工具与实际操作（浏览器用 Cursor IDE Browser MCP） |
 | `.cursor/agents/` | 专项任务执行 |
 | Harness / ORCA | 评测、反馈与多 Agent 调度 |
 
-Skills 只补充能力，不重新定义本仓开发流程。UI：已有页复用 `docs/admin-web/DESIGN_SYSTEM.md` 与组件；新产品可用 `ui-ux-pro-max` 定方向，`impeccable` 做视觉审查（**不**另跑 init）。浏览器自动化用 Cursor IDE Browser MCP，不假定其替代 Figma MCP。
+### 阶段 → Skill（强制加载）
+
+不依赖模型「觉得相关再读」。进入下表任一阶段时，**先 Read** 对应 `.agents/skills/<name>/SKILL.md`（可多选），再改代码或下审查结论。工作流 `/dev` `/fix` `/review` `/hunt` `/pair` 必须按此表执行；派 subagent 时把 Skill 路径写进派工说明。
+
+Claude Code / Codex 不加载 `.cursor/rules/`、`.cursor/skills/`（工作流）与 `.cursor/hooks.json`：本表与下方「硬约束」列即其约束来源，按改动路径自行 Read 对应 Rule；工作流闸门、stop 续跑与 guard 只在 Cursor 生效。
+
+| 阶段 | 路径 / 条件 | 必须加载的 Skill | 硬约束（非 Skill） |
+|------|-------------|------------------|-------------------|
+| 编码 | `services/website-services/**` | `springboot-patterns` | `backend-structure.mdc` |
+| 编码 | `services/agent-services/**` | `python-patterns` | `agent-services.mdc`、ADR-0004/0005 |
+| 编码 | `services/proxy-services/**` | `go` | 该目录 `AGENTS.md` |
+| 编码 | `apps/admin-web/**`、`apps/agent-portal/**` | `vercel-react-best-practices` | `admin-web*.mdc` / `agent-portal.mdc` |
+| 编码 | 改公开 API / 契约 / 模块边界 | `api-and-interface-design` | `docs/contracts/`、`project.mdc` |
+| 编码 | 新产品视觉方向（已有页除外） | `ui-ux-pro-max` | 已有页：`DESIGN_SYSTEM.md`，禁止 `impeccable init` |
+| 编码 | 明确要求视觉审查 / polish | `impeccable` | 同上；不另建 PRODUCT.md/DESIGN.md |
+| 规范检查 | 与上列编码同路径 | 同路径语言 / 前端 Skill | Rules + 工作流验证表（lint/test） |
+| 代码审查 | 任意 diff 收尾 | （走 `integration-reviewer`） | `project.mdc` + 命中的模块 Rules |
+| 安全审查 | diff 触及鉴权、输入、会话、SQL、密钥、外部响应 | `security-and-hardening` | reviewer 安全条 + hooks |
+| 故障修复 | `/fix`、复现失败、根因未明 | `systematic-debugging` | `/fix` 红绿同轮、「不能跳过」 |
+
+Skills 只补充能力，不重新定义本仓开发流程。浏览器自动化用 Cursor IDE Browser MCP，不假定其替代 Figma MCP。
+
+### 跨项目复用（模板提取备忘）
+
+| 可带走（通用） | 留在本仓（专属） |
+|----------------|------------------|
+| `.agents/skills/` + `skills-lock.json` + 上表「阶段 → Skill」定式 | 本文模块表、CURRENT_STATE、契约、ADR |
+| `/dev` `/fix` `/review` 闸门形态、「不能跳过」、双入口 brief | `.cursor/rules/*` 内容、设计系统、Menu/5E |
+| `CLAUDE.md` → `@AGENTS.md`、`.agents` 权威 + Claude junction | Harness²、agent-services 运行时 skills、ORCA/编排 |
 
 ## Cursor Agents（Subagent 角色）
 

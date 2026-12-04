@@ -23,7 +23,7 @@
 - 不新增 Flyway 迁移、不改跨模块契约（这两项需要时先停下回报）
 
 ## 执行者须知
-- 先读 AGENTS.md 与命中的 .cursor/rules/，再读 Issue 全文
+- 先读 AGENTS.md（含「阶段 → Skill（强制加载）」）与命中的 .cursor/rules/，再读 Issue 全文；按改动路径 Read 对应 `.agents/skills/*/SKILL.md`
 - 会改变行为的项：先写测试跑到失败、留输出，再改实现（红绿同轮，见 README「不能跳过」）
 
 ## 汇报与问题处置

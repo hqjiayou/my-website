@@ -4,6 +4,8 @@
 
 层级：`AGENTS.md` → Cursor Rules → **本清单 Skills** → MCP/CLI → Subagents → Harness/ORCA。Skills 只补充能力。
 
+**阶段触发（强制）**：以根目录 `AGENTS.md`「阶段 → Skill（强制加载）」为唯一正源；工作流 `/dev` `/fix` `/review` `/hunt` `/pair` 与 `integration-reviewer` 已挂接；Cursor 另由模块 Rules（按 globs 自动附加）点名语言 / 前端 Skill。加载方式为 Read `.agents/skills/<name>/SKILL.md`，不依赖模型自行挑选。
+
 ## 安装约定
 
 | 项 | 约定 |
@@ -59,7 +61,7 @@
 
 - 曾并存：`.agents`（4.13.1 / engine 0.1.35）与 `.cursor`（4.13.2 / 0.1.36）。
 - **现统一**：只保留 `.agents/skills/impeccable`，与 `skills-lock.json` 一致；删除 `.cursor/skills/impeccable`。
-- 更新：`npx skills update impeccable -p`（锁文件路径）；勿再对 Cursor 单独 `impeccable install` 以免双副本。
+- 更新：`npx skills update impeccable -p`（锁文件路径）；勿再对 Cursor 单独 `impeccable install` 以免双副本。更新后核对 `.cursor/agents/impeccable-asset-producer.md` 的脚本路径仍指向 `.agents/skills/impeccable/`（上游默认写 `.cursor/skills/impeccable/`，本仓无此副本）。
 
 ### Init
 
@@ -90,3 +92,12 @@ npx skills list --json      # 应见上表 9 个（无 agent-browser）
 npx skills update -p
 # 回滚：还原 skills-lock.json + .agents/skills 后 npx skills install
 ```
+
+## 模板提取：通用 vs 本仓
+
+| 通用（可迁到个人模板） | 本仓专属（勿当模板默认） |
+|------------------------|--------------------------|
+| 本目录 skills + `skills-lock.json` | `AGENTS.md` 模块表、CURRENT_STATE、契约、ADR |
+| 「阶段 → Skill」定式（表结构） | 表内路径列（website-services / agent-portal 等） |
+| Claude junction + `CLAUDE.md` → `@AGENTS.md` | `.cursor/rules/*` 正文、设计系统、Harness² |
+| 工作流闸门形态（`/dev` `/fix` `/review`） | Issue/ORCA 编排、本仓 agents 名单 |
