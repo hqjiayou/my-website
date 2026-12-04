@@ -10,7 +10,7 @@ import { ROUTES } from '../config/routePaths'
  * 决定，与这里的进页鉴权分开——菜单隐藏 ≠ 授权。
  */
 export const ROUTE_PERMISSIONS: Record<string, string | readonly string[]> = {
-  [ROUTES.dashboard]: PERMISSION_CODES.dashboardView,
+  // /dashboard 仅做绝对重定向到 /agent，进页不另卡 dashboard:view
   [ROUTES.system.users]: PERMISSION_CODES.userList,
   [ROUTES.system.roles]: PERMISSION_CODES.roleList,
   [ROUTES.system.menus]: PERMISSION_CODES.menuList,

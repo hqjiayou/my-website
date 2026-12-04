@@ -9,11 +9,13 @@ export default {
   groups: {
     myApp: 'マイアプリ',
     platform: 'プラットフォーム',
+    observe: '観測',
+    system: 'システム',
   },
   items: {
     dashboard: 'データ概要',
-    sites: 'エージェント',
-    agentCreate: 'エージェント作成',
+    sites: 'Agent',
+    agentCreate: 'Agent を作成',
     agentOverview: 'Agent概要',
     agentConfig: '設定',
     agentConfigModels: 'モデルチェーン',
@@ -48,6 +50,9 @@ export default {
     paramsConfig: 'パラメータ',
     analytics: 'データ分析',
     system: 'システム設定',
+    users: 'ユーザー',
+    roles: 'ロール',
+    menus: 'メニュー',
     developer: '開発者オプション',
   },
 } as const

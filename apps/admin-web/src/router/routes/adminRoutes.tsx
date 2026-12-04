@@ -7,8 +7,6 @@ import { ROUTES } from '../config/routePaths'
 import { lazyNamed } from './lazyNamed'
 
 // ForbiddenPage 由 PermissionGuard 同步引用，路由侧保持 eager，避免重复拆包。
-const DashboardPage = lazyNamed(() => import('@/pages/dashboard/dashboardPage'), 'DashboardPage')
-
 const UserListPage = lazyNamed(() => import('@/pages/users/userListPage'), 'UserListPage')
 
 const RoleListPage = lazyNamed(() => import('@/pages/roles/roleListPage'), 'RoleListPage')
@@ -156,9 +154,10 @@ const DeveloperPage = lazyNamed(() => import('@/pages/developer/developerPage'),
 /** AdminLayout 下业务路由片段；须 `{adminRoutes}` 展开（RR v7 只接受 Route / Fragment 子节点）。 */
 export const adminRoutes = (
   <>
-    <Route index element={<Navigate to={ROUTES.dashboard} replace />} />
+    <Route index element={<Navigate to={ROUTES.apps.sites} replace />} />
     <Route path={ROUTES.forbidden} element={<ForbiddenPage />} />
-    <Route path={ROUTES.dashboard} element={<DashboardPage />} />
+    {/* 旧数据概要页：Agent Console 默认进智能体列表 */}
+    <Route path={ROUTES.dashboard} element={<Navigate to={ROUTES.apps.sites} replace />} />
 
     <Route path={ROUTES.system.userCreate} element={<Navigate to={ROUTES.system.users} replace />} />
     <Route path={ROUTES.system.userEdit(':userId')} element={<Navigate to={ROUTES.system.users} replace />} />

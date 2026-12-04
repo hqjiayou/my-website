@@ -1,11 +1,11 @@
 export default {
   sidebar: {
-    kicker: 'My Website',
-    title: '管理控制台',
+    kicker: 'Console',
+    title: 'Agent Console',
     emptyMenus: '暂无可见菜单',
   },
   header: {
-    subtitle: '管理后台',
+    subtitle: 'Agent Console',
     logout: '退出登录',
     anonymous: '管理员',
   },
@@ -18,7 +18,7 @@ export default {
     'en-US': 'English',
     'ja-JP': '日本語',
   },
-  fallbackPageTitle: '控制台',
+  fallbackPageTitle: '工作台',
   emptyModule: {
     initLead: '建议先完成以下模块初始化：',
   },
@@ -62,6 +62,8 @@ export default {
     sidebar: {
       label: '侧边栏',
       collapsed: '折叠侧边栏',
+      expandAction: '展开侧边栏',
+      collapseAction: '折叠侧边栏',
     },
     clearLocal: '清除本地配置',
     clearHint: '仅清除 UI 偏好，不会退出登录或清除认证信息。',

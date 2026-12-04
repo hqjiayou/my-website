@@ -3,13 +3,8 @@ import {
   BarChart3,
   BookOpen,
   Bot,
-  Braces,
   FileText,
-  FolderKanban,
-  LayoutDashboard,
   Layers3,
-  MessageSquare,
-  Palette,
   Server,
   Settings2,
   SlidersHorizontal,
@@ -41,65 +36,34 @@ export function isNavGroup(entry: NavLeaf | NavGroup): entry is NavGroup {
   return 'children' in entry
 }
 
-/** 静态导航配置：用于顶栏标题解析等；侧栏菜单以接口 auth/me 为准。 */
+/**
+ * 静态导航配置：仅用于顶栏标题解析；侧栏以 auth/me.menus 为准。
+ * 分组对齐 Agent Console IA（智能体／平台／观测）。
+ */
 export const NAV_SECTIONS: NavSection[] = [
   {
-    id: 'workspace',
-    entries: [{ labelKey: 'items.dashboard', path: ROUTES.dashboard, icon: LayoutDashboard }],
+    id: 'agents',
+    entries: [{ labelKey: 'items.sites', path: ROUTES.apps.sites, icon: Layers3 }],
   },
   {
-    id: 'apps',
-    titleKey: 'sections.business',
+    id: 'platform',
+    titleKey: 'groups.platform',
     entries: [
-      {
-        id: 'group-my-app',
-        labelKey: 'groups.myApp',
-        children: [
-          { labelKey: 'items.sites', path: ROUTES.apps.sites, icon: Layers3 },
-          { labelKey: 'items.aiUsage', path: ROUTES.ai.usage, icon: BarChart3 },
-          { labelKey: 'items.styleSettings', path: ROUTES.apps.style, icon: Palette },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'operation',
-    titleKey: 'sections.operation',
-    entries: [
-      { labelKey: 'items.contents', path: ROUTES.operation.contents, icon: FileText },
-      { labelKey: 'items.files', path: ROUTES.operation.files, icon: FolderKanban },
-    ],
-  },
-  {
-    id: 'ai',
-    titleKey: 'sections.ai',
-    entries: [
-      {
-        // 平台区（Issue #213 UoW-C）：跨站共享资源归组——知识空间、模型入口、
-        // Prompt 模板、MCP 注册表（#214 UoW-5）、Skills 货架（#214 UoW-6）、
-        // 实验与评测（#276，后端菜单种子挂工具组，此处随平台资产归组呈现）、
-        // 媒体库（路由仍在运营区文件页，只在此归组呈现）。
-        id: 'group-platform',
-        labelKey: 'groups.platform',
-        children: [
-          { labelKey: 'items.aiKnowledgeBases', path: ROUTES.ai.knowledgeBases, icon: BookOpen },
-          { labelKey: 'items.aiSettings', path: ROUTES.ai.modelEntries, icon: Bot },
-          { labelKey: 'items.aiPromptTemplates', path: ROUTES.ai.promptTemplates, icon: FileText },
-          { labelKey: 'items.aiMcpServers', path: ROUTES.ai.mcpServers, icon: Server },
-          { labelKey: 'items.aiSkills', path: ROUTES.ai.skills, icon: SlidersHorizontal },
-          { labelKey: 'items.aiHarnessLab', path: ROUTES.ai.harnessLab, icon: FileText },
-          { labelKey: 'items.files', path: ROUTES.operation.files, icon: FolderKanban },
-        ],
-      },
+      { labelKey: 'items.aiSettings', path: ROUTES.ai.modelEntries, icon: Bot },
+      { labelKey: 'items.aiKnowledgeBases', path: ROUTES.ai.knowledgeBases, icon: BookOpen },
+      { labelKey: 'items.aiPromptTemplates', path: ROUTES.ai.promptTemplates, icon: FileText },
+      { labelKey: 'items.aiMcpServers', path: ROUTES.ai.mcpServers, icon: Server },
+      { labelKey: 'items.aiSkills', path: ROUTES.ai.skills, icon: SlidersHorizontal },
       { labelKey: 'items.aiPlatformSettings', path: ROUTES.ai.settings, icon: Settings2 },
-      { labelKey: 'items.aiPrompts', path: ROUTES.ai.prompts, icon: Braces },
-      { labelKey: 'items.aiConversations', path: ROUTES.ai.conversations, icon: MessageSquare },
     ],
   },
   {
-    id: 'governance',
-    titleKey: 'sections.governance',
-    entries: [{ labelKey: 'items.analytics', path: ROUTES.governance.analytics, icon: BarChart3 }],
+    id: 'observe',
+    titleKey: 'groups.observe',
+    entries: [
+      { labelKey: 'items.aiUsage', path: ROUTES.ai.usage, icon: BarChart3 },
+      { labelKey: 'items.aiHarnessLab', path: ROUTES.ai.harnessLab, icon: FileText },
+    ],
   },
 ]
 

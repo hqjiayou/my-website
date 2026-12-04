@@ -20,6 +20,7 @@ import {
 import {
   adminFilterFieldClass,
   adminPrimaryButtonClass,
+  adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -31,11 +32,11 @@ import { AgentCreateDialog } from './agentCreateDialog'
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
 const inlineSelectClass =
-  'max-w-44 rounded-lg border border-admin bg-admin-surface px-2 py-1 text-xs text-admin disabled:opacity-50'
+  'h-8 w-full max-w-[7.5rem] rounded-md border border-admin bg-admin-surface px-2 text-[13px] font-medium text-admin disabled:opacity-50'
 
 /**
- * 智能体列表：职责是发现 / 筛选 / 进入工作区 / 新建。
- * 知识订阅、Prompt、模型链的配置在工作区完成，不在本表行内弹层改。
+ * 智能体列表：发现 / 筛选 / 进入工作区 / 新建。
+ * 布局与工具栏对齐 agent-admin-ui-style-design.md §4。
  */
 export function AgentsPage() {
   const { t } = useTranslation('sites')
@@ -87,53 +88,61 @@ export function AgentsPage() {
         id: 'name',
         header: t('list.columns.agentName'),
         hideable: false,
+        className: 'w-[22%]',
+        headerClassName: 'w-[22%]',
         cell: (row) => (
-          <div className="min-w-0">
+          <div className="min-w-0 py-0.5">
             <Link
               to={ROUTES.apps.agent(row.id)}
-              className="admin-focus-ring block truncate font-semibold text-admin hover:underline"
+              className="admin-focus-ring block truncate text-sm font-medium text-admin hover:underline"
               onClick={(event) => event.stopPropagation()}
             >
               {row.agentName}
             </Link>
-            <div className="truncate font-mono text-xs text-admin-muted">{row.agentCode}</div>
+            <div className="truncate font-mono text-xs text-admin-muted" title={row.agentCode}>
+              {row.agentCode}
+            </div>
           </div>
         ),
       },
       {
         id: 'kind',
         header: t('list.columns.agentKind'),
-        cell: (row) => (
-          <div onClick={(event) => event.stopPropagation()}>
-            <select
-              className={`${inlineSelectClass} font-medium`}
-              aria-label={t('list.columns.agentKind')}
-              value={row.agentKind}
-              disabled={!canUpdate || (kindMutation.isPending && kindMutation.variables?.id === row.id)}
-              onChange={(event) =>
-                kindMutation.mutate({
-                  id: row.id,
-                  kind: event.target.value as AgentKind,
-                  version: row.version,
-                })
-              }
-            >
-              {AGENT_KIND_VALUES.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t(`list.kind.${kind}`)}
-                </option>
-              ))}
-            </select>
-            <div className="mt-1 text-xs text-admin-muted">
-              {t(`agentType.${row.agentType}`, { defaultValue: row.agentType })}
+        className: 'w-[12%]',
+        headerClassName: 'w-[12%]',
+        cell: (row) =>
+          canUpdate ? (
+            <div onClick={(event) => event.stopPropagation()}>
+              <select
+                className={inlineSelectClass}
+                aria-label={t('list.columns.agentKind')}
+                value={row.agentKind}
+                disabled={kindMutation.isPending && kindMutation.variables?.id === row.id}
+                onChange={(event) =>
+                  kindMutation.mutate({
+                    id: row.id,
+                    kind: event.target.value as AgentKind,
+                    version: row.version,
+                  })
+                }
+              >
+                {AGENT_KIND_VALUES.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`list.kind.${kind}`)}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
-        ),
+          ) : (
+            <span className="text-sm text-admin">{t(`list.kind.${row.agentKind}`)}</span>
+          ),
       },
       {
         id: 'status',
         header: t('list.columns.status'),
         hideable: false,
+        className: 'w-[10%]',
+        headerClassName: 'w-[10%]',
         cell: (row) => (
           <StatusTag status={row.status} label={t(`status.${row.status}`, { defaultValue: row.status })} />
         ),
@@ -141,6 +150,8 @@ export function AgentsPage() {
       {
         id: 'summary',
         header: t('list.columns.summary'),
+        className: 'w-[34%]',
+        headerClassName: 'w-[34%]',
         cell: (row) => {
           const chain =
             row.chainKeyCount === 0 && row.chainCliCount === 0
@@ -149,29 +160,25 @@ export function AgentsPage() {
           const prompt =
             row.promptTemplateName ??
             (row.promptConfigured ? t('list.associations.promptLocal') : t('list.associations.none'))
+          const line = [
+            `${t('list.associations.chainPreset')} ${chain}`,
+            `${t('list.associations.prompt')} ${prompt}`,
+            `${t('list.associations.subscriptions')} ${row.subscriptionCount}`,
+          ].join(' · ')
           return (
-            <div className="space-y-0.5 text-xs text-admin-muted">
-              <div>
-                {t('list.associations.chainPreset')} · {chain}
-              </div>
-              <div>
-                {t('list.associations.prompt')} · {prompt}
-                {row.defaultSkillCount > 0
-                  ? ` · ${t('list.associations.promptSkills', { count: row.defaultSkillCount })}`
-                  : ''}
-              </div>
-              <div>
-                {t('list.associations.subscriptions')} · {row.subscriptionCount}
-              </div>
-            </div>
+            <p className="truncate text-xs leading-5 text-admin-muted" title={line}>
+              {line}
+            </p>
           )
         },
       },
       {
         id: 'updatedAt',
         header: t('list.columns.updatedAt'),
+        className: 'w-[12%]',
+        headerClassName: 'w-[12%]',
         cell: (row) => (
-          <span className="whitespace-nowrap text-xs text-admin-muted">
+          <span className="whitespace-nowrap font-variant-numeric tabular-nums text-xs text-admin-muted">
             {new Date(row.updatedAt).toLocaleString()}
           </span>
         ),
@@ -180,26 +187,33 @@ export function AgentsPage() {
         id: 'actions',
         header: t('list.columns.actions'),
         hideable: false,
-        className: 'w-12 text-right',
-        headerClassName: 'text-right',
+        className: 'w-[10%] text-right',
+        headerClassName: 'w-[10%] text-right',
         cell: (row) => {
-          const actions: Array<TableRowAction<AgentListItem>> = [
-            {
-              id: 'open',
-              label: t('list.actions.openWorkspace'),
-              onSelect: (item) => navigate(ROUTES.apps.agent(item.id)),
-            },
-          ]
+          const moreActions: Array<TableRowAction<AgentListItem>> = []
           if (canPrompt) {
-            actions.push({
+            moreActions.push({
               id: 'debug',
               label: t('workspace.actions.debug'),
               onSelect: (item) => navigate(ROUTES.apps.agentDebug(item.id)),
             })
           }
           return (
-            <div onClick={(event) => event.stopPropagation()}>
-              <DataTableRowActions row={row} actions={actions} />
+            <div className="inline-flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                className={adminSecondaryButtonSmClass}
+                onClick={() => navigate(ROUTES.apps.agent(row.id))}
+              >
+                {t('list.actions.openWorkspace')}
+              </button>
+              {moreActions.length > 0 ? (
+                <DataTableRowActions
+                  row={row}
+                  actions={moreActions}
+                  label={t('list.actions.moreFor', { name: row.agentName })}
+                />
+              ) : null}
             </div>
           )
         },
@@ -222,100 +236,118 @@ export function AgentsPage() {
   return (
     <section className="admin-content-data">
       <AdminPageHeader
+        className="mb-4"
         title={t('list.title')}
-        action={
-          <PermissionGate code={PERMISSION_CODES.agentCreate}>
-            <button type="button" onClick={() => setCreateOpen(true)} className={adminPrimaryButtonClass}>
-              <Plus className="h-4 w-4" />
-              {t('list.createSite')}
-            </button>
-          </PermissionGate>
-        }
+        description={t('list.description')}
       />
 
-      <div className="mb-3">
-        <DataTableToolbar
-          value=""
-          onChange={() => undefined}
-          onReset={resetFilters}
-          onRefresh={() => void sitesQuery.refetch()}
-          isRefreshing={sitesQuery.isFetching}
-          showSearch={false}
-          filters={
-            <>
-              <select
-                className={adminFilterFieldClass}
-                aria-label={t('list.columns.status')}
-                value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(event.target.value)
-                  setPageNum(1)
-                }}
-              >
-                <option value="">{t('list.filters.allStatus')}</option>
-                {SITE_STATUS_VALUES.map((status) => (
-                  <option key={status} value={status}>
-                    {t(`status.${status}`)}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={adminFilterFieldClass}
-                aria-label={t('list.columns.agentType')}
-                value={agentTypeFilter}
-                onChange={(event) => {
-                  setAgentTypeFilter(event.target.value)
-                  setPageNum(1)
-                }}
-              >
-                <option value="">{t('list.filters.allAgentType')}</option>
-                {SITE_TYPE_PRESETS.map((preset) => (
-                  <option key={preset} value={preset}>
-                    {t(`agentType.${preset}`, { defaultValue: preset })}
-                  </option>
-                ))}
-              </select>
-            </>
+      <div className="admin-table-shell">
+        <div className="admin-table-toolbar">
+          <DataTableToolbar
+            layout="list"
+            value=""
+            onChange={() => undefined}
+            onReset={resetFilters}
+            onRefresh={() => void sitesQuery.refetch()}
+            isRefreshing={sitesQuery.isFetching && !sitesQuery.isPending}
+            showSearch={false}
+            filters={
+              <>
+                <select
+                  className={adminFilterFieldClass}
+                  aria-label={t('list.columns.status')}
+                  value={statusFilter}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value)
+                    setPageNum(1)
+                  }}
+                >
+                  <option value="">{t('list.filters.allStatus')}</option>
+                  {SITE_STATUS_VALUES.map((status) => (
+                    <option key={status} value={status}>
+                      {t(`status.${status}`)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className={adminFilterFieldClass}
+                  aria-label={t('list.columns.agentType')}
+                  value={agentTypeFilter}
+                  onChange={(event) => {
+                    setAgentTypeFilter(event.target.value)
+                    setPageNum(1)
+                  }}
+                >
+                  <option value="">{t('list.filters.allAgentType')}</option>
+                  {SITE_TYPE_PRESETS.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {t(`agentType.${preset}`, { defaultValue: preset })}
+                    </option>
+                  ))}
+                </select>
+              </>
+            }
+            trailing={
+              <>
+                <DataTableColumnMenu
+                  columns={allColumns.map((column) => ({
+                    id: column.id,
+                    label: column.header,
+                    hideable: column.hideable,
+                    visible: columnVisibility.isVisible(column.id),
+                  }))}
+                  onToggle={columnVisibility.toggle}
+                  onReset={columnVisibility.reset}
+                />
+                <PermissionGate code={PERMISSION_CODES.agentCreate}>
+                  <button type="button" onClick={() => setCreateOpen(true)} className={adminPrimaryButtonClass}>
+                    <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                    {t('list.createSite')}
+                  </button>
+                </PermissionGate>
+              </>
+            }
+          />
+        </div>
+
+        <DataTable
+          className="rounded-none border-0"
+          tableClassName="table-fixed"
+          columns={visibleColumns}
+          data={records}
+          rowKey={(row) => row.id}
+          isLoading={sitesQuery.isPending}
+          isError={sitesQuery.isError}
+          errorMessage={sitesQuery.error instanceof Error ? sitesQuery.error.message : undefined}
+          onRetry={() => void sitesQuery.refetch()}
+          emptyMessage={filteredEmpty ? t('list.emptyFiltered') : t('list.empty')}
+          emptyDescription={filteredEmpty ? undefined : t('list.emptyDescription')}
+          emptyKind={filteredEmpty ? 'filtered' : 'empty'}
+          emptyAction={
+            filteredEmpty ? undefined : (
+              <PermissionGate code={PERMISSION_CODES.agentCreate}>
+                <button type="button" onClick={() => setCreateOpen(true)} className={adminPrimaryButtonClass}>
+                  <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                  {t('list.emptyAction')}
+                </button>
+              </PermissionGate>
+            )
           }
-          trailing={
-            <DataTableColumnMenu
-              columns={allColumns.map((column) => ({
-                id: column.id,
-                label: column.header,
-                hideable: column.hideable,
-                visible: columnVisibility.isVisible(column.id),
-              }))}
-              onToggle={columnVisibility.toggle}
-              onReset={columnVisibility.reset}
-            />
-          }
+          onClearFilters={filteredEmpty ? resetFilters : undefined}
+          onRowClick={(row) => navigate(ROUTES.apps.agent(row.id))}
+          pagination={{
+            page: pageNum,
+            pageSize,
+            total,
+            onPageChange: setPageNum,
+            pageSizeOptions: PAGE_SIZE_OPTIONS,
+            onPageSizeChange: (next) => {
+              setPageSize(next)
+              setPageNum(1)
+            },
+          }}
         />
       </div>
-
-      <DataTable
-        columns={visibleColumns}
-        data={records}
-        rowKey={(row) => row.id}
-        isLoading={sitesQuery.isPending}
-        isError={sitesQuery.isError}
-        errorMessage={sitesQuery.error instanceof Error ? sitesQuery.error.message : undefined}
-        onRetry={() => void sitesQuery.refetch()}
-        emptyMessage={filteredEmpty ? undefined : t('list.empty')}
-        emptyKind={filteredEmpty ? 'filtered' : 'empty'}
-        onClearFilters={filteredEmpty ? resetFilters : undefined}
-        onRowClick={(row) => navigate(ROUTES.apps.agent(row.id))}
-        pagination={{
-          page: pageNum,
-          pageSize,
-          total,
-          onPageChange: setPageNum,
-          pageSizeOptions: PAGE_SIZE_OPTIONS,
-          onPageSizeChange: (next) => {
-            setPageSize(next)
-            setPageNum(1)
-          },
-        }}
-      />
 
       {createOpen ? <AgentCreateDialog onClose={() => setCreateOpen(false)} /> : null}
     </section>

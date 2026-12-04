@@ -1,7 +1,7 @@
 export default {
-  kicker: 'Admin Console',
-  title: 'Admin Sign In',
-  description: 'Sign in with your admin account to continue.',
+  kicker: 'Agent Console',
+  title: 'Sign in to Agent Console',
+  description: 'Manage agents, models, and knowledge from here.',
   fields: {
     username: 'Username',
     password: 'Password',

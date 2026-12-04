@@ -1,11 +1,11 @@
 export default {
   sidebar: {
-    kicker: 'My Website',
-    title: '管理コンソール',
+    kicker: 'Console',
+    title: 'Agent Console',
     emptyMenus: '表示できるメニューがありません',
   },
   header: {
-    subtitle: '管理コンソール',
+    subtitle: 'Agent Console',
     logout: 'ログアウト',
     anonymous: '管理者',
   },
@@ -18,7 +18,7 @@ export default {
     'en-US': 'English',
     'ja-JP': '日本語',
   },
-  fallbackPageTitle: 'コンソール',
+  fallbackPageTitle: '作業台',
   emptyModule: {
     initLead: 'モジュールを完成させるための推奨ステップ：',
   },
@@ -62,6 +62,8 @@ export default {
     sidebar: {
       label: 'サイドバー',
       collapsed: 'サイドバーを折りたたむ',
+      expandAction: 'サイドバーを展開',
+      collapseAction: 'サイドバーを折りたたむ',
     },
     clearLocal: 'ローカル設定をクリア',
     clearHint: 'UI 設定のみ削除します。ログイン状態やトークンは保持されます。',

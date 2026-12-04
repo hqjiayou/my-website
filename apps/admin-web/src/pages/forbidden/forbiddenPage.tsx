@@ -15,7 +15,7 @@ export function ForbiddenPage() {
       <h1 className="text-2xl font-semibold text-foreground">{t('forbidden.title')}</h1>
       <p className="mt-2 max-w-md text-sm text-muted-foreground">{t('forbidden.description')}</p>
       <Link
-        to={ROUTES.dashboard}
+        to={ROUTES.apps.sites}
         className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/92"
       >
         {t('forbidden.backHome')}

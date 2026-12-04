@@ -9,11 +9,13 @@ export default {
   groups: {
     myApp: 'My applications',
     platform: 'Platform',
+    observe: 'Observe',
+    system: 'System',
   },
   items: {
     dashboard: 'Overview',
-    sites: 'Agents',
-    agentCreate: 'New agent',
+    sites: 'Agent',
+    agentCreate: 'New Agent',
     agentOverview: 'Agent Overview',
     agentConfig: 'Configuration',
     agentConfigModels: 'Model chain',
@@ -48,6 +50,9 @@ export default {
     paramsConfig: 'Parameters',
     analytics: 'Analytics',
     system: 'System',
+    users: 'Users',
+    roles: 'Roles',
+    menus: 'Menus',
     developer: 'Developer Options',
   },
 } as const

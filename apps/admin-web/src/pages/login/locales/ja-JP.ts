@@ -1,7 +1,7 @@
 export default {
-  kicker: 'Admin Console',
-  title: '管理者ログイン',
-  description: '管理アカウントでログインしてください。',
+  kicker: 'Agent Console',
+  title: 'Agent Console にログイン',
+  description: 'Agent・モデル・知識をここで管理します。',
   fields: {
     username: 'ユーザー名',
     password: 'パスワード',

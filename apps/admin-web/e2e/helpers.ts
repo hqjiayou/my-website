@@ -35,7 +35,7 @@ export async function login(page: Page, username: string, password: string): Pro
   await page.locator('#username').fill(username)
   await page.locator('#password').fill(password)
   await page.locator('button[type="submit"]').click()
-  await page.waitForURL('**/dashboard')
+  await page.waitForURL('**/agent')
 }
 
 export async function loginAsAdmin(

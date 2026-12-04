@@ -1,9 +1,12 @@
 export default {
   list: {
     title: 'エージェント',
-    description: 'タイプと3種の関連を一覧表示。関連は行内で直接変更でき、対話・知識・基本情報はワークスペースで調整します。',
+    description: 'モデルと Prompt を設定し、対話をデバッグして実行履歴を確認します。',
     createSite: '新規',
     empty: 'エージェントがありません',
+    emptyDescription: '最初のエージェントを作ると、モデル・Prompt の設定とデバッグを始められます。',
+    emptyAction: '新規',
+    emptyFiltered: '条件に合うエージェントがありません',
     columns: {
       agentName: '名前',
       agentType: '種類',
@@ -44,6 +47,7 @@ export default {
     },
     actions: {
       openWorkspace: '開く',
+      moreFor: '「{{name}}」のその他の操作',
       enable: '有効化',
       disable: '無効化',
       delete: '削除',
@@ -210,7 +214,7 @@ export default {
     openRuntime: 'モデルチェーン設定を開く',
   },
   workspace: {
-    title: 'エージェント',
+    title: 'Agent',
     loading: '読み込み中…',
     backToList: '一覧へ',
     tabs: {
@@ -248,6 +252,9 @@ export default {
     actions: {
       debug: 'デバッグ',
       switchAgent: 'エージェント切替',
+      agentSearchPlaceholder: '名前・コード・ID で検索',
+      noAgents: 'エージェントがありません',
+      agentsLoadFailed: 'エージェント一覧の読み込みに失敗しました',
     },
     settings: {
       basicSection: '基本情報',

@@ -1,9 +1,12 @@
 export default {
   list: {
     title: 'Agents',
-    description: 'Kind and all three associations at a glance — edit associations inline, open the workspace for chat, knowledge, and basics.',
+    description: 'Configure models and prompts, debug chats, and review runs.',
     createSite: 'New',
     empty: 'No agents yet',
+    emptyDescription: 'Create your first agent, then configure models, prompts, and debug from here.',
+    emptyAction: 'New',
+    emptyFiltered: 'No agents match these filters',
     columns: {
       agentName: 'Name',
       agentType: 'Type',
@@ -44,6 +47,7 @@ export default {
     },
     actions: {
       openWorkspace: 'Open',
+      moreFor: 'More actions for {{name}}',
       enable: 'Enable',
       disable: 'Disable',
       delete: 'Delete',
@@ -249,6 +253,9 @@ export default {
     actions: {
       debug: 'Debug',
       switchAgent: 'Switch agent',
+      agentSearchPlaceholder: 'Search by name, code, or ID',
+      noAgents: 'No agents',
+      agentsLoadFailed: 'Failed to load agents',
     },
     settings: {
       basicSection: 'Basic information',

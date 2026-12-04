@@ -1,5 +1,5 @@
 export default {
-  appName: 'My Website',
+  appName: 'Agent Console',
   table: {
     loading: '読み込み中…',
     empty: 'データがありません',

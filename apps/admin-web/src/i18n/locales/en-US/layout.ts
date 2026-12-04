@@ -1,11 +1,11 @@
 export default {
   sidebar: {
-    kicker: 'My Website',
-    title: 'Admin Console',
+    kicker: 'Console',
+    title: 'Agent Console',
     emptyMenus: 'No menus available',
   },
   header: {
-    subtitle: 'Admin',
+    subtitle: 'Agent Console',
     logout: 'Sign out',
     anonymous: 'Admin',
   },
@@ -18,7 +18,7 @@ export default {
     'en-US': 'English',
     'ja-JP': '日本語',
   },
-  fallbackPageTitle: 'Console',
+  fallbackPageTitle: 'Workspace',
   emptyModule: {
     initLead: 'Suggested next steps to ship this module:',
   },
@@ -62,6 +62,8 @@ export default {
     sidebar: {
       label: 'Sidebar',
       collapsed: 'Collapse sidebar',
+      expandAction: 'Expand sidebar',
+      collapseAction: 'Collapse sidebar',
     },
     clearLocal: 'Reset local settings',
     clearHint: 'Clears UI preferences only. Sign-in and tokens are not affected.',

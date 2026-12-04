@@ -3,13 +3,13 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-03
+last_verified: 2026-12-04
 source_of_truth: apps/admin-web/src
 ```
 
 ## 总览
 
-管理后台 React 应用。主纵向域走 **REAL API**。侧栏父级叫 agent；智能体、模型 API、AI 用量等同组。`/agent` 为智能体列表（列显示管理、状态/类型服务端筛选、行级 `···` 操作；无全局 `q/sort` 时不开放本地伪装搜索）。Agent 工作区横向 Tabs：`概览 / 配置 / 调试 / 运行记录 / 设置`；配置子导航 `模型链 / Prompt / 知识空间 / Tools`。配置页经 `ResourcePickerDrawer` 选择模型／Skills／知识空间／MCP（确认≠保存；保存走各自 Agent API）。配置区有未保存离开保护（入口为 `createBrowserRouter`＋`RouterProvider` 的 `useBlocker`：Tabs／子导航／侧栏／Agent 切换／浏览器后退前进均拦，另有刷新 `beforeunload`）；Agent 面板按 `key={agentId}` 切换即整体重挂载，调试预览的 skills／todos／mode／定位／trace 不跨 Agent 泄漏，旧流迟到事件被丢弃；抽屉按打开会话冻结选择，不因后台刷新 remount；知识空间批量关联如实反馈部分成功并刷新。调试页以聊天为主、Inspector 可收起（桌面右侧 / 窄屏抽屉）；试聊定位默认关闭，仅显式开启才请求；请求模型与实际作答模型分开展示。运行记录复用 Conversations API，区分 ADMIN_PREVIEW／用户会话，无 agentMeta 时标明非完整 Trace。模型链分 CLI/KEY 有序名单，首位为主用，不把平台 `defaultEntry` 当 Agent 主用；停用入口不可新增、既有失效入口保留告警。Prompt 为 Agent 自有副本，模板套用是拷贝；默认 Skills 仅允许目录 ID。知识空间关联与文档管理分离，解绑不删平台空间。MCP 保留 INHERIT/OFF/CUSTOM。模型 API 管理页（`/ai/model-entries`）按 **品牌 → 通道 → 模型** 组织，URL `?tab=channels|chains|proxy`（缺省 channels；旧 `?mode=` 规范化掉）；通道分区选中项在 `?channel=`（`<id>`／`type:<TYPE>`／`unassigned`）。左侧通道树按 OpenAI／Anthropic／Google／Meta 分组，右侧为 OAuth 账号卡＋只读派生模型表，或 API 通道凭据卡＋可编辑模型表；链模板成员显示「通道 · 模型」；代理分区展示可达性、force-model-prefix 与客户端 Key。Settings 聚合 Basic＋Access（平台默认只读，含网关访问 Key）并保留 Theme／Contents／Files。旧路径绝对重定向到 V2 等价页（`/proxy-services`→`?tab=proxy`，`/chain-presets`→`?tab=chains`）。
+管理后台 React 应用，产品壳为 **Agent Console**（侧栏标 AC）。主纵向域走 **REAL API**。默认落地与登录后进 `/agent`（旧 `/dashboard` 绝对重定向到此）。侧栏分组（Flyway V76）：**智能体**（仅列表）／**平台**（模型 API、知识空间、Prompt 模板、MCP、Skills、运行设置）／**观测**（AI 用量、实验与评测）／**系统**（用户／角色／菜单）。`/agent` 为 Agent 列表首页（视觉以 `UI_STYLE_AGENT.md` 为准，产品名统一 **Agent** 不用「智能体」：侧栏 224/64、顶栏 56、紫主色、紧凑 13px 字阶与 h-8 控件、列表工具栏左筛选+重置／右刷新+列+新建；摘要单行；行内「打开」+ 溢出操作）。侧栏图标统一 16px/stroke 1.5；折叠钮在侧栏品牌区；列表页顶栏不重复主标题。Agent 工作区横向 Tabs：`概览 / 配置 / 调试 / 运行记录 / 设置`；配置子导航 `模型链 / Prompt / 知识空间 / Tools`。配置页经 `ResourcePickerDrawer` 选择模型／Skills／知识空间／MCP（确认≠保存；保存走各自 Agent API）。配置区有未保存离开保护（入口为 `createBrowserRouter`＋`RouterProvider` 的 `useBlocker`：Tabs／子导航／侧栏／Agent 切换／浏览器后退前进均拦，另有刷新 `beforeunload`）；Agent 面板按 `key={agentId}` 切换即整体重挂载，调试预览的 skills／todos／mode／定位／trace 不跨 Agent 泄漏，旧流迟到事件被丢弃；抽屉按打开会话冻结选择，不因后台刷新 remount；知识空间批量关联如实反馈部分成功并刷新。调试页以聊天为主、Inspector 可收起（桌面右侧 / 窄屏抽屉）；试聊定位默认关闭，仅显式开启才请求；请求模型与实际作答模型分开展示。运行记录复用 Conversations API，区分 ADMIN_PREVIEW／用户会话，无 agentMeta 时标明非完整 Trace。模型链分 CLI/KEY 有序名单，首位为主用，不把平台 `defaultEntry` 当 Agent 主用；停用入口不可新增、既有失效入口保留告警。Prompt 为 Agent 自有副本，模板套用是拷贝；默认 Skills 仅允许目录 ID。知识空间关联与文档管理分离，解绑不删平台空间。MCP 保留 INHERIT/OFF/CUSTOM。模型 API 管理页（`/ai/model-entries`）按 **品牌 → 通道 → 模型** 组织，URL `?tab=channels|chains|proxy`（缺省 channels；旧 `?mode=` 规范化掉）；通道分区选中项在 `?channel=`（`<id>`／`type:<TYPE>`／`unassigned`）。左侧通道树按 OpenAI／Anthropic／Google／Meta 分组，右侧为 OAuth 账号卡＋只读派生模型表，或 API 通道凭据卡＋可编辑模型表；「未归属」节点可编辑／删除人工 Key 行，或挂到已有 API 通道（派生行仍只读）；写操作 UI 与契约均要求 `admin:ai-model:update`；链模板成员显示「通道 · 模型」；代理分区展示可达性、force-model-prefix 与客户端 Key。Settings 聚合 Basic＋Access（平台默认只读，含网关访问 Key）并保留 Theme／Contents／Files。旧路径绝对重定向到 V2 等价页（`/proxy-services`→`?tab=proxy`，`/chain-presets`→`?tab=chains`）。
 
 ## 域 × 数据源
 
@@ -24,7 +24,10 @@ source_of_truth: apps/admin-web/src
 | Content | FORCE REAL | |
 | AI 工作台与全局 Prompt / 知识库 / 会话 | FORCE REAL | 工作台概览、对话预览、Prompt、知识空间页（`/ai/knowledge-bases`：左目录右详情，`?base=`／`?panel=docs|links|embedding`；上传成功后索引后台进行，列表先见 PENDING；新建空间为居中弹窗）、对话、运行状态走 `aiApi`（由 `aiPlatformApi` / `aiKnowledgeApi` / `aiAgentRuntimeApi` 聚合，URL 不变）。跨页知识库 Panel 在 `components/ai/`（平台详情可 `lockedBaseId`）。对话预览按 CLI / API key 选择接入，请求带上浏览器 IANA 时区和用户授予的定位坐标，并可在该模式的生效链里指定下一轮入口；不指定则用该模式的默认入口，只调用这一条；不勾选 skill 则本轮不注入。「正在使用 X / 无可用入口」文案、默认模式初始化与 DONE 回传模型的比对基准，均来自 `GET .../ai/preview/model` 回填（`mode` 缺省拿服务端默认判定，切换 CLI/KEY 带 `mode` 重查），与后端 `previewStream` 同一判定路径；本页不再本地拉全平台入口列表算这条规则。对话预览（调试）以聊天区为主，模式/入口／Skills／本轮执行／MCP／Todo／定位开关收入可收起 Inspector（桌面右侧停靠、窄屏抽屉）；助手回复的引用以正文 `[n]` 角标＋可展开来源卡呈现（引用数据来自 DONE 事件的 citations，Issue #178）。概览读运行状态里的 Harness（平台文件、技能、运行上限、MCP）、Prompt、知识库和会话消息上的用量；会话列表按条展示模型、条数、最近一轮上下文和累计输入输出 token。新的一轮会把请求的模型 spec 记在助手消息上，更早的消息没有这条记录时列表用当前模型名。`pages/ai/settingsPage` 是模型入口，同页有运行配置卡和 MCP 服务器卡；工作台运行状态页可改本智能体的 MCP 选择（继承／关闭／子集），深检按该选择过滤。AI 子页页头不再展示共享备注文案。 |
 | 占位页 | 无后端 | 域名页已从工作台拿掉，`/domain` 回到基础信息。`ParamsConfigPage`、`AnalyticsPage`、`SystemSettingsPage`、`DeveloperPage` 仍是 `EmptyModulePage` |
-| 运营全局 Contents/Files | REAL | `api/operation/*` 客户端跨站聚合，无单独跨站后端 |
+| 运营全局 Contents/Files | REAL | `api/operation/*` 客户端跨站聚合（每站按 total 翻页；任一子站失败则 `OperationAggregationError` fail-all，不展示部分结果） |
+| AI 用量 | FORCE REAL | `/ai/usage`：加载中／失败与真实 0 可区分；刷新失败保留上次成功并提示 |
+| Dashboard | 已退役入口 | `/dashboard` → `/agent`；原「数据概要」页不再作为默认首页（组件可留仓，路由不渲染） |
+| RBAC 前端门控 | REAL | `hasPermission`／`useHasPermission` 与后端 `AdminPermissionChecker` 一致：`super_admin` 短路为真；普通角色仍按 permissions 列表 |
 
 ## 实验与评测页（Issue #276，Harness 只读查看页 v1）
 

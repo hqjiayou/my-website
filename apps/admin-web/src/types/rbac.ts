@@ -180,11 +180,12 @@ export const PERMISSION_CODES = {
   userRoleView: 'admin:user:list',
   userRoleUpdate: 'admin:user:list',
   agentList: 'admin:agent:list',
+  // GET detail 与 list 同码（后端 agent:list）；细粒度写码已入库。
   agentDetail: 'admin:agent:list',
-  agentCreate: 'admin:agent:list',
-  agentUpdate: 'admin:agent:list',
-  agentDelete: 'admin:agent:list',
-  agentStatus: 'admin:agent:list',
+  agentCreate: 'admin:agent:create',
+  agentUpdate: 'admin:agent:update',
+  agentDelete: 'admin:agent:delete',
+  agentStatus: 'admin:agent:status',
   mediaList: 'admin:media:list',
   mediaUpload: 'admin:media:list',
   mediaDownload: 'admin:media:list',
@@ -195,11 +196,10 @@ export const PERMISSION_CODES = {
   contentDelete: 'admin:content:list',
   contentStatus: 'admin:content:list',
   aiPromptRead: 'admin:ai-prompt:read',
-  aiPromptUpdate: 'admin:ai-prompt:read',
+  aiPromptUpdate: 'admin:ai-prompt:update',
   aiModelRead: 'admin:ai-model:read',
-  // 后端模型入口写接口实际只校验 read（AdminAiModelEntryController 全端点），与此处一致；
-  // 唯运行配置写接口（AdminAiRuntimeConfigController）校验 update，必须分开，见 aiRuntimeConfigUpdate。
-  aiModelUpdate: 'admin:ai-model:read',
+  // 与契约一致：通道 / 条目 / sync-cli 写需 update；运行配置与 MCP 写亦为 update（见 aiRuntimeConfigUpdate）。
+  aiModelUpdate: 'admin:ai-model:update',
   aiRuntimeConfigUpdate: 'admin:ai-model:update',
   aiKbList: 'admin:ai-kb:list',
   aiKbCreate: 'admin:ai-kb:list',

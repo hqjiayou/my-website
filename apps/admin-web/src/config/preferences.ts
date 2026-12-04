@@ -32,7 +32,7 @@ export const DEFAULT_ADMIN_PREFERENCES: AdminPreferences = {
   themeMode: 'system',
   fontSize: 'medium',
   pageDensity: 'default',
-  primaryColor: 'blue',
+  primaryColor: 'purple',
   sidebarCollapsed: false,
   locale: DEFAULT_LOCALE,
 }

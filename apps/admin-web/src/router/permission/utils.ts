@@ -3,11 +3,21 @@ import { PERMISSION_CODES, SUPER_ADMIN_ROLE_CODE } from '@/types/rbac'
 
 import { ROUTE_PERMISSIONS } from './constants'
 
-export function hasPermission(permissions: string[], code: string) {
+/**
+ * 是否具备某 ACTION。可选 roles：含 super_admin 时与后端 AdminPermissionChecker 一致短路为真。
+ * 未传 roles 时仅查 permissions 列表（测试与无角色上下文）。
+ */
+export function hasPermission(permissions: string[], code: string, roles?: readonly string[]) {
+  if (roles?.some(isSuperAdminRole)) return true
   return permissions.includes(code)
 }
 
-export function hasAllPermissions(permissions: string[], codes: readonly string[]) {
+export function hasAllPermissions(
+  permissions: string[],
+  codes: readonly string[],
+  roles?: readonly string[],
+) {
+  if (roles?.some(isSuperAdminRole)) return true
   return codes.every((code) => hasPermission(permissions, code))
 }
 

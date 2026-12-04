@@ -1,6 +1,6 @@
 export { LOGIN_ONLY_PLACEHOLDER_ROUTES, ROUTE_PERMISSIONS } from './constants'
 export { CanAccess, PermissionGate } from './gate'
-export { useHasPermission, usePermissions } from './hooks'
+export { useHasPermission, usePermissions, useRoles } from './hooks'
 export {
   groupPermissionsByResourceType,
   hasAllPermissions,

@@ -1,7 +1,7 @@
 export default {
-  kicker: 'Admin Console',
-  title: '管理员登录',
-  description: '使用后台账号登录以继续。',
+  kicker: 'Agent Console',
+  title: '登录 Agent Console',
+  description: '使用账号登录，管理 Agent、模型与知识。',
   fields: {
     username: '用户名',
     password: '密码',

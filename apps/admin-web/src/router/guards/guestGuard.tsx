@@ -10,7 +10,7 @@ export function GuestGuard() {
   const hasToken = useAuthStore(selectHasToken)
 
   if (isAuthenticated || hasToken) {
-    return <Navigate to={ROUTES.dashboard} replace />
+    return <Navigate to={ROUTES.apps.sites} replace />
   }
 
   return <Outlet />

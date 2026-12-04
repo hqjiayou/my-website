@@ -70,7 +70,7 @@ export function LoginPage() {
         return
       }
 
-      navigate(ROUTES.dashboard, { replace: true })
+      navigate(ROUTES.apps.sites, { replace: true })
     } catch (error) {
       const message = error instanceof Error ? error.message : t('errors.generic')
       toast.error(message)

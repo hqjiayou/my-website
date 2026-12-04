@@ -693,6 +693,6 @@ export async function loginWithMocks(page: Page, options: MockAuthOptions = {}) 
     window.localStorage.setItem('admin_access_token', 'mock-access-token')
   })
   await installAgentConsoleMocks(page, options)
-  await page.goto('/dashboard')
+  await page.goto('/agent')
   await page.waitForLoadState('domcontentloaded')
 }

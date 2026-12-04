@@ -1,9 +1,12 @@
 export default {
   list: {
-    title: '智能体',
-    description: '类型与三类关联一屏看清，关联可直接在行内改；打开进工作台调对话、知识和基础信息。',
+    title: 'Agent',
+    description: '配置模型和 Prompt，调试对话并查看运行记录。',
     createSite: '新建',
-    empty: '还没有智能体',
+    empty: '暂无 Agent',
+    emptyDescription: '创建第一个 Agent 后，在这里配置模型、Prompt，并随时调试。',
+    emptyAction: '新建',
+    emptyFiltered: '没有符合条件的 Agent',
     columns: {
       agentName: '名称',
       agentType: '类型',
@@ -44,6 +47,7 @@ export default {
     },
     actions: {
       openWorkspace: '打开',
+      moreFor: '「{{name}}」的更多操作',
       enable: '启用',
       disable: '停用',
       delete: '删除',
@@ -53,8 +57,8 @@ export default {
       statusUpdated: '状态已更新',
       deleted: '已删除',
       confirmDelete: '确定删除「{{name}}」？',
-      deleteConfirmTitle: '删除智能体',
-      confirmDisable: '确定停用「{{name}}」？停用后用户端将无法使用该智能体。',
+      deleteConfirmTitle: '删除 Agent',
+      confirmDisable: '确定停用「{{name}}」？停用后用户端将无法使用该 Agent。',
       confirmEnable: '确定启用「{{name}}」？',
       kindUpdated: '类型已更新',
       subscribed: '已订阅',
@@ -63,7 +67,7 @@ export default {
   },
   create: {
     close: '关闭',
-    title: '新建智能体',
+    title: '新建 Agent',
     description: '填名称和编码。建好后可在概览里预览对话。',
     fields: {
       agentName: '名称',
@@ -81,7 +85,7 @@ export default {
       agentName: '例如：客服助手',
       agentCode: '例如：support',
       domain: '例如：demo.example.com',
-      agentDescription: '这个智能体负责什么',
+      agentDescription: '这个 Agent 负责什么',
     },
     options: {
       buttonStyle: {
@@ -202,15 +206,15 @@ export default {
     keyTitle: 'API key',
     keyDescription: '平台 KEY 默认入口参考（只读）。供应商 key 的保存与默认入口的维护在模型 API 管理页。',
     usingGlobal: '当前生效的是平台入口。',
-    usingAgent: '当前生效的入口原为这个智能体专属，已转平台注册。',
+    usingAgent: '当前生效的入口原为这个 Agent 专属，已转平台注册。',
     none: '这一路还没有默认入口。',
     openModelEntries: '打开模型 API 管理',
-    chainHint: '本智能体自有双链的摘要；成员的增删与排序在配置 · 模型页的对话链编辑器里完成。',
+    chainHint: '本 Agent 自有双链的摘要；成员的增删与排序在配置 · 模型页的对话链编辑器里完成。',
     chainMembers: '{{count}} 个成员',
     openRuntime: '打开模型链配置',
   },
   workspace: {
-    title: '智能体',
+    title: 'Agent',
     loading: '加载中…',
     backToList: '返回列表',
     tabs: {
@@ -218,7 +222,7 @@ export default {
       config: '能力配置',
       debug: '调试',
       runs: '运行记录',
-      settings: '智能体设置',
+      settings: 'Agent 设置',
     },
     configNav: {
       models: '模型链',
@@ -247,7 +251,10 @@ export default {
     },
     actions: {
       debug: '运行调试',
-      switchAgent: '切换智能体',
+      switchAgent: '切换 Agent',
+      agentSearchPlaceholder: '搜索名称、编码或 ID',
+      noAgents: '暂无 Agent',
+      agentsLoadFailed: 'Agent 列表加载失败',
     },
     settings: {
       basicSection: '基本信息',
@@ -262,7 +269,7 @@ export default {
       files: '文件资源',
     },
     notFound: {
-      title: '没有这个智能体',
+      title: '没有这个 Agent',
     },
   },
   filesManagement: {
@@ -625,7 +632,7 @@ export default {
       noEntry: '这个模式还没有保存默认入口。到接入里保存后再试。',
       hint: '预览使用当前站点 Prompt。前端不会直传 systemPrompt。注意：对话预览只测所选模式的主用入口，不走备援；正式对话主用失败时会顺链换备援回答，所以预览结果不能完全代表正式对话。',
       empty: '输入一条消息开始预览。',
-      emptyHint: '使用当前智能体的 Prompt 预览对话；成功的轮次会写入对话记录（来源：预览）。',
+      emptyHint: '使用当前 Agent 的 Prompt 预览对话；成功的轮次会写入对话记录（来源：预览）。',
       conversation: {
         resume: '正在续写预览会话 #{{id}}',
         new: '新开预览',

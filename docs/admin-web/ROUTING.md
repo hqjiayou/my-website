@@ -3,13 +3,14 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-01
+last_verified: 2026-12-04
 ```
 
 - 路由配置在 `apps/admin-web/src/router/`（见该目录 README 与 `.cursor/rules/admin-web-router.mdc`）。  
 - 页面组件：`pages/**/**Page.tsx`（camelCase 文件名）。  
 - 受保护路由在 `permission/constants.ts`（精确 path）与 `permission/utils.ts`（`/agent/:id/**` 模式）登记实际 ACTION；守卫按 **allOf** 校验。  
-- 智能体列表是 `/agent`，工作区是 `/agent/:agentId/*`。旧地址 `/apps/sites`、`/ai/proxy-services`、`/agent/api` 等会跳到现行页。域名路径 `/domain` 回到设置。  
+- **默认首页**是 `/agent`（`index`、登录成功、guest 已登录、403／404 回链均指向此）；`/dashboard` 绝对重定向到 `/agent`。工作区是 `/agent/:agentId/*`。旧地址 `/apps/sites`、`/ai/proxy-services`、`/agent/api` 等会跳到现行页。域名路径 `/domain` 回到设置。  
+- 侧栏 MENU 分组见 Flyway V76（智能体／平台／观测／系统）；`/ai/prompts`、`/ai/conversations` 等双入口不挂侧栏，路由仍可达。  
 - **菜单隐藏 ≠ 授权**：侧栏来自 `auth/me.menus`；直链进页由 `PermissionGuard` + 后端 `@PreAuthorize` 共同约束。  
 - 占位（`EmptyModulePage`）：参数配置、分析、系统设置、开发者——**有意仅登录可进**（无对应 ACTION），见下表「仅登录」。
 
@@ -19,7 +20,7 @@ last_verified: 2026-12-01
 
 | 路由 | 进页 ACTION（allOf） | 备注 |
 |------|----------------------|------|
-| `/dashboard` | `admin:dashboard:view` | |
+| `/dashboard` | （无进页 ACTION） | 仅 Navigate → `/agent` |
 | `/system/users` | `admin:user:list` | |
 | `/system/roles` | `admin:role:list` | |
 | `/system/menus` | `admin:menu:list` | |
