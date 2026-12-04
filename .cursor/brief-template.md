@@ -11,7 +11,7 @@
 - 工作分支：<feat|fix|docs|chore|test|refactor>/<slug>（独立 worktree：~/workspace/my-website-<slug>）
 
 ## 目标与验收项
-- [ ] <逐条抄 Issue 的 UoW 项，每条可独立验证>
+- [ ] <逐条抄 Issue 的 UoW 项，每条可独立验证；**复用 Issue/本 brief，不另起一套**>
 - [ ] diff 只落允许范围；行为变了同步 CURRENT_STATE / 契约 / 环境变量
 
 ## 允许改动范围
@@ -24,7 +24,10 @@
 
 ## 执行者须知
 - 先读 AGENTS.md（含「阶段 → Skill（强制加载）」）与命中的 .cursor/rules/，再读 Issue 全文；按改动路径 Read 对应 `.agents/skills/*/SKILL.md`
+- 写方案前 Read `requirements-functional-audit` **A 段**；核心 UoW 含糊或不可验证时先澄清成功条件，再实施
 - 会改变行为的项：先写测试跑到失败、留输出，再改实现（红绿同轮，见 README「不能跳过」）
+- `proxy-services` 验证命令以该目录 `AGENTS.md` Commands 为准（`gofmt`、`go build`、`go test`）
+- 收尾派审查时按核心项附带运行状态证据；无 BLOCKER/HIGH 但缺核心证据时不得报完成
 
 ## 汇报与问题处置
 - 收尾交代：改了哪些文件、每条验收项状态、未做项与原因

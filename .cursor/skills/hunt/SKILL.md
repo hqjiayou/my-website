@@ -6,9 +6,7 @@ disable-model-invocation: true
 
 # /hunt 长期缺陷审查
 
-输入：一段范围（模块或一条功能链）。没给范围只问这一句。停止条件：一整轮扫完没有新的真实缺陷。
-
-停之前还要过一次审查：`integration-reviewer` 对本段全部改动没有 BLOCKER / HIGH。
+输入：一段范围（模块或一条功能链）。没给范围只问这一句。停止条件：一整轮扫完没有新的真实缺陷，且满足下方「完成条件」（与 `/dev` `/fix` 同一口径）。
 
 什么算缺陷、什么不算、共同约束，以 `.cursor/agents/area-reviewer.md` 为准。运行状态格式、闸门、续跑、不能跳过见 `.cursor/README.md`。
 
@@ -29,7 +27,11 @@ disable-model-invocation: true
 
 ## 收尾
 
-本段有改动时，派 `integration-reviewer` 审本段全部改动。派工说明写明 `.agents/skills/requirements-functional-audit/SKILL.md`（触达安全/API 时追加对应 Skill 路径），并**直接复用当前运行状态**交代：本段范围、已修缺陷清单中的原始失败路径与预期行为、验证证据（红绿输出 / 测试名）、本次 diff 与相关契约。不要只丢 diff。BLOCKER / HIGH 记进「已修缺陷」待修并回到每一轮，修完再审；没有就 `status: done`。本段没有任何改动则直接 `status: done`。
+本段有改动时，派 `integration-reviewer` 审本段全部改动。派工说明写明 `.agents/skills/requirements-functional-audit/SKILL.md`（触达安全/API 时追加对应 Skill 路径），并**直接复用当前运行状态**交代：本段范围、已修缺陷清单中的原始失败路径与预期行为、按项列出的验证证据（测试名、红绿结果；缺则标 `证据: 缺`）、本次 diff（含任务相关未跟踪文件）与相关契约。不要只丢 diff。BLOCKER / HIGH 记进「已修缺陷」待修并回到每一轮，修完再审。
+
+### 完成条件（`status: done`）
+
+有改动时同时满足才可 `done`：① 一整轮无新的真实缺陷；② 审查无 BLOCKER / HIGH；③ 本段已修核心项均有运行状态证据，或用户已确认调整范围。缺证据先补验；无法验证 → `blocked` 并写明阻塞。本段**没有任何改动**则可直接 `done`（无审查义务）。
 6. 范围外的问题按 `.cursor/README.md`「发现问题怎么办」开 GitHub Issue、号码记进「已转 Issue」，不跨段修，不自动换下一段。
 
 修复需要改跨模块契约、新迁移，或同一失败两次没解决：`status: blocked`，用 AskQuestion 问。

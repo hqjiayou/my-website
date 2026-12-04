@@ -10,9 +10,14 @@ disable-model-invocation: true
 
 ## 步骤
 
-1. 主会话先 **Read** `.agents/skills/requirements-functional-audit/SKILL.md`。按 `.cursor/agents/area-reviewer.md` 的「功能完善审查」执行（若派 `area-reviewer`，派工说明写明同一 Skill 路径）：先写本段范围与需求依据，做需求质量扫描与三维核验，再按能力逐条标记，每条写能力、标记、入口路径、依据（测试或调用处）；标注虚假实现与过度实现。
+1. 主会话先 **Read** `.agents/skills/requirements-functional-audit/SKILL.md`。按 `.cursor/agents/area-reviewer.md` 的「功能完善审查」执行（若派 `area-reviewer`，派工说明写明同一 Skill 路径）：先写本段范围；预期来源与 Current Reality 分开；做需求质量扫描与三维核验；**必须**输出核心项映射；再按能力逐条标记（含虚假实现与过度实现）。
 2. 范围大时先派 `codebase-explorer` 收集调用链与 mock / real 现状，分类与需求核验结论由本流程给出。
-3. 输出：范围与依据 → 需求质量问题 → 三维摘要 → 四类清单 → 过度实现与漂移文档 → UNKNOWN / Not verified。
+3. 输出（缺「核心项映射」视为未完成审计）：
+   - 范围；预期/现状声称来源 vs Current Reality 来源
+   - 需求质量问题（若有）
+   - Completeness / Correctness / Coherence 三维摘要
+   - **核心项映射**：预期或现状声明 → 实现位置 → 验证证据 → 结论
+   - 四类清单 → 过度实现与漂移 → UNKNOWN / Not verified（区分核心/非核心）
 4. 「未做」「占位」有条目时，用 AskQuestion（多选）问用户要做哪几条。
 
 ## 用户点名了条目

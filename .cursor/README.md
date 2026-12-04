@@ -37,9 +37,9 @@
 
 | 入口 | 用途 | 你参与的点 | 续跑 | 停止条件 |
 |------|------|-----------|------|----------|
-| [`/dev`](skills/dev/SKILL.md) | 全自动开发一个需求 | 开始时确认验收项 | 是 | 验收项全过，且本次 diff 审查无 BLOCKER / HIGH |
-| [`/fix`](skills/fix/SKILL.md) | 修一个已知问题 | 不参与（复现不了才问） | 是 | 复现测试转绿、模块测试全过、审查无 BLOCKER / HIGH |
-| [`/hunt`](skills/hunt/SKILL.md) | 一段范围的长期缺陷审查 | 给范围 | 是 | 一整轮没有新的真实缺陷，且本段改动审查无 BLOCKER / HIGH |
+| [`/dev`](skills/dev/SKILL.md) | 全自动开发一个需求 | 开始时确认验收项 | 是 | 审查无 BLOCKER/HIGH，**且**核心验收项均有运行状态证据（或用户确认调整范围） |
+| [`/fix`](skills/fix/SKILL.md) | 修一个已知问题 | 不参与（复现不了才问） | 是 | 同上完成口径（复现转绿等证据在运行状态里） |
+| [`/hunt`](skills/hunt/SKILL.md) | 一段范围的长期缺陷审查 | 给范围 | 是 | 一整轮无新缺陷；有改动时还要满足同上完成口径 |
 | [`/review`](skills/review/SKILL.md) | 审一次改动（含需求↔代码核验） | 选要修的结论 | 否 | 出完报告；选中的结论转 `/fix` |
 | [`/audit`](skills/audit/SKILL.md) | 模块/域需求功能审计与完善盘点 | 选要做的条目 | 否 | 出完清单；选中的条目转 `/dev` |
 | [`/pair`](skills/pair/SKILL.md) | 和你结对开发 | 每一步 | 否 | 你说停；说「剩下交给你」转 `/dev` |
@@ -67,6 +67,7 @@ Agents 只写「谁做、能改哪里、怎么验证」；循环和停法只写�
 - **一任务一 worktree**：编排入口不在主工作区直接改；分支只用 `dev`（最新）与 `main`（发布）为长期分支。
 - **不自行开 PR**：改动先留分支 / 本地，等用户拍板；获批后只开 base 为 `dev` 的 PR，非 dev 的中间 PR 不开。IDE 入口不 git commit；编排入口的 commit / push 范围以 brief 写明的为准。
 - **本地全绿 ≠ 完成**：本地验收是前置；最终把关是 PR 的 CI（backend PG 契约、browser-e2e、admin-web / agent-portal CI）。未开 PR 时，交代里必须写明「CI 未验」。
+- **`/dev` `/fix` `/hunt` 完成口径**：仅当审查无 BLOCKER/HIGH，**且**核心验收项在运行状态里有证据（测试名与红绿、或浏览器路径），或用户已确认砍掉/降级该范围，才可 `status: done`。缺证据先补验；无法验证记 `blocked` 与具体阻塞——**不得**「无 HIGH 就结束」。
 - **发现问题当场处置**：见下面「发现问题怎么办」。「顺带发现」不是终点，必须转成 GitHub Issue 才算登记完毕。
 - **提交规范**：每笔提交标题用 Conventional Commits（`feat/fix/docs/chore/ci/test/refactor/style(scope): …`），禁止空洞訊息（`no message`、`wip`、`update` 之类，guard 会拦）；单笔提交单一关切，混杂改动拆笔；PR 正文按模板逐栏填。
 - **分支卫生**：仓库已开启合并后自动删除 head branch；未合并的长期滞留分支由编排者定期盘点，先备份 head SHA 再清理。
@@ -142,6 +143,7 @@ stop: 复现测试 HttpAgentClientTest.chatReadTimeoutDoesNotRetry 转绿，agen
 | 旁边一起整理了 | 整理项已开 Issue 并记进「已转 Issue」，不在本次 diff |
 | 再跑一遍更保险 | 上次运行之后代码有变化 |
 | 编译过了 | 贴了本项测试或浏览器路径的结果 |
+| 审查没 HIGH，可以 done | 核心项证据已在运行状态；缺证据先补验或 `blocked` |
 
 ## AI 域快速指针
 

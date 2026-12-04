@@ -6,16 +6,16 @@ disable-model-invocation: true
 
 # /dev 全自动开发
 
-输入：一句需求，可带模块。停止条件：验收项全部通过，且 `integration-reviewer` 对本次 diff 没有 BLOCKER / HIGH。
+输入：一句需求，可带模块。停止条件见下方「完成条件」（与 `/fix` `/hunt` 同一口径）。
 
-运行状态格式、闸门、续跑、不能跳过见 `.cursor/README.md`。双入口与共同硬规矩（先开 Issue、一任务一 worktree、不自行开 PR、本地全绿 ≠ 完成）见 README「与实际编排的关系」；任务来自 GitHub Issue 时，以 Issue 的 UoW 为验收项来源。
+运行状态格式、闸门、续跑、不能跳过见 `.cursor/README.md`。双入口与共同硬规矩（先开 Issue、一任务一 worktree、不自行开 PR、本地全绿 ≠ 完成）见 README「与实际编排的关系」。
 
 ## 开始（一次）
 
 1. 读调用链和相邻代码；范围大时先派 `codebase-explorer`。
-2. 按 `AGENTS.md`「开发前需求 / 验收项」阶段先 **Read** `.agents/skills/requirements-functional-audit/SKILL.md` **A 段**；再按 `architecture-planner` 的输出格式写方案与验收项。验收项需可证伪，不把歧义句写进范围；预期需求不要用现有代码倒推。验收项每条标执行者：`admin-backend` / `admin-frontend` / `portal-frontend` / `agent-services` / 主会话。跨模块按 Flyway → Java → `agent` 契约 DTO → Python → admin-web / agent-portal 排序；同一层里先做最可能被证伪的那一项。五类高风险项写明主张，以及哪条测试或哪条请求会证伪。
+2. **验收项来源**：来自 GitHub Issue / brief 时**直接复用**其中 UoW／验收项，不另起一套。按 `AGENTS.md`「开发前需求 / 验收项」**Read** `.agents/skills/requirements-functional-audit/SKILL.md` **A 段**扫一遍；核心项含糊或不可验证时，先澄清成功条件（AskQuestion），**确认前不改代码**。无现成验收项时再按 `architecture-planner` 起草。验收项需可证伪；预期需求不要用现有代码倒推。每条标执行者：`admin-backend` / `admin-frontend` / `portal-frontend` / `agent-services` / 主会话。跨模块按 Flyway → Java → `agent` 契约 DTO → Python → admin-web / agent-portal 排序；同一层里先做最可能被证伪的那一项。五类高风险项写明主张，以及哪条测试或哪条请求会证伪。
 3. 建 `.cursor/runs/dev-<slug>.md`，`status: confirm`，写入验收项和 `round: 0 / <验收项数 × 3，最多 30>`。
-4. 用 AskQuestion 请用户确认验收项。**确认前不改代码。** 用户改了就更新验收项再问。
+4. 用 AskQuestion 请用户确认验收项（Issue/brief 已确认过且无含糊项时可只确认范围未变）。**确认前不改代码。** 用户改了就更新验收项再问。
 5. 确认后改成 `status: running`，进入第一轮。
 
 ## 每一轮
@@ -29,17 +29,25 @@ disable-model-invocation: true
    |------|------|
    | Java | `mvn -pl <模块> -am test "-Dtest=<类>" "-Dsurefire.failIfNoSpecifiedTests=false"`（在 `services/website-services`） |
    | Python | `uv run python -m pytest -q`（在 `services/agent-services`；无 uv 时用 Docker `ghcr.io/astral-sh/uv:python3.13-bookworm-slim`） |
+   | Go（`proxy-services`） | 以 `services/proxy-services/AGENTS.md` Commands 为准：`gofmt -w .`；改动后 `go build -o test-output ./cmd/server` 再删产物；相关包 `go test` / `go test -v -run TestName ./path` |
    | admin-web | `pnpm lint` 与 `pnpm build`；界面行为变了，在浏览器走通这次改到的主路径，以及空态或错误态里被改到的那一个。截图不算通过 |
    | agent-portal | `pnpm lint` 与 `pnpm build`（在 `apps/agent-portal`）；界面行为变了，在移动端视口走通这次改到的主路径，以及空态或错误态里被改到的那一个。截图不算通过 |
 
-5. 通过才勾上。行为变了，同步任务范围内的 CURRENT_STATE / 契约 / 环境变量。
+5. 通过才勾上。行为变了，同步任务范围内的 CURRENT_STATE / 契约 / 环境变量。每条核心验收项在运行状态「每轮记录」写明证据：测试名、红→绿摘要，或浏览器验证路径；缺证据不得勾。
 6. 更新 `round` 和「每轮记录」，结束本轮回复。stop hook 会接下一轮。
 
 ## 收尾
 
-验收项全勾后派 `integration-reviewer`。派工说明写明 `.agents/skills/requirements-functional-audit/SKILL.md`，并只交本次 diff、验收项、相关契约路径（触达安全/API 时按 `AGENTS.md` 表追加对应 Skill 路径）。它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，然后把结果并进结论。BLOCKER / HIGH 追加为新验收项继续；没有就 `status: done`，按下面交代。
+验收项全勾后派 `integration-reviewer`。派工说明写明 `.agents/skills/requirements-functional-audit/SKILL.md`（触达安全/API 时按表追加路径），并**按核心验收项复用运行状态证据**：每条对应测试名、红绿结果或浏览器路径；缺证据的项在派工里显式标 `证据: 缺`。另交本次 diff（含任务相关未跟踪文件路径）、验收项、相关契约。它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，把结果并进结论。
 
-审查结论是**唯一**允许追加验收项的来源。顺带看到的缺陷、未做功能按 `.cursor/README.md`「发现问题怎么办」**当场开 GitHub Issue**，号码记进运行状态「已转 Issue」，不在本次做。
+### 完成条件（`status: done`）
+
+同时满足才可 `done`（与 `/fix` `/hunt` 相同）：
+
+1. `integration-reviewer` **无 BLOCKER / HIGH**
+2. **每条核心验收项**有运行状态中的验证证据，或用户已确认砍掉/降级该范围
+
+缺证据：先补验，再审；确实无法验证 → `status: blocked`，写明阻塞项与原因，**不得**因「无 HIGH」直接 `done`。审查结论是**唯一**允许追加验收项的来源。顺带看到的缺陷、未做功能按 `.cursor/README.md`「发现问题怎么办」**当场开 GitHub Issue**，号码记进「已转 Issue」，不在本次做。
 
 ## 卡住
 
