@@ -3,6 +3,7 @@ export default {
     title: '页面内容',
     description: '跨站点查看页面区块、文案内容与发布状态。',
     aggregateNotice: '数据来自各站点 REAL API 聚合；编辑请进入对应站点工作台。',
+    aggregateFailed: '以下智能体的内容加载失败，未展示部分结果：{{sites}}',
     empty: '暂无跨站内容记录',
     columns: {
       site: '站点',
@@ -28,6 +29,7 @@ export default {
     title: '文件管理',
     description: '跨站点查看媒体素材与上传状态。',
     aggregateNotice: '数据来自各站点 REAL API 聚合；上传与管理请进入对应站点工作台。',
+    aggregateFailed: '以下智能体的媒体加载失败，未展示部分结果：{{sites}}',
     empty: '暂无跨站媒体文件',
     columns: {
       site: '站点',

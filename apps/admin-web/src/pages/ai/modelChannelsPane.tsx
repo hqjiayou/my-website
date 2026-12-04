@@ -6,8 +6,24 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { DataTable, StatusTag, type DataTableColumn } from '@/components/admin'
-import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
+import {
+  DataTable,
+  DataTableRowActions,
+  FormDialog,
+  FormField,
+  Spinner,
+  StatusTag,
+  type DataTableColumn,
+  type TableRowAction,
+} from '@/components/admin'
+import {
+  adminDangerButtonMdClass,
+  adminFieldClass,
+  adminFormActionsClass,
+  adminPrimaryButtonClass,
+  adminSecondaryButtonClass,
+  adminSecondaryButtonSmClass,
+} from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import type {
@@ -16,6 +32,7 @@ import type {
   AiModelChannel,
   AiModelChannelType,
   AiModelEntry,
+  AiModelEntryWriteInput,
 } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -25,6 +42,7 @@ import { ModelChannelOauthPane } from './modelChannelOauthPane'
 import {
   BRAND_NAMES,
   BRAND_ORDER,
+  channelLabel,
   channelTypeLabel,
   channelTypeNote,
   formatEntryUpdatedAt,
@@ -34,9 +52,23 @@ import { ProviderIcon } from './providerIcon'
 import { ProxyLoginFlow, type ProxyLoginTarget } from './proxyServicesPanels'
 import { brandTileClass, isLoginProvider } from './proxyServicesShared'
 
+const ALIAS_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/
+
 const EMPTY_TYPES: AiModelChannelType[] = []
 const EMPTY_CHANNELS: AiModelChannel[] = []
 const EMPTY_ENTRIES: AiModelEntry[] = []
+
+type UnassignedDraft = {
+  id: number
+  assignChannelId: number | null
+  modelSpec: string
+  displayName: string
+  embeddingSpec: string
+  enabled: boolean
+  defaultEntry: boolean
+  alias: string
+  version: number
+}
 
 type BrandGroup = {
   brand: AiModelBrand
@@ -118,10 +150,10 @@ export function ModelChannelsPane() {
 
   const syncRan = useRef(false)
   useEffect(() => {
-    if (syncRan.current) return
+    if (!canUpdate || syncRan.current) return
     syncRan.current = true
     runSync({ manual: false })
-  }, [runSync])
+  }, [canUpdate, runSync])
 
   const types = catalogQuery.data?.types ?? EMPTY_TYPES
   const channels = catalogQuery.data?.channels ?? EMPTY_CHANNELS
@@ -348,7 +380,12 @@ export function ModelChannelsPane() {
               onDeleted={() => select(null)}
             />
           ) : (
-            <UnassignedEntriesPane entries={entries.filter((entry) => entry.channelId == null)} {...entriesProps} />
+            <UnassignedEntriesPane
+              entries={entries.filter((entry) => entry.channelId == null)}
+              apiChannels={channels.filter((channel) => channel.authType === 'API_KEY')}
+              canUpdate={canUpdate}
+              {...entriesProps}
+            />
           )}
         </div>
       </div>
@@ -426,18 +463,71 @@ function ModelCount({ enabled, total }: { enabled: number; total: number }) {
 
 function UnassignedEntriesPane({
   entries,
+  apiChannels,
+  canUpdate,
   entriesLoading,
   entriesError,
   entriesErrorMessage,
   onRetryEntries,
 }: {
   entries: AiModelEntry[]
+  apiChannels: AiModelChannel[]
+  canUpdate: boolean
   entriesLoading: boolean
   entriesError: boolean
   entriesErrorMessage?: string
   onRetryEntries: () => void
 }) {
   const { t } = useTranslation('aiAdmin')
+  const queryClient = useQueryClient()
+  const [draft, setDraft] = useState<UnassignedDraft | null>(null)
+  const [formTouched, setFormTouched] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<AiModelEntry | null>(null)
+
+  function invalidateEntries() {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.modelEntries })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ai.modelChannels })
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: (input: { id: number; body: AiModelEntryWriteInput }) =>
+      aiApi.updateModelEntry(input.id, input.body),
+    onSuccess: () => {
+      toast.success(t('settings.saved'))
+      setDraft(null)
+      setFormTouched(false)
+      invalidateEntries()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => aiApi.deleteModelEntry(id),
+    onSuccess: () => {
+      toast.success(t('settings.deleted'))
+      setDeleteTarget(null)
+      setDraft(null)
+      invalidateEntries()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  function openDraft(entry: AiModelEntry) {
+    if (entry.derived) return
+    setFormTouched(false)
+    setDraft({
+      id: entry.id,
+      assignChannelId: null,
+      modelSpec: entry.modelSpec,
+      displayName: entry.displayName,
+      embeddingSpec: entry.embeddingSpec ?? '',
+      enabled: entry.enabled,
+      defaultEntry: entry.defaultEntry,
+      alias: entry.alias ?? '',
+      version: entry.version,
+    })
+  }
+
   const columns = useMemo<DataTableColumn<AiModelEntry>[]>(
     () => [
       {
@@ -478,9 +568,65 @@ function UnassignedEntriesPane({
           </span>
         ),
       },
+      {
+        id: 'actions',
+        header: t('modelChannels.columns.actions'),
+        className: 'w-12 text-right',
+        headerClassName: 'text-right',
+        cell: (row) => {
+          if (!canUpdate) return null
+          if (row.derived) {
+            return (
+              <span className="text-xs text-admin-muted" title={t('modelChannels.unassignedDerivedHint')}>
+                {t('modelChannels.unassignedDerivedBadge')}
+              </span>
+            )
+          }
+          const actions: Array<TableRowAction<AiModelEntry>> = [
+            {
+              id: 'edit',
+              label: t('modelManagement.actions.edit'),
+              onSelect: (item) => openDraft(item),
+            },
+            {
+              id: 'delete',
+              label: t('settings.remove'),
+              danger: true,
+              onSelect: (item) => setDeleteTarget(item),
+            },
+          ]
+          return <DataTableRowActions row={row} actions={actions} />
+        },
+      },
     ],
-    [t],
+    [canUpdate, t],
   )
+
+  const aliasTrimmed = draft?.alias.trim() ?? ''
+  const aliasInvalid = aliasTrimmed !== '' && !ALIAS_PATTERN.test(aliasTrimmed.toLowerCase())
+  const modelSpecInvalid = formTouched && draft != null && draft.modelSpec.trim() === ''
+
+  function submitDraft() {
+    if (!draft || !canUpdate) return
+    if (draft.modelSpec.trim() === '') {
+      setFormTouched(true)
+      return
+    }
+    const modelSpec = draft.modelSpec.trim()
+    const body: AiModelEntryWriteInput = {
+      displayName: draft.displayName.trim() || modelSpec,
+      modelSpec,
+      embeddingSpec: draft.embeddingSpec.trim() || null,
+      enabled: draft.enabled,
+      defaultEntry: draft.defaultEntry,
+      alias: aliasTrimmed || null,
+      version: draft.version,
+    }
+    if (draft.assignChannelId != null) {
+      body.channelId = draft.assignChannelId
+    }
+    saveMutation.mutate({ id: draft.id, body })
+  }
 
   return (
     <div className="space-y-4">
@@ -497,7 +643,157 @@ function UnassignedEntriesPane({
         errorMessage={entriesErrorMessage}
         onRetry={onRetryEntries}
         emptyMessage={t('modelChannels.unassignedEmpty')}
+        onRowClick={
+          canUpdate
+            ? (row) => {
+                if (!row.derived) openDraft(row)
+              }
+            : undefined
+        }
       />
+
+      {draft ? (
+        <FormDialog
+          title={t('modelChannels.editModel')}
+          description={draft.modelSpec}
+          closeLabel={t('settings.cancel')}
+          placement="end"
+          onClose={() => {
+            if (saveMutation.isPending) return
+            setDraft(null)
+          }}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitDraft()
+            }}
+          >
+            <div className="space-y-4">
+              <FormField
+                label={t('modelChannels.unassignedAssignChannel')}
+                help={t('modelChannels.unassignedAssignChannelHint')}
+              >
+                <select
+                  className={adminFieldClass}
+                  value={draft.assignChannelId ?? ''}
+                  onChange={(event) => {
+                    const raw = event.target.value
+                    setDraft({
+                      ...draft,
+                      assignChannelId: raw === '' ? null : Number(raw),
+                    })
+                  }}
+                >
+                  <option value="">{t('modelChannels.unassignedAssignNone')}</option>
+                  {apiChannels.map((channel) => (
+                    <option key={channel.id} value={channel.id}>
+                      {channelLabel(channel, t)}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField
+                required
+                label={t('modelChannels.unassignedModelSpec')}
+                help={t('modelChannels.unassignedModelSpecHint')}
+                error={modelSpecInvalid ? t('modelChannels.modelIdRequired') : undefined}
+              >
+                <input
+                  className={cn(adminFieldClass, 'font-mono')}
+                  value={draft.modelSpec}
+                  aria-invalid={modelSpecInvalid}
+                  onChange={(event) => setDraft({ ...draft, modelSpec: event.target.value })}
+                />
+              </FormField>
+              <FormField label={t('modelChannels.displayName')} help={t('modelChannels.displayNameHint')}>
+                <input
+                  className={adminFieldClass}
+                  value={draft.displayName}
+                  placeholder={draft.modelSpec.trim()}
+                  onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
+                />
+              </FormField>
+              <FormField
+                label={t('settings.alias')}
+                help={t('settings.aliasHint')}
+                error={aliasInvalid ? t('settings.aliasInvalid') : undefined}
+              >
+                <input
+                  className={adminFieldClass}
+                  value={draft.alias}
+                  aria-invalid={aliasInvalid}
+                  onChange={(event) => setDraft({ ...draft, alias: event.target.value })}
+                />
+              </FormField>
+              <FormField label={t('settings.embeddingSpec')} help={t('settings.embeddingSpecHint')}>
+                <input
+                  className={adminFieldClass}
+                  value={draft.embeddingSpec}
+                  onChange={(event) => setDraft({ ...draft, embeddingSpec: event.target.value })}
+                />
+              </FormField>
+              <label className="flex items-center gap-2 text-sm text-admin">
+                <input
+                  type="checkbox"
+                  className="admin-check"
+                  checked={draft.enabled}
+                  onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })}
+                />
+                {t('settings.enabled')}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-admin">
+                <input
+                  type="checkbox"
+                  className="admin-check"
+                  checked={draft.defaultEntry}
+                  onChange={(event) => setDraft({ ...draft, defaultEntry: event.target.checked })}
+                />
+                {t('settings.defaultEntry')}
+              </label>
+            </div>
+            <div className={adminFormActionsClass}>
+              <button type="button" className={adminSecondaryButtonClass} onClick={() => setDraft(null)}>
+                {t('settings.cancel')}
+              </button>
+              <button type="submit" disabled={saveMutation.isPending || aliasInvalid} className={adminPrimaryButtonClass}>
+                {saveMutation.isPending ? <Spinner /> : null}
+                {saveMutation.isPending ? t('settings.saving') : t('settings.save')}
+              </button>
+            </div>
+          </form>
+        </FormDialog>
+      ) : null}
+
+      {deleteTarget ? (
+        <FormDialog
+          title={t('settings.deleteConfirmTitle')}
+          closeLabel={t('settings.cancel')}
+          onClose={() => setDeleteTarget(null)}
+          size="s"
+          danger
+        >
+          <p className="text-sm text-admin">
+            {t('settings.deleteConfirmBody', {
+              name: deleteTarget.displayName.trim() || deleteTarget.modelSpec,
+            })}
+          </p>
+          <div className={adminFormActionsClass}>
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeleteTarget(null)}>
+              {t('settings.cancel')}
+            </button>
+            <button
+              type="button"
+              className={adminDangerButtonMdClass}
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate(deleteTarget.id)}
+            >
+              {deleteMutation.isPending ? <Spinner /> : null}
+              {t('settings.remove')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
     </div>
   )
 }

@@ -297,7 +297,7 @@ function GatewayAccessKeysCard() {
 function RuntimeConfigCard() {
   const { t } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
-  // 运行配置写接口后端校验 admin:ai-model:update，与模型入口的 read 口径不同，单独用 aiRuntimeConfigUpdate。
+  // 运行配置写接口后端校验 admin:ai-model:update；与模型入口写同码，但仍用 aiRuntimeConfigUpdate 常量便于对照。
   const canUpdate = useHasPermission(PERMISSION_CODES.aiRuntimeConfigUpdate)
   const [dsn, setDsn] = useState('')
   const [embeddingModel, setEmbeddingModel] = useState('')

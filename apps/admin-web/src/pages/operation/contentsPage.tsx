@@ -11,6 +11,7 @@ import {
   listOperationContents,
   type OperationContentRow,
 } from '@/api/operation/contentApi'
+import { isOperationAggregationError } from '@/api/operation/aggregateSites'
 import { AdminPageHeader, DataTable, type DataTableColumn } from '@/components/admin'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
@@ -179,7 +180,13 @@ export function OperationContentsPage() {
         rowKey={(item) => `${item.agentId}-${item.id}`}
         isLoading={isPending}
         isError={isError}
-        errorMessage={error instanceof Error ? error.message : undefined}
+        errorMessage={
+          isOperationAggregationError(error)
+            ? t('contents.aggregateFailed', { sites: error.failedAgentLabels.join(', ') })
+            : error instanceof Error
+              ? error.message
+              : undefined
+        }
         emptyMessage={t('contents.empty')}
         onRetry={() => void refetch()}
         pagination={{

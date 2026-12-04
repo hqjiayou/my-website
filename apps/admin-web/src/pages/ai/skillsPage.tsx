@@ -23,7 +23,7 @@ export function AiSkillsPage() {
   })
 
   const catalog = catalogQuery.data
-  const skills = catalog?.skills ?? []
+  const skills = useMemo(() => catalog?.skills ?? [], [catalog?.skills])
   const selfSelectEnabled = catalog?.skillsSelfSelectEnabled ?? false
 
   const filtered = useMemo(() => {

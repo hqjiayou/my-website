@@ -15,14 +15,15 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { agentApi } from '@/api'
 import { aiApi } from '@/api/apps/aiApi'
+import { listAllSitesForAggregation } from '@/api/operation/aggregateSites'
 import { queryKeys } from '@/utils/http/queryKeys'
 import {
   AdminPageHeader,
   DataTable,
   FilterTabs,
   FormDialog,
+  ResourcePickerDrawer,
   Spinner,
   StatusTag,
   type DataTableColumn,
@@ -85,6 +86,7 @@ export function AiKnowledgeBasesPage() {
   const [creating, setCreating] = useState(false)
   const [createName, setCreateName] = useState('')
   const [createOwnerId, setCreateOwnerId] = useState('')
+  const [ownerPickerOpen, setOwnerPickerOpen] = useState(false)
   const [confirmingReembed, setConfirmingReembed] = useState(false)
   const [result, setResult] = useState<AiKnowledgeReembedResult | null>(null)
   const [conflicts, setConflicts] = useState<AiKnowledgeReembedConflict[] | null>(null)
@@ -99,8 +101,8 @@ export function AiKnowledgeBasesPage() {
     queryFn: () => aiApi.listAllKnowledgeBases(),
   })
   const sitesQuery = useQuery({
-    queryKey: queryKeys.sites.list({ pageNum: 1, pageSize: 100 }),
-    queryFn: () => agentApi.listSites({ pageNum: 1, pageSize: 100 }),
+    queryKey: queryKeys.sites.list({ scope: 'aggregation' }),
+    queryFn: () => listAllSitesForAggregation(),
   })
   const overviewQuery = useQuery({
     queryKey: queryKeys.ai.knowledgeOverview,
@@ -111,7 +113,8 @@ export function AiKnowledgeBasesPage() {
     () => [...(basesQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
     [basesQuery.data],
   )
-  const sites = sitesQuery.data?.records ?? []
+  const sites = sitesQuery.data ?? []
+  const selectedOwner = sites.find((site) => String(site.id) === createOwnerId) ?? null
   const overview = overviewQuery.data
 
   const filteredBases = useMemo(() => {
@@ -170,7 +173,9 @@ export function AiKnowledgeBasesPage() {
     onSuccess: (base) => {
       toast.success(t('knowledgeBases.create.done'))
       setCreating(false)
+      setOwnerPickerOpen(false)
       setCreateName('')
+      setCreateOwnerId('')
       invalidate()
       selectBase(base.id, 'docs')
     },
@@ -315,9 +320,17 @@ export function AiKnowledgeBasesPage() {
     },
   ]
 
+  const closeCreate = () => {
+    setCreating(false)
+    setOwnerPickerOpen(false)
+    setCreateName('')
+    setCreateOwnerId('')
+  }
+
   const openCreate = () => {
     setCreateName('')
-    setCreateOwnerId(sites[0] ? String(sites[0].id) : '')
+    setCreateOwnerId('')
+    setOwnerPickerOpen(false)
     setCreating(true)
   }
 
@@ -694,7 +707,7 @@ export function AiKnowledgeBasesPage() {
         <FormDialog
           title={t('knowledgeBases.create.title')}
           closeLabel={t('knowledgeBases.cancel')}
-          onClose={() => setCreating(false)}
+          onClose={closeCreate}
           size="s"
         >
           <p className="mb-3 text-sm text-admin-muted">{t('knowledgeBases.create.hint')}</p>
@@ -708,33 +721,56 @@ export function AiKnowledgeBasesPage() {
               autoFocus
             />
           </label>
-          <label className="mt-3 block space-y-1.5">
+          <div className="mt-3 space-y-1.5">
             <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.create.owner')}</span>
-            <select
-              className={adminFieldClass}
-              value={createOwnerId}
-              onChange={(event) => setCreateOwnerId(event.target.value)}
-            >
-              {sites.length === 0 ? (
-                <option value="">{t('knowledgeBases.create.noOwners')}</option>
-              ) : (
-                sites.map((site) => (
-                  <option key={site.id} value={site.id}>
-                    {site.agentName}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
+            {sitesQuery.isPending ? (
+              <div className="flex items-center gap-2 rounded-lg border border-admin px-3 py-2.5 text-sm text-admin-muted">
+                <Spinner />
+              </div>
+            ) : sitesQuery.isError ? (
+              <div className="flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-muted px-3 py-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-emphasis" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-danger-emphasis">{t('knowledgeBases.create.ownerLoadFailed')}</p>
+                  <button
+                    type="button"
+                    className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+                    onClick={() => void sitesQuery.refetch()}
+                  >
+                    {t('knowledgeBases.create.ownerRetry')}
+                  </button>
+                </div>
+              </div>
+            ) : sites.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-admin px-3 py-2.5 text-sm text-admin-muted">
+                {t('knowledgeBases.create.noOwners')}
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-admin px-3 py-2.5">
+                <span className="min-w-0 flex-1 truncate text-sm text-admin">
+                  {selectedOwner
+                    ? selectedOwner.agentName
+                    : t('knowledgeBases.create.pickOwner')}
+                </span>
+                <button
+                  type="button"
+                  className={adminSecondaryButtonSmClass}
+                  onClick={() => setOwnerPickerOpen(true)}
+                >
+                  {t('knowledgeBases.create.pickOwner')}
+                </button>
+              </div>
+            )}
+          </div>
           <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setCreating(false)}>
+            <button type="button" className={adminSecondaryButtonClass} onClick={closeCreate}>
               {t('knowledgeBases.cancel')}
             </button>
             <button
               type="button"
               className={adminPrimaryButtonClass}
               disabled={
-                createMutation.isPending || !createName.trim() || !createOwnerId || sites.length === 0
+                createMutation.isPending || !createName.trim() || !createOwnerId || selectedOwner == null
               }
               onClick={() =>
                 createMutation.mutate({
@@ -749,6 +785,41 @@ export function AiKnowledgeBasesPage() {
           </div>
         </FormDialog>
       ) : null}
+
+      <ResourcePickerDrawer
+        open={ownerPickerOpen}
+        title={t('knowledgeBases.create.owner')}
+        mode="single"
+        items={sites}
+        getId={(site) => String(site.id)}
+        getAccessibleName={(site) => site.agentName}
+        initialSelectedIds={createOwnerId ? [createOwnerId] : []}
+        searchPlaceholder={t('knowledgeBases.create.ownerSearchPlaceholder')}
+        searchText={(site) => `${site.agentName} ${site.agentCode} ${site.id}`}
+        emptyMessage={t('knowledgeBases.create.noOwners')}
+        isLoading={sitesQuery.isPending}
+        isError={sitesQuery.isError}
+        errorMessage={t('knowledgeBases.create.ownerLoadFailed')}
+        onRetry={() => void sitesQuery.refetch()}
+        columns={[
+          {
+            id: 'name',
+            header: t('knowledgeBases.create.owner'),
+            cell: (site) => (
+              <div>
+                <div className="font-medium text-admin">{site.agentName}</div>
+                <div className="text-xs text-admin-muted">{site.agentCode}</div>
+              </div>
+            ),
+          },
+        ]}
+        confirmLabel={t('knowledgeBases.create.pickOwner')}
+        onConfirm={(ids) => {
+          setCreateOwnerId(ids[0] ?? '')
+          setOwnerPickerOpen(false)
+        }}
+        onClose={() => setOwnerPickerOpen(false)}
+      />
 
       {deletingBase ? (
         <FormDialog

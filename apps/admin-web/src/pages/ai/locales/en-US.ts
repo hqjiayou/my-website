@@ -5,6 +5,8 @@ export default {
   retry: 'Retry',
   noSites: 'No sites yet. Create a site first.',
   agentLabel: 'Site',
+  pickAgent: 'Pick agent',
+  agentSearchPlaceholder: 'Search by name, code, or ID',
   modelManagement: {
     title: 'Model API Management',
     description: 'Manage available models by source: direct sources are registered with API keys; proxy-source models are derived automatically from signed-in accounts.',
@@ -69,8 +71,17 @@ export default {
     addChannel: 'Add {{label}}',
     unassigned: 'Unassigned entries',
     unassignedHint:
-      'These entries do not belong to a connection yet. After sync, CLI rows are claimed by the matching OAuth channel by model id. Key rows with an unrecognized protocol prefix must be added again under an API connection; then delete the old row.',
+      'These entries do not belong to a connection yet. After sync, CLI derived rows are claimed by the matching OAuth channel by model id. Manual Key rows can be edited here or attached to an existing API channel (credentials then follow the channel). Derived rows stay read-only until sync claims them.',
     unassignedEmpty: 'No unassigned entries.',
+    unassignedAssignChannel: 'Attach to API channel',
+    unassignedAssignChannelHint:
+      'Pick an existing API channel to adopt its key and base URL on save. Leave empty to keep the entry’s own credentials.',
+    unassignedAssignNone: 'Keep unassigned (own credentials)',
+    unassignedModelSpec: 'Model spec',
+    unassignedModelSpecHint:
+      'While unassigned, keep the full modelSpec (including protocol prefix). After attaching a channel you may send a bare model id.',
+    unassignedDerivedHint: 'Derived rows are maintained by sync and cannot be edited or deleted here.',
+    unassignedDerivedBadge: 'Derived · read-only',
     loadFailed: 'Failed to load connections.',
     emptyTypes: 'The server returned no supported connection types.',
     noSelection: 'No connection to show yet',
@@ -180,11 +191,11 @@ export default {
     defaultSet: 'Default entry updated',
     chainTitle: 'Effective chain',
     chainHint:
-      'The order chat actually uses: when the primary hits a provider API error (rate limit / 5xx), it moves to the next entry automatically. Disabled entries are excluded; without a default entry the chain is inactive.',
+      'The order chat actually uses: list head is primary; on provider API errors (rate limit / 5xx) it moves to the next entry. Disabled entries are excluded; an empty list or unusable primary deactivates the chain.',
     chainPrimary: 'Primary',
     chainFallback: 'Fallback {{n}}',
-    chainEmpty: 'No active chain for this scope (no enabled default entry).',
-    chainModeEmpty: 'No default entry configured for this mode; unavailable in the Portal.',
+    chainEmpty: 'No active chain for this scope (empty list or unusable primary).',
+    chainModeEmpty: 'No chain members configured for this mode; unavailable in the Portal.',
     chainPresets: {
       title: 'Chat chain templates',
       hint: 'A template is an ordered list of model entries; the order is the chain order. When an agent loads a template in its workspace, the members are copied into the agent\'s own chain — later edits or deletion of the template do not affect chains already loaded.',
@@ -212,6 +223,11 @@ export default {
       deleteConfirmTitle: 'Delete chain template',
       deleteConfirmBody: 'Delete "{{name}}"? Chains already loaded into agents are copies and are not affected.',
       loadFailed: 'Failed to load chain templates.',
+      catalogLoadFailed: 'Model catalog failed to load; template members may show as missing.',
+      catalogRetry: 'Retry catalog',
+      missingMark: 'Missing',
+      missingHint: 'This entry no longer exists. Edit the template to remove or replace it.',
+      unknownMode: 'Unknown',
     },
     embeddingRegistration: {
       title: 'Embedding models for indexing',
@@ -644,6 +660,11 @@ export default {
       name: 'Name',
       namePlaceholder: 'e.g. Product handbook',
       owner: 'Document maintainer',
+      pickOwner: 'Pick maintainer',
+      ownerLoadFailed: 'Failed to load agents',
+      ownerRetry: 'Retry',
+      ownerSearchPlaceholder: 'Search agent name or code',
+      noMatch: 'No matching agents',
       noOwners: 'No agents available',
       submit: 'Create',
       done: 'Knowledge space created',
@@ -838,5 +859,6 @@ export default {
     statusUpstreamError: 'Upstream error',
     empty: 'No usage records in the selected window.',
     loadError: 'Failed to load usage. Please retry.',
+    refreshFailed: 'Usage refresh failed; still showing the last successful result.',
   },
 } as const

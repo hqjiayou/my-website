@@ -3,23 +3,29 @@ import { AlertCircle, Layers } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { agentApi } from '@/api'
-import { adminFieldClass, adminSecondaryButtonSmClass } from '@/components/admin/controls'
+import { listAllSitesForAggregation } from '@/api/operation/aggregateSites'
+import { ResourcePickerDrawer } from '@/components/admin'
+import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
+import { queryKeys } from '@/utils/http/queryKeys'
 
 export function AiAgentScope({ children }: { children: (agentId: number) => ReactNode }) {
   const { t } = useTranslation('aiAdmin')
   const [selectedAgentId, setSelectedAgentId] = useState('')
-  const listQuery = useMemo(() => ({ pageNum: 1, pageSize: 100 }), [])
-  const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['sites', listQuery],
-    queryFn: () => agentApi.listSites(listQuery),
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const sitesQuery = useQuery({
+    queryKey: queryKeys.sites.list({ scope: 'aggregation' }),
+    queryFn: () => listAllSitesForAggregation(),
   })
-  const sites = data?.records ?? []
+  const sites = sitesQuery.data ?? []
   const activeAgentId = selectedAgentId || (sites[0] ? String(sites[0].id) : '')
   const numericAgentId = Number(activeAgentId)
+  const selectedSite = useMemo(
+    () => sites.find((site) => String(site.id) === activeAgentId) ?? null,
+    [activeAgentId, sites],
+  )
 
-  if (isPending) {
+  if (sitesQuery.isPending) {
     return (
       <div
         className="flex flex-wrap items-center gap-3 rounded-xl border border-admin bg-admin-surface px-4 py-3"
@@ -30,17 +36,17 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
       </div>
     )
   }
-  if (isError) {
+  if (sitesQuery.isError) {
     return (
       <div className="flex items-center gap-2.5 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
         <AlertCircle className="h-4.5 w-4.5 shrink-0 text-danger-emphasis" aria-hidden />
         <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
-          {error instanceof Error ? error.message : t('error')}
+          {sitesQuery.error instanceof Error ? sitesQuery.error.message : t('error')}
         </p>
         <button
           type="button"
           className={cn(adminSecondaryButtonSmClass, 'shrink-0')}
-          onClick={() => void refetch()}
+          onClick={() => void sitesQuery.refetch()}
         >
           {t('retry')}
         </button>
@@ -61,23 +67,56 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-admin bg-admin-surface px-4 py-3">
-        <label htmlFor="ai-agent-scope-select" className="text-sm font-semibold text-admin">
-          {t('agentLabel')}
-        </label>
-        <select
-          id="ai-agent-scope-select"
-          className={cn(adminFieldClass, 'w-64 rounded-admin-md')}
-          value={activeAgentId}
-          onChange={(event) => setSelectedAgentId(event.target.value)}
-        >
-          {sites.map((site) => (
-            <option key={site.id} value={site.id}>
-              {site.agentName}
-            </option>
-          ))}
-        </select>
+        <span className="text-sm font-semibold text-admin">{t('agentLabel')}</span>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="min-w-0 truncate text-sm text-admin">
+            {selectedSite?.agentName ?? t('pickAgent')}
+          </span>
+          <button
+            type="button"
+            className={cn(adminSecondaryButtonSmClass, 'shrink-0')}
+            onClick={() => setPickerOpen(true)}
+          >
+            {t('pickAgent')}
+          </button>
+        </div>
       </div>
       {Number.isFinite(numericAgentId) && numericAgentId > 0 ? children(numericAgentId) : null}
+
+      <ResourcePickerDrawer
+        open={pickerOpen}
+        title={t('agentLabel')}
+        mode="single"
+        items={sites}
+        getId={(site) => String(site.id)}
+        getAccessibleName={(site) => site.agentName}
+        initialSelectedIds={activeAgentId ? [activeAgentId] : []}
+        searchPlaceholder={t('agentSearchPlaceholder')}
+        searchText={(site) => `${site.agentName} ${site.agentCode} ${site.id}`}
+        emptyMessage={t('noSites')}
+        isLoading={sitesQuery.isPending}
+        isError={sitesQuery.isError}
+        errorMessage={t('error')}
+        onRetry={() => void sitesQuery.refetch()}
+        columns={[
+          {
+            id: 'name',
+            header: t('agentLabel'),
+            cell: (site) => (
+              <div>
+                <div className="font-medium text-admin">{site.agentName}</div>
+                <div className="text-xs text-admin-muted">{site.agentCode}</div>
+              </div>
+            ),
+          },
+        ]}
+        confirmLabel={t('pickAgent')}
+        onConfirm={(ids) => {
+          if (ids[0]) setSelectedAgentId(ids[0])
+          setPickerOpen(false)
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   )
 }

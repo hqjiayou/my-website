@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bot, CalendarDays, Cpu, History } from 'lucide-react'
+import { AlertCircle, Bot, CalendarDays, Cpu, History } from 'lucide-react'
 import { useState, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { AdminPageHeader, DataTable, FilterTabs, StatusTag, type DataTableColumn } from '@/components/admin'
+import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import type { AiUsageByAgent, AiUsageByModel, AiUsageDaily, AiUsageRecent, AiUsageSource } from '@/types/ai'
 import { queryKeys } from '@/utils/http/queryKeys'
 
@@ -54,9 +55,12 @@ export function AiUsagePage() {
     { calls: 0, promptTokens: 0, completionTokens: 0, unknownTokenCalls: 0 },
   )
 
+  // loading / hard failure without cache → '—'; refetch error keeps previous data (React Query).
+  const statsPlaceholder = (isPending && !data) || (isError && !data)
+
   const tableState = {
-    isLoading: isPending,
-    isError,
+    isLoading: isPending && !data,
+    isError: isError && !data,
     errorMessage: t('usage.loadError'),
     onRetry: () => void refetch(),
     emptyMessage: t('usage.empty'),
@@ -202,11 +206,38 @@ export function AiUsagePage() {
         </div>
       </div>
 
+      {isError ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
+        >
+          <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+            {data ? t('usage.refreshFailed') : t('usage.loadError')}
+          </p>
+          <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void refetch()}>
+            {t('retry')}
+          </button>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label={t('usage.totalCalls')} value={isPending ? '—' : formatCount(totals.calls)} />
-        <StatCard label={t('usage.totalPromptTokens')} value={isPending ? '—' : formatCount(totals.promptTokens)} />
-        <StatCard label={t('usage.totalCompletionTokens')} value={isPending ? '—' : formatCount(totals.completionTokens)} />
-        <StatCard label={t('usage.totalUnknownCalls')} value={isPending ? '—' : formatCount(totals.unknownTokenCalls)} />
+        <StatCard
+          label={t('usage.totalCalls')}
+          value={statsPlaceholder ? '—' : formatCount(totals.calls)}
+        />
+        <StatCard
+          label={t('usage.totalPromptTokens')}
+          value={statsPlaceholder ? '—' : formatCount(totals.promptTokens)}
+        />
+        <StatCard
+          label={t('usage.totalCompletionTokens')}
+          value={statsPlaceholder ? '—' : formatCount(totals.completionTokens)}
+        />
+        <StatCard
+          label={t('usage.totalUnknownCalls')}
+          value={statsPlaceholder ? '—' : formatCount(totals.unknownTokenCalls)}
+        />
       </div>
 
       <UsageSection icon={CalendarDays} title={t('usage.dailyTitle')} hint={t('usage.dailyHint')}>

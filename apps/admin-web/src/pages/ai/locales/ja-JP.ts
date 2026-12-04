@@ -5,6 +5,8 @@ export default {
   retry: '再試行',
   noSites: 'サイトがありません。先にサイトを作成してください。',
   agentLabel: 'サイト',
+  pickAgent: 'エージェントを選択',
+  agentSearchPlaceholder: '名前・コード・ID で検索',
   modelManagement: {
     title: 'モデル API 管理',
     description: 'ソースごとに利用可能なモデルを管理します。直接接続ソースは API キーで登録し、プロキシソースのモデルはログイン済みアカウントから自動で派生します。',
@@ -69,8 +71,17 @@ export default {
     addChannel: '{{label}} を追加',
     unassigned: '未所属エントリ',
     unassignedHint:
-      'これらのエントリはまだ接続に属していません。同期後、CLI 行はモデル id で対応する OAuth に取り込まれます。プロトコル接頭辞を判別できない Key 行は、API 接続の下で追加し直してから古い行を削除してください。',
+      'これらのエントリはまだ接続に属していません。同期後、CLI 派生行はモデル id で対応する OAuth に取り込まれます。手動 Key 行はここで編集するか、既存の API チャネルに掛けることができます（掛けると資格情報はチャネル側に従います）。派生行は同期が引き取るまで読み取り専用です。',
     unassignedEmpty: '未所属のエントリはありません。',
+    unassignedAssignChannel: 'API チャネルに掛ける',
+    unassignedAssignChannelHint:
+      '既存の API チャネルを選んで保存すると、そのキーとアドレスを使います。空のままならエントリ自身の資格情報を保ちます。',
+    unassignedAssignNone: '掛けない（自身の資格情報を維持）',
+    unassignedModelSpec: 'モデル spec',
+    unassignedModelSpecHint:
+      '未所属の間は完全な modelSpec（プロトコル接頭辞付き）を保ってください。チャネルに掛けた後はモデル id だけでも構いません。',
+    unassignedDerivedHint: '派生行は同期が管理するため、ここでは編集・削除できません。',
+    unassignedDerivedBadge: '派生 · 読み取り専用',
     loadFailed: '接続の読み込みに失敗しました。',
     emptyTypes: 'サーバーから利用可能な接続種別が返されませんでした。',
     noSelection: '表示できる接続がまだありません',
@@ -180,11 +191,11 @@ export default {
     defaultSet: 'デフォルト入口を変更しました',
     chainTitle: '有効チェーン',
     chainHint:
-      '対話が実際に使う順序です。主用がプロバイダーの API エラー（レート制限 / 5xx）に当たると、次の入口へ自動で切り替わります。停止中の入口は含まれず、デフォルト入口がない場合はチェーン自体が無効です。',
+      '対話が実際に使う順序です。名簿先頭が主用で、プロバイダー API エラー（レート制限 / 5xx）時に次へ進みます。停止中の入口は含まれず、名簿が空または主用が使えない場合はチェーン自体が無効です。',
     chainPrimary: '主用',
     chainFallback: '予備 {{n}}',
-    chainEmpty: 'このスコープに有効なチェーンはありません（有効なデフォルト入口がありません）。',
-    chainModeEmpty: 'このモードにはデフォルト入口が設定されていないため、Portal では利用できません。',
+    chainEmpty: 'このスコープに有効なチェーンはありません（名簿が空、または主用が使えません）。',
+    chainModeEmpty: 'このモードにチェーンメンバーが設定されていないため、Portal では利用できません。',
     chainPresets: {
       title: 'チャットチェーンテンプレート',
       hint: 'テンプレートはモデル入口の順序付きリストで、順序がそのままチェーン順になります。エージェントがワークスペースでテンプレートを読み込むと、メンバーは自チェーンへコピーされます。以後のテンプレートの変更・削除は、読み込み済みのチェーンに影響しません。',
@@ -212,6 +223,11 @@ export default {
       deleteConfirmTitle: 'チェーンテンプレートを削除',
       deleteConfirmBody: '「{{name}}」を削除しますか？エージェントに読み込み済みのチェーンはコピーのため影響を受けません。',
       loadFailed: 'チェーンテンプレートの読み込みに失敗しました。',
+      catalogLoadFailed: 'モデルカタログの読み込みに失敗しました。テンプレートメンバーが欠落と表示されることがあります。',
+      catalogRetry: 'カタログを再試行',
+      missingMark: '欠落',
+      missingHint: '入口が存在しません。テンプレートを編集して削除または差し替えてください。',
+      unknownMode: '不明',
     },
     embeddingRegistration: {
       title: 'インデックス用埋め込みモデル',
@@ -644,6 +660,11 @@ export default {
       name: '名前',
       namePlaceholder: '例：製品ハンドブック',
       owner: '文書メンテナ',
+      pickOwner: 'メンテナを選ぶ',
+      ownerLoadFailed: 'エージェント一覧の読み込みに失敗しました',
+      ownerRetry: '再試行',
+      ownerSearchPlaceholder: 'エージェント名またはコードで検索',
+      noMatch: '一致するエージェントがありません',
       noOwners: '利用できるエージェントがありません',
       submit: '作成',
       done: '知識スペースを作成しました',
@@ -838,5 +859,6 @@ export default {
     statusUpstreamError: '上流エラー',
     empty: '選択した期間に使用量の記録はありません。',
     loadError: '使用量の読み込みに失敗しました。再試行してください。',
+    refreshFailed: '使用量の更新に失敗しました。前回の成功結果を表示しています。',
   },
 } as const

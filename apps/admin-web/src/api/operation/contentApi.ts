@@ -7,7 +7,12 @@ import { contentApi } from '@/api/apps/contentApi'
 import type { ContentListItem } from '@/types/content'
 import type { PageResult } from '@/types/site'
 
-import { listAllSitesForAggregation, paginateClient } from './aggregateSites'
+import {
+  listAllPagesForAggregation,
+  listAllSitesForAggregation,
+  OperationAggregationError,
+  paginateClient,
+} from './aggregateSites'
 
 /** 运营全局内容中心已接入（客户端跨站聚合 REAL API）。 */
 export const OPERATION_CONTENTS_CONNECTED = true
@@ -25,8 +30,6 @@ export interface OperationContentListQuery {
   status?: string
 }
 
-const PER_SITE_PAGE_SIZE = 100
-
 export async function listOperationContents(
   query: OperationContentListQuery = {},
 ): Promise<PageResult<OperationContentRow>> {
@@ -34,25 +37,40 @@ export async function listOperationContents(
   const pageSize = query.pageSize ?? 20
   const sites = await listAllSitesForAggregation()
 
-  const rows: OperationContentRow[] = []
-  await Promise.all(
+  const settled = await Promise.allSettled(
     sites.map(async (site) => {
-      const page = await contentApi.listContents(site.id, {
-        pageNum: 1,
-        pageSize: PER_SITE_PAGE_SIZE,
-        type: query.type,
-        status: query.status,
-      })
-      for (const item of page.records) {
-        rows.push({
-          ...item,
-          agentId: site.id,
-          agentCode: site.agentCode,
-          agentName: site.agentName,
-        })
-      }
+      const records = await listAllPagesForAggregation((pageNum, pageSize) =>
+        contentApi.listContents(site.id, {
+          pageNum,
+          pageSize,
+          type: query.type,
+          status: query.status,
+        }),
+      )
+      return records.map((item) => ({
+        ...item,
+        agentId: site.id,
+        agentCode: site.agentCode,
+        agentName: site.agentName,
+      }))
     }),
   )
+
+  const failedLabels: string[] = []
+  const rows: OperationContentRow[] = []
+  settled.forEach((result, index) => {
+    const site = sites[index]
+    const label = site?.agentName || site?.agentCode || `#${site?.id ?? index}`
+    if (result.status === 'fulfilled') {
+      rows.push(...result.value)
+      return
+    }
+    failedLabels.push(label)
+  })
+
+  if (failedLabels.length > 0) {
+    throw new OperationAggregationError(failedLabels)
+  }
 
   rows.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
   return paginateClient(rows, pageNum, pageSize)

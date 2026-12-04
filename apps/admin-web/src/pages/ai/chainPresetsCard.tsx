@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowUp, X } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { FormDialog, FormField, Spinner } from '@/components/admin'
+import { FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
   adminDangerGhostButtonSmClass,
@@ -14,6 +14,7 @@ import {
   adminGhostButtonClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
+  adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -59,6 +60,12 @@ export function ChainPresetsCard() {
   const channels = channelsQuery.data?.channels ?? []
   const types = channelsQuery.data?.types ?? []
 
+  const catalogError = entriesQuery.isError || channelsQuery.isError
+  const refetchCatalog = () => {
+    void entriesQuery.refetch()
+    void channelsQuery.refetch()
+  }
+
   // 成员名读作「通道 · 模型」：同一模型 id 在两个通道是两条入口，只看模型名分不出来。
   function entryLabel(entryId: number): string {
     const entry = entryById.get(entryId)
@@ -66,12 +73,27 @@ export function ChainPresetsCard() {
     return entryFaceLabel(entry, channels, types, t)
   }
 
+  function modeLabel(mode: 'CLI' | 'KEY' | 'UNKNOWN'): string {
+    if (mode === 'CLI') return 'CLI'
+    if (mode === 'KEY') return 'KEY'
+    return t('settings.chainPresets.unknownMode')
+  }
+
   // 列表呈现按模式分行（DESIGN_SYSTEM §10 组链可视化）：成员按其入口 mode 分组，
-  // 组内保持名单原序，模式行只渲染有成员者，行序按成员首次出现的模式。
-  function chainGroups(preset: AiChainPreset): Array<{ mode: 'CLI' | 'KEY'; entryIds: number[] }> {
-    const groups: Array<{ mode: 'CLI' | 'KEY'; entryIds: number[] }> = []
+  // 组内保持名单原序；缺失入口单独归 UNKNOWN，禁止默认成 KEY。
+  function chainGroups(
+    preset: AiChainPreset,
+  ): Array<{ mode: 'CLI' | 'KEY' | 'UNKNOWN'; entryIds: number[] }> {
+    const groups: Array<{ mode: 'CLI' | 'KEY' | 'UNKNOWN'; entryIds: number[] }> = []
     for (const entryId of preset.entryIds) {
-      const mode = (entryById.get(entryId)?.mode ?? 'KEY') === 'CLI' ? 'CLI' : 'KEY'
+      const entry = entryById.get(entryId)
+      const mode: 'CLI' | 'KEY' | 'UNKNOWN' = !entry
+        ? 'UNKNOWN'
+        : entry.mode === 'CLI'
+          ? 'CLI'
+          : entry.mode === 'KEY'
+            ? 'KEY'
+            : 'UNKNOWN'
       const group = groups.find((item) => item.mode === mode)
       if (group) {
         group.entryIds.push(entryId)
@@ -157,6 +179,21 @@ export function ChainPresetsCard() {
         </PermissionGate>
       </div>
 
+      {catalogError ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
+        >
+          <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+            {t('settings.chainPresets.catalogLoadFailed')}
+          </p>
+          <button type="button" className={adminSecondaryButtonSmClass} onClick={refetchCatalog}>
+            {t('settings.chainPresets.catalogRetry')}
+          </button>
+        </div>
+      ) : null}
+
       {presetsQuery.isPending ? (
         <div className="space-y-2" aria-hidden>
           {[1, 2, 3].map((n) => (
@@ -164,7 +201,22 @@ export function ChainPresetsCard() {
           ))}
         </div>
       ) : presetsQuery.isError ? (
-        <p className="text-sm text-danger-emphasis">{t('settings.chainPresets.loadFailed')}</p>
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
+        >
+          <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+            {t('settings.chainPresets.loadFailed')}
+          </p>
+          <button
+            type="button"
+            className={adminSecondaryButtonSmClass}
+            onClick={() => void presetsQuery.refetch()}
+          >
+            {t('retry')}
+          </button>
+        </div>
       ) : (presetsQuery.data ?? []).length === 0 ? (
         <p className="text-sm text-admin-muted">{t('settings.chainPresets.empty')}</p>
       ) : (
@@ -208,10 +260,11 @@ export function ChainPresetsCard() {
                     {chainGroups(preset).map((group) => (
                       <div key={group.mode} className="flex flex-wrap items-center gap-2">
                         <span className="w-16 shrink-0 self-center text-xs font-semibold uppercase text-admin-muted">
-                          {group.mode}
+                          {modeLabel(group.mode)}
                         </span>
                         {group.entryIds.map((entryId, index) => {
                           const entry = entryById.get(entryId)
+                          const missing = entry == null
                           const primary = index === 0
                           const disabled = entry != null && !entry.enabled
                           return (
@@ -230,23 +283,35 @@ export function ChainPresetsCard() {
                               <div
                                 className={cn(
                                   'rounded-[10px] border border-admin bg-admin-surface px-3 py-2',
-                                  primary && 'border-primary/50 bg-primary/5',
+                                  primary && !missing && 'border-primary/50 bg-primary/5',
                                   disabled && 'border-dashed opacity-55',
+                                  missing && 'border-dashed border-warning/40 bg-warning-muted',
                                 )}
                               >
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="truncate text-[13px] font-semibold text-admin">
                                     {entryLabel(entryId)}
                                   </span>
-                                  {primary ? (
+                                  {primary && !missing ? (
                                     <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
                                       {t('settings.chainPrimary')}
                                     </span>
                                   ) : null}
+                                  {missing ? (
+                                    <StatusTag
+                                      status="warning"
+                                      tone="warning"
+                                      label={t('settings.chainPresets.missingMark')}
+                                    />
+                                  ) : null}
                                 </div>
-                                <div className="truncate text-xs text-admin-muted">
-                                  {entry ? entry.modelSpec : `#${entryId}`}
-                                </div>
+                                {missing ? (
+                                  <div className="text-xs text-warning-emphasis">
+                                    {t('settings.chainPresets.missingHint')}
+                                  </div>
+                                ) : (
+                                  <div className="truncate text-xs text-admin-muted">{entry.modelSpec}</div>
+                                )}
                               </div>
                             </Fragment>
                           )

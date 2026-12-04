@@ -11,14 +11,15 @@ import {
   HERO_LAYOUT_VALUES,
   PRIMARY_COLOR_PATTERN,
   appearanceApi,
-  agentApi,
   type AppearanceConfigV1,
   type AppearanceDetail,
   type ButtonStyle,
   type HeroLayout,
   type AgentFontStyle,
 } from '@/api'
-import { AdminPageHeader, Spinner } from '@/components/admin'
+import { listAllSitesForAggregation } from '@/api/operation/aggregateSites'
+import { AdminPageHeader, ResourcePickerDrawer, Spinner } from '@/components/admin'
+import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import { AgentAppearancePreview } from '@/pages/apps/style/agentAppearancePreview'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -34,18 +35,13 @@ export function StyleSettingsPage() {
   const queryClient = useQueryClient()
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
   const [selectedAgentId, setSelectedAgentId] = useState<string>('')
+  const [pickerOpen, setPickerOpen] = useState(false)
 
-  const listQuery = useMemo(() => ({ pageNum: 1, pageSize: 100 }), [])
-  const {
-    data: sitesPage,
-    isPending: isSitesPending,
-    isError: isSitesError,
-    error: sitesError,
-  } = useQuery({
-    queryKey: queryKeys.sites.list(listQuery),
-    queryFn: () => agentApi.listSites(listQuery),
+  const sitesQuery = useQuery({
+    queryKey: queryKeys.sites.list({ scope: 'aggregation' }),
+    queryFn: () => listAllSitesForAggregation(),
   })
-  const sites = useMemo(() => sitesPage?.records ?? [], [sitesPage?.records])
+  const sites = sitesQuery.data ?? []
 
   const activeAgentId = selectedAgentId || (sites[0] ? String(sites[0].id) : '')
   const numericAgentId = Number(activeAgentId)
@@ -66,7 +62,7 @@ export function StyleSettingsPage() {
     [activeAgentId, sites],
   )
 
-  if (isSitesPending) {
+  if (sitesQuery.isPending) {
     return (
       <section className="admin-content-form rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
         {t('messages.loadingSites')}
@@ -74,10 +70,17 @@ export function StyleSettingsPage() {
     )
   }
 
-  if (isSitesError) {
+  if (sitesQuery.isError) {
     return (
       <section className="rounded-xl border border-danger/35 bg-danger-muted p-6 text-sm text-danger-emphasis">
-        {sitesError instanceof Error ? sitesError.message : t('messages.configUnavailable')}
+        <p>{sitesQuery.error instanceof Error ? sitesQuery.error.message : t('messages.sitesLoadFailed')}</p>
+        <button
+          type="button"
+          className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+          onClick={() => void sitesQuery.refetch()}
+        >
+          {t('messages.retry')}
+        </button>
       </section>
     )
   }
@@ -99,20 +102,19 @@ export function StyleSettingsPage() {
         title={t('title')}
         description={t('description')}
         action={
-          <label className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-foreground">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-foreground">
             <span className="text-muted-foreground">{t('currentSite')}</span>
-            <select
-              value={activeAgentId}
-              onChange={(event) => setSelectedAgentId(event.target.value)}
-              className="min-w-36 border-none bg-transparent text-sm outline-none"
+            <span className="min-w-0 max-w-48 truncate font-medium">
+              {selectedSite?.agentName ?? t('pickAgent')}
+            </span>
+            <button
+              type="button"
+              className={adminSecondaryButtonSmClass}
+              onClick={() => setPickerOpen(true)}
             >
-              {sites.map((site) => (
-                <option key={site.id} value={String(site.id)}>
-                  {site.agentName}
-                </option>
-              ))}
-            </select>
-          </label>
+              {t('pickAgent')}
+            </button>
+          </div>
         }
       />
 
@@ -140,6 +142,41 @@ export function StyleSettingsPage() {
           queryClient={queryClient}
         />
       ) : null}
+
+      <ResourcePickerDrawer
+        open={pickerOpen}
+        title={t('currentSite')}
+        mode="single"
+        items={sites}
+        getId={(site) => String(site.id)}
+        getAccessibleName={(site) => site.agentName}
+        initialSelectedIds={activeAgentId ? [activeAgentId] : []}
+        searchPlaceholder={t('agentSearchPlaceholder')}
+        searchText={(site) => `${site.agentName} ${site.agentCode} ${site.id}`}
+        emptyMessage={t('messages.noSites')}
+        isLoading={sitesQuery.isPending}
+        isError={sitesQuery.isError}
+        errorMessage={t('messages.sitesLoadFailed')}
+        onRetry={() => void sitesQuery.refetch()}
+        columns={[
+          {
+            id: 'name',
+            header: t('currentSite'),
+            cell: (site) => (
+              <div>
+                <div className="font-medium text-admin">{site.agentName}</div>
+                <div className="text-xs text-admin-muted">{site.agentCode}</div>
+              </div>
+            ),
+          },
+        ]}
+        confirmLabel={t('pickAgent')}
+        onConfirm={(ids) => {
+          if (ids[0]) setSelectedAgentId(ids[0])
+          setPickerOpen(false)
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </section>
   )
 }

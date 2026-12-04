@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowDown, ArrowUp, Info, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -566,24 +566,18 @@ function McpServersCard() {
   })
 
   // 版本变化（首次加载、保存后回读）时用服务端脱敏视图重建草稿；编辑中不覆盖。
-  useEffect(() => {
-    if (!data || data.configVersion === syncedVersion) return
+  // 在 render 中按 props/查询结果校正本地 state（React 推荐，避免 effect 内同步 setState）。
+  if (data && data.configVersion !== syncedVersion) {
     const next = data.servers.map(draftFromEntry)
     setDrafts(next)
     setSyncedVersion(data.configVersion)
     setSelectedLocalId(next[0]?.localId ?? null)
-  }, [data, syncedVersion])
+  }
 
   const selected =
     (selectedLocalId != null ? drafts.find((draft) => draft.localId === selectedLocalId) : null) ??
     drafts[0] ??
     null
-
-  useEffect(() => {
-    if (selected != null && selectedLocalId !== selected.localId) {
-      setSelectedLocalId(selected.localId)
-    }
-  }, [selected, selectedLocalId])
 
   function updateDraft(localId: number, patch: Partial<EntryDraft>) {
     setDrafts((current) =>

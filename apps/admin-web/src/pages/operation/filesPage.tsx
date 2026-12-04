@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { MEDIA_STATUS } from '@/api/apps/mediaApi'
+import { isOperationAggregationError } from '@/api/operation/aggregateSites'
 import { listOperationMedia, type OperationMediaRow } from '@/api/operation/fileApi'
 import { AdminPageHeader, DataTable, type DataTableColumn } from '@/components/admin'
 import { cn } from '@/lib/cn'
@@ -112,7 +113,13 @@ export function OperationFilesPage() {
         rowKey={(item) => `${item.agentId}-${item.id}`}
         isLoading={isPending}
         isError={isError}
-        errorMessage={error instanceof Error ? error.message : undefined}
+        errorMessage={
+          isOperationAggregationError(error)
+            ? t('files.aggregateFailed', { sites: error.failedAgentLabels.join(', ') })
+            : error instanceof Error
+              ? error.message
+              : undefined
+        }
         emptyMessage={t('files.empty')}
         onRetry={() => void refetch()}
         pagination={{
