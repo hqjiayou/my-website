@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-03
+last_verified: 2026-12-04
 source_of_truth: services/website-services
 supersedes: 总览/当前功能完成度总览.md（作为完成度权威；该文件已于 2026-10-29 移除，见 git 历史）
 ```
@@ -34,10 +34,15 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 | V67–V73 | 平台区重构（#214/#215）：V67 菜单四组重组、V68 入口 CLI 派生标记 `derived_source`、V69 agent 自有双链、V70 Prompt 模板与 agent 本地副本、V71 Skills 货架菜单、V72 删退役引用列、V73 退役「API 管理」菜单 |
 | V75 | 模型通道 `agent_model_channel`（凭据真相）＋`agent_model_entry.channel_id`；存量 KEY 条目按 spec 前缀 1:1 迁成 API 通道，CLI 行留空待同步认领 |
 
+## Agent / Prompt 写权限（细粒度）
+
+- Agent：`AdminAgentController` 读 `admin:agent:list`；写分别为 `create`／`update`／`delete`／`status`（kind 走 update）。种子 V5→V34 已有对应码并绑 `admin` 角色；`super_admin` 走 Checker 短路。
+- Prompt 模板与 Agent Prompt 副本：读 `admin:ai-prompt:read`；写 `admin:ai-prompt:update`（V17）。Per-agent MCP 选择 PUT 同为 `ai-prompt:update`；平台 MCP 注册表仍为 `ai-model:update`。
+
 ## 平台区与模型管理（#214/#215）
 
 - 菜单自 V67 起四组结构：**AGENT／模型／工具／统计**（分组父节点为结构容器，AI 用量归统计组）。
-- **模型 API 管理**（菜单「模型」，页面 `/ai/model-entries`）：三层 **品牌 → 通道 → 模型**（V75）。通道 `agent_model_channel` 是凭据真相（`/api/admin/ai/model-channels`，GET 目录＋API 通道 POST/PUT/DELETE，响应不含 key 正文）；条目 `agent_model_entry`（`/api/admin/ai/model-entries`）必须挂在通道下，条目上的 `api_key`/`base_url` 是通道凭据的物化副本（通道换 key/改地址同事务改写其全部条目），所以组链、预览、网关、嵌入类读条目的路径不变；`mode` 由通道类型推出（OAUTH→CLI、API_KEY→KEY）。
+- **模型 API 管理**（菜单「模型」，页面 `/ai/model-entries`）：三层 **品牌 → 通道 → 模型**（V75）。通道 `agent_model_channel` 是凭据真相（`/api/admin/ai/model-channels`，GET 目录＋API 通道 POST/PUT/DELETE，响应不含 key 正文）；条目 `agent_model_entry`（`/api/admin/ai/model-entries`）新建必须挂通道，条目上的 `api_key`/`base_url` 是通道凭据的物化副本（通道换 key/改地址同事务改写其全部条目，条目乐观锁冲突整单 409），所以组链、预览、网关、嵌入类读条目的路径不变；`mode` 由通道类型推出（OAUTH→CLI、API_KEY→KEY）。V75 未回填的无通道存量 KEY 行可走 legacy 更新（省略 `channelId`、保留自身凭据）或挂到已有 API 通道；写接口（含 `sync-cli`）权限为 `admin:ai-model:update`，读为 `admin:ai-model:read`。
 - 通道类型枚举 `AdminAiModelChannelConstants.ChannelType`：已接入 Codex OAuth／OpenAI API／Azure OpenAI／Claude OAuth／Anthropic API／Antigravity／Gemini API／Muse Code OAuth；Gemini CLI、Vertex AI、Meta API 仅预留（`supported=false`，接口不返回、不可创建）。OAuth 通道每类最多一条（部分唯一索引），只由 CLI 同步创建；人工只能建 API_KEY 通道、只能往 API_KEY 通道加条目；`modelSpec` 可只填模型 id，服务端补通道协议前缀，前缀与通道不符拒绝。通道下仍有条目时不能删。
 - CLI 条目由代理账号派生物化（V68 `derived_source`）：打开页面时 `POST .../model-entries/sync-cli` 同步，派生行只读。派生单位是「OAuth 通道 × 模型」：同步给每个 CPA 账号写通道路由前缀（`PATCH /v8/management/credentials/fields`，codex-oauth／claude-oauth／antigravity／muse-oauth），条目 spec 为 `openai:{前缀}/{模型 id}`，同名模型在两个通道是两条；前缀写失败报告 `PREFIX_FAILED`。同步走专用可信快照 `usageSnapshotForSync`，快照不可用时返回 SNAPSHOT_UNAVAILABLE 且不批量停用派生行；V75 前无通道的存量 CLI 行按模型 id 由第一个发布该模型的通道原地认领（id 不变，报告含 claimed 计数），未被认领的人工行不动。代理状态与同步报告带 `force-model-prefix` 实况（本产品要求开启，见 `services/proxy-services/config.yaml`）。
 - 代理服务本体端点不变（`/api/admin/ai/proxy-services`：进程与已登录账号、pacing 生效值透传、客户端 API key、CLI 登录）；旧「API 管理」页已退役（V73 菜单软删，`/agent/api` 与 `/ai/proxy-services` 旧路由重定向到模型页），网关访问 Key 管理 `gateway_access_key`（`/api/admin/ai/gateway-access-keys`，签发明文仅一次性返回、只存 SHA-256）自 #215 起挂在模型页分节。
@@ -45,11 +50,11 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 - **MCP**（工具组独立页 `/ai/mcp-servers`，#214 UoW-5 自 AI 设置页搬出）：全局注册表存 `agent_runtime_config.mcp_servers_json`（`/api/admin/ai/mcp-config`），per-agent 三态选择 INHERIT／OFF／CUSTOM（`agent_ai_mcp_selection`）。
 - **Skills 货架**（工具组，页面 `/ai/skills`，V71）：`GET /api/admin/ai/skills` 平台级只读目录＋B 层自选开关状态；技能本体仍是 agent-services 的文件定义（见 Python 一节）。B 层自选开关默认开（2026-12-02 提交 f695061）。
 
-## 模型链解析语义（未统一，#249 待决）
+## 模型链解析语义（#249 甲）
 
-- 运行时唯一实现是 agent-core 的 `ModelChainResolver`（#132，admin 试聊/预览与站点 chat 共用）。现行生产路径 `resolveMemberChain`：按模式过滤后，**在成员名单序内取第一个 `defaultEntry` 成员为主用**；无默认成员、或主用凭证组装不出（无 spec／无 key）时整链为空（诚实 BLOCKED，备援不得越过坏主用顶上，ADR-0004）；其余成员按名单序备援，凭证组装不出的跳过。
+- 运行时唯一实现是 agent-core 的 `ModelChainResolver`（#132，admin 试聊/预览与站点 chat 共用）。现行生产路径 `resolveMemberChain`（**#249 甲**）：按模式过滤后，**名单首位为主用**（不看平台 `defaultEntry`）；全非默认名单仍生效；主用凭证组装不出（无 spec／无 key）时整链为空（诚实 BLOCKED，备援不得越过坏主用顶上，ADR-0004）；其余成员按名单序备援，凭证组装不出的跳过。平台 `defaultEntry` 仍服务入口管理与两层形态 `resolveChain`，不参与 Agent 对话组链主用判定。
 - 链的名单来源是 agent 自有双链字段（V69：`chain_key_entry_ids`/`chain_cli_entry_ids`，按 KEY／CLI 模式各一份有序名单）；`agent_ai_chain_preset` 只是模板库（套用即拷贝，不参与解析）。网关 `/v1` 的 alias 链规则独立，在 `GatewayV1ServiceImpl` 内维护，不走本解析器。
-- **口径分叉（如实记录）**：admin-web 前端与 `docs/admin-web/CURRENT_STATE.md` 按「名单序首位即主用」呈现（链编辑器 `isPrimary = index === 0`），与上述 Java 运行时语义不一致；链保存不维护 `defaultEntry` 的展示语义。统一方案（甲：后端改纯名单序／乙：前端回退默认标记）已开 Issue **#249**，未决前以本节运行时口径为准。
+- 与 admin-web 链编辑器（`isPrimary = index === 0`）及 `docs/admin-web/CURRENT_STATE.md` 口径一致。
 
 ## API key 与运行配置（#146）
 
@@ -86,7 +91,6 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 
 ## 已知未决／欠账（如实列）
 
-- **#249 链「主用」语义甲/乙未决**（见「模型链解析语义」节）：前端名单序首位 vs 运行时默认成员，两口径并存。
 - **派生同步真环境复核待做**：CLI 派生同步的快照安全闸与人工行认领已落代码（#248），但下次本机起代理打开模型页前的真环境复核尚未做；派生同步服务已补专属测试（`AdminAiCliEntrySyncServiceImplTest`）。
 - **Dependabot 大版本 PR 待单独验证**：Spring Boot 4.2.0、Spring Cloud 2026.0.0、springdoc 3.2.1 等（2026-12-01 时 10 个 open PR），须逐个验证后再合。
 - **本机真环境验收挂账**：#126 真环境剩余项、#152 pacing 生效值核实、#179 两轮实走、#180/#182 评测轮次、#184 UoW-5 全链实走、#183 临时绕行 env 移除，均须 kou 本机执行。
