@@ -56,6 +56,20 @@
 
 索引与 Agent 协作流见 [`.cursor/README.md`](.cursor/README.md)（含「发现问题怎么办」处置定式、提交规范与标签纪律）。编排入口的 brief 定式在 [`.cursor/brief-template.md`](.cursor/brief-template.md)。变更审查在 [`.cursor/agents/integration-reviewer.md`](.cursor/agents/integration-reviewer.md)。按域缺陷判定和功能完善盘点在 [`.cursor/agents/area-reviewer.md`](.cursor/agents/area-reviewer.md)。工作方式入口（`/dev`、`/fix`、`/hunt`、`/review`、`/audit`、`/pair`）在 [`.cursor/skills/`](.cursor/skills/)，闸门与续跑在 [`.cursor/hooks.json`](.cursor/hooks.json)，说明见 `.cursor/README.md`。
 
+## Agent 能力分层
+
+| 层级 | 职责 |
+|------|------|
+| 本文 / CURRENT_STATE / 契约 | 项目事实与全局约束 |
+| `.cursor/rules/` | 模块级、文件级开发规范 |
+| `.cursor/skills/` | 工作流入口（`/dev` 等），定义怎么完成任务 |
+| [`.agents/skills/`](.agents/skills/) | **按需**专业能力（UI / React / API / 安全 / 语言 / 调试）；清单见 [`.agents/SKILLS_MANIFEST.md`](.agents/SKILLS_MANIFEST.md) |
+| MCP / CLI | 外部工具与实际操作（浏览器用 Cursor IDE Browser MCP） |
+| `.cursor/agents/` | 专项任务执行 |
+| Harness / ORCA | 评测、反馈与多 Agent 调度 |
+
+Skills 只补充能力，不重新定义本仓开发流程。UI：已有页复用 `docs/admin-web/DESIGN_SYSTEM.md` 与组件；新产品可用 `ui-ux-pro-max` 定方向，`impeccable` 做视觉审查（**不**另跑 init）。浏览器自动化用 Cursor IDE Browser MCP，不假定其替代 Figma MCP。
+
 ## Cursor Agents（Subagent 角色）
 
 | Agent | 用途 |

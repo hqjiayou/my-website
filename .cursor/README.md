@@ -29,7 +29,9 @@
 | [`integration-reviewer`](agents/integration-reviewer.md) | 变更审查四层：单文件、逻辑、功能、模块 |
 | [`area-reviewer`](agents/area-reviewer.md) | 按域：缺陷判定标准，或功能完善盘点 |
 
-## Skills（`.cursor/skills/`，全自动工作方式）
+## Skills（两套，职责不同）
+
+### 工作流（`.cursor/skills/`）
 
 一种工作方式一个入口，在对话里输入 `/<入口>` 加一句任务。
 
@@ -43,6 +45,10 @@
 | [`/pair`](skills/pair/SKILL.md) | 和你结对开发 | 每一步 | 否 | 你说停；说「剩下交给你」转 `/dev` |
 
 `/review` 和 `/audit` 只读；要改动时转成会续跑的 `/fix` 或 `/dev`，那时才建运行状态。
+
+### 能力库（`../.agents/skills/`）
+
+按需加载的专业能力（UI / React / API / 安全 / 语言 / 调试；含 `impeccable`）。安装清单、风险裁定、更新与回滚见 [`../.agents/SKILLS_MANIFEST.md`](../.agents/SKILLS_MANIFEST.md)。不替代本目录工作流，也不改 Rules / Harness。
 
 Agents 只写「谁做、能改哪里、怎么验证」；循环和停法只写在对应 skill；Rules 不复制二者。勾选前要哪份证据，见「不能跳过」。
 

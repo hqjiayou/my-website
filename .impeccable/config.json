@@ -1,0 +1,9 @@
+{
+  "telemetry": false,
+  "hook": {
+    "enabled": false
+  },
+  "reports": {
+    "commit": false
+  }
+}
