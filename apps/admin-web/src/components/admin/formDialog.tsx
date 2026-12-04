@@ -106,7 +106,7 @@ export function FormDialog({
             </div>
           </div>
           {danger ? null : (
-            <button type="button" onClick={onClose} className="admin-icon-button admin-focus-ring" aria-label={closeLabel}>
+            <button type="button" onClick={onClose} className="admin-icon-button admin-focus-ring inline-flex" aria-label={closeLabel}>
               <X className="h-4 w-4" />
             </button>
           )}

@@ -3,20 +3,20 @@
 const adminFocusRing = 'admin-focus-ring'
 
 const adminFieldChrome =
-  'admin-field-chrome rounded-lg border border-admin bg-admin-surface px-3 text-sm text-admin outline-none placeholder:text-admin-muted disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted admin-control'
+  'admin-field-chrome h-8 rounded-md border border-admin bg-admin-surface px-2.5 text-[13px] text-admin outline-none placeholder:text-admin-muted transition focus:border-primary disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted'
 
 export const adminFieldClass = `w-full ${adminFieldChrome}`
 
-/** 列表筛选：固定短宽度，不把一行拉满。 */
-export const adminFilterFieldClass = `w-40 ${adminFieldChrome}`
+/** 列表筛选：短宽、与按钮同高，避免工具栏视觉臃肿。 */
+export const adminFilterFieldClass = `w-36 ${adminFieldChrome}`
 
 export const adminFormActionsClass = 'mt-4 flex justify-end gap-2'
 
 export const adminPrimaryButtonClass =
-  `inline-flex items-center justify-center gap-2 rounded-lg bg-admin-primary px-3 text-sm font-medium text-admin-on-primary transition hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 admin-control ${adminFocusRing}`
+  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-admin-primary px-2.5 text-[13px] font-medium text-admin-on-primary transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
 
 export const adminSecondaryButtonClass =
-  `inline-flex items-center justify-center gap-1.5 rounded-lg border border-admin bg-admin-surface px-3 text-sm font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-60 admin-control ${adminFocusRing}`
+  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-admin bg-admin-surface px-2.5 text-[13px] font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
 
 /** 次按钮 sm 档（28）：Alert 重试、行内次级操作等紧凑场景；与 md 档同一视觉家族。 */
 export const adminSecondaryButtonSmClass =

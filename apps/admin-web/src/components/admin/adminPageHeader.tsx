@@ -29,7 +29,7 @@ export function AdminPageHeader({
   const { t } = useTranslation('common')
 
   return (
-    <header className={cn('mb-6', className)}>
+    <header className={cn('mb-4', className)}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav className="mb-2 flex flex-wrap items-center gap-2 text-sm text-admin-muted" aria-label={t('breadcrumb')}>
           {breadcrumbs.map((item, index) => {
@@ -52,8 +52,8 @@ export function AdminPageHeader({
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold leading-[1.3] text-admin">{title}</h1>
-          {description ? <p className="mt-1 text-sm text-admin-muted">{description}</p> : null}
+          <h1 className="text-lg font-semibold leading-tight tracking-tight text-admin">{title}</h1>
+          {description ? <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-admin-muted">{description}</p> : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>

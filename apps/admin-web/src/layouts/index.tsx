@@ -20,7 +20,13 @@ export function AdminLayout() {
     <div className="min-h-screen bg-admin-page text-admin">
       <SystemThemeSync />
       <Sidebar />
-      <div className={cn('transition-[padding] duration-200 ease-out', sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-64')}>
+      {/* 侧栏占位与 aside 宽同步：展开 224（w-56）／折叠 64（w-16），避免正文假偏移 */}
+      <div
+        className={cn(
+          'transition-[padding] duration-200 ease-out',
+          sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-56',
+        )}
+      >
         <Header />
         <MainContainer />
       </div>

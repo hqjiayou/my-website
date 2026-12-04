@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings2, X } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, Settings2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -29,10 +29,6 @@ export function Header() {
   const { t: tNav } = useTranslation('nav')
   const { t: tLayout } = useTranslation('layout')
   const { toggleSidebar } = useLayoutStore()
-  const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
-  const pageDensity = useAdminPreferencesStore((state) => state.preferences.pageDensity)
-  const setSidebarCollapsed = useAdminPreferencesStore((state) => state.setSidebarCollapsed)
-  const setPageDensity = useAdminPreferencesStore((state) => state.setPageDensity)
   const user = useAuthStore((state) => state.user)
   const menus = useAuthStore((state) => state.menus)
   const logout = useAuthStore((state) => state.logout)
@@ -48,7 +44,6 @@ export function Header() {
   const pageTitle = titleKey ? tNav(titleKey) : menuTitle ?? tLayout('fallbackPageTitle')
   const displayName = user?.displayName || user?.username || tLayout('header.anonymous')
   const avatarLabel = displayName.trim().slice(0, 1).toUpperCase()
-  const densities: PageDensity[] = ['compact', 'default', 'comfortable']
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
@@ -72,40 +67,24 @@ export function Header() {
         className="sticky top-0 z-20 border-b border-admin backdrop-blur"
         style={{ background: 'var(--header-background)' }}
       >
-        <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+        <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={toggleSidebar}
-            className="admin-icon-button admin-focus-ring lg:hidden"
+            className="admin-icon-button admin-focus-ring inline-flex lg:hidden"
+            aria-label={tLayout('sidebar.title')}
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="admin-icon-button admin-focus-ring hidden lg:inline-flex"
-            aria-label={sidebarCollapsed ? tLayout('preferences.sidebar.collapsed') : tLayout('sidebar.title')}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
-          </button>
-
-          <nav className="mr-auto min-w-0 text-sm" aria-label={tLayout('header.subtitle')}>
-            <p className="truncate font-semibold text-admin">{pageTitle}</p>
-          </nav>
-
-          <div className="admin-seg hidden lg:flex" role="group" aria-label={tLayout('preferences.pageDensity.label')}>
-            {densities.map((density) => (
-              <button
-                key={density}
-                type="button"
-                className={cn('admin-focus-ring', pageDensity === density && 'is-on')}
-                onClick={() => setPageDensity(density)}
-              >
-                {tLayout(`preferences.pageDensity.${density}`)}
-              </button>
-            ))}
-          </div>
+          {/* 列表首页主标题在正文；顶栏重复页名时精简（设计稿 §2） */}
+          {location.pathname === ROUTES.apps.sites ? (
+            <div className="mr-auto" />
+          ) : (
+            <nav className="mr-auto min-w-0 text-sm" aria-label={tLayout('header.subtitle')}>
+              <p className="truncate text-sm font-semibold tracking-tight text-admin">{pageTitle}</p>
+            </nav>
+          )}
 
           <div ref={userMenuRef} className="relative">
             <button
@@ -270,7 +249,8 @@ function AppearanceDrawer({ open, onClose }: { open: boolean; onClose: () => voi
           <button
             type="button"
             onClick={onClose}
-            className="admin-icon-button admin-focus-ring"
+            className="admin-icon-button admin-focus-ring inline-flex"
+            aria-label={t('preferences.close')}
           >
             <X className="h-4 w-4" />
           </button>

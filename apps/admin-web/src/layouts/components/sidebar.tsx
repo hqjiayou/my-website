@@ -1,4 +1,4 @@
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router-dom'
@@ -8,7 +8,13 @@ import { cn } from '@/lib/cn'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useLayoutStore } from '@/stores/layout'
-import { buildSidebarEntries, sidebarGroupHasActiveChild, type SidebarGroup, type SidebarLink } from '@/utils/menu'
+import {
+  buildSidebarEntries,
+  resolveMenuLabelKey,
+  sidebarGroupHasActiveChild,
+  type SidebarGroup,
+  type SidebarLink,
+} from '@/utils/menu'
 
 /** ≥lg 才应用桌面折叠宽；移动端抽屉始终 256，避免继承 64px 图标栏。 */
 function useDesktopSidebar() {
@@ -25,12 +31,14 @@ function useDesktopSidebar() {
   return desktop
 }
 
-/** 左侧导航壳（含移动端遮罩）。菜单数据来自 auth，属业务配置，此处只负责展示与交互。 */
+/** 左侧导航壳（含移动端遮罩）。菜单数据来自 auth；展示名优先走 nav i18n。 */
 export function Sidebar() {
   const location = useLocation()
   const { t: tLayout } = useTranslation('layout')
+  const { t: tNav } = useTranslation('nav')
   const { isSidebarOpen, closeSidebar } = useLayoutStore()
   const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
+  const setSidebarCollapsed = useAdminPreferencesStore((state) => state.setSidebarCollapsed)
   const menus = useAuthStore((state) => state.menus)
   const sidebarEntries = useMemo(() => buildSidebarEntries(menus), [menus])
   const desktop = useDesktopSidebar()
@@ -40,9 +48,12 @@ export function Sidebar() {
   const previouslyFocused = useRef<HTMLElement | null>(null)
 
   const [manualGroupOpen, setManualGroupOpen] = useState<Record<string, boolean>>({})
-
-  // 收起态叶子链接的自研 tooltip：单个 fixed 浮层，位置由悬停/聚焦项的 rect 计算。
   const [linkTooltip, setLinkTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
+
+  function labelOf(id: string, fallback: string) {
+    const key = resolveMenuLabelKey(id)
+    return key ? tNav(key) : fallback
+  }
 
   function isGroupExpanded(group: SidebarGroup) {
     if (compact) return false
@@ -54,7 +65,6 @@ export function Sidebar() {
     closeSidebar()
   }, [location.pathname, closeSidebar])
 
-  // 窄屏抽屉：Esc / Tab 约束 / 打开聚焦 / 关闭还原焦点；桌面常驻侧栏不走模态层。
   useEffect(() => {
     if (desktop || !isSidebarOpen) return
     previouslyFocused.current =
@@ -83,10 +93,11 @@ export function Sidebar() {
     })
   }
 
-  function renderLeafLink(item: SidebarLink, compact = false) {
+  function renderLeafLink(item: SidebarLink, compactMode = false) {
+    const label = labelOf(item.id, item.label)
     const showTooltip = (event: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>) => {
       const rect = event.currentTarget.getBoundingClientRect()
-      setLinkTooltip({ label: item.label, left: rect.right + 8, top: rect.top + rect.height / 2 })
+      setLinkTooltip({ label, left: rect.right + 8, top: rect.top + rect.height / 2 })
     }
     const hideTooltip = () => setLinkTooltip(null)
     return (
@@ -94,18 +105,18 @@ export function Sidebar() {
         key={item.path}
         to={item.path}
         end
-        aria-label={compact ? item.label : undefined}
-        onMouseEnter={compact ? showTooltip : undefined}
-        onMouseLeave={compact ? hideTooltip : undefined}
-        onFocus={compact ? showTooltip : undefined}
-        onBlur={compact ? hideTooltip : undefined}
+        aria-label={compactMode ? label : undefined}
+        onMouseEnter={compactMode ? showTooltip : undefined}
+        onMouseLeave={compactMode ? hideTooltip : undefined}
+        onFocus={compactMode ? showTooltip : undefined}
+        onBlur={compactMode ? hideTooltip : undefined}
         className={cn(
-          'admin-nav-item admin-focus-ring flex items-center text-sm font-medium',
-          compact ? 'justify-center px-0' : 'gap-3 px-3',
+          'admin-nav-item admin-focus-ring flex items-center text-[13px] font-medium',
+          compactMode ? 'justify-center px-0' : 'gap-2.5 px-2.5',
         )}
       >
-        <item.icon className="h-4.5 w-4.5 shrink-0" />
-        {!compact ? <span className="truncate">{item.label}</span> : null}
+        <item.icon className="h-4 w-4 shrink-0 opacity-80" strokeWidth={1.5} aria-hidden />
+        {!compactMode ? <span className="truncate">{label}</span> : null}
       </NavLink>
     )
   }
@@ -113,7 +124,7 @@ export function Sidebar() {
   function renderGroup(group: SidebarGroup) {
     if (compact) {
       return (
-        <div key={group.id} className="flex flex-col gap-1">
+        <div key={group.id} className="flex flex-col gap-0.5">
           {group.children.map((child) => renderLeafLink(child, true))}
         </div>
       )
@@ -121,31 +132,31 @@ export function Sidebar() {
 
     const expanded = isGroupExpanded(group)
     const activeChild = sidebarGroupHasActiveChild(group, location.pathname)
+    const groupLabel = labelOf(group.id, group.label)
 
     return (
-      <div key={group.id}>
+      <div key={group.id} className="pt-3 first:pt-0">
         <button
           type="button"
           onClick={() => toggleGroup(group)}
           className={cn(
-            'admin-nav-group-title admin-focus-ring mb-1 flex w-full items-center justify-between px-3 text-left',
+            'admin-nav-group-title admin-focus-ring mb-1 flex h-7 w-full items-center justify-between px-2.5 text-left',
             activeChild && 'cursor-default',
           )}
           aria-expanded={expanded}
         >
-          <span className="truncate">{group.label}</span>
+          <span className="truncate">{groupLabel}</span>
           <ChevronDown
             className={cn(
-              'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+              'h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-200',
               expanded ? 'rotate-0' : '-rotate-90',
-              activeChild && 'opacity-40',
+              activeChild && 'opacity-30',
             )}
+            strokeWidth={1.5}
           />
         </button>
         {expanded ? (
-          <div className="flex flex-col gap-0.5">
-            {group.children.map((child) => renderLeafLink(child))}
-          </div>
+          <div className="flex flex-col gap-0.5">{group.children.map((child) => renderLeafLink(child))}</div>
         ) : null}
       </div>
     )
@@ -169,39 +180,62 @@ export function Sidebar() {
         aria-modal={desktop || !isSidebarOpen ? undefined : true}
         aria-label={tLayout('sidebar.title')}
         className={cn(
-          // 手机抽屉固定 w-64（256）；桌面折叠才变 lg:w-16，不把折叠偏好带进抽屉。
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-admin bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
+          // 展开 224（w-56）／折叠 64（w-16）；窄屏抽屉仍 224
+          'fixed inset-y-0 left-0 z-50 flex w-56 flex-col border-r border-admin bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
           compact && 'lg:w-16',
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div
           className={cn(
-            'flex h-16 shrink-0 items-center gap-3 border-b border-admin px-4 max-lg:pr-12',
+            'relative flex h-14 shrink-0 items-center gap-2 border-b border-admin px-3 max-lg:pr-12',
             compact && 'lg:justify-center lg:px-2',
           )}
         >
-          <span className="admin-brand-mark" title={tLayout('sidebar.title')}>
-            MW
-          </span>
-          {!compact ? (
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-admin-muted">{tLayout('sidebar.kicker')}</p>
-              <p className="truncate text-[15px] font-semibold leading-tight text-admin">{tLayout('sidebar.title')}</p>
-            </div>
-          ) : null}
+          {/* 折叠态只留展开钮，避免 64 宽下 AC 与箭头叠在一起 */}
+          {compact ? (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="admin-icon-button admin-focus-ring inline-flex"
+              aria-label={tLayout('preferences.sidebar.expandAction')}
+            >
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} />
+            </button>
+          ) : (
+            <>
+              <span className="admin-brand-mark shrink-0" title={tLayout('sidebar.title')}>
+                AC
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold leading-tight tracking-tight text-admin">
+                  {tLayout('sidebar.title')}
+                </p>
+              </div>
+              {desktop ? (
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed(true)}
+                  className="admin-icon-button admin-focus-ring hidden shrink-0 lg:inline-flex"
+                  aria-label={tLayout('preferences.sidebar.collapseAction')}
+                >
+                  <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+              ) : null}
+            </>
+          )}
           <button
             ref={closeButtonRef}
             type="button"
             onClick={closeSidebar}
-            className="admin-icon-button admin-focus-ring absolute top-4 right-2 lg:hidden"
+            className="admin-icon-button admin-focus-ring absolute top-3 right-2 inline-flex lg:hidden"
             aria-label={tLayout('preferences.close')}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <nav className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+        <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-sm text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}
@@ -211,7 +245,9 @@ export function Sidebar() {
               entry.type === 'group' ? (
                 renderGroup(entry)
               ) : (
-                <div key={entry.path}>{renderLeafLink(entry, compact)}</div>
+                <div key={entry.path} className="mb-0.5">
+                  {renderLeafLink(entry, compact)}
+                </div>
               ),
             )
           )}
@@ -220,7 +256,7 @@ export function Sidebar() {
       {compact && linkTooltip ? (
         <div
           aria-hidden
-          className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-admin bg-admin-surface px-2 py-1 text-xs text-admin shadow"
+          className="shadow-admin-pop pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-admin bg-admin-surface px-2.5 py-1.5 text-xs font-medium text-admin"
           style={{ top: linkTooltip.top, left: linkTooltip.left }}
         >
           {linkTooltip.label}

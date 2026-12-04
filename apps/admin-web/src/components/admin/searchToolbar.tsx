@@ -76,7 +76,7 @@ export function SearchToolbar({
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={onReset} className={adminSecondaryButtonClass}>
-          <RotateCcw className="h-4 w-4" />
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
           {t('table.reset')}
         </button>
         <button
@@ -85,7 +85,7 @@ export function SearchToolbar({
           disabled={isRefreshing}
           className={adminSecondaryButtonClass}
         >
-          <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
+          <RefreshCw className={cn('h-3.5 w-3.5 shrink-0', isRefreshing && 'animate-spin')} strokeWidth={1.5} />
           {t('table.refresh')}
         </button>
       </div>

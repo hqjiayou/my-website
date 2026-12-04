@@ -69,6 +69,8 @@ export interface DataTableProps<T> {
   sort?: DataTableSortProps
   selection?: DataTableSelectionProps<T>
   className?: string
+  /** 传到 `<table>`；列表页可用 `table-fixed` 配列宽，避免宽屏把列拉开。 */
+  tableClassName?: string
   /**
    * 行鼠标点击（可选）。不在 `<tr>` 上模拟 link/键盘导航；
    * 来自控件/链接/文本选择的事件会被忽略。主导航应提供真实 Link。
@@ -100,6 +102,7 @@ export function DataTable<T>({
   sort,
   selection,
   className,
+  tableClassName,
   onRowClick,
 }: DataTableProps<T>) {
   const { t } = useTranslation('common')
@@ -123,13 +126,13 @@ export function DataTable<T>({
     selectablePageKeys.every((key) => selection?.selectedKeys.some((item) => item === key))
 
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-admin bg-admin-surface', className)}>
+    <div className={cn('admin-table-shell', className)}>
       <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-admin-surface-muted text-xs font-medium uppercase tracking-wide text-admin-muted">
+        <table className={cn('admin-data-table', tableClassName)}>
+          <thead>
             <tr>
               {showSelection ? (
-                <th className="h-10 w-10 px-4">
+                <th className="w-10">
                   <input
                     type="checkbox"
                     className="admin-check"
@@ -166,7 +169,7 @@ export function DataTable<T>({
                 return (
                   <th
                     key={column.id}
-                    className={cn('h-10 px-4', column.headerClassName)}
+                    className={column.headerClassName}
                     aria-sort={ariaSort}
                   >
                     {sortable && sort ? (
@@ -191,17 +194,17 @@ export function DataTable<T>({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {isLoading ? (
               Array.from({ length: skeletonRows }, (_, index) => (
-                <tr key={`skeleton-${index}`} className="admin-table-row">
+                <tr key={`skeleton-${index}`}>
                   {showSelection ? (
-                    <td className="px-4">
+                    <td>
                       <div className="admin-skeleton h-3 w-3" />
                     </td>
                   ) : null}
                   {columns.map((column) => (
-                    <td key={column.id} className="px-4">
+                    <td key={column.id}>
                       <div className="admin-skeleton h-3 w-full max-w-40" />
                     </td>
                   ))}
@@ -209,7 +212,7 @@ export function DataTable<T>({
               ))
             ) : isError ? (
               <tr>
-                <td colSpan={colSpan} className="px-4 py-10">
+                <td colSpan={colSpan} className="py-10">
                   <div className="flex flex-col items-center justify-center gap-2 text-center">
                     <AlertCircle className="h-6 w-6 text-admin-danger" />
                     <p className="text-sm text-admin">{errorMessage ?? t('table.error')}</p>
@@ -254,7 +257,7 @@ export function DataTable<T>({
                     }
                   >
                     {showSelection ? (
-                      <td className="px-4 align-middle" onClick={(event) => event.stopPropagation()}>
+                      <td onClick={(event) => event.stopPropagation()}>
                         <input
                           type="checkbox"
                           className="admin-check"
@@ -281,7 +284,7 @@ export function DataTable<T>({
                     {columns.map((column) => (
                       <td
                         key={column.id}
-                        className={cn('px-4 align-middle text-admin admin-table-row', column.className)}
+                        className={cn('admin-table-row', column.className)}
                       >
                         {column.cell(row)}
                       </td>

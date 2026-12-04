@@ -16,64 +16,72 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* —— 语义色板（浅色默认） —— */
+/*
+ * 色板对齐 agent-admin-ui-style-design.md（2026-12-04）：
+ * 页面 #F6F7FA／字 #172033／次字 #526075／边 #E1E5EC·#CCD3DF／主色 #6D28D9。
+ * 与旧 DESIGN_SYSTEM v2 蓝主色冲突：以本提案为准（用户确认执行）。
+ */
 :root {
-  --background: 241 245 249;
-  --foreground: 15 23 42;
+  --background: 246 247 250;
+  --foreground: 23 32 51;
   --card: 255 255 255;
-  --card-muted: 248 250 252;
-  --border: 226 232 240;
-  --muted-foreground: 100 116 139;
-  --primary: 37 99 235;
+  --card-muted: 246 247 250;
+  --border: 225 229 236;
+  --muted-foreground: 82 96 117;
+  --primary: 109 40 217;
   --primary-foreground: 255 255 255;
 
   --popover: 255 255 255;
-  --popover-foreground: 15 23 42;
-  --secondary: 241 245 249;
-  --secondary-foreground: 15 23 42;
-  --accent: 248 250 252;
-  --accent-foreground: 15 23 42;
-  --input: 226 232 240;
+  --popover-foreground: 23 32 51;
+  --secondary: 246 247 250;
+  --secondary-foreground: 23 32 51;
+  --accent: 243 237 255;
+  --accent-foreground: 91 33 182;
+  --input: 204 211 223;
   --ring: rgb(var(--primary) / 0.28);
-  --sidebar: 248 250 252;
-  --sidebar-foreground: 15 23 42;
-  --sidebar-accent: 241 245 249;
+  --sidebar: 255 255 255;
+  --sidebar-foreground: 23 32 51;
+  --sidebar-accent: 243 237 255;
 
-  /* 状态：base / foreground（实底上的字）/ emphasis（标签字，浅色深一档）/ muted（10%） */
-  --danger: 220 38 38;
+  /* 状态：设计稿 success/warning/danger 字色与底色 */
+  --danger: 153 27 27;
   --danger-foreground: 255 255 255;
-  --danger-emphasis: 185 28 28;
-  --danger-muted: rgb(var(--danger) / 0.1);
-  --success: 5 150 105;
+  --danger-emphasis: 153 27 27;
+  --danger-muted: rgb(254 226 226);
+  --success: 22 101 52;
   --success-foreground: 255 255 255;
-  --success-emphasis: 4 120 87;
-  --success-muted: rgb(var(--success) / 0.1);
-  --warning: 217 119 6;
+  --success-emphasis: 22 101 52;
+  --success-muted: rgb(220 252 231);
+  --warning: 146 64 14;
   --warning-foreground: 255 255 255;
-  --warning-emphasis: 180 83 9;
-  --warning-muted: rgb(var(--warning) / 0.1);
+  --warning-emphasis: 146 64 14;
+  --warning-muted: rgb(254 243 199);
   --info: 2 132 199;
   --info-foreground: 255 255 255;
   --info-emphasis: 3 105 161;
   --info-muted: rgb(var(--info) / 0.1);
 
-  --chart-1: 37 99 235;
-  --chart-2: 124 58 237;
+  --chart-1: 109 40 217;
+  --chart-2: 91 33 182;
   --chart-3: 22 163 74;
   --chart-4: 234 88 12;
 
-  --header-background: rgb(255 255 255 / 0.88);
-  --shadow-pop: 0 4px 16px rgb(15 23 42 / 0.08), 0 1px 3px rgb(15 23 42 / 0.06);
-  --shadow-overlay: 0 16px 48px rgb(15 23 42 / 0.18), 0 4px 12px rgb(15 23 42 / 0.1);
+  --header-background: rgb(255 255 255);
+  --shadow-pop: 0 4px 16px rgb(23 32 51 / 0.08), 0 1px 3px rgb(23 32 51 / 0.06);
+  --shadow-overlay: 0 16px 48px rgb(23 32 51 / 0.18), 0 4px 12px rgb(23 32 51 / 0.1);
   /* 不占用 Tailwind 的 --radius-*，避免改写全站 rounded 刻度 */
   --admin-radius-sm: 6px;
   --admin-radius-md: 8px;
   --admin-radius-lg: 12px;
   --admin-radius-xl: 16px;
 
-  --admin-page-padding: 1.25rem;
-  --admin-control-py: 0.5rem;
-  --admin-table-row-py: 0.75rem;
+  /* 壳：侧栏 224／顶栏 56；控件与导航偏紧凑，避免字号/按钮「大而笨」 */
+  --admin-sidebar-width: 14rem;
+  --admin-sidebar-collapsed-width: 4rem;
+  --admin-header-height: 3.5rem;
+  --admin-page-padding: 1.5rem;
+  --admin-control-py: 0.375rem;
+  --admin-table-row-py: 0.625rem;
   --admin-nav-item-height: 2.25rem;
 }
 
@@ -91,8 +99,8 @@
   --popover-foreground: 241 245 249;
   --secondary: 51 65 85;
   --secondary-foreground: 241 245 249;
-  --accent: 51 65 85;
-  --accent-foreground: 241 245 249;
+  --accent: 76 29 149;
+  --accent-foreground: 221 214 254;
   --input: 51 65 85;
   --sidebar: 23 32 48;
   --sidebar-foreground: 241 245 249;
@@ -101,15 +109,19 @@
   --danger: 248 113 113;
   --danger-foreground: 15 23 42;
   --danger-emphasis: 248 113 113;
+  --danger-muted: rgb(248 113 113 / 0.16);
   --success: 52 211 153;
   --success-foreground: 15 23 42;
   --success-emphasis: 52 211 153;
+  --success-muted: rgb(52 211 153 / 0.16);
   --warning: 251 191 36;
   --warning-foreground: 15 23 42;
   --warning-emphasis: 251 191 36;
+  --warning-muted: rgb(251 191 36 / 0.16);
   --info: 56 189 248;
   --info-foreground: 15 23 42;
   --info-emphasis: 56 189 248;
+  --info-muted: rgb(56 189 248 / 0.16);
 
   --chart-1: 96 165 250;
   --chart-2: 167 139 250;
@@ -128,7 +140,7 @@ html[data-primary-color='blue']:not(.dark) {
 }
 
 html[data-primary-color='purple']:not(.dark) {
-  --primary: 124 58 237;
+  --primary: 109 40 217;
   --primary-foreground: 255 255 255;
 }
 
@@ -162,24 +174,24 @@ html.dark[data-primary-color='orange'] {
   --primary-foreground: 15 23 42;
 }
 
-/* 密度偏好 */
+/* 密度偏好：default 对齐设计稿 24px 内容边距、40px 导航行、~48px 表行 */
 html[data-density='comfortable'] {
   --admin-page-padding: 1.75rem;
-  --admin-control-py: 0.625rem;
-  --admin-table-row-py: 1rem;
+  --admin-control-py: 0.5rem;
+  --admin-table-row-py: 0.75rem;
   --admin-nav-item-height: 2.5rem;
 }
 
 html[data-density='default'] {
-  --admin-page-padding: 1.25rem;
-  --admin-control-py: 0.5rem;
-  --admin-table-row-py: 0.75rem;
+  --admin-page-padding: 1.5rem;
+  --admin-control-py: 0.375rem;
+  --admin-table-row-py: 0.625rem;
   --admin-nav-item-height: 2.25rem;
 }
 
 html[data-density='compact'] {
-  --admin-page-padding: 0.875rem;
-  --admin-control-py: 0.375rem;
+  --admin-page-padding: 1rem;
+  --admin-control-py: 0.25rem;
   --admin-table-row-py: 0.5rem;
   --admin-nav-item-height: 2rem;
 }
@@ -383,10 +395,11 @@ html[data-density='compact'] {
   background-color: rgb(var(--danger) / 0.15);
 }
 
+/* 数据页：填满侧栏外可用宽度（设计稿：消除 x≈400 假偏移，标题与表外框对齐） */
 .admin-content-data {
   width: 100%;
-  max-width: 1460px;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 
 .admin-content-form {
@@ -405,10 +418,10 @@ html[data-density='compact'] {
   background-color: rgb(15 23 42 / 0.45);
 }
 
+/* 不写死 display：须由 className 提供 inline-flex / hidden / lg:hidden，避免盖掉响应式显隐 */
 .admin-icon-button {
-  display: inline-flex;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
@@ -437,8 +450,9 @@ html[data-density='compact'] {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .admin-avatar {
@@ -461,25 +475,74 @@ html[data-density='compact'] {
 }
 
 .admin-nav-item[aria-current='page'] {
-  background-color: rgb(var(--primary) / 0.12);
-  color: rgb(var(--primary));
-  box-shadow: inset 3px 0 0 rgb(var(--primary));
+  background-color: rgb(var(--accent));
+  color: rgb(var(--accent-foreground));
 }
 
 .admin-active-inset {
-  box-shadow: inset 3px 0 0 rgb(var(--primary));
+  background-color: rgb(var(--accent));
 }
 
 .admin-nav-item[aria-current='page']:hover {
-  background-color: rgb(var(--primary) / 0.12);
+  background-color: rgb(var(--accent));
 }
 
 .admin-nav-group-title {
   color: rgb(var(--muted-foreground));
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.admin-table-shell {
+  overflow: hidden;
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--admin-radius-lg);
+  background: rgb(var(--card));
+}
+
+.admin-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgb(var(--border));
+  background: rgb(var(--card-muted));
+  padding: 10px 12px;
+}
+
+.admin-data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13px;
+}
+
+.admin-data-table thead th {
+  height: 36px;
+  border-bottom: 1px solid rgb(var(--border));
+  background: rgb(var(--card-muted));
+  padding: 0 12px;
+  color: rgb(var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.admin-data-table tbody td {
+  border-bottom: 1px solid rgb(var(--border));
+  padding-right: 12px;
+  padding-left: 12px;
+  vertical-align: middle;
+  color: rgb(var(--foreground));
+}
+
+.admin-data-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .admin-seg {
