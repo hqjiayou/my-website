@@ -158,6 +158,12 @@ public class AdminAiCliEntrySyncServiceImpl implements AdminAiCliEntrySyncServic
             String spec = want.getKey();
             Desired target = want.getValue();
             AdminAiModelChannelEntity channel = channels.get(target.type());
+            if (channel == null) {
+                // 无客户端 key 时不建通道：已有同 spec 行不纳入本轮停用，存量行留待后续同步认领。
+                currentBySpec.remove(spec);
+                skippedNoClientKey++;
+                continue;
+            }
             AdminAiModelEntryEntity row = currentBySpec.remove(spec);
             if (row == null) {
                 ArrayDeque<AdminAiModelEntryEntity> candidates = legacyByModelId.get(target.modelId());
@@ -251,6 +257,9 @@ public class AdminAiCliEntrySyncServiceImpl implements AdminAiCliEntrySyncServic
             AdminAiModelChannelEntity channel = byType.get(type);
             String encryptedKey = clientKey == null ? null : cipher.encrypt(clientKey);
             if (channel == null) {
+                if (!StringUtils.hasText(clientKey)) {
+                    continue;
+                }
                 channel = new AdminAiModelChannelEntity();
                 channel.setChannelType(type.name());
                 channel.setDisplayName(type.label());
@@ -298,8 +307,10 @@ public class AdminAiCliEntrySyncServiceImpl implements AdminAiCliEntrySyncServic
     private void claimLegacyRow(
             AdminAiModelEntryEntity legacy, String spec, String modelId, AdminAiModelChannelEntity channel) {
         legacy.setModelSpec(spec);
+        if (DERIVED_SOURCE_PROXY.equals(legacy.getDerivedSource()) || !StringUtils.hasText(legacy.getDisplayName())) {
+            legacy.setDisplayName(modelId);
+        }
         legacy.setDerivedSource(DERIVED_SOURCE_PROXY);
-        legacy.setDisplayName(modelId);
         legacy.setEnabled(true);
         copyCredentials(legacy, channel);
         modelEntryMapper.updateById(legacy);

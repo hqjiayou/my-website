@@ -482,7 +482,6 @@ export default {
   },
   harnessLab: {
     title: '实验与评测',
-    description: 'Harness² 离线管线的只读查看页：只展示 agent-services 已落盘到 evals/reports 的报告，不触发运行、不做在线发布。',
     refresh: '刷新',
     tabEvals: '评测报告',
     tabExperiments: '三臂实验',
@@ -490,7 +489,6 @@ export default {
     detailLoadFailed: '报告详情加载失败',
     truncatedNotice: '报告数量超过服务端上限，清单已截断，仅展示最新部分。',
     emptyTitle: '暂无报告',
-    emptyHint: '页面只展示 agent-services 本地 evals/reports 目录中现存的报告文件。用临时目录跑完的运行产物已随临时目录销毁、未落盘的运行不在此列；要留档请显式指定报告输出路径。',
     colName: '报告',
     colModel: '模型',
     colGeneratedAt: '生成时间',

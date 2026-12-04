@@ -492,7 +492,6 @@ export default {
   },
   harnessLab: {
     title: 'Experiments & evals',
-    description: 'Read-only viewer for the Harness² offline pipeline: only reports already written to evals/reports on the agent-services host are shown — nothing is run or published from here.',
     refresh: 'Refresh',
     tabEvals: 'Eval reports',
     tabExperiments: 'Three-arm experiments',
@@ -500,7 +499,6 @@ export default {
     detailLoadFailed: 'Failed to load the report detail',
     truncatedNotice: 'The report count exceeds the server limit; the list is truncated to the most recent entries.',
     emptyTitle: 'No reports yet',
-    emptyHint: 'This page only shows report files currently present in the agent-services local evals/reports directory. Runs executed in a temporary work directory are destroyed with it, and runs that never wrote a report are not listed; pass an explicit report output path to keep a run on record.',
     colName: 'Report',
     colModel: 'Model',
     colGeneratedAt: 'Generated at',

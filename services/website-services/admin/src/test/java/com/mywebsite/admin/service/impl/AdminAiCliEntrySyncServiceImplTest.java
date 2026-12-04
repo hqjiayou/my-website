@@ -193,6 +193,7 @@ class AdminAiCliEntrySyncServiceImplTest {
         assertThat(report.created()).isEqualTo(1);
         assertThat(legacy.getId()).isEqualTo(77L);
         assertThat(legacy.getModelSpec()).isEqualTo("openai:codex-oauth/gpt-5.5");
+        assertThat(legacy.getDisplayName()).isEqualTo("gpt-5.5");
         assertThat(legacy.getChannelId()).isEqualTo(channels.get(0).getId());
         assertThat(legacy.getDerivedSource()).isEqualTo("PROXY");
         verify(modelEntryMapper).updateById(legacy);
@@ -230,6 +231,7 @@ class AdminAiCliEntrySyncServiceImplTest {
 
         assertThat(report.claimed()).isEqualTo(1);
         assertThat(report.deactivated()).isZero();
+        assertThat(manual.getDisplayName()).isEqualTo("openai:manual-model");
         assertThat(manual.getDerivedSource()).isEqualTo("PROXY");
         assertThat(untouched.getEnabled()).isTrue();
         verify(modelEntryMapper, never()).updateById(untouched);
@@ -262,6 +264,23 @@ class AdminAiCliEntrySyncServiceImplTest {
 
         assertThat(report.status()).isEqualTo("PREFIX_FAILED");
         assertThat(report.prefixFailed()).isEqualTo(1);
+    }
+
+    @Test
+    void noClientKeyDoesNotCreateOauthChannel() {
+        when(proxyServicesService.status()).thenReturn(status(true, true));
+        when(proxyServicesService.usageSnapshotForSync())
+                .thenReturn(usage(account("codex-a.json", "codex", List.of("gpt-5.5"))));
+        when(proxyServicesService.listApiKeys()).thenReturn(new AdminProxyServicesApiKeysDto(List.of()));
+        when(modelEntryMapper.selectList(any())).thenReturn(List.of());
+
+        AdminAiCliEntrySyncReportDto report = service.syncFromProxy();
+
+        assertThat(report.status()).isEqualTo("NO_CLIENT_KEY");
+        assertThat(report.skippedNoClientKey()).isEqualTo(1);
+        assertThat(report.created()).isZero();
+        assertThat(channels).isEmpty();
+        verify(channelMapper, never()).insert(any(AdminAiModelChannelEntity.class));
     }
 
     @Test
