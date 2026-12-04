@@ -13,7 +13,8 @@ description: my-website 按域审查。长期缺陷审查给出缺陷判定标�
 
 - 先写出本段范围：目录、谁调用、它回调谁、相关契约。一段停了再问要不要下一段，不自动换域。
 - 阅读顺序：调用链 → 实现 → 测试 → 当前 CURRENT_STATE / 契约。`implementation-history/`、`archive/`、`analysis/` 不作为依据。
-- 代码与测试优先于文档。文档或测试锁住的行为标成**既定策略**，本段内不再提出来改。
+- **Current Reality**（实现事实）按 `AGENTS.md`：代码 + DB/Flyway → CURRENT_STATE → 契约 → ADR。文档或测试锁住的行为标成**既定策略**，本段内不再提出来改。
+- **预期需求**只来自 Issue/验收项/brief；无则清单项标「现状声称」，禁止用代码反证需求正确。
 - 不确定写 UNKNOWN，并写明看过的目录。不自动提交 git。不借审查做无关重构。
 
 遵守 `project.mdc`。涉及 Java、admin-web、agent-services、AI 边界时对照对应 Rules。
@@ -44,7 +45,7 @@ description: my-website 按域审查。长期缺陷审查给出缺陷判定标�
 
 只盘点，不改代码，不写实施步骤。一次做完本段，不用 `/loop`，除非用户要求换下一段再盘。开审前先读 `.agents/skills/requirements-functional-audit/SKILL.md`（域审计段）。
 
-先建本段**需求清单**（Issue/验收项若有；否则 CURRENT_STATE 声称能力 + 契约端点），做需求质量扫描（歧义、欠规格、冲突、宪章），再按能力记一条，不按文件拆碎。对照调用链、测试和 CURRENT_STATE，标成下面之一：
+先建本段**预期需求清单**（Issue/验收项若有；否则 CURRENT_STATE/契约**现状声称**并标明），做 A 段需求质量扫描，再按 Current Reality 对照调用链、测试和 CURRENT_STATE，按能力记一条，不按文件拆碎，标成下面之一：
 
 | 标记 | 含义 |
 |------|------|
@@ -57,12 +58,13 @@ description: my-website 按域审查。长期缺陷审查给出缺陷判定标�
 
 ### 输出
 
-1. 本段范围、看过的目录、需求依据来源
+1. 本段范围、看过的目录；预期需求来源 vs Current Reality 来源（分开）
 2. 需求质量问题（若有）
 3. Completeness / Correctness / Coherence 三维摘要
-4. 四类清单（含虚假实现标注）
-5. 过度实现与漂移的文档（若有）
-6. UNKNOWN / Not verified（若有）
+4. 核心项映射（预期→实现→证据→结论）
+5. 四类清单（含虚假实现标注）
+6. 过度实现与漂移的文档（若有）
+7. UNKNOWN / Not verified（区分核心 / 非核心；核心未验证不得写需求已完成）
 
 ## 与其它角色
 

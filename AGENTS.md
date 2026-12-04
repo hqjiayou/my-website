@@ -76,6 +76,7 @@ Claude Code / Codex 不加载 `.cursor/rules/`、`.cursor/skills/`（工作流�
 
 | 阶段 | 路径 / 条件 | 必须加载的 Skill | 硬约束（非 Skill） |
 |------|-------------|------------------|-------------------|
+| 开发前需求 / 验收项 | `/dev` 写方案与验收项前；`architecture-planner` 出验收标准时 | `requirements-functional-audit` **仅 A 段**（需求质量；不另装 `spec-driven-development`） | Issue UoW / brief；预期需求 ≠ Current Reality |
 | 编码 | `services/website-services/**` | `springboot-patterns` | `backend-structure.mdc` |
 | 编码 | `services/agent-services/**` | `python-patterns` | `agent-services.mdc`、ADR-0004/0005 |
 | 编码 | `services/proxy-services/**` | `go` | 该目录 `AGENTS.md` |
@@ -84,8 +85,8 @@ Claude Code / Codex 不加载 `.cursor/rules/`、`.cursor/skills/`（工作流�
 | 编码 | 新产品视觉方向（已有页除外） | `ui-ux-pro-max` | 已有页：`DESIGN_SYSTEM.md`，禁止 `impeccable init` |
 | 编码 | 明确要求视觉审查 / polish | `impeccable` | 同上；不另建 PRODUCT.md/DESIGN.md |
 | 规范检查 | 与上列编码同路径 | 同路径语言 / 前端 Skill | Rules + 工作流验证表（lint/test） |
-| 代码审查 | 任意 diff 收尾（`/review`；`/dev` `/fix` `/hunt` 收尾） | `requirements-functional-audit` + 走 `integration-reviewer` 四层（代码质量在 reviewer，不另装 `code-review-and-quality`） | `project.mdc` + 命中的模块 Rules |
-| 需求功能审计 | `/audit`、模块或整仓分段盘点 | `requirements-functional-audit`（走 `area-reviewer` 功能完善审查；需求分析不另装 `spec-driven-development`） | CURRENT_STATE / 契约 / `project.mdc` |
+| 代码审查 | 任意 diff 收尾（`/review`；`/dev` `/fix` `/hunt` 收尾） | `requirements-functional-audit` + 走 `integration-reviewer` 四层（代码质量在 reviewer，不另装 `code-review-and-quality`） | `project.mdc` + 命中的模块 Rules；核心验收 Not verified 不得当需求已完成 |
+| 需求功能审计 | `/audit`、模块或整仓分段盘点 | `requirements-functional-audit`（走 `area-reviewer` 功能完善审查） | Current Reality 定义见本文；禁止以代码反证需求 |
 | 安全审查 | diff 触及鉴权、输入、会话、SQL、密钥、外部响应 | `security-and-hardening` | reviewer 安全条 + hooks |
 | 故障修复 | `/fix`、复现失败、根因未明 | `systematic-debugging` | `/fix` 红绿同轮、「不能跳过」 |
 

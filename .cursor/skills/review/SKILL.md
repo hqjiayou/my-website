@@ -17,7 +17,7 @@ disable-model-invocation: true
    - 分支：`git diff <基线>...HEAD`
    - 只取本次任务相关的路径；与本次无关的历史改动列出来请用户确认是否纳入，不默认一起审。
 2. 主会话先 **Read** `.agents/skills/requirements-functional-audit/SKILL.md`。派 `integration-reviewer`。派工说明写明 Skill 路径 `.agents/skills/requirements-functional-audit/SKILL.md`（subagent 不继承主会话已读内容），并交给：改动集路径、任务目标/验收项或 Issue、相关契约；要求按该 Skill 做变更核验（Completeness / Correctness / Coherence）。按改动范围选层：单文件 / 逻辑 / 功能 / 模块。diff 触及鉴权、输入、会话、SQL、密钥或外部响应时，再 **Read** `.agents/skills/security-and-hardening/SKILL.md`，并在派工说明里写上该路径；触及公开 API / 契约时同样 **Read** 并写上 `.agents/skills/api-and-interface-design/SKILL.md`。
-3. 它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，把结果并进结论。然后原样转述：问题按严重级别排列，每条带层级、路径、为什么、最小修改建议，需求核验三维摘要，以及是否建议合并。没有实质问题就明确写通过。
+3. 它若标出要翻转的条件，主会话只改那一处、跑一次覆盖测试、再还原，把结果并进结论。然后原样转述：问题按严重级别排列，每条带层级、路径、为什么、最小修改建议，需求核验三维摘要与核心项映射，以及是否建议合并。核心验收 Not verified 时不得写成「需求已完成」式通过；无实质代码问题但需求侧未闭合时如实区分。
 4. 有 BLOCKER / HIGH 时，用 AskQuestion（多选）问用户要修哪几条。不问 MEDIUM / LOW 以外的扩展改进。
 
 ## 用户选了要修的条目

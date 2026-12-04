@@ -37,7 +37,7 @@ Claude junction 重建：上游包靠 `npx skills install`；本仓编写 Skill�
 
 | Skill | Git | 触发 | 本仓用法 |
 |---|---|---|---|
-| `requirements-functional-audit` | 进库：`.agents/skills/requirements-functional-audit/` | `/review` 变更核验；`/audit` 域需求功能审计；`/dev` `/fix` `/hunt` 收尾派 `integration-reviewer` 时写入派工 | 权威在 `.agents`；Claude 靠本地 junction；Codex / Cursor 直读 `.agents` |
+| `requirements-functional-audit` | 进库：`.agents/skills/requirements-functional-audit/` | `/dev`·planner 仅 A 段；`/review` 变更核验；`/audit` 域审计；`/fix` `/hunt` 收尾派工带运行状态证据 | 权威在 `.agents`；预期需求 ≠ Current Reality；核心 Not verified 不得当完成 |
 
 ### 与未安装上游的分工（防遗漏 / 防重复加载）
 
