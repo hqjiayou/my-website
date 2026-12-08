@@ -86,7 +86,12 @@ export function DataTableColumnMenu({
                         if (!locked) onToggle(column.id)
                       }}
                     />
-                    <span className="min-w-0 truncate">{column.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{column.label}</span>
+                    {locked ? (
+                      <span className="shrink-0 text-[10px] font-medium tracking-wide text-admin-muted uppercase">
+                        {t('table.columnRequired')}
+                      </span>
+                    ) : null}
                   </label>
                 </li>
               )

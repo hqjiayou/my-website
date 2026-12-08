@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, FileText, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { AlertCircle, FileText } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
@@ -8,14 +8,16 @@ import {
   AdminPageHeader,
   DataTable,
   FilterTabs,
+  SearchToolbar,
   StatusTag,
   type DataTableColumn,
 } from '@/components/admin'
-import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
+import { adminFilterFieldClass, adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import type {
   AiEvalReportDetail,
   AiExperimentSummaryDetail,
   AiHarnessLabReportItem,
+  AiHarnessLabReportKind,
   AiRescoreReportDetail,
 } from '@/types/ai'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -28,6 +30,7 @@ import {
 } from './harnessLabDetail'
 
 type LabTab = 'evals' | 'experiments'
+type EvalKindFilter = 'ALL' | 'eval' | 'rescore'
 
 function formatPercent(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return '—'
@@ -39,15 +42,43 @@ function formatTime(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
+function sortByGeneratedAtDesc(items: AiHarnessLabReportItem[]): AiHarnessLabReportItem[] {
+  return [...items].sort((a, b) => {
+    const left = Date.parse(a.generatedAt)
+    const right = Date.parse(b.generatedAt)
+    if (Number.isNaN(left) && Number.isNaN(right)) return a.name.localeCompare(b.name)
+    if (Number.isNaN(left)) return 1
+    if (Number.isNaN(right)) return -1
+    return right - left
+  })
+}
+
+function KindBadge({ kind }: { kind: AiHarnessLabReportKind }) {
+  const { t } = useTranslation('aiAdmin')
+  if (kind === 'eval') {
+    return <StatusTag status="EVAL" tone="active" label={t('harnessLab.kindEval')} />
+  }
+  if (kind === 'rescore') {
+    return <StatusTag status="RESCORE" tone="info" label={t('harnessLab.rescoreBadge')} />
+  }
+  if (kind === 'experiment') {
+    return <StatusTag status="EXPERIMENT" tone="neutral" label={t('harnessLab.kindExperiment')} />
+  }
+  return <StatusTag status={kind.toUpperCase()} tone="neutral" label={kind} />
+}
+
 /**
- * 「实验与评测」页（Issue #276 UoW-4）：工具组只读页，展示 agent-services
- * 离线评测管线落在本地 evals/reports 的报告。v1 只有评测报告＋三臂实验两
- * 页签；清单里的 run/other 条目（优化运行等）v1 不进页签（设计稿第 8 节
- * R1），等各自真有产物再加。本页不触发运行、不做在线发布/编辑/删除。
+ * 「实验与评测」页（Issue #276）：工具组只读分析工作台，展示 agent-services
+ * 离线评测管线落在本地 evals/reports 的报告。页签：评测（eval＋rescore）与
+ * 三臂实验；清单里的 run/other 不进页签。本页不触发运行、不做 apply/rollback/
+ * 删除或生产采纳。
  */
 export function AiHarnessLabPage() {
   const { t } = useTranslation('aiAdmin')
   const [tab, setTab] = useState<LabTab>('evals')
+  const [evalKind, setEvalKind] = useState<EvalKindFilter>('ALL')
+  const [query, setQuery] = useState('')
+  const [modelFilter, setModelFilter] = useState('ALL')
   const [selectedName, setSelectedName] = useState<string | null>(null)
 
   const listQuery = useQuery({
@@ -56,9 +87,35 @@ export function AiHarnessLabPage() {
   })
 
   const reports = listQuery.data?.reports ?? []
-  const evalItems = reports.filter((item) => item.kind === 'eval' || item.kind === 'rescore')
-  const experimentItems = reports.filter((item) => item.kind === 'experiment')
-  const items = tab === 'evals' ? evalItems : experimentItems
+  const evalItems = useMemo(
+    () => sortByGeneratedAtDesc(reports.filter((item) => item.kind === 'eval' || item.kind === 'rescore')),
+    [reports],
+  )
+  const experimentItems = useMemo(
+    () => sortByGeneratedAtDesc(reports.filter((item) => item.kind === 'experiment')),
+    [reports],
+  )
+
+  const tabItems = tab === 'evals' ? evalItems : experimentItems
+
+  const modelOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const item of tabItems) {
+      if (item.model) set.add(item.model)
+    }
+    return [...set].sort()
+  }, [tabItems])
+
+  const items = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return tabItems.filter((item) => {
+      if (tab === 'evals' && evalKind !== 'ALL' && item.kind !== evalKind) return false
+      if (modelFilter !== 'ALL' && (item.model ?? '') !== modelFilter) return false
+      if (!needle) return true
+      const haystack = `${item.name} ${item.model ?? ''}`.toLowerCase()
+      return haystack.includes(needle)
+    })
+  }, [tabItems, tab, evalKind, modelFilter, query])
 
   const selectedItem = reports.find((item) => item.name === selectedName) ?? null
 
@@ -76,6 +133,16 @@ export function AiHarnessLabPage() {
     emptyMessage: t('harnessLab.emptyTitle'),
   }
 
+  function toggleDetail(name: string) {
+    setSelectedName((current) => (current === name ? null : name))
+  }
+
+  function resetFilters() {
+    setQuery('')
+    setModelFilter('ALL')
+    setEvalKind('ALL')
+  }
+
   const evalColumns: DataTableColumn<AiHarnessLabReportItem>[] = [
     {
       id: 'name',
@@ -83,9 +150,7 @@ export function AiHarnessLabPage() {
       cell: (row) => (
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-admin">{row.name}</span>
-          {row.kind === 'rescore' ? (
-            <StatusTag status="RESCORE" tone="info" label={t('harnessLab.rescoreBadge')} />
-          ) : null}
+          <KindBadge kind={row.kind} />
         </span>
       ),
     },
@@ -113,7 +178,7 @@ export function AiHarnessLabPage() {
         <button
           type="button"
           className={adminSecondaryButtonSmClass}
-          onClick={() => setSelectedName(row.name === selectedName ? null : row.name)}
+          onClick={() => toggleDetail(row.name)}
         >
           {row.name === selectedName ? t('harnessLab.closeDetail') : t('harnessLab.viewDetail')}
         </button>
@@ -125,7 +190,12 @@ export function AiHarnessLabPage() {
     {
       id: 'name',
       header: t('harnessLab.colName'),
-      cell: (row) => <span className="font-medium text-admin">{row.name}</span>,
+      cell: (row) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-admin">{row.name}</span>
+          <KindBadge kind={row.kind} />
+        </span>
+      ),
     },
     { id: 'model', header: t('harnessLab.colModel'), cell: (row) => row.model ?? '—' },
     {
@@ -151,7 +221,7 @@ export function AiHarnessLabPage() {
         <button
           type="button"
           className={adminSecondaryButtonSmClass}
-          onClick={() => setSelectedName(row.name === selectedName ? null : row.name)}
+          onClick={() => toggleDetail(row.name)}
         >
           {row.name === selectedName ? t('harnessLab.closeDetail') : t('harnessLab.viewDetail')}
         </button>
@@ -163,16 +233,13 @@ export function AiHarnessLabPage() {
     <section className="admin-content-data space-y-4">
       <AdminPageHeader
         title={t('harnessLab.title')}
+        description={t('harnessLab.description')}
         action={
-          <button
-            type="button"
-            className={adminSecondaryButtonSmClass}
-            onClick={() => void listQuery.refetch()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-            {t('harnessLab.refresh')}
-          </button>
+          <span className="inline-flex items-center gap-2">
+            <StatusTag status="READONLY" tone="neutral" label={t('harnessLab.readonlyBadge')} />
+          </span>
         }
+        hint={t('harnessLab.readonlyHint')}
       />
 
       <FilterTabs
@@ -184,7 +251,64 @@ export function AiHarnessLabPage() {
         onChange={(key) => {
           setTab(key as LabTab)
           setSelectedName(null)
+          setEvalKind('ALL')
+          setModelFilter('ALL')
+          setQuery('')
         }}
+      />
+
+      {tab === 'evals' ? (
+        <FilterTabs
+          tabs={[
+            { key: 'ALL', label: t('harnessLab.filterAll'), count: evalItems.length },
+            {
+              key: 'eval',
+              label: t('harnessLab.kindEval'),
+              count: evalItems.filter((item) => item.kind === 'eval').length,
+            },
+            {
+              key: 'rescore',
+              label: t('harnessLab.rescoreBadge'),
+              count: evalItems.filter((item) => item.kind === 'rescore').length,
+            },
+          ]}
+          activeKey={evalKind}
+          onChange={(key) => {
+            setEvalKind(key as EvalKindFilter)
+            setSelectedName(null)
+          }}
+        />
+      ) : null}
+
+      <SearchToolbar
+        value={query}
+        onChange={setQuery}
+        onReset={resetFilters}
+        onRefresh={() => void listQuery.refetch()}
+        isRefreshing={listQuery.isFetching}
+        placeholder={t('harnessLab.searchPlaceholder')}
+        extra={
+          modelOptions.length > 0 ? (
+            <label className="inline-flex items-center gap-2 text-xs text-admin-muted">
+              <span>{t('harnessLab.colModel')}</span>
+              <select
+                className={adminFilterFieldClass}
+                value={modelFilter}
+                onChange={(event) => {
+                  setModelFilter(event.target.value)
+                  setSelectedName(null)
+                }}
+              >
+                <option value="ALL">{t('harnessLab.filterAll')}</option>
+                {modelOptions.map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null
+        }
       />
 
       {listQuery.data?.truncated ? (
@@ -197,7 +321,12 @@ export function AiHarnessLabPage() {
             <span className="admin-empty-mark">
               <FileText className="h-6 w-6" aria-hidden />
             </span>
-            <p className="text-sm font-medium text-admin">{t('harnessLab.emptyTitle')}</p>
+            <p className="text-sm font-medium text-admin">
+              {tabItems.length === 0 ? t('harnessLab.emptyTitle') : t('harnessLab.filterEmptyTitle')}
+            </p>
+            <p className="max-w-md text-xs text-admin-muted">
+              {tabItems.length === 0 ? t('harnessLab.emptyHint') : t('harnessLab.filterEmptyHint')}
+            </p>
           </div>
         </article>
       ) : (
@@ -211,8 +340,19 @@ export function AiHarnessLabPage() {
 
       {selectedItem ? (
         <article className="rounded-xl border border-admin bg-admin-surface p-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h3 className="min-w-0 truncate text-base font-semibold text-admin">{selectedItem.name}</h3>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="min-w-0 truncate text-base font-semibold text-admin">
+                  {selectedItem.name}
+                </h3>
+                <KindBadge kind={selectedItem.kind} />
+                <StatusTag status="READONLY" tone="neutral" label={t('harnessLab.readonlyBadge')} />
+              </div>
+              <p className="text-xs text-admin-muted">
+                {[selectedItem.model, formatTime(selectedItem.generatedAt)].filter(Boolean).join(' · ')}
+              </p>
+            </div>
             <button
               type="button"
               className={adminSecondaryButtonSmClass}
@@ -238,20 +378,22 @@ export function AiHarnessLabPage() {
                 className={adminSecondaryButtonSmClass}
                 onClick={() => void detailQuery.refetch()}
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                 {t('retry')}
               </button>
             </div>
           ) : detailQuery.data ? (
-            selectedItem.kind === 'eval' ? (
-              <EvalReportDetail report={detailQuery.data as AiEvalReportDetail} />
-            ) : selectedItem.kind === 'rescore' ? (
-              <RescoreReportDetail report={detailQuery.data as AiRescoreReportDetail} />
-            ) : selectedItem.kind === 'experiment' ? (
-              <ExperimentDetail report={detailQuery.data as AiExperimentSummaryDetail} />
-            ) : (
+            <div className="space-y-5">
+              {selectedItem.kind === 'eval' ? (
+                <EvalReportDetail report={detailQuery.data as AiEvalReportDetail} />
+              ) : selectedItem.kind === 'rescore' ? (
+                <RescoreReportDetail report={detailQuery.data as AiRescoreReportDetail} />
+              ) : selectedItem.kind === 'experiment' ? (
+                <ExperimentDetail report={detailQuery.data as AiExperimentSummaryDetail} />
+              ) : (
+                <p className="text-sm text-admin-muted">{t('harnessLab.unsupportedKind')}</p>
+              )}
               <RawJsonBlock payload={detailQuery.data} />
-            )
+            </div>
           ) : null}
         </article>
       ) : null}

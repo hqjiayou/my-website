@@ -4,6 +4,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 
 import { aiApi } from '@/api'
 import { StatusTag } from '@/components/admin'
+import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
 import type { AiAgentChain, AiChainMode, AiModelEntry } from '@/types/ai'
@@ -41,16 +42,23 @@ function PlatformEntryCard({
   mode,
   entry,
   agentId,
+  embedded,
 }: {
   mode: 'CLI' | 'KEY'
   entry: AiModelEntry | null
   agentId: number
+  embedded: boolean
 }) {
   const { t } = useTranslation('sites')
   const isCli = mode === 'CLI'
   return (
-    <article className="flex h-full flex-col rounded-xl border border-admin bg-admin-surface p-5">
-      <div className="mb-3 flex items-start justify-between gap-3 border-b border-admin pb-3">
+    <article
+      className={cn(
+        'flex h-full flex-col border border-admin bg-admin-surface',
+        embedded ? 'rounded-lg p-3' : 'rounded-xl p-5',
+      )}
+    >
+      <div className={cn('mb-3 flex items-start justify-between gap-3 border-b border-admin', embedded ? 'pb-2' : 'pb-3')}>
         <div>
           <h3 className="text-sm font-semibold text-admin">
             {t(isCli ? 'access.cliTitle' : 'access.keyTitle')}
@@ -83,7 +91,7 @@ function PlatformEntryCard({
           </div>
         </div>
       ) : null}
-      <p className="mt-4 text-sm">
+      <p className="mt-3 text-sm">
         <Link to={ROUTES.ai.modelEntries} className="font-medium text-admin underline-offset-2 hover:underline">
           {t('access.openModelEntries')}
         </Link>
@@ -98,15 +106,19 @@ function AgentChainSummaryCard({
   agentId,
   chain,
   entryById,
+  embedded,
 }: {
   agentId: number
   chain: AiAgentChain | undefined
   entryById: Map<number, AiModelEntry>
+  embedded: boolean
 }) {
   const { t } = useTranslation('sites')
   return (
-    <article className="rounded-xl border border-admin bg-admin-surface p-5">
-      <div className="mb-3 border-b border-admin pb-3">
+    <article
+      className={cn('border border-admin bg-admin-surface', embedded ? 'rounded-lg p-3' : 'rounded-xl p-5')}
+    >
+      <div className={cn('mb-3 border-b border-admin', embedded ? 'pb-2' : 'pb-3')}>
         <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.chainPreset.title')}</h3>
         <p className="mt-1 text-xs leading-5 text-admin-muted">{t('access.chainHint')}</p>
       </div>
@@ -136,7 +148,7 @@ function AgentChainSummaryCard({
           )
         })}
       </ul>
-      <p className="mt-4 text-sm">
+      <p className="mt-3 text-sm">
         <Link
           to={ROUTES.apps.agentConfigModels(agentId)}
           className="font-medium text-admin underline-offset-2 hover:underline"
@@ -148,7 +160,8 @@ function AgentChainSummaryCard({
   )
 }
 
-export function AgentAccessPage() {
+/** 只读 Access 块；可嵌在 Settings（embedded）。无平台 defaultEntry 写路径。 */
+export function AgentAccessPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation('sites')
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
   const canRead = useHasPermission(PERMISSION_CODES.aiModelRead)
@@ -182,12 +195,17 @@ export function AgentAccessPage() {
   const entryById = new Map(entries.map((entry) => [entry.id, entry]))
 
   return (
-    <section className="@container/agent-access w-full space-y-3">
+    <section className={cn('@container/agent-access w-full', embedded ? 'space-y-2' : 'space-y-3')}>
       <div className="grid gap-3 @[40rem]:grid-cols-2">
-        <PlatformEntryCard mode="CLI" entry={entryFor(entries, 'CLI')} agentId={site.id} />
-        <PlatformEntryCard mode="KEY" entry={entryFor(entries, 'KEY')} agentId={site.id} />
+        <PlatformEntryCard mode="CLI" entry={entryFor(entries, 'CLI')} agentId={site.id} embedded={embedded} />
+        <PlatformEntryCard mode="KEY" entry={entryFor(entries, 'KEY')} agentId={site.id} embedded={embedded} />
       </div>
-      <AgentChainSummaryCard agentId={site.id} chain={chainQuery.data} entryById={entryById} />
+      <AgentChainSummaryCard
+        agentId={site.id}
+        chain={chainQuery.data}
+        entryById={entryById}
+        embedded={embedded}
+      />
     </section>
   )
 }

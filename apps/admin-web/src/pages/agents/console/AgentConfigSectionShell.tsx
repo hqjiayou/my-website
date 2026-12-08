@@ -31,13 +31,13 @@ export function AgentConfigSectionShell({
   className?: string
 }) {
   return (
-    <section className={cn('space-y-4 rounded-xl border border-admin bg-admin-surface p-4 sm:p-5', className)}>
+    <section className={cn('space-y-3 rounded-xl border border-admin bg-admin-surface p-4', className)}>
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-base font-semibold text-admin">{title}</h2>
+            <h2 className="text-sm font-semibold text-admin">{title}</h2>
             {summary ? <span className="text-xs text-admin-muted">{summary}</span> : null}
-            {description ? <p className="basis-full text-sm text-admin-muted">{description}</p> : null}
+            {description ? <p className="basis-full text-xs text-admin-muted">{description}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {action}

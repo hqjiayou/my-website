@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Info, Plus } from 'lucide-react'
+import { AlertCircle, Info } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import {
+  CopyableText,
   DataTable,
   DataTableRowActions,
   FormDialog,
@@ -96,8 +97,9 @@ function firstDetail(groups: BrandGroup[]): ChannelDetail | null {
 /**
  * 「模型通道」分区：左侧按品牌分组的通道树，右侧选中通道详情；选中项在 URL `?channel=`。
  * 进入分区时自动跑一次 CLI 同步（OAuth 通道行与派生条目由同步维护）。
+ * 页头「添加 API 通道」通过 addChannelNonce 打开新建弹窗（主 CTA 在页壳）。
  */
-export function ModelChannelsPane() {
+export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: number }) {
   const { t } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiModelUpdate)
@@ -171,6 +173,21 @@ export function ModelChannelsPane() {
       })).filter((group) => group.types.length > 0),
     [channels, types],
   )
+
+  // 页头主 CTA：nonce 递增打开添加通道；目录未就绪时排队，在 render 对齐避免 effect setState。
+  const [seenAddNonce, setSeenAddNonce] = useState(0)
+  const [pendingAddChannel, setPendingAddChannel] = useState(false)
+  if (addChannelNonce > seenAddNonce) {
+    setSeenAddNonce(addChannelNonce)
+    if (canUpdate && apiTypes.length > 0) {
+      setAddingType(apiTypes[0]?.type ?? null)
+    } else if (canUpdate) {
+      setPendingAddChannel(true)
+    }
+  } else if (pendingAddChannel && canUpdate && apiTypes.length > 0) {
+    setPendingAddChannel(false)
+    setAddingType(apiTypes[0]?.type ?? null)
+  }
 
   const rawChannel = searchParams.get('channel')
   const detail = useMemo<ChannelDetail | null>(() => {
@@ -269,18 +286,6 @@ export function ModelChannelsPane() {
             <p className="px-3 py-6 text-center text-sm text-admin-muted">{t('modelChannels.emptyTypes')}</p>
           ) : (
             <nav className="space-y-3" aria-label={t('modelChannels.navLabel')}>
-              {canUpdate && apiTypes.length > 0 ? (
-                <div className="px-2">
-                  <button
-                    type="button"
-                    className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
-                    onClick={() => setAddingType(apiTypes[0]?.type ?? null)}
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden />
-                    {t('modelChannels.addChannelTitle')}
-                  </button>
-                </div>
-              ) : null}
               {groups.map((group) => (
                 <div key={group.brand} className="space-y-1">
                   <div className="flex items-center gap-2 px-3 pb-1 pt-2">
@@ -303,16 +308,40 @@ export function ModelChannelsPane() {
                         <ChannelNavItem
                           key={type.type}
                           label={typeLabel}
-                          auth={<span className="text-[10px] text-admin-muted">{t('modelChannels.authOauth')}</span>}
+                          auth={
+                            <StatusTag status="info" tone="info" label={t('modelChannels.authOauth')} />
+                          }
                           meta={
                             channel ? (
                               <ModelCount enabled={channel.enabledEntryCount} total={channel.entryCount} />
                             ) : (
-                              <span className="text-xs text-admin-muted">{t('modelChannels.notConnected')}</span>
+                              <StatusTag
+                                status="neutral"
+                                tone="neutral"
+                                label={t('modelChannels.notConnected')}
+                              />
                             )
                           }
                           selected={selectedKey === key}
                           onSelect={() => select(key)}
+                        />
+                      )
+                    }
+                    if (typeChannels.length === 0) {
+                      return (
+                        <ChannelNavItem
+                          key={type.type}
+                          label={typeLabel}
+                          auth={
+                            <StatusTag status="neutral" tone="neutral" label={t('modelChannels.authApiKey')} />
+                          }
+                          meta={
+                            <span className="text-xs text-admin-muted">{t('modelChannels.noApiChannelYet')}</span>
+                          }
+                          selected={false}
+                          onSelect={() => {
+                            if (canUpdate) setAddingType(type.type)
+                          }}
                         />
                       )
                     }
@@ -321,7 +350,9 @@ export function ModelChannelsPane() {
                         key={channel.id}
                         label={channel.displayName || typeLabel}
                         sublabel={typeLabel}
-                        auth={<span className="text-[10px] text-admin-muted">{t('modelChannels.authApiKey')}</span>}
+                        auth={
+                          <StatusTag status="neutral" tone="neutral" label={t('modelChannels.authApiKey')} />
+                        }
                         meta={<ModelCount enabled={channel.enabledEntryCount} total={channel.entryCount} />}
                         selected={selectedKey === String(channel.id)}
                         onSelect={() => select(String(channel.id))}
@@ -534,9 +565,9 @@ function UnassignedEntriesPane({
         id: 'model',
         header: t('modelChannels.columns.model'),
         cell: (row) => (
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-1">
             <div className="truncate font-semibold text-admin">{row.displayName || row.modelSpec}</div>
-            <div className="truncate font-mono text-xs text-admin-muted">{row.modelSpec}</div>
+            <CopyableText value={row.modelSpec} className="font-mono text-xs text-admin-muted" />
           </div>
         ),
       },

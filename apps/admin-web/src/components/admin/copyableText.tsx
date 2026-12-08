@@ -28,7 +28,11 @@ export function CopyableText({ value, className }: CopyableTextProps) {
   return (
     <button
       type="button"
-      onClick={() => void handleCopy()}
+      onClick={(event) => {
+        // 表格行 onRowClick 等父级点击处理器不应抢走复制。
+        event.stopPropagation()
+        void handleCopy()
+      }}
       className={cn(
         'admin-focus-ring inline-flex max-w-full items-center gap-1.5 rounded-md text-left text-sm text-admin transition hover:bg-admin-surface-muted',
         className,

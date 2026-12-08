@@ -18,7 +18,10 @@ export function AgentConfigPromptPage() {
   }
 
   return (
-    <AgentConfigSectionShell title={t('workspace.configNav.prompt')}>
+    <AgentConfigSectionShell
+      title={t('workspace.configNav.prompt')}
+      description={t('workspace.configPrompt.hint')}
+    >
       <AgentAiPromptPanel key={site.id} agentId={site.id} />
     </AgentConfigSectionShell>
   )

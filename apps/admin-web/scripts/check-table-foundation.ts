@@ -7,8 +7,11 @@ import assert from 'node:assert/strict'
 import {
   parseAdminTableQuery,
   resolveVisibleColumns,
+  ROW_INTERACTIVE_SELECTOR,
+  sanitizeHiddenColumnIds,
   serializeAdminTableQuery,
   setPageSelection,
+  shouldIgnoreRowClick,
   sortClientPageRows,
   toggleColumnHidden,
   toggleKeySelection,
@@ -18,6 +21,16 @@ import {
 import { SAMPLE_COLUMNS, SAMPLE_ROWS } from '../src/components/admin/table/__fixtures__/sampleRows.ts'
 
 function run() {
+  // 行点击忽略：选择器须覆盖链接/按钮/表单控件，避免行内控件误导航。
+  for (const token of ['a', 'button', 'input', 'select', 'textarea', '[role="button"]', '[role="link"]']) {
+    assert.ok(
+      ROW_INTERACTIVE_SELECTOR.includes(token),
+      `ROW_INTERACTIVE_SELECTOR must include ${token}`,
+    )
+  }
+  assert.equal(shouldIgnoreRowClick({ target: null, defaultPrevented: false }), true)
+  assert.equal(shouldIgnoreRowClick({ target: {}, defaultPrevented: true }), true)
+
   const sorted = sortClientPageRows(
     SAMPLE_ROWS,
     [...SAMPLE_COLUMNS],
@@ -38,9 +51,22 @@ function run() {
   hidden = toggleColumnHidden([...SAMPLE_COLUMNS], ['status', 'updatedAt'], 'name')
   assert.deepEqual(hidden, ['status', 'updatedAt'], 'required column stays visible')
 
+  // 脏 localStorage：必选列 id 须被清洗
+  assert.deepEqual(
+    sanitizeHiddenColumnIds([...SAMPLE_COLUMNS], ['name', 'status', 'actions']),
+    ['status'],
+    'sanitize drops required ids',
+  )
+  // 可隐藏列藏光后仍因必选列永显而不回退
+  hidden = toggleColumnHidden([...SAMPLE_COLUMNS], ['status'], 'updatedAt')
+  assert.deepEqual(hidden, ['status', 'updatedAt'], 'hiding last hideable keeps required columns')
+  const afterHideAllHideable = resolveVisibleColumns([...SAMPLE_COLUMNS], hidden)
+  assert.deepEqual(afterHideAllHideable, ['name', 'actions'])
+
   const visible = resolveVisibleColumns([...SAMPLE_COLUMNS], ['status', 'updatedAt', 'name', 'actions'])
   assert.ok(visible.length >= 1, 'always keep at least one column')
-  assert.ok(visible.includes('name') || visible.includes('actions'))
+  assert.ok(visible.includes('name') && visible.includes('actions'))
+  assert.ok(!visible.includes('status') && !visible.includes('updatedAt'))
 
   const query = withPageReset(
     { page: 3, pageSize: 20, status: 'ACTIVE' },

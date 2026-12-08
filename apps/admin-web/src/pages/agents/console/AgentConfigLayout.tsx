@@ -40,11 +40,12 @@ export function AgentConfigLayout() {
 
   return (
     <div className="@container/agent-config">
-      <div className="grid items-start gap-4 @[56rem]:grid-cols-[13rem_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-admin bg-admin-surface p-2 @[56rem]:sticky @[56rem]:top-[calc(4rem+var(--admin-page-padding))]">
+      <div className="grid items-start gap-3 @[56rem]:grid-cols-[12rem_minmax(0,1fr)]">
+        {/* 子导航仅在此出现；无外层卡片边框，避免与 SectionShell 边框套边框 */}
+        <aside className="@[56rem]:sticky @[56rem]:top-[calc(3.5rem+var(--admin-page-padding))]">
           <nav
             ref={navRef}
-            className="flex gap-1 overflow-x-auto @[56rem]:flex-col @[56rem]:overflow-visible"
+            className="flex gap-1 overflow-x-auto pb-1 @[56rem]:flex-col @[56rem]:overflow-visible @[56rem]:pb-0"
             aria-label={t('workspace.tabs.config')}
           >
             {items.map((item) => (

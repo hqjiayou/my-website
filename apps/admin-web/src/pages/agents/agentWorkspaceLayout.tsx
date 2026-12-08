@@ -140,52 +140,49 @@ export function AgentWorkspaceLayout() {
         'admin-content-data',
       )}
     >
-      <div className="rounded-xl border border-admin bg-admin-surface">
-      <div className="flex flex-wrap items-start gap-3 px-4 pt-3 pb-2 sm:items-center sm:px-5">
-        <Link
-          to={ROUTES.apps.sites}
-          className={cn(adminGhostButtonClass, 'shrink-0 gap-1.5')}
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          <span>{t('workspace.backToList')}</span>
-        </Link>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-primary/12 text-primary">
-          <Bot className="h-5 w-5" aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1 basis-[12rem]">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* 名称优先完整展示；琐碎元信息可换行/窄屏隐藏，避免截断主名。 */}
-            <h1 className="min-w-0 text-lg font-semibold break-words text-admin sm:text-xl">{site.agentName}</h1>
-            <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
+      {/* 单一身份信息带 + 横向主 Tabs；子页不再重复大标题。配置子导航仅在 config 路由出现。 */}
+      <div className="border-b border-admin bg-admin-surface">
+        <div className="flex flex-wrap items-center gap-3 px-1 pb-2 pt-1 sm:px-0">
+          <Link to={ROUTES.apps.sites} className={cn(adminGhostButtonClass, 'shrink-0 gap-1.5')}>
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            <span>{t('workspace.backToList')}</span>
+          </Link>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            <Bot className="h-4 w-4" aria-hidden />
           </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-admin-muted">
-            <span className="font-mono">{site.agentCode}</span>
-            <span aria-hidden>·</span>
-            <span>{t(`agentType.${site.agentType}`, { defaultValue: site.agentType })}</span>
-            {site.updatedAt ? (
-              <span className="hidden sm:inline">
-                <span className="mx-0.5" aria-hidden>
-                  ·
+          <div className="min-w-0 flex-1 basis-[12rem]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 text-base font-semibold break-words text-admin sm:text-lg">{site.agentName}</h1>
+              <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
+            </div>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-admin-muted">
+              <span className="font-mono">{site.agentCode}</span>
+              <span aria-hidden>·</span>
+              <span>{t(`agentType.${site.agentType}`, { defaultValue: site.agentType })}</span>
+              {site.updatedAt ? (
+                <span className="hidden sm:inline">
+                  <span className="mx-0.5" aria-hidden>
+                    ·
+                  </span>
+                  {t('list.columns.updatedAt')} {formatUpdatedAt(site.updatedAt)}
                 </span>
-                {t('list.columns.updatedAt')} {formatUpdatedAt(site.updatedAt)}
-              </span>
-            ) : null}
-          </p>
+              ) : null}
+            </p>
+          </div>
+          {canList && agents.length > 1 ? (
+            <button
+              type="button"
+              className={cn(headerControlClass, 'max-w-[14rem] border-admin bg-admin-surface text-admin')}
+              aria-label={t('workspace.actions.switchAgent')}
+              onClick={() => setPickerOpen(true)}
+            >
+              <span className="min-w-0 truncate">{site.agentName}</span>
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-admin-muted" aria-hidden />
+            </button>
+          ) : null}
         </div>
-        {canList && agents.length > 1 ? (
-          <button
-            type="button"
-            className={cn(headerControlClass, 'max-w-[14rem] border-admin bg-admin-surface text-admin')}
-            aria-label={t('workspace.actions.switchAgent')}
-            onClick={() => setPickerOpen(true)}
-          >
-            <span className="min-w-0 truncate">{site.agentName}</span>
-            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-admin-muted" aria-hidden />
-          </button>
-        ) : null}
-      </div>
 
-        <nav className="flex gap-0.5 overflow-x-auto px-2 sm:px-3" aria-label={t('workspace.title')}>
+        <nav className="-mb-px flex gap-0.5 overflow-x-auto" aria-label={t('workspace.title')}>
           {tabs.map((tab) => {
             const selected = activeTab === tab.key
             return (
@@ -195,7 +192,7 @@ export function AgentWorkspaceLayout() {
                 end={tab.end}
                 aria-current={selected ? 'page' : undefined}
                 className={cn(
-                  'admin-focus-ring shrink-0 border-b-2 border-transparent px-3 py-3 text-sm font-medium text-admin-muted transition hover:text-admin',
+                  'admin-focus-ring shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-admin-muted transition hover:text-admin',
                   selected && 'border-primary text-primary',
                 )}
               >
@@ -208,7 +205,8 @@ export function AgentWorkspaceLayout() {
 
       <div className={cn('flex min-h-0 min-w-0 flex-col', fillViewport && 'h-full')}>
         <Suspense fallback={<RouteFallback />}>
-          <Outlet context={{ site } satisfies AgentWorkspaceOutletContext} />
+          {/* key：切换 Agent 时整棵子树重挂载，配合 useUnsavedChangesGuard 与面板级 key */}
+          <Outlet key={site.id} context={{ site } satisfies AgentWorkspaceOutletContext} />
         </Suspense>
       </div>
     </section>

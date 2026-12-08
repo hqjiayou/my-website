@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
+import { CopyableText, FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
   adminDangerGhostButtonSmClass,
@@ -17,7 +17,7 @@ import {
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
-import { PermissionGate, useHasPermission } from '@/router/permission'
+import { useHasPermission } from '@/router/permission'
 import type { AiChainPreset } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -35,13 +35,23 @@ type Draft = {
  * 对话链模板卡（Issue #210 UoW-7 引入，#214 UoW-3 降级为模板库）：模型页维护
  * 命名链模板——成员是有序的模型入口 id 名单，顺序即链序。模板不被 agent
  * 引用：agent 在工作台把模板载入自有链时是拷贝，之后改/删模板不影响 agent。
+ * 页头「新建模板」通过 createNonce 打开编辑器（主 CTA 在页壳）。
  */
-export function ChainPresetsCard() {
+export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) {
   const { t } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiModelUpdate)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [deleting, setDeleting] = useState<AiChainPreset | null>(null)
+
+  // 页头 CTA 通过递增 createNonce 打开新建草稿；在 render 中对齐 props，避免 effect 内同步 setState。
+  const [seenCreateNonce, setSeenCreateNonce] = useState(0)
+  if (createNonce > seenCreateNonce) {
+    setSeenCreateNonce(createNonce)
+    if (canUpdate) {
+      setDraft({ id: null, name: '', entryIds: [], version: null })
+    }
+  }
 
   const presetsQuery = useQuery({
     queryKey: ['ai', 'chain-presets'],
@@ -162,21 +172,10 @@ export function ChainPresetsCard() {
   }
 
   return (
-    <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-admin">{t('settings.chainPresets.title')}</h3>
-          <p className="text-sm text-admin-muted">{t('settings.chainPresets.hint')}</p>
-        </div>
-        <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
-          <button
-            type="button"
-            className={adminPrimaryButtonClass}
-            onClick={() => setDraft({ id: null, name: '', entryIds: [], version: null })}
-          >
-            {t('settings.chainPresets.add')}
-          </button>
-        </PermissionGate>
+    <article className="space-y-4 rounded-xl border border-admin bg-admin-surface p-5">
+      <div>
+        <h3 className="text-base font-semibold text-admin">{t('settings.chainPresets.title')}</h3>
+        <p className="mt-1 text-sm text-admin-muted">{t('settings.chainPresets.hint')}</p>
       </div>
 
       {catalogError ? (
@@ -197,7 +196,7 @@ export function ChainPresetsCard() {
       {presetsQuery.isPending ? (
         <div className="space-y-2" aria-hidden>
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-14 animate-pulse rounded-[10px] bg-admin-surface-muted" />
+            <div key={n} className="admin-skeleton h-14 w-full rounded-[10px]" />
           ))}
         </div>
       ) : presetsQuery.isError ? (
@@ -218,7 +217,10 @@ export function ChainPresetsCard() {
           </button>
         </div>
       ) : (presetsQuery.data ?? []).length === 0 ? (
-        <p className="text-sm text-admin-muted">{t('settings.chainPresets.empty')}</p>
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-10 text-center">
+          <p className="text-sm font-medium text-admin">{t('settings.chainPresets.empty')}</p>
+          <p className="text-xs text-admin-muted">{t('settings.chainPresets.emptyHint')}</p>
+        </div>
       ) : (
         <ul className="space-y-2">
           {(presetsQuery.data ?? []).map((preset) => (
@@ -310,7 +312,10 @@ export function ChainPresetsCard() {
                                     {t('settings.chainPresets.missingHint')}
                                   </div>
                                 ) : (
-                                  <div className="truncate text-xs text-admin-muted">{entry.modelSpec}</div>
+                                  <CopyableText
+                                    value={entry.modelSpec}
+                                    className="mt-1 font-mono text-xs text-admin-muted"
+                                  />
                                 )}
                               </div>
                             </Fragment>

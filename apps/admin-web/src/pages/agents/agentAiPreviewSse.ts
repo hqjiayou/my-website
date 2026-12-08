@@ -46,13 +46,26 @@ function stringList(value: unknown): string[] {
 function toUsage(value: unknown): AiRunUsage | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  const num = (key: string) => (typeof raw[key] === 'number' ? (raw[key] as number) : 0)
-  return {
-    requests: num('requests'),
-    toolCalls: num('toolCalls'),
-    inputTokens: num('inputTokens'),
-    outputTokens: num('outputTokens'),
+  const read = (key: string): number | undefined => {
+    const next = raw[key]
+    return typeof next === 'number' && Number.isFinite(next) ? next : undefined
   }
+  const usage: AiRunUsage = {
+    requests: read('requests'),
+    toolCalls: read('toolCalls'),
+    inputTokens: read('inputTokens'),
+    outputTokens: read('outputTokens'),
+  }
+  // 空对象或缺字段一律视为「未提供」，禁止用 0 冒充未知。
+  if (
+    usage.requests == null &&
+    usage.toolCalls == null &&
+    usage.inputTokens == null &&
+    usage.outputTokens == null
+  ) {
+    return null
+  }
+  return usage
 }
 
 function toSearchSummary(value: unknown): AiSearchSummary | undefined {

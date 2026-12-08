@@ -277,7 +277,11 @@ export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
                             isUser && 'justify-end',
                           )}
                         >
-                          <span>{item.role}</span>
+                          <span>
+                            {item.role === 'USER'
+                              ? t('aiWorkspace.conversations.roleUser')
+                              : t('aiWorkspace.conversations.roleAssistant')}
+                          </span>
                           <span className="tabular-nums">{formatMessageTime(item.createdAt)}</span>
                         </p>
                         <div

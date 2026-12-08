@@ -28,6 +28,8 @@ const AGENT = {
 
 const FULL_PERMISSIONS = [
   'admin:agent:list',
+  'admin:agent:create',
+  'admin:agent:update',
   'admin:agent:status',
   'admin:agent:delete',
   'admin:ai-prompt:read',
@@ -322,14 +324,18 @@ async function json(route: Route, body: unknown, status = 200) {
 export async function installAgentConsoleMocks(page: Page, options: MockAuthOptions = {}) {
   const me = buildMe(options.permissions ?? FULL_PERMISSIONS)
   let chainState = { agentId: 42, keyEntryIds: [1], cliEntryIds: [] as number[] }
-  let promptState = {
-    agentId: 42,
+  const emptyPrompt = (agentId: number) => ({
+    agentId,
     systemPrompt: 'You are a helpful assistant.',
     temperature: 0.2,
     promptTemplateId: null as number | null,
     promptTemplateName: null as string | null,
     defaultSkillIds: [] as string[],
-  }
+  })
+  const promptByAgent = new Map<number, ReturnType<typeof emptyPrompt>>([
+    [42, emptyPrompt(42)],
+    [43, emptyPrompt(43)],
+  ])
   let mcpSelection = { mode: 'INHERIT' as string, serverNames: [] as string[] }
   const knowledgeBases = [
     { ...KNOWLEDGE_BASE_OWNED, linkedAgentIds: [] as number[] },
@@ -543,33 +549,42 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (/\/ai\/prompt$/.test(path) && method === 'PUT') {
+      const agentId = Number(path.split('/')[3])
+      const current = promptByAgent.get(agentId) ?? emptyPrompt(agentId)
       const body = request.postDataJSON() as {
         systemPrompt?: string | null
         temperature?: number | null
         defaultSkillIds?: string[]
       }
-      promptState = {
-        ...promptState,
-        systemPrompt: body.systemPrompt ?? promptState.systemPrompt,
-        temperature: body.temperature ?? promptState.temperature,
-        defaultSkillIds: body.defaultSkillIds ?? promptState.defaultSkillIds,
+      const next = {
+        ...current,
+        agentId,
+        systemPrompt: body.systemPrompt ?? current.systemPrompt,
+        temperature: body.temperature ?? current.temperature,
+        defaultSkillIds: body.defaultSkillIds ?? current.defaultSkillIds,
       }
-      await json(route, ok(promptState))
+      promptByAgent.set(agentId, next)
+      await json(route, ok(next))
       return
     }
     if (/\/ai\/prompt\/load-template$/.test(path) && method === 'POST') {
-      promptState = {
-        ...promptState,
+      const agentId = Number(path.split('/')[3])
+      const current = promptByAgent.get(agentId) ?? emptyPrompt(agentId)
+      const next = {
+        ...current,
+        agentId,
         systemPrompt: 'Copied from template.',
         temperature: 0.4,
         promptTemplateId: 11,
         promptTemplateName: 'Support template',
       }
-      await json(route, ok(promptState))
+      promptByAgent.set(agentId, next)
+      await json(route, ok(next))
       return
     }
     if (/\/ai\/prompt(\/|$)/.test(path)) {
-      await json(route, ok(promptState))
+      const agentId = Number(path.split('/')[3])
+      await json(route, ok(promptByAgent.get(agentId) ?? emptyPrompt(agentId)))
       return
     }
     if (/\/knowledge/.test(path) || /\/documents/.test(path)) {
@@ -607,50 +622,60 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (/\/conversations\/\d+\/messages$/.test(path) && method === 'GET') {
+      const agentId = Number(path.split('/')[3])
       await json(
         route,
-        ok([
-          {
-            id: 1,
-            role: 'USER',
-            content: 'Hello from preview',
-            createdAt: '2026-11-09T01:00:00Z',
-            agentMeta: null,
-          },
-          {
-            id: 2,
-            role: 'ASSISTANT',
-            content: 'Mock reply without run meta',
-            createdAt: '2026-11-09T01:00:01Z',
-            agentMeta: null,
-          },
-        ]),
+        ok(
+          agentId === 42
+            ? [
+                {
+                  id: 1,
+                  role: 'USER',
+                  content: 'Hello from preview',
+                  createdAt: '2026-11-09T01:00:00Z',
+                  agentMeta: null,
+                },
+                {
+                  id: 2,
+                  role: 'ASSISTANT',
+                  content: 'Mock reply without run meta',
+                  createdAt: '2026-11-09T01:00:01Z',
+                  agentMeta: null,
+                },
+              ]
+            : [],
+        ),
       )
       return
     }
     if (/\/conversations/.test(path) && method === 'GET') {
+      const agentId = Number(path.split('/')[3])
+      const records =
+        agentId === 42
+          ? [
+              {
+                id: 101,
+                title: 'Preview debug session',
+                source: 'ADMIN_PREVIEW',
+                agentUserId: null,
+                lastMessageAt: '2026-11-09T01:00:01Z',
+                createdAt: '2026-11-09T01:00:00Z',
+              },
+              {
+                id: 102,
+                title: 'Portal user chat',
+                source: 'PORTAL',
+                agentUserId: 7,
+                lastMessageAt: '2026-11-08T12:00:00Z',
+                createdAt: '2026-11-08T11:00:00Z',
+              },
+            ]
+          : []
       await json(
         route,
         ok({
-          records: [
-            {
-              id: 101,
-              title: 'Preview debug session',
-              source: 'ADMIN_PREVIEW',
-              agentUserId: null,
-              lastMessageAt: '2026-11-09T01:00:01Z',
-              createdAt: '2026-11-09T01:00:00Z',
-            },
-            {
-              id: 102,
-              title: 'Portal user chat',
-              source: 'PORTAL',
-              agentUserId: 7,
-              lastMessageAt: '2026-11-08T12:00:00Z',
-              createdAt: '2026-11-08T11:00:00Z',
-            },
-          ],
-          total: 2,
+          records,
+          total: records.length,
           pageNum: Number(url.searchParams.get('pageNum') ?? 1),
           pageSize: Number(url.searchParams.get('pageSize') ?? 20),
         }),

@@ -331,9 +331,9 @@ export function ModelChannelKeyPane({
         cell: (row) => {
           const modelId = channelModelId(row.modelSpec, type)
           return (
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <div className="truncate font-semibold text-admin">{row.displayName || modelId}</div>
-              <div className="truncate font-mono text-xs text-admin-muted">{modelId}</div>
+              <CopyableText value={row.modelSpec} className="font-mono text-xs text-admin-muted" />
             </div>
           )
         },
@@ -355,9 +355,7 @@ export function ModelChannelKeyPane({
         header: t('modelChannels.columns.embedding'),
         cell: (row) =>
           row.embeddingSpec ? (
-            <span className="block max-w-64 truncate font-mono text-xs text-admin" title={row.embeddingSpec}>
-              {row.embeddingSpec}
-            </span>
+            <CopyableText value={row.embeddingSpec} className="max-w-64 font-mono text-xs text-admin" />
           ) : (
             <span className="text-xs text-admin-muted">—</span>
           ),
@@ -498,7 +496,9 @@ export function ModelChannelKeyPane({
         <dl className="grid gap-3 sm:grid-cols-3">
           <div className="min-w-0">
             <dt className="text-xs text-admin-muted">{t('modelChannels.protocolPrefix')}</dt>
-            <dd className="mt-1 font-mono text-sm text-admin">{type.protocolPrefix}</dd>
+            <dd className="mt-1">
+              <CopyableText value={type.protocolPrefix} className="font-mono text-sm" />
+            </dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs text-admin-muted">{t('settings.apiKey')}</dt>
@@ -511,6 +511,7 @@ export function ModelChannelKeyPane({
                 <StatusTag status="warning" tone="warning" label={t('modelManagement.keyMissing')} />
               )}
             </dd>
+            <dd className="mt-1 text-xs text-admin-muted">{t('modelChannels.keyKeepHint')}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs text-admin-muted">{t('settings.baseUrl')}</dt>

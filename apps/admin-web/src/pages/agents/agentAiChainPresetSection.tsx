@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowDown, ArrowUp, ChevronRight, Plus, X } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { FilterTabs, FormDialog, ResourcePickerDrawer, Spinner, StatusTag } from '@/components/admin'
+import { CopyableText, FilterTabs, FormDialog, ResourcePickerDrawer, Spinner, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
   adminFieldClass,
@@ -17,6 +18,7 @@ import {
 } from '@/components/admin/controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
 import { cn } from '@/lib/cn'
+import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type {
   AiAgentChain,
@@ -29,7 +31,7 @@ import type {
 import { PERMISSION_CODES } from '@/types/rbac'
 import { queryKeys } from '@/utils/http/queryKeys'
 
-import { entryFaceLabel } from '@/pages/ai/modelEntriesShared'
+import { channelLabel, entryFaceLabel } from '@/pages/ai/modelEntriesShared'
 import { modelIdFromSpec } from '@/utils/modelSpec'
 
 const ROW_ORDER: AiChainMode[] = ['CLI', 'KEY']
@@ -86,6 +88,8 @@ function ChainModeRow({
   const dirty = draft != null && draft.join(',') !== serverList.join(',')
   useUnsavedDirtyKey(`agent-chain-${agentId}-${mode}`, dirty)
   const modeEntries = entries.filter((entry) => (entry.mode ?? 'KEY') === mode)
+  const missingCount = currentIds.filter((entryId) => !entryById.has(entryId)).length
+  const hasMissing = missingCount > 0
 
   const moveMember = (index: number, delta: number) => {
     const target = index + delta
@@ -115,8 +119,20 @@ function ChainModeRow({
     mutationFn: () => aiApi.loadAgentChainTemplate(agentId, mode, Number(templateSelection)),
     onSuccess: (saved) => {
       setConfirmingLoad(false)
+      const preset = presets.find((item) => item.id === Number(templateSelection))
+      const sourceIds = preset?.entryIds ?? []
+      const loadedIds = serverIds(saved, mode)
       applySavedChain(saved)
-      toast.success(t('aiWorkspace.chainPreset.templateLoaded'))
+      if (sourceIds.length > loadedIds.length) {
+        toast.warning(
+          t('aiWorkspace.chainPreset.templateLoadedPartial', {
+            kept: loadedIds.length,
+            dropped: sourceIds.length - loadedIds.length,
+          }),
+        )
+      } else {
+        toast.success(t('aiWorkspace.chainPreset.templateLoaded'))
+      }
     },
     onError: (loadError: Error) => toast.error(loadError.message),
   })
@@ -148,16 +164,41 @@ function ChainModeRow({
           {currentIds.map((entryId, index) => {
             const entry = entryById.get(entryId)
             const isPrimary = index === 0
-            const face = entry ? entryFaceLabel(entry, channels, channelTypes, t) : `#${entryId}`
+            const channel = entry?.channelId == null
+              ? null
+              : channels.find((item) => item.id === entry.channelId) ?? null
+            const channelName = channel ? channelLabel(channel, t) : null
+            const entryName = entry
+              ? entry.displayName.trim() || modelIdFromSpec(entry.modelSpec) || entry.modelSpec
+              : `#${entryId}`
             const modelId = entry ? modelIdFromSpec(entry.modelSpec) : null
+            const editHref =
+              entry?.channelId != null
+                ? `${ROUTES.ai.modelEntries}?channel=${entry.channelId}`
+                : ROUTES.ai.modelEntries
             return (
               <li
                 key={entryId}
+                tabIndex={canUpdate ? 0 : undefined}
+                aria-label={t('aiWorkspace.chainPreset.memberAria', {
+                  order: index + 1,
+                  name: entryName,
+                })}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2.5',
+                  'flex items-center gap-3 px-3 py-2.5 outline-none focus-visible:bg-admin-surface-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   isPrimary && 'bg-primary/5',
                   entry && !entry.enabled && 'opacity-55',
                 )}
+                onKeyDown={(event) => {
+                  if (!canUpdate) return
+                  if (event.key === 'ArrowUp') {
+                    event.preventDefault()
+                    moveMember(index, -1)
+                  } else if (event.key === 'ArrowDown') {
+                    event.preventDefault()
+                    moveMember(index, 1)
+                  }
+                }}
               >
                 <span
                   className={cn(
@@ -167,24 +208,42 @@ function ChainModeRow({
                 >
                   {index + 1}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate text-sm font-medium text-admin">{face}</span>
+                    {channelName ? (
+                      <span className="shrink-0 rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-xs text-admin-muted">
+                        {channelName}
+                      </span>
+                    ) : null}
+                    <span className="truncate text-sm font-medium text-admin">{entryName}</span>
+                    <span className="shrink-0 rounded-md border border-admin px-1.5 py-0.5 font-mono text-[10px] uppercase text-admin-muted">
+                      {entry?.mode ?? mode}
+                    </span>
                     {isPrimary ? (
                       <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
                         {t('aiWorkspace.chainPreset.primaryMark')}
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-admin-surface-muted px-1.5 py-0.5 text-xs font-medium text-admin-muted">
+                        {t('aiWorkspace.chainPreset.followupMark')}
+                      </span>
+                    )}
                     {!entry ? (
                       <StatusTag status="warning" tone="warning" label={t('aiWorkspace.chainPreset.missingMark')} />
                     ) : !entry.enabled ? (
                       <StatusTag status="DISABLED" tone="danger" label={t('aiWorkspace.chainPreset.disabledMark')} />
-                    ) : null}
+                    ) : (
+                      <StatusTag status="ACTIVE" tone="active" label={t('status.ACTIVE')} />
+                    )}
                   </div>
                   {entry ? (
-                    modelId && !face.endsWith(modelId) ? (
-                      <div className="truncate font-mono text-xs text-admin-muted">{modelId}</div>
-                    ) : null
+                    <div className="flex flex-wrap items-center gap-2">
+                      {modelId ? (
+                        <CopyableText value={modelId} className="font-mono text-xs text-admin-muted" />
+                      ) : (
+                        <CopyableText value={entry.modelSpec} className="font-mono text-xs text-admin-muted" />
+                      )}
+                    </div>
                   ) : (
                     <div className="text-xs text-warning-emphasis">{t('aiWorkspace.chainPreset.missingHint')}</div>
                   )}
@@ -211,6 +270,16 @@ function ChainModeRow({
                     >
                       <ArrowDown className="h-3.5 w-3.5" aria-hidden />
                     </button>
+                    {entry ? (
+                      <Link
+                        to={editHref}
+                        className={adminGhostButtonClass}
+                        aria-label={t('aiWorkspace.chainPreset.editEntry')}
+                        title={t('aiWorkspace.chainPreset.editEntry')}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden />
+                      </Link>
+                    ) : null}
                     <button
                       type="button"
                       className={adminGhostButtonClass}
@@ -228,6 +297,12 @@ function ChainModeRow({
         </ol>
       )}
 
+      {hasMissing ? (
+        <p className="text-xs text-warning-emphasis" role="status">
+          {t('aiWorkspace.chainPreset.missingBlockSave', { count: missingCount })}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
           <button
@@ -239,6 +314,7 @@ function ChainModeRow({
             <Plus className="h-4 w-4" aria-hidden />
             {t('aiWorkspace.chainPreset.addFromPicker')}
           </button>
+          <span className="text-xs text-admin-muted">{t('aiWorkspace.chainPreset.keyboardHint')}</span>
         </PermissionGate>
         <div className="ml-auto flex items-center gap-2">
           {dirty ? (
@@ -260,7 +336,7 @@ function ChainModeRow({
             <button
               type="button"
               className={adminPrimaryButtonClass}
-              disabled={!dirty || saveMutation.isPending}
+              disabled={!dirty || saveMutation.isPending || hasMissing}
               onClick={() => saveMutation.mutate()}
             >
               {saveMutation.isPending ? <Spinner /> : null}

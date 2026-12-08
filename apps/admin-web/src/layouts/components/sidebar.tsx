@@ -10,7 +10,6 @@ import { useAuthStore } from '@/stores/authStore'
 import { useLayoutStore } from '@/stores/layout'
 import {
   buildSidebarEntries,
-  resolveMenuLabelKey,
   sidebarGroupHasActiveChild,
   type SidebarGroup,
   type SidebarLink,
@@ -31,11 +30,10 @@ function useDesktopSidebar() {
   return desktop
 }
 
-/** 左侧导航壳（含移动端遮罩）。菜单数据来自 auth；展示名优先走 nav i18n。 */
+/** 左侧导航壳（含移动端遮罩）。菜单数据与展示名均来自 auth/me（与菜单管理同源）。 */
 export function Sidebar() {
   const location = useLocation()
   const { t: tLayout } = useTranslation('layout')
-  const { t: tNav } = useTranslation('nav')
   const { isSidebarOpen, closeSidebar } = useLayoutStore()
   const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
   const setSidebarCollapsed = useAdminPreferencesStore((state) => state.setSidebarCollapsed)
@@ -49,11 +47,6 @@ export function Sidebar() {
 
   const [manualGroupOpen, setManualGroupOpen] = useState<Record<string, boolean>>({})
   const [linkTooltip, setLinkTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
-
-  function labelOf(id: string, fallback: string) {
-    const key = resolveMenuLabelKey(id)
-    return key ? tNav(key) : fallback
-  }
 
   function isGroupExpanded(group: SidebarGroup) {
     if (compact) return false
@@ -94,7 +87,7 @@ export function Sidebar() {
   }
 
   function renderLeafLink(item: SidebarLink, compactMode = false) {
-    const label = labelOf(item.id, item.label)
+    const label = item.label
     const showTooltip = (event: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>) => {
       const rect = event.currentTarget.getBoundingClientRect()
       setLinkTooltip({ label, left: rect.right + 8, top: rect.top + rect.height / 2 })
@@ -132,7 +125,6 @@ export function Sidebar() {
 
     const expanded = isGroupExpanded(group)
     const activeChild = sidebarGroupHasActiveChild(group, location.pathname)
-    const groupLabel = labelOf(group.id, group.label)
 
     return (
       <div key={group.id} className="pt-3 first:pt-0">
@@ -145,7 +137,7 @@ export function Sidebar() {
           )}
           aria-expanded={expanded}
         >
-          <span className="truncate">{groupLabel}</span>
+          <span className="truncate">{group.label}</span>
           <ChevronDown
             className={cn(
               'h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-200',

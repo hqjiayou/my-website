@@ -484,7 +484,12 @@ export interface AiEvalReportDetail {
   passRule?: string
   paceSeconds?: number
   fingerprint?: AiEvalFingerprint
-  summary?: { overall?: AiEvalMetricBlock; [key: string]: unknown }
+  summary?: {
+    overall?: AiEvalMetricBlock
+    /** 分类通过率（scoring.aggregate byCategory）；旧报告可能缺省。 */
+    byCategory?: Record<string, AiEvalMetricBlock>
+    [key: string]: unknown
+  }
   cases?: AiEvalCase[]
   baselineDiff?: AiEvalBaselineDiff
   eval_binding?: AiEvalBinding
@@ -892,12 +897,15 @@ export interface AiConversationListQuery {
   pageSize?: number
 }
 
-/** Agent 单轮用量；token 由 Provider 回报，未回报时为 0。 */
+/**
+ * Agent 单轮用量。字段仅在执行层/Provider 真实回报时出现；
+ * 前端不得把缺失填成 0（未知 ≠ 0）。
+ */
 export interface AiRunUsage {
-  requests: number
-  toolCalls: number
-  inputTokens: number
-  outputTokens: number
+  requests?: number
+  toolCalls?: number
+  inputTokens?: number
+  outputTokens?: number
 }
 
 /** 工具轨迹只有名称与成败，不含参数/返回内容。 */

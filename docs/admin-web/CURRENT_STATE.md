@@ -3,13 +3,13 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-04
+last_verified: 2026-12-08
 source_of_truth: apps/admin-web/src
 ```
 
 ## 总览
 
-管理后台 React 应用，产品壳为 **Agent Console**（侧栏标 AC）。主纵向域走 **REAL API**。默认落地与登录后进 `/agent`（旧 `/dashboard` 绝对重定向到此）。侧栏分组（Flyway V76）：**智能体**（仅列表）／**平台**（模型 API、知识空间、Prompt 模板、MCP、Skills、运行设置）／**观测**（AI 用量、实验与评测）／**系统**（用户／角色／菜单）。`/agent` 为 Agent 列表首页（视觉以 `UI_STYLE_AGENT.md` 为准，产品名统一 **Agent** 不用「智能体」：侧栏 224/64、顶栏 56、紫主色、紧凑 13px 字阶与 h-8 控件、列表工具栏左筛选+重置／右刷新+列+新建；摘要单行；行内「打开」+ 溢出操作）。侧栏图标统一 16px/stroke 1.5；折叠钮在侧栏品牌区；列表页顶栏不重复主标题。Agent 工作区横向 Tabs：`概览 / 配置 / 调试 / 运行记录 / 设置`；配置子导航 `模型链 / Prompt / 知识空间 / Tools`。配置页经 `ResourcePickerDrawer` 选择模型／Skills／知识空间／MCP（确认≠保存；保存走各自 Agent API）。配置区有未保存离开保护（入口为 `createBrowserRouter`＋`RouterProvider` 的 `useBlocker`：Tabs／子导航／侧栏／Agent 切换／浏览器后退前进均拦，另有刷新 `beforeunload`）；Agent 面板按 `key={agentId}` 切换即整体重挂载，调试预览的 skills／todos／mode／定位／trace 不跨 Agent 泄漏，旧流迟到事件被丢弃；抽屉按打开会话冻结选择，不因后台刷新 remount；知识空间批量关联如实反馈部分成功并刷新。调试页以聊天为主、Inspector 可收起（桌面右侧 / 窄屏抽屉）；试聊定位默认关闭，仅显式开启才请求；请求模型与实际作答模型分开展示。运行记录复用 Conversations API，区分 ADMIN_PREVIEW／用户会话，无 agentMeta 时标明非完整 Trace。模型链分 CLI/KEY 有序名单，首位为主用，不把平台 `defaultEntry` 当 Agent 主用；停用入口不可新增、既有失效入口保留告警。Prompt 为 Agent 自有副本，模板套用是拷贝；默认 Skills 仅允许目录 ID。知识空间关联与文档管理分离，解绑不删平台空间。MCP 保留 INHERIT/OFF/CUSTOM。模型 API 管理页（`/ai/model-entries`）按 **品牌 → 通道 → 模型** 组织，URL `?tab=channels|chains|proxy`（缺省 channels；旧 `?mode=` 规范化掉）；通道分区选中项在 `?channel=`（`<id>`／`type:<TYPE>`／`unassigned`）。左侧通道树按 OpenAI／Anthropic／Google／Meta 分组，右侧为 OAuth 账号卡＋只读派生模型表，或 API 通道凭据卡＋可编辑模型表；「未归属」节点可编辑／删除人工 Key 行，或挂到已有 API 通道（派生行仍只读）；写操作 UI 与契约均要求 `admin:ai-model:update`；链模板成员显示「通道 · 模型」；代理分区展示可达性、force-model-prefix 与客户端 Key。Settings 聚合 Basic＋Access（平台默认只读，含网关访问 Key）并保留 Theme／Contents／Files。旧路径绝对重定向到 V2 等价页（`/proxy-services`→`?tab=proxy`，`/chain-presets`→`?tab=chains`）。
+管理后台 React 应用，产品壳为 **Agent Console**（侧栏标 AC）。主纵向域走 **REAL API**。默认落地与登录后进 `/agent`（旧 `/dashboard` 绝对重定向到此）。侧栏分组（Flyway V76）：**智能体**（仅列表）／**平台**（模型 API、知识空间、Prompt 模板、MCP、Skills、运行设置）／**观测**（AI 用量、实验与评测）／**系统**（用户／角色／菜单）。`/agent` 为 Agent 列表首页（视觉以 `UI_STYLE_AGENT.md` 为准，产品名统一 **Agent** 不用「智能体」：侧栏 224/64、顶栏 56、紫主色、紧凑 13px 字阶与 h-8 控件、列表工具栏左筛选+重置／右刷新+列+新建；列含名称 Link、Code、Kind、状态、CLI/KEY 链、Prompt、Skills/知识、更新时间、操作；筛选仅服务端 status/type 并明示作用域；行内「打开」+ 溢出操作）。侧栏图标统一 16px/stroke 1.5；折叠钮在侧栏品牌区；列表页顶栏不重复主标题。Agent 工作区单一身份信息带 + 横向主 Tabs：`概览 / 配置 / 调试 / 运行记录 / 设置`（Outlet `key={agentId}` 隔离状态）；配置子导航仅在 config 出现：`模型链 / Prompt / 知识空间 / Tools`。概览展示真实配置/健康摘要与最近会话（有 Conversations 权限时），不伪造成功率/延迟/成本。配置页经 `ResourcePickerDrawer` 选择模型／Skills／知识空间／MCP（确认≠保存；保存走各自 Agent API）。配置区有未保存离开保护（入口为 `createBrowserRouter`＋`RouterProvider` 的 `useBlocker`：Tabs／子导航／侧栏／Agent 切换／浏览器后退前进均拦，另有刷新 `beforeunload`）；Agent 面板按 `key={agentId}` 切换即整体重挂载，调试预览的 skills／todos／mode／定位／trace 不跨 Agent 泄漏，旧流迟到事件被丢弃；抽屉按打开会话冻结选择，不因后台刷新 remount；知识空间批量关联如实反馈部分成功并刷新。调试页以聊天为主、Inspector 可收起（桌面右侧 / 窄屏抽屉）；试聊定位默认关闭，仅显式开启才请求；请求模型与实际作答模型分开展示。运行记录复用 Conversations API，区分 ADMIN_PREVIEW／用户会话，无 agentMeta 时标明非完整 Trace。模型链分 CLI/KEY 有序名单，首位为主用，不把平台 `defaultEntry` 当 Agent 主用；停用入口不可新增、既有失效入口保留告警。Prompt 为 Agent 自有副本，模板套用是拷贝；默认 Skills 仅允许目录 ID。知识空间关联与文档管理分离，解绑不删平台空间。MCP 保留 INHERIT/OFF/CUSTOM。模型 API 管理页（`/ai/model-entries`）按 **品牌 → 通道 → 模型** 组织，URL `?tab=channels|chains|proxy`（缺省 channels；旧 `?mode=` 规范化掉）；通道分区选中项在 `?channel=`（`<id>`／`type:<TYPE>`／`unassigned`）。左侧通道树按 OpenAI／Anthropic／Google／Meta 分组，右侧为 OAuth 账号卡＋只读派生模型表，或 API 通道凭据卡＋可编辑模型表；「未归属」节点可编辑／删除人工 Key 行，或挂到已有 API 通道（派生行仍只读）；写操作 UI 与契约均要求 `admin:ai-model:update`；链模板成员显示「通道 · 模型」；代理分区展示可达性、force-model-prefix 与客户端 Key。Settings 聚合 Basic＋嵌入只读 Access（平台入口参考，无 defaultEntry 写；旧 `/access` redirect 可见；Access 外层不再套厚卡）并保留 Theme／Contents／Files 与启停/删除。平台列表页（Prompt 模板／Skills／MCP／用量／知识空间／模型 API）页头与空态密度与 Agent 列表对齐。旧路径绝对重定向到 V2 等价页（`/proxy-services`→`?tab=proxy`，`/chain-presets`→`?tab=chains`）。Agent Console V2 **壳已落地**（见 `AGENT_CONSOLE_V2_IMPLEMENTATION.md` 状态注）；视觉数值冲突以 `theme.css` 为准。
 
 ## 域 × 数据源
 
@@ -29,12 +29,12 @@ source_of_truth: apps/admin-web/src
 | Dashboard | 已退役入口 | `/dashboard` → `/agent`；原「数据概要」页不再作为默认首页（组件可留仓，路由不渲染） |
 | RBAC 前端门控 | REAL | `hasPermission`／`useHasPermission` 与后端 `AdminPermissionChecker` 一致：`super_admin` 短路为真；普通角色仍按 permissions 列表 |
 
-## 实验与评测页（Issue #276，Harness 只读查看页 v1）
+## 实验与评测页（Issue #276，Harness 只读分析工作台）
 
 - 路由 `/ai/harness-lab`（菜单：工具组「实验与评测」，V74 种子；进页鉴权沿 `admin:ai-model:read`，不新增权限码）。页面 `pages/ai/harnessLabPage.tsx`＋详情 `harnessLabDetail.tsx`。
-- 页签（v1 两枚）：**评测报告**（kind=eval＋rescore，rescore 带「重判留痕」徽标）与**三臂实验**（kind=experiment）。清单 API 仍会返回 run/other 条目，v1 页面过滤不展示（优化运行／经验库／发布备份为 v2）。
-- 数据源：`GET /api/admin/ai/harness-lab/reports`（清单摘要）与 `/reports/{name}`（全量 JSON 透传），Java 只做代理，Python 内部端点只读枚举 agent-services 本地 `evals/reports` 目录。详情在页内面板展开（不开新路由）：评测呈总体指标、#274 身份指纹、逐题结果、基线翻转与用量/延迟；实验呈三臂对照（comparison 段拼表）；rescore 呈原判/现判对照。
-- **只读边界**：不触发运行、不做在线 apply/rollback、无编辑/删除。数据边界：页面只能看到 agent-services 本地磁盘现存的报告文件——临时 work-dir 的运行产物已随临时目录销毁，不会出现（空态文案如实说明）。
+- 页头显式「只读」徽章＋只读说明；客户端可按名称/模型筛选，评测页签内可再按 eval／rescore 细分。页签两枚：**评测报告**（kind=eval＋rescore）与**三臂实验**（kind=experiment）。清单 API 仍会返回 run/other 条目，页面过滤不展示（优化运行／经验库／发布备份未接 UI）。
+- 数据源：`GET /api/admin/ai/harness-lab/reports`（清单摘要）与 `/reports/{name}`（全量 JSON 透传），Java 只做代理，Python 内部端点只读枚举 agent-services 本地 `evals/reports` 目录。详情在页内面板展开（不开新路由）：评测呈总体指标、分类通过率（`summary.byCategory`，缺则不渲染）、#274 身份指纹（缺字段跳过）、判定条件、逐题结果矩阵（PASS/FAIL/BLOCKED/UNSCORED＋类别筛选）、基线翻转与用量/延迟（仅真实字段）；实验呈 Baseline/Candidate 臂对照（comparison 段拼表）；rescore 呈原判/现判分列对照。证据/版本/Diff 仅当报告实有字段时展示。
+- **只读边界**：不触发运行、不做在线 apply/rollback、无编辑/删除、无生产采纳入口。数据边界：页面只能看到 agent-services 本地磁盘现存的报告文件——临时 work-dir 的运行产物已随临时目录销毁，不会出现（空态文案如实说明）。缺字段诚实降级，不伪造 Candidate／阶段／指标／经验数据。
 
 ## Mock
 

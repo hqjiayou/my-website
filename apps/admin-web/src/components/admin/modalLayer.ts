@@ -19,9 +19,10 @@ function onDocumentKeyDown(event: KeyboardEvent) {
   if (layers.length === 0) return
   const top = layers[layers.length - 1]
   if (event.key === 'Escape') {
+    // 始终拦截 Esc，避免冒泡到下层或页面；危险确认 onEscape=null 时只吞不关。
     event.preventDefault()
     event.stopPropagation()
-    top.onEscape?.()
+    if (top.onEscape) top.onEscape()
     return
   }
   if (event.key !== 'Tab' || !top.panel) return

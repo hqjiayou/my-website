@@ -38,8 +38,8 @@ export function AgentAppearancePreview({ agentName, config, previewMode }: Agent
 
         <section
           className={cn(
-            'rounded-xl border border-slate-200 p-4',
-            config.heroLayout === 'full-bleed' ? '' : 'bg-white',
+            'rounded-xl border border-admin p-4',
+            config.heroLayout === 'full-bleed' ? '' : 'bg-admin-surface',
             heroLayoutClass(config.heroLayout),
           )}
           style={{
@@ -57,8 +57,8 @@ export function AgentAppearancePreview({ agentName, config, previewMode }: Agent
           {config.heroLayout === 'left-text-right-visual' ? (
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-2">
-                <h3 className="text-base font-semibold text-slate-900">{t('preview.heroTitle')}</h3>
-                <p className="text-xs text-slate-500">{t('preview.heroSubtitle')}</p>
+                <h3 className="text-base font-semibold text-admin">{t('preview.heroTitle')}</h3>
+                <p className="text-xs text-admin-muted">{t('preview.heroSubtitle')}</p>
                 <button
                   type="button"
                   className={cn('inline-flex px-3 py-1.5 text-xs font-medium text-white', buttonClass)}
@@ -67,25 +67,25 @@ export function AgentAppearancePreview({ agentName, config, previewMode }: Agent
                   {t('preview.primaryAction')}
                 </button>
               </div>
-              <div className="h-20 rounded-lg border border-dashed border-slate-300 bg-slate-50" />
+              <div className="h-20 rounded-lg border border-dashed border-admin bg-admin-surface-muted" />
             </div>
           ) : (
             <div className="space-y-3">
               <h3
                 className={cn(
                   'text-base font-semibold',
-                  config.heroLayout === 'full-bleed' ? 'text-white' : 'text-slate-900',
+                  config.heroLayout === 'full-bleed' ? 'text-white' : 'text-admin',
                 )}
               >
                 {t('preview.heroTitle')}
               </h3>
-              <p className={cn('text-xs', config.heroLayout === 'full-bleed' ? 'text-white/80' : 'text-slate-500')}>
+              <p className={cn('text-xs', config.heroLayout === 'full-bleed' ? 'text-white/80' : 'text-admin-muted')}>
                 {t('preview.heroSubtitle')}
               </p>
               <div
                 className={cn(
                   'mx-auto h-20 w-full max-w-[240px] border border-dashed',
-                  config.heroLayout === 'full-bleed' ? 'border-white/40' : 'border-slate-300',
+                  config.heroLayout === 'full-bleed' ? 'border-white/40' : 'border-admin',
                 )}
               />
               <button

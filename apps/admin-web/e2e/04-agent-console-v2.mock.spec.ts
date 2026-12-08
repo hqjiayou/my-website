@@ -10,6 +10,9 @@ import { loginWithMocks } from './mockApi'
  *
  * 未验证的真实接口：Agent 列表/详情 CRUD、kind 更新、知识订阅、模型链读写、
  * Prompt/KB/Runtime/MCP、会话列表等均走 Mock；需后端栈时用 `npm run test:e2e`。
+ *
+ * Locator 对齐真实 i18n（en）：Capabilities / Agent settings / Knowledge spaces /
+ * Link knowledge space / More actions for {{name}}；列表不再有 Manage subscriptions。
  */
 test.describe('Agent Console V2 (mock API)', () => {
   test('list, tabs, config subnav, legacy redirects', async ({ page }) => {
@@ -23,50 +26,53 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await page.goto('/agent')
     await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible()
-    await expect(page.getByText('Demo Agent')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Demo Agent' })).toBeVisible()
     await expect(page.getByText('demo-agent')).toBeVisible()
     await expect(page.getByLabel('Status')).toBeVisible()
     await expect(page.getByText('2 items')).toBeVisible()
 
-    await page.getByText('Demo Agent').click()
+    await page.getByRole('link', { name: 'Demo Agent' }).click()
     await page.waitForURL('**/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Agent' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Configuration' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Debug' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Runs' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
+    // exact：避免匹配侧栏/顶栏 "Agent Console"
+    const workspaceNav = page.getByRole('navigation', { name: 'Agent', exact: true })
+    await expect(workspaceNav).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Overview' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Capabilities' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Debug' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Runs' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Agent settings' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Configuration' }).click()
+    await workspaceNav.getByRole('link', { name: 'Capabilities' }).click()
     await page.waitForURL('**/agent/42/agent/config/models')
-    await expect(page.getByRole('link', { name: 'Model chain' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Prompt' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Knowledge' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Skills / MCP' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Configuration' })).toBeVisible()
+    const configNav = page.getByRole('navigation', { name: 'Capabilities', exact: true })
+    await expect(configNav).toBeVisible()
+    await expect(configNav.getByRole('link', { name: 'Model chain' })).toBeVisible()
+    await expect(configNav.getByRole('link', { name: 'Prompt' })).toBeVisible()
+    await expect(configNav.getByRole('link', { name: 'Knowledge spaces' })).toBeVisible()
+    await expect(configNav.getByRole('link', { name: 'Skills / MCP' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Prompt' }).click()
+    await configNav.getByRole('link', { name: 'Prompt' }).click()
     await page.waitForURL('**/agent/42/agent/config/prompt')
 
-    await page.getByRole('link', { name: 'Knowledge' }).click()
+    await configNav.getByRole('link', { name: 'Knowledge spaces' }).click()
     await page.waitForURL('**/agent/42/agent/config/knowledge')
 
-    await page.getByRole('link', { name: 'Skills / MCP' }).click()
+    await configNav.getByRole('link', { name: 'Skills / MCP' }).click()
     await page.waitForURL('**/agent/42/agent/config/tools')
     await expect(page.getByText(/Runtime|运行|MCP/i).first()).toBeVisible()
 
-    const workspaceNav = page.getByRole('navigation', { name: 'Agent' })
     await workspaceNav.getByRole('link', { name: 'Debug' }).click()
     await page.waitForURL('**/agent/42/agent/debug')
 
     await workspaceNav.getByRole('link', { name: 'Runs' }).click()
     await page.waitForURL('**/agent/42/agent/runs')
 
-    await workspaceNav.getByRole('link', { name: 'Settings' }).click()
+    await workspaceNav.getByRole('link', { name: 'Agent settings' }).click()
     await page.waitForURL('**/agent/42/agent/settings')
     await expect(page.getByText('Basic information')).toBeVisible()
-    await expect(page.getByText('Advanced')).toBeVisible()
+    await expect(page.getByText('Platform entry reference')).toBeVisible()
+    await expect(page.getByText('Site appearance & content')).toBeVisible()
 
     await page.goto('/agent/42/agent/preview')
     await page.waitForURL('**/agent/42/agent/debug')
@@ -86,24 +92,35 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.waitForURL('**/agent/42/agent/settings')
 
     await expect(page.getByText('Basic information')).toBeVisible()
+    await expect(page.getByText('Platform entry reference')).toBeVisible()
+
+    // 旧 /access redirect 后应在 Settings 看到 Access 块
+    await page.goto('/agent/42/access')
+    await page.waitForURL('**/agent/42/agent/settings')
+    await expect(page.getByText('Platform entry reference')).toBeVisible()
+    await expect(page.getByText('Read-only reference').first()).toBeVisible()
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
-    await expect(page.getByText('Advanced')).toBeVisible()
+    await expect(page.getByText('Site appearance & content')).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-console-v2-mobile.png', fullPage: true })
 
     await page.setViewportSize({ width: 1024, height: 768 })
-    await expect(page.getByRole('link', { name: 'Configuration' })).toBeVisible()
+    await expect(
+      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Capabilities' }),
+    ).toBeVisible()
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await expect(page.getByRole('navigation', { name: 'Agent' }).getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Agent settings', exact: true }),
+    ).toBeVisible()
     await expect(page.getByText('Basic information')).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-console-v2-desktop.png', fullPage: true })
 
     expect(consoleErrors, `unexpected console errors: ${consoleErrors.join('\n')}`).toEqual([])
   })
 
-  test('create, kind change, subscription entry from list', async ({ page }) => {
+  test('create, kind change, knowledge link entry from config', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent')
 
@@ -124,10 +141,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     await kindSelect.selectOption('SITE')
     await expect(page).toHaveURL(/\/agent\/?$/)
 
-    // 订阅入口在订阅列内联按钮，不在行菜单。
-    await demoRow.getByRole('button', { name: 'Manage subscriptions' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    // 知识关联入口在 Config → Knowledge spaces，不在列表行内。
+    await page.goto('/agent/42/agent/config/knowledge')
+    await expect(page.getByRole('heading', { name: 'Knowledge spaces' })).toBeVisible()
     await expect(page.getByText('Demo KB')).toBeVisible()
+    await page.getByRole('button', { name: 'Link knowledge space' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByText(/Select knowledge spaces to link/i)).toBeVisible()
     await page.keyboard.press('Escape')
   })
 
@@ -142,8 +162,8 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent')
 
     const otherRow = page.getByRole('row', { name: /Other Agent/ })
-    await otherRow.getByRole('button', { name: 'Row actions' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Open' })).toBeVisible()
+    await otherRow.getByRole('button', { name: 'More actions for Other Agent' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Debug' })).toBeVisible()
     await expect(page).toHaveURL(/\/agent\/?$/)
     await page.keyboard.press('Escape')
 
@@ -161,10 +181,11 @@ test.describe('Agent Console V2 (mock API)', () => {
     await loginWithMocks(page, { permissions: ['admin:agent:list'] })
     await page.goto('/agent/42/agent/settings')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Configuration' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Debug' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Runs' })).toHaveCount(0)
+    const workspaceNav = page.getByRole('navigation', { name: 'Agent', exact: true })
+    await expect(workspaceNav.getByRole('link', { name: 'Agent settings' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Capabilities' })).toHaveCount(0)
+    await expect(workspaceNav.getByRole('link', { name: 'Debug' })).toHaveCount(0)
+    await expect(workspaceNav.getByRole('link', { name: 'Runs' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Debug' })).toHaveCount(0)
   })
 
@@ -173,12 +194,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
 
-    const modelCard = page.locator('a[href="/agent/42/agent/config/models"]').filter({ hasText: 'Model Chain' })
-    await expect(modelCard).toBeVisible()
-    await modelCard.click()
+    await page.getByRole('link', { name: 'Edit model chain' }).click()
     await page.waitForURL('**/agent/42/agent/config/models')
-    await expect(page.getByRole('navigation', { name: 'Configuration' }).getByRole('link', { name: 'Model chain' })).toBeVisible()
-    await expect(page.getByText('Chat chain').first()).toBeVisible()
+    await expect(
+      page.getByRole('navigation', { name: 'Capabilities', exact: true }).getByRole('link', { name: 'Model chain' }),
+    ).toBeVisible()
+    // 配置子页标题用 chainPreset.title（Chat chain）；子导航仍用「Model chain」。
+    await expect(page.getByRole('heading', { name: 'Chat chain' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save' }).first()).toBeVisible()
 
     await page.getByRole('link', { name: 'Skills / MCP' }).click()
@@ -200,15 +222,17 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await page.goto('/agent/42/agent/config')
     await page.waitForURL('**/agent/42/agent/config/prompt')
-    await expect(page.getByRole('link', { name: 'Model chain' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Prompt' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Knowledge' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Skills / MCP' })).toBeVisible()
+    const configNav = page.getByRole('navigation', { name: 'Capabilities', exact: true })
+    await expect(configNav.getByRole('link', { name: 'Model chain' })).toHaveCount(0)
+    await expect(configNav.getByRole('link', { name: 'Prompt' })).toBeVisible()
+    await expect(configNav.getByRole('link', { name: 'Knowledge spaces' })).toBeVisible()
+    await expect(configNav.getByRole('link', { name: 'Skills / MCP' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Configuration' }).click()
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Capabilities' }).click()
     await page.waitForURL('**/agent/42/agent/config/prompt')
 
+    // models 路由级权限不足 → ForbiddenPage（非整页内联 noPermission 文案）
     await page.goto('/agent/42/agent/config/models')
-    await expect(page.getByText('This account has no site AI permissions.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
   })
 })

@@ -521,7 +521,7 @@ html[data-density='compact'] {
 }
 
 .admin-data-table thead th {
-  height: 36px;
+  height: 40px;
   border-bottom: 1px solid rgb(var(--border));
   background: rgb(var(--card-muted));
   padding: 0 12px;

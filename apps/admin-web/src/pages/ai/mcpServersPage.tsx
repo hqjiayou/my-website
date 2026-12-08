@@ -706,7 +706,7 @@ function McpServersCard() {
           ) : null}
 
           {drafts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-16 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-12 text-center">
               <span className="admin-empty-mark">
                 <Server className="h-6 w-6" aria-hidden />
               </span>
@@ -996,7 +996,7 @@ export function AiMcpServersPage() {
 
   return (
     <section className="admin-content-data">
-      <AdminPageHeader title={t('settings.mcp.title')} />
+      <AdminPageHeader className="mb-3" title={t('settings.mcp.title')} />
       <McpServersCard />
     </section>
   )

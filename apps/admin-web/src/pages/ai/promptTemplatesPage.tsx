@@ -119,6 +119,7 @@ export function AiPromptTemplatesPage() {
   return (
     <section className="admin-content-data">
       <AdminPageHeader
+        className="mb-3"
         title={t('promptTemplates.title')}
         action={
           <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
@@ -151,7 +152,7 @@ export function AiPromptTemplatesPage() {
           </button>
         </div>
       ) : templates.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-16 text-center">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-12 text-center">
           <span className="admin-empty-mark">
             <FileText className="h-6 w-6" />
           </span>

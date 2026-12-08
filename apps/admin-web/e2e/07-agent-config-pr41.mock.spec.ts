@@ -57,7 +57,7 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
 
   test('resource picker keeps in-progress selection across list refresh', async ({ page }) => {
     await loginWithMocks(page)
-    await page.goto('/agent/42/agent/config/prompt')
+    await page.goto('/agent/42/agent/config/tools')
     await page.getByRole('button', { name: 'Choose from catalog' }).click()
     const drawer = page.getByRole('dialog').filter({ hasText: 'Select agent default skills' })
     await expect(drawer).toBeVisible()

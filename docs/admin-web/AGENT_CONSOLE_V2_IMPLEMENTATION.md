@@ -4,8 +4,8 @@
 > 目标分支：`dev`（实际开发请从最新 `dev` 创建功能分支）  
 > 前端项目：`apps/admin-web`（React 19 + TypeScript + Vite + Tailwind 4）  
 > 目标原型：`agent_admin_redesign_v2.html`（本次对话提供的 V2 单文件 HTML）  
-> 版本：V1.0 / 2026-11-09  
-> 状态：**可作为开发任务书；未实际修改仓库代码**。
+> 版本：V1.0 / 2026-11-09（2026-12-08 Phase 6 纠偏）  
+> 状态：**壳已落地**（Agent 列表／Workspace／配置四页／模型 API `?tab=`／Debug／Runs／Harness Lab 已在 `apps/admin-web` 实现）。本文保留为历史任务书与 IA 参考；与代码冲突时以代码与 `CURRENT_STATE.md` 为准。
 
 ## 0. 阅读方式与交付原则
 
@@ -44,7 +44,7 @@
 
 | 类别 | 真实路径 | 用途 |
 |---|---|---|
-| 设计规范 | `docs/admin-web/DESIGN_SYSTEM.md` | 侧栏 256/64、64px 顶栏、4px 间距、主题语义 token、密度与控件规范 |
+| 设计规范 | `docs/admin-web/DESIGN_SYSTEM.md` | 侧栏 224/64、56px 顶栏、数据页铺满、4px 间距、主题语义 token（与 `theme.css` 冲突以代码为准） |
 | 设计约束 | `.cursor/rules/admin-web-design.mdc` | 修改前自检规则 |
 | 路由常量 | `apps/admin-web/src/router/config/routePaths.ts` | 新旧路由与跳转 |
 | 路由装配 | `apps/admin-web/src/router/routes/adminRoutes.tsx` | 新页面装配、旧路径 redirect |
@@ -86,8 +86,9 @@ Agent Console / Agent 管理
 │           └── 设置                 /agent/:agentId/agent/settings
 ├── Agent 资源管理
 │   ├── 模型 API                     /ai/model-entries
-│   │   ├── CLI / OAuth             ?mode=CLI
-│   │   └── API Key                 ?mode=KEY
+│   │   ├── 通道                     ?tab=channels（缺省；旧 ?mode= 规范化去掉）
+│   │   ├── 链模板                   ?tab=chains
+│   │   └── 代理                     ?tab=proxy
 │   ├── Prompt 模板                  /ai/prompt-templates
 │   ├── Skills                       /ai/skills
 │   ├── MCP 服务                     /ai/mcp-servers
@@ -98,9 +99,9 @@ Agent Console / Agent 管理
 
 **路由说明：**
 
-- 上面的 `config/*`、`debug`、`runs`、`settings` 是**建议新增的目标路由**，不是现有接口已存在的证明。
-- 既有 `ROUTES.apps.agentPrompt/agentKnowledge/agentPreview/agentConversations/agentRuntime/agentBasic/agentAccess` 等路径保留为重定向入口；迁移期间可临时由旧组件处理，禁止直接 404。
-- `?mode=CLI|KEY` 要能分享、刷新、浏览器前后退还原；不存在或非法 mode 时回到默认 CLI。
+- 上面的 `config/*`、`debug`、`runs`、`settings` **已落地**（见 `routePaths.ts` / `adminRoutes.tsx`）；旧路径绝对重定向，禁止 404。
+- 既有 `ROUTES.apps.agentPrompt/agentKnowledge/agentPreview/agentConversations/agentRuntime/agentBasic/agentAccess` 等路径保留为重定向入口。
+- 模型 API URL 真相源是 `?tab=channels|chains|proxy`（缺省／非法 → channels；旧 `?mode=CLI|KEY` replace 去掉）。通道分区选中项在 `?channel=`。
 - 菜单名称与页面标题放入 i18n（现有项目为 `react-i18next`），不把原型中的中文硬编码散落到组件里。
 - 运行记录与执行日志分清作用域：前者是**当前 Agent**；后者是**平台跨 Agent**。不能把“对话列表”直接冒充含完整 trace 的执行日志。
 

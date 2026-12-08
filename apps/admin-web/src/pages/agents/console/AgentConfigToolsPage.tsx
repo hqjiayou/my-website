@@ -18,7 +18,10 @@ export function AgentConfigToolsPage() {
   }
 
   return (
-    <AgentConfigSectionShell title={t('workspace.configNav.tools')}>
+    <AgentConfigSectionShell
+      title={t('workspace.configNav.tools')}
+      description={t('workspace.configTools.hint')}
+    >
       <AgentAiRuntimePanel key={site.id} agentId={site.id} />
     </AgentConfigSectionShell>
   )

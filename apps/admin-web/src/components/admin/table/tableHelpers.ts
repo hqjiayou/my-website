@@ -1,4 +1,51 @@
+import type { MouseEvent } from 'react'
+
 import type { AdminTableQuery, DataTableColumnDef, TableSortOrder, TableSortState } from './types'
+
+/**
+ * 行内可交互控件：点击这些目标时不应触发行导航（onRowClick）。
+ * 含原生控件、常见 ARIA 角色，以及带 tabindex 的自定义焦点控件。
+ */
+export const ROW_INTERACTIVE_SELECTOR = [
+  'a',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  'summary',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="tab"]',
+  '[contenteditable="true"]',
+  '[data-row-click-ignore]',
+].join(', ')
+
+/** 行点击是否应被忽略（控件命中、文本选择、已 preventDefault）。Node 脚本无 DOM 时安全退化。 */
+export function shouldIgnoreRowClick(event: Pick<MouseEvent, 'target' | 'defaultPrevented'>): boolean {
+  if (event.defaultPrevented) return true
+  const target = event.target
+  if (target == null || typeof target !== 'object') return true
+  const element = target as { closest?: (selector: string) => unknown }
+  if (typeof element.closest !== 'function') return true
+  if (element.closest(ROW_INTERACTIVE_SELECTOR)) return true
+  if (typeof globalThis !== 'undefined' && 'window' in globalThis) {
+    const selection = (globalThis as typeof globalThis & { window?: Window }).window?.getSelection?.()
+    if (selection && selection.type === 'Range' && selection.toString().length > 0) return true
+  }
+  return false
+}
 
 export function defaultAdminTableQuery(pageSize = 20): AdminTableQuery {
   return { page: 1, pageSize }
@@ -70,12 +117,23 @@ export function sortClientPageRows<T>(
   return indexed.map((item) => item.row)
 }
 
+/** 去掉必选列 id，避免旧 localStorage 脏数据与菜单勾选态漂移。 */
+export function sanitizeHiddenColumnIds<T>(
+  columns: Array<Pick<DataTableColumnDef<T>, 'id' | 'hideable'>>,
+  hiddenIds: string[],
+): string[] {
+  const required = new Set(
+    columns.filter((column) => column.hideable === false).map((column) => column.id),
+  )
+  return hiddenIds.filter((id) => !required.has(id))
+}
+
 export function resolveVisibleColumns<T>(
   columns: Array<Pick<DataTableColumnDef<T>, 'id' | 'hideable' | 'defaultVisible'>>,
   hiddenIds: string[],
 ): string[] {
   const required = columns.filter((column) => column.hideable === false).map((column) => column.id)
-  const hidden = new Set(hiddenIds)
+  const hidden = new Set(sanitizeHiddenColumnIds(columns, hiddenIds))
   const visible = columns
     .filter((column) => {
       if (column.hideable === false) return true
@@ -97,17 +155,21 @@ export function toggleColumnHidden(
   columnId: string,
 ): string[] {
   const column = columns.find((item) => item.id === columnId)
-  if (!column || column.hideable === false) return hiddenIds
+  if (!column || column.hideable === false) return sanitizeHiddenColumnIds(columns, hiddenIds)
 
-  const hidden = new Set(hiddenIds)
+  const hidden = new Set(sanitizeHiddenColumnIds(columns, hiddenIds))
   if (hidden.has(columnId)) {
     hidden.delete(columnId)
     return [...hidden]
   }
 
   const nextHidden = [...hidden, columnId]
-  const visibleCount = columns.filter((item) => !nextHidden.includes(item.id)).length
-  if (visibleCount === 0) return hiddenIds
+  // 必选列永显，不计入「可被藏光」的可见数
+  const visibleCount = columns.filter((item) => {
+    if (item.hideable === false) return true
+    return !nextHidden.includes(item.id)
+  }).length
+  if (visibleCount === 0) return [...hidden]
   return nextHidden
 }
 

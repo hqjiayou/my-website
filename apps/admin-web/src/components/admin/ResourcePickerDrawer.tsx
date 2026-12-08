@@ -29,7 +29,10 @@ export interface ResourcePickerDrawerProps<T> {
   description?: string
   items: T[]
   getId: (item: T) => string
-  /** 屏幕阅读器名称：资源显示名，而非裸数字 ID。 */
+  /**
+   * 屏幕阅读器名称：资源显示名（必填语义；缺省时回退 searchText / id）。
+   * 调用方应传可读名，避免复选框只念裸 ID。
+   */
   getAccessibleName?: (item: T) => string
   columns: Array<ResourcePickerColumn<T>>
   /** 打开时的已选 ID（抽屉内编辑副本；确认才回传）。 */
@@ -149,6 +152,7 @@ function ResourcePickerDrawerSession<T>({
   }
 
   function rowAriaLabel(item: T, id: string, reason: string | null, already: boolean) {
+    // 可读资源名在前；无名称时才退到 id。id 仅作次级消歧，避免 SR 只听到数字。
     const name = getAccessibleName?.(item)?.trim() || searchText?.(item)?.trim() || id
     const parts = [name]
     if (already) parts.push(alreadySelectedLabel ?? t('resourcePicker.alreadySelected'))
@@ -314,6 +318,7 @@ function ResourcePickerDrawerSession<T>({
               type="button"
               className={adminPrimaryButtonClass}
               disabled={isLoading || isError}
+              // 确认选择 ≠ 服务端 Save；是否落库由调用方 onConfirm 决定。
               onClick={() => onConfirm(selectedIds)}
             >
               {confirmLabel ?? t('resourcePicker.confirm')}

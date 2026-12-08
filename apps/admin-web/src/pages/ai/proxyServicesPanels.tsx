@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, AlertTriangle, Check, Copy, ExternalLink, Plus, Zap } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, Copy, ExternalLink, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -17,7 +17,7 @@ import {
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
-import { PermissionGate, useHasPermission } from '@/router/permission'
+import { useHasPermission } from '@/router/permission'
 import type { AiModelBrand, ProxyLoginProvider, ProxyServicesAccountPacing } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -343,8 +343,8 @@ export function ProxyStatusCard() {
             </div>
           </dl>
           {status.forceModelPrefix === false ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/[0.09] px-3.5 py-2.5 text-sm text-admin">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-muted px-3.5 py-2.5 text-sm text-admin">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
               <p>{t('proxyServices.forcePrefixOffHint')}</p>
             </div>
           ) : null}
@@ -358,8 +358,9 @@ export function ProxyStatusCard() {
  * 客户端 key 面板（模型页「代理服务」分区）：代理调用地址与就绪状态、
  * pacing 条、客户端 key 的登记/删除（列表脱敏）。账号本身的管理（登录、
  * 派生条目）在模型通道详情里，本面板只管调用凭证与网关状态。
+ * 页头「新建」通过 createNonce 打开登记对话框。
  */
-export function ProxyClientKeysPane() {
+export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number }) {
   const { t } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiModelUpdate)
@@ -386,6 +387,15 @@ export function ProxyClientKeysPane() {
     enabled: canManage,
   })
   const usage = usageQuery.data
+
+  // 页头 CTA 递增 createNonce 打开新建；render 对齐 props，避免 effect 内同步 setState。
+  const [seenCreateNonce, setSeenCreateNonce] = useState(0)
+  if (createNonce > seenCreateNonce) {
+    setSeenCreateNonce(createNonce)
+    if (canUpdate && canManage) {
+      setCreating(true)
+    }
+  }
 
   const createMutation = useMutation({
     mutationFn: (apiKey: string) => aiApi.createProxyApiKey(apiKey),
@@ -483,33 +493,37 @@ export function ProxyClientKeysPane() {
             )}
           </div>
           {usageReason ? (
-            <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/[0.09] px-3.5 py-2.5 text-sm text-admin">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-muted px-3.5 py-2.5 text-sm text-admin">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
               <p>{usageReason}</p>
             </div>
           ) : null}
           <PacingStrip pacing={status.accountPacing} t={t} />
           <div className="px-4 py-3">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-admin">{t('proxyServices.usageKeysTitle')}</span>
-              <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
-                <button type="button" className={adminSecondaryButtonClass} onClick={() => setCreating(true)}>
-                  <Plus className="h-4 w-4" />
-                  {t('proxyServices.create')}
-                </button>
-              </PermissionGate>
+              <span className="text-sm font-medium text-admin">{t('proxyServices.clientKeysListTitle')}</span>
             </div>
             {keysQuery.isLoading ? <p className="text-sm text-admin-muted">{t('loading')}</p> : null}
             {keysQuery.isError ? (
-              <p className="text-sm text-danger-emphasis">
-                {t('error')}{' '}
-                <button type="button" className="underline" onClick={() => void keysQuery.refetch()}>
-                  {t('retry')}
-                </button>
-              </p>
+              <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3" role="alert">
+                <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-danger-emphasis">{t('error')}</p>
+                  <button
+                    type="button"
+                    className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+                    onClick={() => void keysQuery.refetch()}
+                  >
+                    {t('retry')}
+                  </button>
+                </div>
+              </div>
             ) : null}
             {!keysQuery.isLoading && !keysQuery.isError && visibleKeys.length === 0 ? (
-              <p className="text-sm text-admin-muted">{t('proxyServices.empty')}</p>
+              <div className="rounded-xl border border-dashed border-admin px-4 py-8 text-center">
+                <p className="text-sm font-medium text-admin">{t('proxyServices.empty')}</p>
+                <p className="mt-1 text-xs text-admin-muted">{t('proxyServices.emptyHint')}</p>
+              </div>
             ) : null}
             {visibleKeys.length > 0 ? (
               <ul className="max-h-32 overflow-auto">

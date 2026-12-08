@@ -3,19 +3,23 @@
 > 交付给 Cursor / 代码 Agent 的实施任务书  
 > 审查基线：`hqjiayou/my-website`，`dev`，`6f87ce472f86a5a30dd01f672ee6de9c219216c6`。  
 > 范围：`apps/admin-web` 的 Agent Console、模型 API 以及这些页面直接复用的管理 UI 基础组件。  
-> 目标：在不改变业务能力、后端协议和现有信息架构的前提下，修复真实交互缺陷，统一布局、密度、状态、浮层与键盘可访问性。**不要另起 V3 原型或引入第二套 UI 库。**
+> 目标：在不改变业务能力、后端协议和现有信息架构的前提下，修复真实交互缺陷，统一布局、密度、状态、浮层与键盘可访问性。**不要另起 V3 原型或引入第二套 UI 库。**  
+> **进度注记（2026-12-08，勿删历史条文）**：下列 P0 A–D 已在代码前进；P1/P2 多项随 Phase 1–6 壳落地部分完成。冲突时以代码与 `CURRENT_STATE.md` 为准；本节只加状态，不改原验收句。
 
 ## 0. 执行规则与基线
 
 1. 先读：`docs/admin-web/DESIGN_SYSTEM.md`、`.cursor/rules/admin-web-design.mdc`、`docs/admin-web/AGENT_CONSOLE_V2_IMPLEMENTATION.md`、`docs/admin-web/agent_admin_redesign_v2.html`、`docs/admin-web/CURRENT_STATE.md`、`docs/admin-web/TESTING.md`。文档冲突时：现有业务/API 契约 > DESIGN_SYSTEM 的尺寸与 token > V2 HTML 的布局交互参考；HTML 中的示例数据和状态不得照搬。
 2. 检查 `git status`、当前 `HEAD`、`origin/dev` 差异、未跟踪文件。保留用户改动；不得 `reset --hard`、强行覆盖、私自 push/merge。若 HEAD 更新，在最新代码复核下述问题后实施，不重复修复已解决项。
-3. 先运行 `pnpm exec tsc --noEmit`、lint、build、`test:table`、`test:boundary`、`test:sse`、`test:e2e:mock`，记录基线失败。已发现 `04-agent-console-v2.mock.spec.ts` 仍指向已删除的行菜单「Manage subscriptions」，应优先核对。
+3. 先运行 `pnpm exec tsc --noEmit`、lint、build、`test:table`、`test:boundary`、`test:sse`、`test:e2e:mock`，记录基线失败。已发现 `04-agent-console-v2.mock.spec.ts` 仍指向已删除的行菜单「Manage subscriptions」，应优先核对。  
+   **状态（2026-12-08）**：E2E 已改为「Link knowledge space」等现行 locator；列表不再有 Manage subscriptions。
 4. 不把 Docker、真实登录失败当作 Mock UI 测试的前置条件：本仓 `playwright.mock.config.ts` + `loginWithMocks()` 已能启动真实 React 页面并替换 API。Mock UI 的浏览器截图、交互测试必须完成；真实 API/登录继续单独标为未验证。
 5. 本轮仅 Agent Console 及直接共享组件；共享组件修改必须验证 users/roles/menus 等旧调用。仅修 UI / 可访问性 / 表现层状态；后端搜索、完整 Trace、费用、批量事务、平台默认模型等没有 API 的能力不得伪造。
 
 ## 第一阶段：P0 — 先修真实交互回归（独立提交）
 
 ### A. 表格行导航恢复原生语义
+
+> **状态：已在代码前进（2026-12）** — `DataTable` 无 `<tr role="link">`；Agent 名称为 `<Link>`。
 
 涉及：`src/components/admin/dataTable.tsx`、`src/pages/agents/agentsPage.tsx`，以及调用方。
 
@@ -26,6 +30,8 @@
 
 ### B. 修复过时 Mock E2E
 
+> **状态：已在代码前进（2026-12）** — 用例改为知识关联／行菜单现行文案，不再查找 Manage subscriptions。
+
 涉及：`e2e/04-agent-console-v2.mock.spec.ts`。
 
 - 订阅入口已经从 `DataTableRowActions` 移除，测试仍在菜单查找它。更新 locator 到订阅列中实际可用的“管理订阅”按钮。
@@ -34,6 +40,8 @@
 
 ### C. 配置区真正以内容宽度响应
 
+> **状态：已在代码前进（2026-12）** — `AgentConfigLayout` 用 `@container`／`@[56rem]`；Access 用 `@[40rem]:grid-cols-2`。
+
 涉及：`src/pages/agents/console/AgentConfigLayout.tsx`、`src/pages/agents/agentAccessPage.tsx`。
 
 - 1024–1279px 开启 256px 全局侧栏后，`lg:` 两栏仍会挤压配置内容。配置子导航从 **`xl`（1280px）** 起才可左右分栏；`<1280px` 改横向滚动的配置 tabs。若侧栏收起导致空间足够，可使用 container query 以**实际容器宽**决定，而非仅 viewport 宽。
@@ -41,6 +49,8 @@
 - 390/768/1024/1279/1280/1440px 测试：表单字段不会缩到难用、没有整页横向滚动、活动子项清晰可见；横向配置导航在当前项被滚出时能显示或滚动定位当前项。
 
 ### D. 公共弹窗/抽屉焦点与语义
+
+> **状态：已在代码前进（2026-12）** — `FormDialog` 使用 `useId()`；Inspector／抽屉焦点与模态边界已按实现演进（细节以代码为准）。
 
 涉及：`src/components/admin/formDialog.tsx`、`src/components/admin/ResourcePickerDrawer.tsx`、`src/pages/agents/agentAiDebugInspector.tsx`。
 
@@ -56,12 +66,16 @@
 
 涉及：`src/layouts/components/header.tsx`、`sidebar.tsx`、`src/pages/agents/agentWorkspaceLayout.tsx`。
 
-- 顶栏已有无实际动作的搜索 `<input>`：若没有真实全局检索/导航搜索能力，暂时移除或用明确不可用说明；不能保留看似可输入但无反馈的假搜索。未来的 Ctrl/⌘K 可单独提 Issue，不在本轮伪造。
-- 按 DESIGN_SYSTEM：全局顶栏负责导航位置/面包屑，Agent 页主体负责 Agent 名、状态、代码、类型与主要操作。清除重复“页面标题 + Agent 标题 + 配置标题”的冗余，但保留必要上下文；不要删除已有可访问操作。
+- 顶栏已有无实际动作的搜索 `<input>`：若没有真实全局检索/导航搜索能力，暂时移除或用明确不可用说明；不能保留看似可输入但无反馈的假搜索。未来的 Ctrl/⌘K 可单独提 Issue，不在本轮伪造。  
+  **状态：假搜索已移除**（`header.tsx` 注明无全局假搜索）。
+- 按 DESIGN_SYSTEM：全局顶栏负责导航位置/面包屑，Agent 页主体负责 Agent 名、状态、代码、类型与主要操作。清除重复“页面标题 + Agent 标题 + 配置标题”的冗余，但保留必要上下文；不要删除已有可访问操作。  
+  **状态：工作区单一身份带 + 主 Tabs；子页不再重复大标题（已前进）。**
 - Agent 顶部保持一条清晰紧凑的信息带：返回列表（Lucide 图标+可读 label）、Agent 名、真实状态、code/type、主要“调试”动作、次级更多菜单。更新日期低优先级，窄屏移到下一行或隐藏次要信息，禁止截断主要名称而保留琐碎元信息。
 - 工作区主导航固定为 `概览 / 配置 / 调试 / 运行记录 / 设置`；只能有一条 Agent 主 Tabs。活动态、焦点态、横向溢出与移动端滚动一致；`aria-current="page"`/原生 NavLink 的语义需可用。
-- 页面宽度：数据/调试工作区最大宽参考 1460；设置与长表单参考 1200；避免超宽显示器上正文撑满。不能为了限宽挤压 Debug 主要聊天空间。
-- 全局侧栏在 `<1024px` 始终以 256px 的抽屉展示，桌面折叠偏好不改变手机抽屉内容；检查触屏关闭、Esc、焦点和遮罩层叠。
+- 页面宽度：数据/调试工作区最大宽参考 1460；设置与长表单参考 1200；避免超宽显示器上正文撑满。不能为了限宽挤压 Debug 主要聊天空间。  
+  **状态纠偏：数据页已铺满可用宽（取消 1460 居中）；设置/表单仍 1200 — 以 `theme.css` / DESIGN_SYSTEM 为准。**
+- 全局侧栏在 `<1024px` 始终以 256px 的抽屉展示，桌面折叠偏好不改变手机抽屉内容；检查触屏关闭、Esc、焦点和遮罩层叠。  
+  **注：桌面展开侧栏现为 224px（非 256）。**
 
 ### F. Agent 列表与通用 Table
 
@@ -105,7 +119,9 @@
 
 ### J. 模型 API：CLI / API Key
 
-涉及：`modelEntriesPage.tsx`、`modelEntriesCard.tsx`、`modelEntriesCliPane.tsx`、`modelEntriesKeyPane.tsx`。
+> **状态纠偏（2026-12）**：页面已改为 **品牌→通道→模型**；URL 真相源是 `?tab=channels|chains|proxy`（旧 `?mode=` 规范化去掉）。下列原 `?mode=CLI|KEY` 条文保留为历史意图，实施以 `CURRENT_STATE` / `modelEntriesPage.tsx` 为准。
+
+涉及：`modelEntriesPage.tsx`、`modelChannelsPane.tsx`、`modelChannelOauthPane.tsx`、`modelChannelKeyPane.tsx`（旧 Cli/Key 单页文件名已退役）。
 
 - 保留 `/ai/model-entries?mode=CLI|KEY` URL 真相源；切换、刷新、复制链接、后退前进正确。顶部一处 mode tabs + 随模式切换的一个主操作：CLI 登录/同步，KEY 新增入口；不要同时强调两个互斥操作。
 - 首屏优先：模式切换 → 当前条目与关键异常 → 搜索/筛选/表格。`Client Keys` 与 `ChainPresetsCard` 属次级管理能力，可折叠/分区导航或明确锚点，减少首屏堆叠；折叠不等于删除功能，不新增路由也可实现。
@@ -130,7 +146,8 @@
 
 ## 第三阶段：P2 — 统一视觉与无障碍（独立提交）
 
-1. DESIGN_SYSTEM 唯一视觉权威：侧栏 256/64，Header 64；数据 1460、设置 1200、文档 880；4px 间距，语义 token，1px border，内容卡不加阴影、阴影只给浮层。不能照抄 V2 HTML 的暗色侧栏/假数据。
+1. DESIGN_SYSTEM 唯一视觉权威：侧栏 256/64，Header 64；数据 1460、设置 1200、文档 880；4px 间距，语义 token，1px border，内容卡不加阴影、阴影只给浮层。不能照抄 V2 HTML 的暗色侧栏/假数据。  
+   **状态纠偏：代码为侧栏 224／顶栏 56／数据页铺满；与 DESIGN_SYSTEM 现行表一致。**
 2. 统一字阶：20 页头、16 分区、14 正文、12 元信息；禁止为了“紧凑”普遍使用 10/11px 说明文字。控制在设计规范可读最小值，特别是日语长标签。
 3. 统一主次操作：每个区域一个明确主 CTA；其他放 secondary/ghost 或更多菜单。危险操作用危险色和确认，不用普通主色按钮伪装。
 4. StatusTag 区分 ACTIVE/DISABLED、unknown/loading/error；色彩只表达业务状态，不作花色装饰；深色模式同步检查对比度 ≥ WCAG AA（正文 4.5:1、重要图标 3:1）。

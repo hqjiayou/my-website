@@ -337,6 +337,7 @@ export function AiKnowledgeBasesPage() {
   return (
     <section className="admin-content-data @container/knowledge">
       <AdminPageHeader
+        className="mb-3"
         title={t('knowledgeBases.title')}
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -614,7 +615,7 @@ export function AiKnowledgeBasesPage() {
               <div className="admin-skeleton h-64 w-full" />
             </div>
           ) : resolvedBase == null ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-16 text-center">
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-12 text-center">
               <span className="admin-empty-mark">
                 <BookOpen className="h-6 w-6" aria-hidden />
               </span>

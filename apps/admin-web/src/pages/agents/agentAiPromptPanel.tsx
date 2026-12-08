@@ -151,11 +151,16 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="space-y-1">
         <p className="text-xs text-admin-muted">
           {t('prompts.sourceLabel')}
           <span className="ml-1.5 font-medium text-admin">{sourceName}</span>
         </p>
+        <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
+        <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="flex items-center gap-2 text-xs text-admin-muted">
           {t('prompts.temperature')}
           <input

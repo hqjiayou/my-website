@@ -79,9 +79,10 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
 
     await page.getByRole('button', { name: /Preview debug session/ }).click()
     await expect(page.getByText('Hello from preview')).toBeVisible()
-    await expect(page.getByText('This is a conversation record')).toBeVisible()
+    await expect(page.getByText(/No run metadata: conversation record only/)).toBeVisible()
 
     await page.goto('/agent/43/agent/runs')
+    await expect(page.getByText('Preview debug session')).toHaveCount(0)
     await expect(page.getByText('Hello from preview')).toHaveCount(0)
   })
 

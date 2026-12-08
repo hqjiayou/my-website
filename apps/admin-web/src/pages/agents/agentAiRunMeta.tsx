@@ -8,9 +8,31 @@ function modelPartOfSpec(spec: string): string {
   return idx >= 0 ? spec.slice(idx + 1) : spec
 }
 
+function usageHasAny(usage: AiRunUsage): boolean {
+  return (
+    usage.requests != null ||
+    usage.toolCalls != null ||
+    usage.inputTokens != null ||
+    usage.outputTokens != null
+  )
+}
+
+/** 仅拼接真实提供的用量字段；全缺时由调用方走「未提供」。 */
 export function AiRunUsageLine({ usage }: { usage: AiRunUsage }) {
   const { t } = useTranslation('sites')
-  return <p className="font-mono text-xs text-admin-muted">{t('aiWorkspace.runMeta.usage', { ...usage })}</p>
+  if (!usageHasAny(usage)) {
+    return <p className="font-mono text-xs text-admin-muted">{t('aiWorkspace.preview.run.notProvided')}</p>
+  }
+  return (
+    <p className="font-mono text-xs text-admin-muted">
+      {t('aiWorkspace.runMeta.usage', {
+        requests: usage.requests ?? '—',
+        toolCalls: usage.toolCalls ?? '—',
+        inputTokens: usage.inputTokens ?? '—',
+        outputTokens: usage.outputTokens ?? '—',
+      })}
+    </p>
+  )
 }
 
 /** 会话消息下的运行元数据：用量 / 工具轨迹 / 生效 skills（仅后台观测）。 */
@@ -59,7 +81,7 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
               {t('aiWorkspace.runMeta.citation', {
                 n: citation.cite ?? index + 1,
                 title: citation.title || citation.sourceId,
-                location: citationLocationText(citation),
+                location: citationLocationText(citation, t),
               })}
             </li>
           ))}
@@ -69,8 +91,14 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
   )
 }
 
-function citationLocationText(citation: AiCitation): string {
+function citationLocationText(
+  citation: AiCitation,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
   const page = citation.location?.page
-  const text = typeof page === 'number' && page > 0 ? `第 ${page} 页` : (citation.location?.sheet ?? '')
-  return text ? ` · ${text}` : ''
+  if (typeof page === 'number' && page > 0) {
+    return ` · ${t('aiWorkspace.preview.citations.page', { page })}`
+  }
+  const sheet = citation.location?.sheet
+  return sheet ? ` · ${sheet}` : ''
 }

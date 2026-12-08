@@ -119,63 +119,77 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
   const linkable = bases.filter((base) => base.agentId !== agentId && !base.linkedAgentIds.includes(agentId))
 
   return (
-    <div className="space-y-3">
-      {basesQuery.isPending ? (
-        <p className="text-sm text-admin-muted">{t('workspace.loading')}</p>
-      ) : basesQuery.isError ? (
-        <div className="text-sm text-danger-emphasis">
-          <p>{basesQuery.error instanceof Error ? basesQuery.error.message : t('list.subscriptions.empty')}</p>
-          <button type="button" className="mt-1 underline" onClick={() => void basesQuery.refetch()}>
-            {t('aiWorkspace.retry')}
-          </button>
+    <div className="space-y-4">
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className="text-sm font-semibold text-admin">{t('workspace.configKnowledge.linkedSpaces')}</h3>
+          {!basesQuery.isPending && !basesQuery.isError ? (
+            <span className="text-xs text-admin-muted">
+              {t('workspace.configKnowledge.linkedCount', { count: linked.length })}
+              {linkable.length > 0
+                ? ` · ${t('workspace.configKnowledge.linkableCount', { count: linkable.length })}`
+                : null}
+            </span>
+          ) : null}
         </div>
-      ) : linked.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
-          {t('workspace.configKnowledge.noLinked')}
-        </p>
-      ) : (
-        <ul className="divide-y divide-border rounded-lg border border-admin">
-          {linked.map((base) => {
-            const owned = base.agentId === agentId
-            return (
-              <li key={base.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`${ROUTES.ai.knowledgeBases}?base=${base.id}`}
-                      className="truncate text-sm font-medium text-admin hover:text-primary hover:underline"
-                    >
-                      {base.name}
-                    </Link>
-                    {owned ? (
-                      <StatusTag status="info" tone="info" label={t('list.subscriptions.own')} />
-                    ) : null}
+
+        {basesQuery.isPending ? (
+          <p className="text-sm text-admin-muted">{t('workspace.loading')}</p>
+        ) : basesQuery.isError ? (
+          <div className="text-sm text-danger-emphasis">
+            <p>{basesQuery.error instanceof Error ? basesQuery.error.message : t('list.subscriptions.empty')}</p>
+            <button type="button" className="mt-1 underline" onClick={() => void basesQuery.refetch()}>
+              {t('aiWorkspace.retry')}
+            </button>
+          </div>
+        ) : linked.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
+            {t('workspace.configKnowledge.noLinked')}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-admin">
+            {linked.map((base) => {
+              const owned = base.agentId === agentId
+              return (
+                <li key={base.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`${ROUTES.ai.knowledgeBases}?base=${base.id}`}
+                        className="truncate text-sm font-medium text-admin hover:text-primary hover:underline"
+                      >
+                        {base.name}
+                      </Link>
+                      {owned ? (
+                        <StatusTag status="info" tone="info" label={t('list.subscriptions.own')} />
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-admin-muted">
+                      {t('list.subscriptions.documents', { count: base.documentCount })}
+                      {owned ? null : (
+                        <>
+                          {' · '}
+                          {t('list.subscriptions.owner', { name: base.ownerAgentName ?? `#${base.agentId}` })}
+                        </>
+                      )}
+                    </p>
                   </div>
-                  <p className="text-xs text-admin-muted">
-                    {t('list.subscriptions.documents', { count: base.documentCount })}
-                    {owned ? null : (
-                      <>
-                        {' · '}
-                        {t('list.subscriptions.owner', { name: base.ownerAgentName ?? `#${base.agentId}` })}
-                      </>
-                    )}
-                  </p>
-                </div>
-                {!owned && canManage ? (
-                  <button
-                    type="button"
-                    className={adminGhostButtonClass}
-                    disabled={unlinkMutation.isPending}
-                    onClick={() => setUnlinkTarget(base)}
-                  >
-                    {t('workspace.configKnowledge.unlink')}
-                  </button>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                  {!owned && canManage ? (
+                    <button
+                      type="button"
+                      className={adminGhostButtonClass}
+                      disabled={unlinkMutation.isPending}
+                      onClick={() => setUnlinkTarget(base)}
+                    >
+                      {t('workspace.configKnowledge.unlink')}
+                    </button>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
 
       <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
         <button

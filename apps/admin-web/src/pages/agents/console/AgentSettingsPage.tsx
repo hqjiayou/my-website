@@ -17,12 +17,13 @@ import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
 
+import { AgentAccessPage } from '../agentAccessPage'
 import { AgentBasicPage } from '../agentBasicPage'
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 
 /**
- * 设置：左侧身份信息；右侧站点外观入口与启停 / 删除。
- * 启停与删除只在这里，不再藏进页头「更多」菜单。
+ * 设置：基本信息 → 只读 Access → 站点外观入口与启停/删除。
+ * Access 禁止恢复平台 defaultEntry 写；旧 `/access` redirect 到本页后可见本块。
  */
 export function AgentSettingsPage() {
   const { t } = useTranslation('sites')
@@ -71,8 +72,19 @@ export function AgentSettingsPage() {
   ] as const
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <AgentBasicPage />
+    <div className="admin-content-form grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="min-w-0 space-y-4">
+        {/* key：切换 Agent 时重挂载，避免表单草稿串 Agent */}
+        <AgentBasicPage key={site.id} />
+
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-admin">{t('workspace.settings.accessSection')}</h2>
+            <p className="mt-0.5 text-xs text-admin-muted">{t('workspace.settings.accessHint')}</p>
+          </div>
+          <AgentAccessPage embedded />
+        </section>
+      </div>
 
       <div className="space-y-4">
         <section className="rounded-xl border border-admin bg-admin-surface px-4 py-3">

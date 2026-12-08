@@ -1,6 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { readStoredStringArray, resolveVisibleColumns, toggleColumnHidden, writeStoredStringArray } from './tableHelpers'
+import {
+  readStoredStringArray,
+  resolveVisibleColumns,
+  sanitizeHiddenColumnIds,
+  toggleColumnHidden,
+  writeStoredStringArray,
+} from './tableHelpers'
 import type { DataTableColumnDef } from './types'
 
 export function useColumnVisibility<T>(
@@ -10,12 +16,17 @@ export function useColumnVisibility<T>(
   const storageKey = options?.storageKey
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
     if (!storageKey) return []
-    return readStoredStringArray(storageKey) ?? []
+    return sanitizeHiddenColumnIds(columns, readStoredStringArray(storageKey) ?? [])
   })
 
-  const visibleColumnIds = useMemo(
-    () => resolveVisibleColumns(columns, hiddenIds),
+  const cleanedHiddenIds = useMemo(
+    () => sanitizeHiddenColumnIds(columns, hiddenIds),
     [columns, hiddenIds],
+  )
+
+  const visibleColumnIds = useMemo(
+    () => resolveVisibleColumns(columns, cleanedHiddenIds),
+    [columns, cleanedHiddenIds],
   )
 
   const visibleColumns = useMemo(
@@ -25,17 +36,18 @@ export function useColumnVisibility<T>(
 
   const persist = useCallback(
     (next: string[]) => {
-      setHiddenIds(next)
-      if (storageKey) writeStoredStringArray(storageKey, next)
+      const cleaned = sanitizeHiddenColumnIds(columns, next)
+      setHiddenIds(cleaned)
+      if (storageKey) writeStoredStringArray(storageKey, cleaned)
     },
-    [storageKey],
+    [columns, storageKey],
   )
 
   const toggle = useCallback(
     (columnId: string) => {
-      persist(toggleColumnHidden(columns, hiddenIds, columnId))
+      persist(toggleColumnHidden(columns, cleanedHiddenIds, columnId))
     },
-    [columns, hiddenIds, persist],
+    [columns, cleanedHiddenIds, persist],
   )
 
   const reset = useCallback(() => {
@@ -45,7 +57,7 @@ export function useColumnVisibility<T>(
   const isVisible = useCallback((columnId: string) => visibleColumnIds.includes(columnId), [visibleColumnIds])
 
   return {
-    hiddenIds,
+    hiddenIds: cleanedHiddenIds,
     visibleColumnIds,
     visibleColumns,
     isVisible,

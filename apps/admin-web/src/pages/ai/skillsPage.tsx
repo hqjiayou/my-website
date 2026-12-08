@@ -43,6 +43,7 @@ export function AiSkillsPage() {
   return (
     <section className="admin-content-data">
       <AdminPageHeader
+        className="mb-3"
         title={t('skillsShelf.title')}
         action={
           catalogQuery.isPending ? null : catalogQuery.isError ? (
@@ -101,7 +102,7 @@ export function AiSkillsPage() {
             </button>
           </div>
         ) : skills.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
             <span className="admin-empty-mark">
               <Sparkles className="h-6 w-6" aria-hidden />
             </span>

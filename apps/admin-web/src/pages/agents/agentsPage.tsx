@@ -22,6 +22,7 @@ import {
   adminPrimaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
@@ -31,12 +32,9 @@ import { AgentCreateDialog } from './agentCreateDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
-const inlineSelectClass =
-  'h-8 w-full max-w-[7.5rem] rounded-md border border-admin bg-admin-surface px-2 text-[13px] font-medium text-admin disabled:opacity-50'
-
 /**
  * 智能体列表：发现 / 筛选 / 进入工作区 / 新建。
- * 布局与工具栏对齐 agent-admin-ui-style-design.md §4。
+ * 紧凑资源管理表；筛选仅服务端 status/agentType（UI 明示，不上假全库搜索）。
  */
 export function AgentsPage() {
   const { t } = useTranslation('sites')
@@ -72,7 +70,7 @@ export function AgentsPage() {
       invalidateSites()
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t('list.messages.kindUpdated'))
+      toast.error(error instanceof Error ? error.message : t('list.messages.kindUpdateFailed'))
       invalidateSites()
     },
   })
@@ -88,33 +86,41 @@ export function AgentsPage() {
         id: 'name',
         header: t('list.columns.agentName'),
         hideable: false,
-        className: 'w-[22%]',
-        headerClassName: 'w-[22%]',
+        className: 'w-[16%]',
+        headerClassName: 'w-[16%]',
         cell: (row) => (
           <div className="min-w-0 py-0.5">
+            {/* 真实 Link：可新标签打开 / 键盘进入；行点击捷径不替代本链接。 */}
             <Link
               to={ROUTES.apps.agent(row.id)}
               className="admin-focus-ring block truncate text-sm font-medium text-admin hover:underline"
-              onClick={(event) => event.stopPropagation()}
             >
               {row.agentName}
             </Link>
-            <div className="truncate font-mono text-xs text-admin-muted" title={row.agentCode}>
-              {row.agentCode}
-            </div>
           </div>
+        ),
+      },
+      {
+        id: 'code',
+        header: t('list.columns.agentCode'),
+        className: 'w-[12%]',
+        headerClassName: 'w-[12%]',
+        cell: (row) => (
+          <span className="block truncate font-mono text-xs text-admin-muted" title={row.agentCode}>
+            {row.agentCode}
+          </span>
         ),
       },
       {
         id: 'kind',
         header: t('list.columns.agentKind'),
-        className: 'w-[12%]',
-        headerClassName: 'w-[12%]',
+        className: 'w-[10%]',
+        headerClassName: 'w-[10%]',
         cell: (row) =>
           canUpdate ? (
             <div onClick={(event) => event.stopPropagation()}>
               <select
-                className={inlineSelectClass}
+                className={cn(adminFilterFieldClass, 'w-full max-w-[7.5rem]')}
                 aria-label={t('list.columns.agentKind')}
                 value={row.agentKind}
                 disabled={kindMutation.isPending && kindMutation.variables?.id === row.id}
@@ -141,42 +147,67 @@ export function AgentsPage() {
         id: 'status',
         header: t('list.columns.status'),
         hideable: false,
-        className: 'w-[10%]',
-        headerClassName: 'w-[10%]',
+        className: 'w-[8%] text-center',
+        headerClassName: 'w-[8%] text-center',
         cell: (row) => (
           <StatusTag status={row.status} label={t(`status.${row.status}`, { defaultValue: row.status })} />
         ),
       },
       {
-        id: 'summary',
-        header: t('list.columns.summary'),
-        className: 'w-[34%]',
-        headerClassName: 'w-[34%]',
+        id: 'chain',
+        header: t('list.columns.chain'),
+        className: 'w-[12%]',
+        headerClassName: 'w-[12%]',
         cell: (row) => {
-          const chain =
+          const text =
             row.chainKeyCount === 0 && row.chainCliCount === 0
               ? t('list.associations.chainNone')
               : `KEY ${row.chainKeyCount} / CLI ${row.chainCliCount}`
-          const prompt =
+          return (
+            <span className="truncate text-xs text-admin-muted" title={text}>
+              {text}
+            </span>
+          )
+        },
+      },
+      {
+        id: 'prompt',
+        header: t('list.columns.prompt'),
+        className: 'w-[14%]',
+        headerClassName: 'w-[14%]',
+        cell: (row) => {
+          const text =
             row.promptTemplateName ??
             (row.promptConfigured ? t('list.associations.promptLocal') : t('list.associations.none'))
-          const line = [
-            `${t('list.associations.chainPreset')} ${chain}`,
-            `${t('list.associations.prompt')} ${prompt}`,
-            `${t('list.associations.subscriptions')} ${row.subscriptionCount}`,
-          ].join(' · ')
           return (
-            <p className="truncate text-xs leading-5 text-admin-muted" title={line}>
-              {line}
-            </p>
+            <span className="block truncate text-xs text-admin-muted" title={text}>
+              {text}
+            </span>
+          )
+        },
+      },
+      {
+        id: 'skillsKnowledge',
+        header: t('list.columns.skillsKnowledge'),
+        className: 'w-[12%]',
+        headerClassName: 'w-[12%]',
+        cell: (row) => {
+          const text = t('list.associations.skillsKnowledge', {
+            skills: row.defaultSkillCount,
+            spaces: row.subscriptionCount,
+          })
+          return (
+            <span className="block truncate text-xs text-admin-muted" title={text}>
+              {text}
+            </span>
           )
         },
       },
       {
         id: 'updatedAt',
         header: t('list.columns.updatedAt'),
-        className: 'w-[12%]',
-        headerClassName: 'w-[12%]',
+        className: 'w-[10%]',
+        headerClassName: 'w-[10%]',
         cell: (row) => (
           <span className="whitespace-nowrap font-variant-numeric tabular-nums text-xs text-admin-muted">
             {new Date(row.updatedAt).toLocaleString()}
@@ -223,7 +254,7 @@ export function AgentsPage() {
   )
 
   const columnVisibility = useColumnVisibility(allColumns, {
-    storageKey: 'admin-web.agents-table.columns.v2',
+    storageKey: 'admin-web.agents-table.columns.v3',
   })
   const visibleColumns = columnVisibility.visibleColumns as DataTableColumn<AgentListItem>[]
 
@@ -236,13 +267,13 @@ export function AgentsPage() {
   return (
     <section className="admin-content-data">
       <AdminPageHeader
-        className="mb-4"
+        className="mb-3"
         title={t('list.title')}
         description={t('list.description')}
       />
 
       <div className="admin-table-shell">
-        <div className="admin-table-toolbar">
+        <div className="admin-table-toolbar space-y-2">
           <DataTableToolbar
             layout="list"
             value=""
@@ -271,7 +302,7 @@ export function AgentsPage() {
                 </select>
                 <select
                   className={adminFilterFieldClass}
-                  aria-label={t('list.columns.agentType')}
+                  aria-label={t('list.filters.agentType')}
                   value={agentTypeFilter}
                   onChange={(event) => {
                     setAgentTypeFilter(event.target.value)
@@ -308,10 +339,11 @@ export function AgentsPage() {
               </>
             }
           />
+          <p className="text-xs text-admin-muted">{t('list.filters.serverOnlyHint')}</p>
         </div>
 
         <DataTable
-          className="rounded-none border-0"
+          className="rounded-none border-0 border-t-0"
           tableClassName="table-fixed"
           columns={visibleColumns}
           data={records}

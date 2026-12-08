@@ -234,6 +234,11 @@ test('工具 / skills / todo / usage / citations / conversation / thinking 事�
   assert.deepEqual(done.usage, { requests: 2, toolCalls: 1, inputTokens: 10, outputTokens: 20 })
   assert.equal(done.citations.length, 1, '缺 sourceId 的坏引用被丢弃')
 
+  const emptyUsage = await consume([encoder.encode(frame('DONE', { usage: {} }))])
+  const emptyDone = emptyUsage.events[0]
+  assert.ok(emptyDone.type === 'done')
+  assert.equal(emptyDone.usage, null, '空 usage 对象不得填成全 0')
+
   // citations 只挂在 DONE 后的最终快照上。
   const last = snapshots[snapshots.length - 1]
   assert.equal(last.metadata.custom.citations?.length, 1)

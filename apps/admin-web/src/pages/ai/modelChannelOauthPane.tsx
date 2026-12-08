@@ -266,26 +266,38 @@ export function ModelChannelOauthPane({
               : t('modelChannels.oauthModelsAllDisabled')}
           </p>
         ) : (
-          <ul className="flex flex-wrap gap-2">
+          <ul className="divide-y divide-admin overflow-hidden rounded-xl border border-admin bg-admin-surface">
             {visibleEntries.map((entry) => {
               const modelId = channelModelId(entry.modelSpec, type)
               return (
                 <li
                   key={entry.id}
                   className={cn(
-                    'flex max-w-full items-center gap-2 rounded-lg border border-admin bg-admin-surface px-3 py-1.5',
-                    !entry.enabled && 'opacity-55',
+                    'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3',
+                    !entry.enabled && 'opacity-60',
                   )}
-                  title={entry.alias ? `${modelId} · ${entry.alias}` : modelId}
                 >
-                  <span className="truncate font-mono text-sm text-admin">{modelId}</span>
-                  {entry.defaultEntry ? (
-                    <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                      {t('settings.defaultBadgeCli')}
-                    </span>
-                  ) : null}
-                  {!entry.enabled ? (
-                    <span className="shrink-0 text-[10px] text-admin-muted">{t('settings.disabledBadge')}</span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-mono text-sm font-medium text-admin">{modelId}</span>
+                      {entry.defaultEntry ? (
+                        <StatusTag status="info" tone="info" label={t('settings.defaultBadgeCli')} />
+                      ) : null}
+                      {!entry.enabled ? (
+                        <StatusTag status="DISABLED" tone="disabled" label={t('settings.disabledBadge')} />
+                      ) : null}
+                      {entry.derived ? (
+                        <StatusTag
+                          status="neutral"
+                          tone="neutral"
+                          label={t('modelChannels.derivedReadonly')}
+                        />
+                      ) : null}
+                    </div>
+                    <CopyableText value={entry.modelSpec} className="font-mono text-xs text-admin-muted" />
+                  </div>
+                  {entry.alias ? (
+                    <span className="shrink-0 font-mono text-xs text-admin-muted">{entry.alias}</span>
                   ) : null}
                 </li>
               )
@@ -336,9 +348,9 @@ function AccountCard({
           />
         </div>
         {used == null ? (
-          <p className="mt-1 text-[11px] text-admin-muted">{t('modelChannels.quotaEmptyHint')}</p>
+          <p className="mt-1 text-xs text-admin-muted">{t('modelChannels.quotaEmptyHint')}</p>
         ) : topModels.length > 0 ? (
-          <p className="mt-1 truncate text-[11px] text-admin-muted">
+          <p className="mt-1 truncate text-xs text-admin-muted">
             {topModels.map(([name, pct]) => `${name} ${Math.round(pct)}%`).join(' · ')}
           </p>
         ) : null}

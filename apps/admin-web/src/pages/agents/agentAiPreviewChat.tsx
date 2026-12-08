@@ -10,8 +10,8 @@ import {
   type TextMessagePartProps,
 } from '@assistant-ui/react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUp, Check, Copy, MessageSquare, Quote, SlidersHorizontal, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowUp, Check, Copy, MessageSquare, Quote, SlidersHorizontal, Square, TriangleAlert, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
@@ -20,6 +20,7 @@ import type {
   AiMessage,
   AiPreviewAgentEvent,
   AiPreviewHistoryMessage,
+  AiPreviewModelEntry,
   AiPreviewTodoItem,
 } from '@/types/ai'
 
@@ -35,6 +36,36 @@ import {
   type PreviewLocation,
 } from './agentAiPreviewAdapter'
 import { PreviewVisualizationPart } from './agentAiPreviewCards'
+import { AiRunMetaSummary } from './agentAiRunMeta'
+
+/** 流式中：停止；空闲：发送。cancelRun 经 abortSignal 中止 SSE。 */
+function PreviewComposerActions() {
+  const { t } = useTranslation('sites')
+  const aui = useAui()
+  const isRunning = useAuiState((state) => state.thread.isRunning)
+  if (isRunning) {
+    return (
+      <button
+        type="button"
+        aria-label={t('aiWorkspace.preview.stop')}
+        title={t('aiWorkspace.preview.stop')}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin transition hover:bg-admin-surface-muted"
+        onClick={() => aui.thread.cancelRun()}
+      >
+        <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
+      </button>
+    )
+  }
+  return (
+    <ComposerPrimitive.Send
+      aria-label={t('aiWorkspace.preview.send')}
+      title={t('aiWorkspace.preview.send')}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+    >
+      <ArrowUp className="h-4 w-4" aria-hidden />
+    </ComposerPrimitive.Send>
+  )
+}
 
 function PreviewAssistantLabel() {
   const spec = useAuiState((state) => {
@@ -398,7 +429,6 @@ function applyAgentEvent(trace: RunTrace, event: AiPreviewAgentEvent, requestedS
 }
 
 export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
-  const { t } = useTranslation('sites')
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   const [todos, setTodos] = useState<AiPreviewTodoItem[]>([])
   const [trace, setTrace] = useState<RunTrace>(EMPTY_TRACE)
@@ -408,6 +438,8 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
   const [restoredMessages, setRestoredMessages] = useState<AiMessage[]>([])
   const [mode, setMode] = useState<'CLI' | 'KEY'>('CLI')
   const [modeChosen, setModeChosen] = useState(false)
+  // 新开预览时递增，重挂载 local runtime，清掉 assistant-ui 线程（避免旧 history 拼进新会话）。
+  const [threadEpoch, setThreadEpoch] = useState(0)
   // 调试 Inspector 默认收起：聊天区占满，需要时再右侧停靠（xl+）或抽屉打开（xl 以下）。
   const [inspectorOpen, setInspectorOpen] = useState(false)
   /** 与 Inspector 遮罩断点一致：窄屏模态时聊天区 inert，避免只露出输入框却被挡住仍可 Tab。 */
@@ -540,8 +572,117 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
     selection.setPersistedHistory([])
     setConversationId(null)
     setRestoredMessages([])
+    setTrace(EMPTY_TRACE)
+    setRunError(null)
+    setThreadEpoch((epoch) => epoch + 1)
   }
 
+  return (
+    <PreviewChatThread
+      key={threadEpoch}
+      agentId={agentId}
+      selection={selection}
+      mode={mode}
+      modelPending={modelQuery.isPending}
+      namedMissing={namedMissing}
+      activeModel={activeModel}
+      fallbackServed={fallbackServed}
+      conversationId={conversationId}
+      restoredMessages={restoredMessages}
+      runError={runError}
+      setRunError={setRunError}
+      setModelEntryId={setModelEntryId}
+      setConversationId={setConversationId}
+      updateTodos={updateTodos}
+      setTrace={setTrace}
+      inspectorOpen={inspectorOpen}
+      setInspectorOpen={setInspectorOpen}
+      inspectorModal={inspectorModal}
+      onBeginNewConversation={beginNewConversation}
+      onChooseMode={chooseMode}
+      entries={entries}
+      modelEntryId={modelEntryId}
+      entryPicked={picked != null}
+      onChooseEntry={chooseEntry}
+      trace={trace}
+      selectedSkills={selectedSkills}
+      onToggleSkill={toggleSkill}
+      todos={todos}
+      onClearTodos={() => updateTodos([])}
+      locationStatus={locationStatus}
+      onToggleLocation={toggleLocation}
+    />
+  )
+}
+
+type PreviewSelection = ReturnType<typeof createPreviewSelection>
+
+function PreviewChatThread({
+  agentId,
+  selection,
+  mode,
+  modelPending,
+  namedMissing,
+  activeModel,
+  fallbackServed,
+  conversationId,
+  restoredMessages,
+  runError,
+  setRunError,
+  setModelEntryId,
+  setConversationId,
+  updateTodos,
+  setTrace,
+  inspectorOpen,
+  setInspectorOpen,
+  inspectorModal,
+  onBeginNewConversation,
+  onChooseMode,
+  entries,
+  modelEntryId,
+  entryPicked,
+  onChooseEntry,
+  trace,
+  selectedSkills,
+  onToggleSkill,
+  todos,
+  onClearTodos,
+  locationStatus,
+  onToggleLocation,
+}: {
+  agentId: number
+  selection: PreviewSelection
+  mode: 'CLI' | 'KEY'
+  modelPending: boolean
+  namedMissing: boolean
+  activeModel: string
+  fallbackServed: string
+  conversationId: number | null
+  restoredMessages: AiMessage[]
+  runError: RunError | null
+  setRunError: (value: RunError | null) => void
+  setModelEntryId: (value: number | null) => void
+  setConversationId: (value: number | null) => void
+  updateTodos: (next: AiPreviewTodoItem[]) => void
+  setTrace: Dispatch<SetStateAction<RunTrace>>
+  inspectorOpen: boolean
+  setInspectorOpen: Dispatch<SetStateAction<boolean>>
+  inspectorModal: boolean
+  onBeginNewConversation: () => void
+  onChooseMode: (mode: 'CLI' | 'KEY') => void
+  entries: AiPreviewModelEntry[]
+  modelEntryId: number | null
+  entryPicked: boolean
+  onChooseEntry: (raw: string) => void
+  trace: RunTrace
+  selectedSkills: string[]
+  onToggleSkill: (id: string) => void
+  todos: AiPreviewTodoItem[]
+  onClearTodos: () => void
+  locationStatus: PreviewLocationStatus
+  onToggleLocation: (enable: boolean) => void
+}) {
+  const { t } = useTranslation('sites')
   const adapter = useMemo(
     () =>
       createJavaPreviewAdapter(agentId, {
@@ -576,7 +717,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
           setTrace((current) => applyAgentEvent(current, event, requestedSpec))
         },
       }),
-    [agentId, selection, updateTodos],
+    [agentId, selection, setConversationId, setModelEntryId, setRunError, setTrace, updateTodos],
   )
   const runtime = useLocalRuntime(adapter)
 
@@ -602,7 +743,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
               <span className="mr-1.5 rounded-md bg-admin-surface px-1.5 py-0.5 font-medium text-admin">
                 {mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
               </span>
-              {modelQuery.isPending ? (
+              {modelPending ? (
                 t('aiWorkspace.loading')
               ) : namedMissing ? (
                 t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
@@ -612,17 +753,26 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
                 t('aiWorkspace.preview.noEntry')
               )}
             </p>
-            <button
-              type="button"
-              aria-expanded={inspectorOpen}
-              aria-label={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
-              title={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted"
-              onClick={() => setInspectorOpen((value) => !value)}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">{t('aiWorkspace.preview.inspector.toggle')}</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                className="h-8 rounded-lg border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted"
+                onClick={onBeginNewConversation}
+              >
+                {t('aiWorkspace.preview.conversation.new')}
+              </button>
+              <button
+                type="button"
+                aria-expanded={inspectorOpen}
+                aria-label={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
+                title={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted"
+                onClick={() => setInspectorOpen((value) => !value)}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">{t('aiWorkspace.preview.inspector.toggle')}</span>
+              </button>
+            </div>
           </div>
           {fallbackServed ? (
             <p
@@ -636,9 +786,6 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
           {conversationId != null ? (
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-admin px-3 py-2 text-xs text-admin-muted sm:px-6">
               <span>{t('aiWorkspace.preview.conversation.resume', { id: conversationId })}</span>
-              <button type="button" className="shrink-0 underline" onClick={beginNewConversation}>
-                {t('aiWorkspace.preview.conversation.new')}
-              </button>
             </div>
           ) : null}
           <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-10">
@@ -660,6 +807,15 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
                       >
                         <p className="whitespace-pre-wrap break-words">{item.content}</p>
                       </div>
+                      {item.role === 'ASSISTANT' ? (
+                        item.agentMeta ? (
+                          <AiRunMetaSummary meta={item.agentMeta} />
+                        ) : (
+                          <p className="mt-1 text-xs leading-4 text-admin-muted">
+                            {t('aiWorkspace.conversations.noRunMeta')}
+                          </p>
+                        )
+                      ) : null}
                     </li>
                   )
                 })}
@@ -709,13 +865,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
                 className="min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-admin outline-none"
                 placeholder={t('aiWorkspace.preview.placeholder')}
               />
-              <ComposerPrimitive.Send
-                aria-label={t('aiWorkspace.preview.send')}
-                title={t('aiWorkspace.preview.send')}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
-              >
-                <ArrowUp className="h-4 w-4" aria-hidden />
-              </ComposerPrimitive.Send>
+              <PreviewComposerActions />
             </div>
           </ComposerPrimitive.Root>
         </ThreadPrimitive.Root>
@@ -724,21 +874,21 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
           open={inspectorOpen}
           onClose={() => setInspectorOpen(false)}
           mode={mode}
-          onChooseMode={chooseMode}
+          onChooseMode={onChooseMode}
           entries={entries}
           modelEntryId={modelEntryId}
-          entryPicked={picked != null}
-          onChooseEntry={chooseEntry}
-          modelPending={modelQuery.isPending}
+          entryPicked={entryPicked}
+          onChooseEntry={onChooseEntry}
+          modelPending={modelPending}
           namedMissing={namedMissing}
           activeModel={activeModel}
           trace={trace}
           selectedSkills={selectedSkills}
-          onToggleSkill={toggleSkill}
+          onToggleSkill={onToggleSkill}
           todos={todos}
-          onClearTodos={() => updateTodos([])}
+          onClearTodos={onClearTodos}
           locationStatus={locationStatus}
-          onToggleLocation={toggleLocation}
+          onToggleLocation={onToggleLocation}
         />
       </div>
     </AssistantRuntimeProvider>

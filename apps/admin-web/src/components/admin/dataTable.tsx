@@ -1,5 +1,5 @@
 import { AlertCircle, RefreshCw } from 'lucide-react'
-import { useMemo, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/cn'
@@ -7,25 +7,13 @@ import { cn } from '@/lib/cn'
 import { adminFilterFieldClass, adminSecondaryButtonClass } from './controls'
 import { DataTableEmptyState } from './table/DataTableEmptyState'
 import { DataTableSortHeader } from './table/DataTableSortHeader'
-import { sortClientPageRows, toggleSortOrder } from './table/tableHelpers'
+import { shouldIgnoreRowClick, sortClientPageRows, toggleSortOrder } from './table/tableHelpers'
 import type {
   DataTableColumnDef,
   TableEmptyKind,
   TableSortOrder,
   TableSortScope,
 } from './table/types'
-
-const ROW_INTERACTIVE_SELECTOR =
-  'button, a, input, select, textarea, label, [role="button"], [role="menuitem"], [role="option"], [contenteditable="true"]'
-
-function shouldIgnoreRowClick(event: MouseEvent): boolean {
-  const target = event.target
-  if (!(target instanceof Element)) return true
-  if (target.closest(ROW_INTERACTIVE_SELECTOR)) return true
-  const selection = window.getSelection()
-  if (selection && selection.type === 'Range' && selection.toString().length > 0) return true
-  return false
-}
 
 /** @deprecated 使用 DataTableColumnDef；保留别名以兼容现有页面 import。 */
 export type DataTableColumn<T> = DataTableColumnDef<T>
@@ -325,10 +313,14 @@ export function DataTable<T>({
                   disabled={pagination.page <= 1}
                   onClick={() => pagination.onPageChange(pagination.page - 1)}
                   className={pageButtonClass}
+                  aria-label={t('table.prev')}
                 >
                   {t('table.prev')}
                 </button>
-                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-admin-primary px-2 text-xs font-medium text-admin-on-primary tabular-nums">
+                <span
+                  className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-admin-primary px-2 text-xs font-medium text-admin-on-primary tabular-nums"
+                  aria-current="page"
+                >
                   {pagination.page}
                 </span>
                 <span className="px-1 text-xs text-admin-muted tabular-nums">/ {totalPages}</span>
@@ -337,6 +329,7 @@ export function DataTable<T>({
                   disabled={pagination.page >= totalPages}
                   onClick={() => pagination.onPageChange(pagination.page + 1)}
                   className={pageButtonClass}
+                  aria-label={t('table.next')}
                 >
                   {t('table.next')}
                 </button>

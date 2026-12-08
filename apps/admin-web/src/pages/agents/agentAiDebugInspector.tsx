@@ -1,7 +1,7 @@
 import { useAuiState } from '@assistant-ui/react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -244,7 +244,8 @@ export function AgentAiDebugInspector({
   const panelRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
-  const titleId = 'agent-ai-debug-inspector-title'
+  const onCloseRef = useRef(onClose)
+  const titleId = useId()
 
   const skillsQuery = useQuery({
     queryKey: ['sites', agentId, 'ai', 'preview', 'skills'],
@@ -257,6 +258,10 @@ export function AgentAiDebugInspector({
     trace.requestedModel != null && trace.model != null && !isSameModel(trace.requestedModel, trace.model)
 
   useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
     const media = window.matchMedia('(max-width: 1279px)')
     const sync = () => setIsModal(media.matches)
     sync()
@@ -264,20 +269,21 @@ export function AgentAiDebugInspector({
     return () => media.removeEventListener('change', sync)
   }, [])
 
-  // 窄屏模态：滚动锁 + Esc/焦点栈；尺寸跨过 xl 时随 isModal 重算，避免只锁一次。
+  // 窄屏模态：滚动锁 + Esc/焦点栈；xl 停靠不进 modal 栈，聊天可继续操作。
   useEffect(() => {
     if (!open) return
     previouslyFocused.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (!isModal) {
       return () => {
-        previouslyFocused.current?.focus?.()
+        const restore = previouslyFocused.current
+        if (restore && document.contains(restore)) restore.focus?.()
       }
     }
     const panel = panelRef.current
     const release = registerModalLayer({
       panel,
-      onEscape: onClose,
+      onEscape: () => onCloseRef.current(),
     })
     const focusTimer = window.setTimeout(() => {
       if (panel) focusInitialInPanel(panel, closeButtonRef.current)
@@ -285,9 +291,10 @@ export function AgentAiDebugInspector({
     return () => {
       window.clearTimeout(focusTimer)
       release()
-      previouslyFocused.current?.focus?.()
+      const restore = previouslyFocused.current
+      if (restore && document.contains(restore)) restore.focus?.()
     }
-  }, [open, isModal, onClose])
+  }, [open, isModal])
 
   return (
     <>

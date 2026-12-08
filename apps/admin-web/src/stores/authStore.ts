@@ -53,7 +53,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return false
     }
 
-    set({ status: 'loading', accessToken: token })
+    // 已登录时静默拉 /me（菜单 CRUD 后刷新侧栏），不要切到 loading——
+    // AuthGuard 会把 loading 当成冷启动并卸掉整页壳，侧栏无法就地更新。
+    if (get().status !== 'authenticated') {
+      set({ status: 'loading', accessToken: token })
+    } else {
+      set({ accessToken: token })
+    }
     try {
       const payload = await authApi.me()
       get().setCurrentUser(payload)

@@ -34,8 +34,17 @@ export function accountTitle(account: ProxyServicesAccount) {
   return `${local}@${found[0].slice(at + 1)}`
 }
 
+/**
+ * 账号认证/可用性状态：停用 / 不可用（失败）/ 可用。
+ * 成功为 0 且失败 > 0 时标失败，与「未观测额度」区分；不把接口未知误标成未发布。
+ */
 export function accountStatus(account: ProxyServicesAccount, t: (key: string) => string) {
   if (account.disabled) return { tone: 'disabled' as const, label: t('proxyServices.disabled') }
-  if (account.unavailable) return { tone: 'warning' as const, label: t('proxyServices.unavailable') }
+  if (account.unavailable) {
+    return { tone: 'danger' as const, label: t('proxyServices.unavailable') }
+  }
+  if (account.success === 0 && account.failed > 0) {
+    return { tone: 'warning' as const, label: t('proxyServices.accountFailed') }
+  }
   return { tone: 'active' as const, label: t('proxyServices.accountReady') }
 }

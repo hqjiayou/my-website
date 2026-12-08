@@ -5,14 +5,15 @@ import { loginWithMocks } from './mockApi'
 /**
  * 模型 API 管理：品牌 → 通道 → 模型（Mock API）。
  *
- * 覆盖：tab URL、非法 tab / 旧 mode 规范化、通道选中 URL、OAuth 详情（路由前缀、账号、
- * 去前缀的派生模型）、API 通道无明文密钥、未连接 OAuth 占位、代理分区前缀强制状态。
+ * 覆盖：tab URL、非法 tab / 旧 mode 规范化、页头随 tab 主 CTA、通道选中 URL、
+ * OAuth 详情（路由前缀、账号、可复制完整 modelSpec）、API 通道无明文密钥、
+ * 未连接 OAuth 占位、代理分区前缀强制状态。
  * 真实后端接口本次未验证。
  *
  * 运行：npx playwright test -c playwright.mock.config.ts
  */
 test.describe('Model channels (mock API)', () => {
-  test('tab URL, channel selection, OAuth / API details, proxy status', async ({ page }) => {
+  test('tab URL, header CTA, channel selection, OAuth / API details, proxy status', async ({ page }) => {
     const consoleErrors: string[] = []
     page.on('pageerror', (error) => consoleErrors.push(error.message))
     page.on('console', (msg) => {
@@ -24,16 +25,17 @@ test.describe('Model channels (mock API)', () => {
     await page.goto('/ai/model-entries')
     await page.waitForURL(/\/ai\/model-entries\?tab=channels/)
     await expect(page.getByRole('heading', { name: 'Model API Management' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Model channels' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Connections & models' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Chain templates' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Proxy service' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add API channel' })).toBeVisible()
 
     // 默认选中树序第一项：Codex OAuth。
     await expect(page.getByRole('heading', { name: 'Codex OAuth' })).toBeVisible()
     await expect(page.getByText('codex-oauth', { exact: true })).toBeVisible()
     await expect(page.getByText('demo@example.com')).toBeVisible()
     await expect(page.getByText('gpt-test-cli', { exact: true })).toBeVisible()
-    await expect(page.getByText('openai:codex-oauth/gpt-test-cli')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /openai:codex-oauth\/gpt-test-cli/ })).toBeVisible()
 
     await page.getByRole('button', { name: /OpenAI Main/ }).click()
     await page.waitForURL(/channel=11/)
@@ -60,12 +62,14 @@ test.describe('Model channels (mock API)', () => {
 
     await page.goto('/ai/model-entries?tab=proxy')
     await expect(page.getByRole('heading', { name: 'Proxy status' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New client key' })).toBeVisible()
     await expect(page.getByText('Force route prefix')).toBeVisible()
     await page.reload()
     await page.waitForURL(/tab=proxy/)
 
     await page.getByRole('tab', { name: 'Chain templates' }).click()
     await page.waitForURL(/tab=chains/)
+    await expect(page.getByRole('button', { name: 'New template' })).toBeVisible()
     await expect(page.getByText('Chat chain templates')).toBeVisible()
 
     await page.goto('/ai/model-entries?tab=channels&channel=11')

@@ -20,8 +20,8 @@ export function AgentConfigModelsPage() {
 
   return (
     <AgentConfigSectionShell
-      title={t('workspace.configNav.models')}
-      summary={t('aiWorkspace.chainPreset.orderHint')}
+      title={t('aiWorkspace.chainPreset.title')}
+      description={t('aiWorkspace.chainPreset.orderHint')}
     >
       <AgentAiChainPresetSection key={site.id} agentId={site.id} />
     </AgentConfigSectionShell>

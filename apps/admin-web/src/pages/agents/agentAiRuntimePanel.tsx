@@ -142,7 +142,7 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
       queryClient.setQueryData(configQueryKey, config)
       setDraft(null)
       void queryClient.invalidateQueries({ queryKey: ['sites'] })
-      toast.success(t('prompts.saved'))
+      toast.success(t('prompts.skillsSaved'))
     },
     onError: (saveError: Error) => toast.error(saveError.message),
   })
