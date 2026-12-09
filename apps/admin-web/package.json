@@ -17,7 +17,7 @@
     "test:e2e:mock": "playwright test -c playwright.mock.config.ts"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.17",
+    "@assistant-ui/react": "^0.15.38",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
