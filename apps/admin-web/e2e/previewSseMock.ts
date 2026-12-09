@@ -77,7 +77,7 @@ export function buildCompletePreviewSseBody(options: PreviewSseFrameOptions = {}
     sseFrame('TEXT_DELTA', { delta: text }) +
     sseFrame('DONE', {
       model,
-      todos: [{ content: 'mock step', status: 'completed' }],
+      todos: [{ id: 't1', title: 'mock step', status: 'COMPLETED' }],
       usage: { requests: 1, toolCalls: includeToolRound ? 1 : 0, inputTokens: 8, outputTokens: 12 },
       citations: [{ sourceId: 's1', chunkIndex: 0, score: 0.9, cite: 1, title: 'Mock Doc' }],
     })
@@ -87,4 +87,25 @@ export function buildCompletePreviewSseBody(options: PreviewSseFrameOptions = {}
 
 export function buildErrorPreviewSseBody(errorCode = 'SYSTEM_ERROR', message = 'mock preview failed'): string {
   return sseFrame('ERROR', { errorCode, message })
+}
+
+/** 无 DONE：对端提前关连接；前端应收尾为 interrupted，不得伪造 completed。 */
+export function buildIncompletePreviewSseBody(options: PreviewSseFrameOptions = {}): string {
+  const conversationId = options.conversationId ?? 101
+  const text = options.text ?? 'Partial mock reply without DONE.'
+  return (
+    sseFrame('CONVERSATION', { conversationId }) +
+    sseFrame('START', {
+      skillsApplied: options.skillsApplied ?? [],
+      skillsMissing: options.skillsMissing ?? [],
+    }) +
+    sseFrame('TEXT_DELTA', { delta: text })
+  )
+}
+
+/** MODEL_ENTRY_UNAVAILABLE：用于验证只清发起请求的模式入口。 */
+export function buildModelEntryUnavailableSseBody(
+  message = 'entry not on chain',
+): string {
+  return sseFrame('ERROR', { errorCode: 'MODEL_ENTRY_UNAVAILABLE', message })
 }

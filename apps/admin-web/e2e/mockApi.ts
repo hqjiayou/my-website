@@ -365,6 +365,10 @@ export type MockAuthOptions = {
    * 避免前端 hasPermission 的 super_admin 短路淹没权限冒烟。
    */
   roles?: string[]
+  /** Prompt PUT / load-template 人为延迟（ms），用于保存中继续编辑 / 写互斥 e2e。 */
+  promptWriteDelayMs?: number
+  /** 下一次 Prompt PUT 失败一次（之后恢复成功），用于失败恢复 e2e。 */
+  promptPutFailOnce?: boolean
 }
 
 function buildMe(permissions: string[], roles: string[]) {
@@ -408,6 +412,8 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
   const roles =
     options.roles ?? (options.permissions != null ? ['mock_admin'] : ['super_admin'])
   const me = buildMe(permissions, roles)
+  const promptWriteDelayMs = options.promptWriteDelayMs ?? 0
+  let promptPutFailOnce = options.promptPutFailOnce === true
   let chainState = { agentId: 42, keyEntryIds: [1], cliEntryIds: [] as number[] }
   const emptyPrompt = (agentId: number) => ({
     agentId,
@@ -638,6 +644,14 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (/\/ai\/prompt$/.test(path) && method === 'PUT') {
+      if (promptWriteDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, promptWriteDelayMs))
+      }
+      if (promptPutFailOnce) {
+        promptPutFailOnce = false
+        await json(route, fail('mock: prompt save failed', 50001), 500)
+        return
+      }
       const agentId = Number(path.split('/')[3])
       const current = promptByAgent.get(agentId) ?? emptyPrompt(agentId)
       const body = request.postDataJSON() as {
@@ -657,6 +671,9 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (/\/ai\/prompt\/load-template$/.test(path) && method === 'POST') {
+      if (promptWriteDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, promptWriteDelayMs))
+      }
       const agentId = Number(path.split('/')[3])
       const current = promptByAgent.get(agentId) ?? emptyPrompt(agentId)
       const next = {

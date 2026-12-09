@@ -1,6 +1,9 @@
 /**
  * Prompt 工作台纯逻辑断言（保存竞态 / 超长截断 / 外部同步）。
  * 运行：node --experimental-strip-types scripts/check-prompt-workspace.ts
+ *
+ * 并发 UI / CodeMirror 路径另见：
+ *   npx playwright test -c playwright.mock.config.ts e2e/09-prompt-reliability.mock.spec.ts
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'

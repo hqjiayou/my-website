@@ -275,6 +275,7 @@ function snapshotContent(
   blocks: PreviewContentBlock[],
   requestedModel: string,
   citations?: AiCitation[],
+  servedModel?: string | null,
 ) {
   const content = blocks.length
     ? blocks.map((block) =>
@@ -287,7 +288,9 @@ function snapshotContent(
     content,
     metadata: {
       custom: {
+        // 请求模型：发送时冻结；实际作答模型：仅 DONE 后有证据时挂上，二者对照展示。
         requestedModel,
+        ...(servedModel ? { servedModel } : {}),
         // citations 只在 DONE 后随最终帧挂上：正文里的 [cN] 标记编号由执行层
         // 分配且恒定，呈现层按 cite 对应角标，不存在流式中途重排。
         ...(citations?.length ? { citations } : {}),
@@ -322,6 +325,7 @@ export async function* consumePreviewSse(body: ReadableStream<Uint8Array>, optio
   let buffer = ''
   const blocks: PreviewContentBlock[] = []
   let citations: AiCitation[] = []
+  let servedModel: string | null = null
 
   const appendText = (delta: string) => {
     if (!delta) return
@@ -387,14 +391,17 @@ export async function* consumePreviewSse(body: ReadableStream<Uint8Array>, optio
         } else if (payload) {
           const agentEvent = toAgentEvent(parsed.event, payload)
           if (agentEvent) {
-            if (agentEvent.type === 'done') citations = agentEvent.citations
+            if (agentEvent.type === 'done') {
+              citations = agentEvent.citations
+              servedModel = agentEvent.model
+            }
             onAgentEvent(agentEvent)
           }
         }
       }
     }
     if (stale()) return
-    yield snapshotContent(blocks, requestedModel, citations)
+    yield snapshotContent(blocks, requestedModel, citations, servedModel)
   } finally {
     abortSignal?.removeEventListener('abort', onAbort)
     // 早退（abort / 失效 / 错误 / 消费方提前 return）时释放底层连接；正常读完时 cancel 为空操作。

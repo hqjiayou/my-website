@@ -3,7 +3,10 @@ import type { ChatModelAdapter } from '@assistant-ui/react'
 import { streamPreviewChat } from '@/api/apps/aiApi'
 import type { AiPreviewAgentEvent, AiPreviewHistoryMessage, AiPreviewTodoItem } from '@/types/ai'
 
+import { previewStreamEndBoundary } from './agentAiPreviewRunGuards'
 import { consumePreviewSse } from './agentAiPreviewSse'
+
+export { previewStreamEndBoundary, shouldClearUiModelEntryOnUnavailable } from './agentAiPreviewRunGuards'
 
 function sessionTimeZone(): string | undefined {
   try {
@@ -94,7 +97,7 @@ export interface PreviewRunSnapshot {
   conversationId: number | null
 }
 
-export type PreviewRunBoundary = 'running' | 'completed' | 'cancelled' | 'error'
+export type PreviewRunBoundary = 'running' | 'completed' | 'cancelled' | 'error' | 'interrupted'
 
 export interface PreviewAdapterOptions {
   /** 每轮发送时读取最新选择，避免因选择变化重建 runtime（会丢失线程）。 */
@@ -106,6 +109,11 @@ export interface PreviewAdapterOptions {
   getConversationId: () => number | null
   /** 本地线程为空时（例如刷新后）用库内消息拼 history；有本地线程时与之合并。 */
   getPersistedHistory: () => AiPreviewHistoryMessage[]
+  /**
+   * 历史恢复闸门：sessionStorage 续写会话尚未 list 完成前为 false。
+   * false 时 adapter 拒绝开跑，避免空 history 抢先发出去。
+   */
+  getHistoryReady: () => boolean
   /** 定位默认关闭；仅 Inspector 里显式开启后才随请求发送。 */
   getLocationEnabled: () => boolean
   /** 已授权并缓存的坐标；adapter 只读缓存，不触发浏览器定位、不等待。 */
@@ -115,7 +123,7 @@ export interface PreviewAdapterOptions {
   /** 代际守卫：该 adapter 所属面板仍存活且 runId 仍是当前轮。 */
   isCurrentRun: (runId: number) => boolean
   onAgentEvent: (event: AiPreviewAgentEvent) => void
-  /** 运行边界（取消 / 完成）；不改 SSE 协议，仅前端态。 */
+  /** 运行边界（取消 / 完成 / 中断）；不改 SSE 协议，仅前端态。 */
   onRunBoundary?: (boundary: PreviewRunBoundary, snapshot: PreviewRunSnapshot) => void
 }
 
@@ -128,6 +136,12 @@ export function createJavaPreviewAdapter(
       const last = messages[messages.length - 1]
       const message = last ? outboundText(last).trim() : ''
       if (!message) {
+        yield { content: [{ type: 'text' as const, text: '' }] }
+        return
+      }
+
+      // 历史恢复未完成：拒绝开跑（UI 也会禁用发送；此处是第二道闸）。
+      if (!options.getHistoryReady()) {
         yield { content: [{ type: 'text' as const, text: '' }] }
         return
       }
@@ -204,6 +218,8 @@ export function createJavaPreviewAdapter(
         throw new Error(detail)
       }
 
+      let completed = false
+      let errored = false
       try {
         yield* consumePreviewSse(response.body, {
           requestedModel: snapshot.requestedModel,
@@ -212,11 +228,24 @@ export function createJavaPreviewAdapter(
           onAgentEvent: (event) => {
             if (!isCurrent()) return
             options.onAgentEvent(event)
-            if (event.type === 'error') options.onRunBoundary?.('error', snapshot)
-            if (event.type === 'done') options.onRunBoundary?.('completed', snapshot)
+            if (event.type === 'error') {
+              errored = true
+              options.onRunBoundary?.('error', snapshot)
+            }
+            if (event.type === 'done') {
+              completed = true
+              options.onRunBoundary?.('completed', snapshot)
+            }
           },
         })
-        // 流正常读完但没有 DONE（对端提前关连接）：保持 running→由上层 isRunning 结束；不伪造 completed。
+        if (isCurrent()) {
+          const end = previewStreamEndBoundary({
+            aborted: Boolean(abortSignal?.aborted),
+            completed,
+            errored,
+          })
+          if (end) options.onRunBoundary?.(end, snapshot)
+        }
       } catch (error) {
         if (abortSignal?.aborted) {
           if (isCurrent()) options.onRunBoundary?.('cancelled', snapshot)

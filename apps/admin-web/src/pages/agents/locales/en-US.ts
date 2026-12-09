@@ -688,9 +688,13 @@ export default {
       hint: 'Preview uses this site’s prompt. The browser never sends systemPrompt. Note: preview only exercises the primary entry of the selected mode, with no fallbacks; production chat falls back down the chain when the primary fails, so preview results do not fully represent production behavior.',
       empty: 'Send a message to start the preview.',
       emptyHint: 'Runs with this agent’s prompt. Successful turns are saved to conversation history (source: preview).',
+      roleUser: 'User',
+      roleAssistant: 'Agent',
+      savedConfigOnly: 'Testing the saved configuration',
       conversation: {
         resume: 'Continuing preview conversation #{{id}}',
         new: 'New preview',
+        restoring: 'Restoring conversation history…',
       },
       thinking: 'Thinking…',
       placeholder: 'Preview message…',
@@ -705,6 +709,7 @@ export default {
         open: 'Open debug parameters',
         close: 'Close debug parameters',
         title: 'Debug parameters',
+        debugParams: 'Debug parameters',
         scopeHint: 'Applies only to the current turns of this preview. Nothing is written to the Agent’s prompt, skills or MCP defaults.',
         location: {
           title: 'Send browser location',
@@ -722,12 +727,14 @@ export default {
         AGENT_BUDGET_EXCEEDED:
           'Run budget exceeded (requests / tool calls / tokens); the run was stopped and partial output is not saved.',
         REQUEST_FAILED: 'The preview request was rejected.',
+        STREAM_INTERRUPTED: 'The preview stream ended before DONE; this turn’s result is unreliable.',
         MODEL_ENTRY_UNAVAILABLE:
           'That entry is no longer on this mode’s chain. This turn will not switch to the default entry.',
         SYSTEM_ERROR: 'Preview failed (system error).',
       },
       skills: {
         title: 'Skills',
+        roundOnly: 'this turn only',
         hint: 'Leave them unchecked and this turn injects no skill. The portal adds the default orchestration skill only when the request omits skills.',
         empty: 'agent-services provides no skills.',
         error: 'Failed to load skills (is agent-services available?)',
@@ -773,6 +780,7 @@ export default {
           running: 'Running',
           completed: 'Completed',
           cancelled: 'Cancelled',
+          interrupted: 'Interrupted (no DONE)',
           error: 'Failed',
         },
         toolState: {

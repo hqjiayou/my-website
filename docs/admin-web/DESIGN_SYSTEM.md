@@ -2,7 +2,8 @@
 
 > 状态：**V3（2026-03-09）**。现行视觉权威＝[`design/v3/reference.html`](./design/v3/reference.html)（说明见 [`design/v3/README.md`](./design/v3/README.md)）。壳层：侧栏 **220**／折叠 **64**／顶栏 **52**／工作面 margin **8**＋radius **9**／内容 padding **24**；配置子导航 **190**／模型通道 **245**／Inspector **320**。页底 `#F7F7F8`；导航选中中性灰；紫仅主按钮与焦点。  
 > **历史**：`design-preview.html`、旧 v2 HTML／`UI_STYLE_AGENT.md` 纠偏稿——可对照，**不得**再作新增/改页验收基准。  
-> **与 `theme.css`／组件实现冲突时以代码为准修订本文**；任何会话新增或修改页面/元素前必须先读本文，并遵守 `.cursor/rules/admin-web-design.mdc` 的硬约束与自检清单。  
+> **权威分层（Gate 2.1）**：视觉意图与验收以 `reference.html` 为准；成文规格以本文为准；运行时 token／壳尺寸以 `theme.css`＋layouts 实现为准。**禁止**因实现漂移自动反向改写本规范或 reference——实现偏了先修实现；仅当产品明确改设计时，同步改 reference → 本文 → `theme.css`。业务契约／API／权限仍以代码＋CURRENT_STATE 为准。  
+> 任何会话新增或修改页面/元素前必须先读本文，并遵守 `.cursor/rules/admin-web-design.mdc` 的硬约束与自检清单。  
 > Token 命名仍沿 shadcn 语义；尺寸以 V3 reference 为准（非 Ant 默认 200–256／64 顶栏）。
 
 ## 0. 设计定调
@@ -96,11 +97,16 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 - 响应式：≥lg 侧栏常驻；<lg 抽屉化（遮罩 z-40、抽屉 z-50）。
 - **z-index**：内容 0 / 顶栏 20 / 下拉 30 / 遮罩 40 / 抽屉与弹窗 50 / toast 70。禁止自创 z。
 
-**页面骨架（四类，新增页面先对号入座）**：
-1. **列表页**：页头 → SearchToolbar/FilterTabs → DataTable；**main 滚动**。
-2. **设置页**：限宽 1200，分区卡片纵列，FormActions 右对齐。
-3. **详情/编辑页**：页头（可选 breadcrumb）+ 分区；优先 **内部滚动**（`.admin-page-fill`）。
-4. **工作台页**：左二级导航（190）+ 右内容；调试＝聊天 + Inspector（320）；模型 API＝通道栏（245）+ 内容。
+**页面骨架（四类，新增页面先对号入座；禁止页内再造同款壳）**：
+
+| 骨架 | 构图 | 滚动 | 必用共享件 | 边界 |
+|---|---|---|---|---|
+| **1. 列表页** | `AdminPageHeader` → SearchToolbar/FilterTabs → DataTable（可加列显隐） | `.admin-main` | DataTable、StatusTag、CopyableText、controls | 不自绘表/空态；不套厚卡外壳 |
+| **2. 设置页** | 限宽 1200；分区纵列；底/区末 FormActions 右对齐 | 通常 main 滚 | FormDialog／抽屉、controls、Alert | 分区用标准卡（border、无 shadow）；不另造设置壳 |
+| **3. 详情/编辑页** | 页头（可选 breadcrumb）+ 分区编辑面 | 优先 `.admin-page-fill` + `.admin-pane-scroll` | AdminPageHeader、FormDialog、CopyableText | Prompt 等长编辑器属本类内部滚；不双滚动 |
+| **4. 工作台页** | 左二级导航 **190** + 右内容；Debug＝聊天 + Inspector **320**；模型 API＝通道 **245** + 详情 | 内部分栏各自 `.admin-pane-scroll` | 壳 token、现有 Workspace/Config layout、Inspector | 二级导航与主侧栏同激活态；不页内重写侧栏选中色 |
+
+Gate 2 标杆：列表＝`/agent`；编辑＝Prompt；工作台＝Debug／模型 API。Gate 3 迁移只换皮入座，不新开骨架品种。
 
 ## 5. 侧边栏规格
 
@@ -209,8 +215,9 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 ## 15. 权威与落地
 
-- **现行视觉权威**：`docs/admin-web/design/v3/reference.html`（见同目录 `README.md`）。
+- **视觉权威（意图与验收）**：`docs/admin-web/design/v3/reference.html`（见同目录 `README.md`）。
 - **成文规格**：本文；**执行硬约束**：`.cursor/rules/admin-web-design.mdc`。
-- **实现正源**：`apps/admin-web/src/assets/styles/theme.css` + `layouts/**`；冲突以代码为准并回修本文。
+- **实现正源（运行时）**：`apps/admin-web/src/assets/styles/theme.css` + `layouts/**`。
+- **冲突处置**：实现 ≠ reference → **先改实现**对齐；不得用「代码已如此」自动改规范。仅设计决策变更时按 reference → 本文 → theme 顺序同步。业务／API／RBAC 冲突仍以代码与 CURRENT_STATE 为准。
 - **历史**：`design-preview.html`、v2 HTML／旧 UI_STYLE 纠偏——不指导新实现。
 - Portal 分册另行维护，与本册分开。

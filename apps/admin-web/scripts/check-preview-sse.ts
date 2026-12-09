@@ -5,6 +5,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import {
+  previewStreamEndBoundary,
+  shouldClearUiModelEntryOnUnavailable,
+} from '../src/pages/agents/agentAiPreviewRunGuards.ts'
 import { consumePreviewSse, parseSseBlock, type ConsumePreviewSseOptions } from '../src/pages/agents/agentAiPreviewSse.ts'
 
 type AgentEvent = Parameters<ConsumePreviewSseOptions['onAgentEvent']>[0]
@@ -243,6 +247,39 @@ test('工具 / skills / todo / usage / citations / conversation / thinking 事�
   const last = snapshots[snapshots.length - 1]
   assert.equal(last.metadata.custom.citations?.length, 1)
   assert.equal(snapshots[0].metadata.custom.citations, undefined)
+})
+
+test('流正常结束但无 DONE：最终快照仍产出，servedModel 不挂上', async () => {
+  const body =
+    frame('START', { skillsApplied: [], skillsMissing: [] }) +
+    frame('TEXT_DELTA', { delta: 'partial' })
+  const { events, snapshots } = await consume([encoder.encode(body)])
+  assert.deepEqual(events.map((event) => event.type), ['start'])
+  assert.equal(textOfSnapshot(snapshots[snapshots.length - 1]), 'partial')
+  assert.equal(snapshots[snapshots.length - 1].metadata.custom.servedModel, undefined)
+})
+
+test('DONE 后最终快照同时保留 requestedModel 与 servedModel', async () => {
+  const body =
+    frame('TEXT_DELTA', { delta: 'ok' }) + frame('DONE', { model: 'openai:served-mini' })
+  const { snapshots } = await consume([encoder.encode(body)], { requestedModel: 'openai:requested' })
+  const last = snapshots[snapshots.length - 1]
+  assert.equal(last.metadata.custom.requestedModel, 'openai:requested')
+  assert.equal(last.metadata.custom.servedModel, 'openai:served-mini')
+})
+
+test('previewStreamEndBoundary：无 DONE/ERROR/abort → interrupted', () => {
+  assert.equal(previewStreamEndBoundary({ aborted: false, completed: false, errored: false }), 'interrupted')
+  assert.equal(previewStreamEndBoundary({ aborted: true, completed: false, errored: false }), null)
+  assert.equal(previewStreamEndBoundary({ aborted: false, completed: true, errored: false }), null)
+  assert.equal(previewStreamEndBoundary({ aborted: false, completed: false, errored: true }), null)
+})
+
+test('MODEL_ENTRY_UNAVAILABLE：只在同模式时清 UI 选择，不误清另一模式', () => {
+  assert.equal(shouldClearUiModelEntryOnUnavailable('CLI', 'CLI'), true)
+  assert.equal(shouldClearUiModelEntryOnUnavailable('CLI', 'KEY'), false)
+  assert.equal(shouldClearUiModelEntryOnUnavailable('KEY', 'CLI'), false)
+  assert.equal(shouldClearUiModelEntryOnUnavailable('KEY', 'KEY'), true)
 })
 
 test('代际守卫：Agent 切换（isCurrent=false）后旧流事件与快照全部丢弃，并取消读流', async () => {

@@ -687,9 +687,13 @@ export default {
       hint: 'プレビューはこのサイトの Prompt を使います。ブラウザから systemPrompt は送りません。注意：試聊は選択中モードの主用入口だけを試し、フォールバックは使いません。本番対話は主用失敗時にチェーン順に切り替わるため、試聊結果は本番の挙動を完全には表しません。',
       empty: 'メッセージを入力してプレビューを開始します。',
       emptyHint: 'このエージェントの Prompt で試行します。成功したターンは会話履歴に保存されます（出典：プレビュー）。',
+      roleUser: 'ユーザー',
+      roleAssistant: 'Agent',
+      savedConfigOnly: '保存済み設定をテスト',
       conversation: {
         resume: 'プレビュー会話 #{{id}} を続行中',
         new: '新しいプレビュー',
+        restoring: '会話履歴を復元しています…',
       },
       thinking: '考えています…',
       placeholder: 'プレビューメッセージ…',
@@ -704,6 +708,7 @@ export default {
         open: 'デバッグ設定を開く',
         close: 'デバッグ設定を閉じる',
         title: 'デバッグ設定',
+        debugParams: 'デバッグ設定',
         scopeHint: 'このプレビューの現在のターンにのみ影響します。エージェントのプロンプト・スキル・MCP の既定値には書き込まれません。',
         location: {
           title: 'ブラウザの位置情報を送る',
@@ -721,12 +726,14 @@ export default {
         AGENT_BUDGET_EXCEEDED:
           '実行予算（リクエスト数 / ツール呼び出し数 / トークン）を超えたため中止しました。部分的な出力は保存されません。',
         REQUEST_FAILED: 'プレビューリクエストが拒否されました。',
+        STREAM_INTERRUPTED: 'プレビューストリームが DONE 前に終了しました。このターンの結果は信頼できません。',
         MODEL_ENTRY_UNAVAILABLE:
           '選んだ入口はこの方式のチェーンにありません。このターンは既定の入口には切り替えません。',
         SYSTEM_ERROR: 'プレビューに失敗しました（システムエラー）。',
       },
       skills: {
         title: 'Skills',
+        roundOnly: 'このターンのみ',
         hint: 'チェックしないと、このターンには skill を入れません。ユーザー側が skills を省略したときだけ、既定の orchestration が付きます。',
         empty: 'agent-services に skill がありません。',
         error: 'skill 一覧の取得に失敗しました（agent-services が利用できない可能性があります）',
@@ -772,6 +779,7 @@ export default {
           running: '実行中',
           completed: '完了',
           cancelled: 'キャンセル',
+          interrupted: '中断（DONE なし）',
           error: '失敗',
         },
         toolState: {

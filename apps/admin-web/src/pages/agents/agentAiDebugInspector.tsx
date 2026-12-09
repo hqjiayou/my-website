@@ -27,8 +27,8 @@ export interface ToolCallTrace {
   summary?: AiSearchSummary
 }
 
-/** idle=尚无本轮；running=流式中；completed=DONE；cancelled=用户停止；error=ERROR/请求失败。 */
-export type RunTraceStatus = 'idle' | 'running' | 'completed' | 'cancelled' | 'error'
+/** idle=尚无本轮；running=流式中；completed=DONE；cancelled=用户停止；interrupted=流结束无 DONE；error=ERROR/请求失败。 */
+export type RunTraceStatus = 'idle' | 'running' | 'completed' | 'cancelled' | 'interrupted' | 'error'
 
 export interface RunTrace {
   status: RunTraceStatus
@@ -350,7 +350,7 @@ export function AgentAiDebugInspector({
           {/* 分区：调试参数 / 本轮执行 / Skills / MCP·Todo·定位 */}
           <section className="border-b border-admin-subtle p-4">
             <h4 className="mb-3 text-xs font-semibold text-admin">
-              {t('aiWorkspace.preview.inspector.debugParams', { defaultValue: '调试参数' })}
+              {t('aiWorkspace.preview.inspector.debugParams')}
             </h4>
             <div className="flex flex-wrap items-center gap-2">
               {(['CLI', 'KEY'] as const).map((value) => (
@@ -522,7 +522,7 @@ export function AgentAiDebugInspector({
             >
               <h4 className="text-xs font-semibold text-admin">
                 {t('aiWorkspace.preview.skills.title')}
-                <span className="ml-1 font-normal text-admin-muted">· {t('aiWorkspace.preview.skills.roundOnly', { defaultValue: '仅本轮' })}</span>
+                <span className="ml-1 font-normal text-admin-muted">· {t('aiWorkspace.preview.skills.roundOnly')}</span>
               </h4>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-admin-muted transition-transform duration-150 ${

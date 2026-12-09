@@ -11,7 +11,7 @@ import {
 } from '@assistant-ui/react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUp, Check, Copy, MessageSquare, Quote, SlidersHorizontal, Square, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
@@ -47,11 +47,12 @@ import {
   type PreviewRunBoundary,
   type PreviewRunSnapshot,
 } from './agentAiPreviewAdapter'
+import { shouldClearUiModelEntryOnUnavailable } from './agentAiPreviewRunGuards'
 import { PreviewVisualizationPart } from './agentAiPreviewCards'
 import { AiRunMetaSummary } from './agentAiRunMeta'
 
-/** 流式中：停止；空闲：发送。cancelRun 经 abortSignal 中止 SSE。 */
-function PreviewComposerActions() {
+/** 流式中：停止；空闲：发送。cancelRun 经 abortSignal 中止 SSE。历史未恢复完时禁用发送。 */
+function PreviewComposerActions({ historyReady }: { historyReady: boolean }) {
   const { t } = useTranslation('sites')
   const aui = useAui()
   const isRunning = useAuiState((state) => state.thread.isRunning)
@@ -70,8 +71,9 @@ function PreviewComposerActions() {
   }
   return (
     <ComposerPrimitive.Send
+      disabled={!historyReady}
       aria-label={t('aiWorkspace.preview.send')}
-      title={t('aiWorkspace.preview.send')}
+      title={historyReady ? t('aiWorkspace.preview.send') : t('aiWorkspace.preview.conversation.restoring')}
       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
     >
       <ArrowUp className="h-4 w-4" aria-hidden />
@@ -80,13 +82,40 @@ function PreviewComposerActions() {
 }
 
 function PreviewAssistantLabel() {
-  const spec = useAuiState((state) => {
+  const { t } = useTranslation('sites')
+  const requested = useAuiState((state) => {
     if (state.message.role !== 'assistant') return ''
     const value = state.message.metadata?.custom?.requestedModel
     return typeof value === 'string' ? value : ''
   })
-  if (!spec) return null
-  return <span className="max-w-full truncate font-mono text-xs text-admin-muted">{spec}</span>
+  const served = useAuiState((state) => {
+    if (state.message.role !== 'assistant') return ''
+    const value = state.message.metadata?.custom?.servedModel
+    return typeof value === 'string' ? value : ''
+  })
+  if (!requested && !served) return null
+  const requestedLabel = requested ? modelIdFromSpec(requested) : ''
+  const servedLabel = served ? modelIdFromSpec(served) : ''
+  const fellBack = Boolean(requested && served && !isSameModel(requested, served))
+  return (
+    <span className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-admin-muted">
+      {requestedLabel ? (
+        <span className="max-w-full truncate">
+          {t('aiWorkspace.preview.run.requestedModel')}
+          <span className="ml-1 font-mono text-admin">{requestedLabel}</span>
+        </span>
+      ) : null}
+      {servedLabel ? (
+        <span className="max-w-full truncate">
+          {t('aiWorkspace.preview.run.actualModel')}
+          <span className="ml-1 font-mono text-admin">{servedLabel}</span>
+        </span>
+      ) : null}
+      {fellBack ? (
+        <span className="text-warning-emphasis">{t('aiWorkspace.preview.run.servedModel', { model: servedLabel })}</span>
+      ) : null}
+    </span>
+  )
 }
 
 function PreviewMessageActions({ align }: { align: 'start' | 'end' }) {
@@ -265,7 +294,7 @@ function PreviewMessage() {
       <div className="min-w-0 text-sm leading-6 text-admin">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-admin">
-            {isUser ? t('aiWorkspace.preview.roleUser', { defaultValue: '用户' }) : 'Agent'}
+            {isUser ? t('aiWorkspace.preview.roleUser') : t('aiWorkspace.preview.roleAssistant')}
           </span>
           {!isUser ? <PreviewAssistantLabel /> : null}
         </div>
@@ -302,6 +331,7 @@ const KNOWN_ERROR_CODES = new Set([
   'MCP_UNAVAILABLE',
   'AGENT_BUDGET_EXCEEDED',
   'REQUEST_FAILED',
+  'STREAM_INTERRUPTED',
   'SYSTEM_ERROR',
   'MODEL_ENTRY_UNAVAILABLE',
 ])
@@ -401,6 +431,10 @@ function createPreviewSelection(initialConversationId: number | null) {
     setModelEntryId: (id: number | null) => {
       entryByMode[mode] = id
     },
+    /** 只清指定模式的入口缓存；跨模式不得误清当前选择。 */
+    clearModelEntryForMode: (target: 'CLI' | 'KEY') => {
+      entryByMode[target] = null
+    },
     entryFor: (next: 'CLI' | 'KEY') => entryByMode[next],
     setRequestedSpec: (spec: string) => {
       requestedSpec = spec
@@ -479,6 +513,8 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
   const [selection] = useState(() => createPreviewSelection(readStoredConversationId(agentId)))
   const [conversationId, setConversationId] = useState<number | null>(() => readStoredConversationId(agentId))
   const [restoredMessages, setRestoredMessages] = useState<AiMessage[]>([])
+  // 无续写会话时立即就绪；有 session 续写则等 list 完成/失败后再允许发送。
+  const [historyReady, setHistoryReady] = useState(() => readStoredConversationId(agentId) == null)
   const [mode, setMode] = useState<'CLI' | 'KEY'>('CLI')
   const [modeChosen, setModeChosen] = useState(false)
   // 新开预览时递增，重挂载 local runtime，清掉 assistant-ui 线程（避免旧 history 拼进新会话）。
@@ -522,15 +558,18 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
   useEffect(() => {
     const storedId = readStoredConversationId(agentId)
     if (storedId == null) {
+      setHistoryReady(true)
       return
     }
     let cancelled = false
+    setHistoryReady(false)
     void aiApi
       .listConversationMessages(agentId, storedId)
       .then((messages) => {
         if (cancelled) return
         setRestoredMessages(messages)
         selection.setPersistedHistory(toPreviewHistory(messages))
+        setHistoryReady(true)
       })
       .catch(() => {
         if (cancelled) return
@@ -540,6 +579,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
         selection.setPersistedHistory([])
         setConversationId(null)
         setRestoredMessages([])
+        setHistoryReady(true)
       })
     return () => {
       cancelled = true
@@ -621,6 +661,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
     selection.setPersistedHistory([])
     setConversationId(null)
     setRestoredMessages([])
+    setHistoryReady(true)
     updateTodos([])
     setTrace(EMPTY_TRACE)
     setRunError(null)
@@ -640,6 +681,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
         fallbackServed={fallbackServed}
         conversationId={conversationId}
         restoredMessages={restoredMessages}
+        historyReady={historyReady}
         runError={runError}
         setRunError={setRunError}
         setModelEntryId={setModelEntryId}
@@ -679,6 +721,7 @@ function PreviewChatThread({
   fallbackServed,
   conversationId,
   restoredMessages,
+  historyReady,
   runError,
   setRunError,
   setModelEntryId,
@@ -711,6 +754,7 @@ function PreviewChatThread({
   fallbackServed: string
   conversationId: number | null
   restoredMessages: AiMessage[]
+  historyReady: boolean
   runError: RunError | null
   setRunError: (value: RunError | null) => void
   setModelEntryId: (value: number | null) => void
@@ -736,6 +780,8 @@ function PreviewChatThread({
 }) {
   const { t } = useTranslation('sites')
   const inspectorPanelRef = usePanelRef()
+  const historyReadyRef = useRef(historyReady)
+  historyReadyRef.current = historyReady
   const adapter = useMemo(
     () =>
       createJavaPreviewAdapter(agentId, {
@@ -746,6 +792,7 @@ function PreviewChatThread({
         getRequestedSpec: selection.getRequestedSpec,
         getConversationId: selection.getConversationId,
         getPersistedHistory: selection.getPersistedHistory,
+        getHistoryReady: () => historyReadyRef.current,
         getLocationEnabled: selection.getLocationEnabled,
         getCachedLocation: selection.getCachedLocation,
         beginRun: selection.beginRun,
@@ -773,6 +820,19 @@ function PreviewChatThread({
             )
             return
           }
+          if (boundary === 'interrupted') {
+            setTrace((current) =>
+              current.status === 'running' || current.status === 'idle'
+                ? {
+                    ...current,
+                    status: 'interrupted',
+                    requestedModel: current.requestedModel ?? (snapshot.requestedModel || null),
+                  }
+                : current,
+            )
+            setRunError({ errorCode: 'STREAM_INTERRUPTED' })
+            return
+          }
           if (boundary === 'error') {
             setTrace((current) =>
               current.status === 'error' ? current : { ...current, status: 'error' },
@@ -781,11 +841,15 @@ function PreviewChatThread({
         },
         onAgentEvent: (event) => {
           // 代际已在 adapter/SSE 过滤；此处再读本轮冻结快照，避免下拉切模型污染 Trace。
-          const frozen = selection.getRunSnapshot()?.requestedModel ?? ''
+          const snap = selection.getRunSnapshot()
+          const frozen = snap?.requestedModel ?? ''
           if (event.type === 'error') {
-            if (event.errorCode === 'MODEL_ENTRY_UNAVAILABLE') {
-              selection.setModelEntryId(null)
-              setModelEntryId(null)
+            if (event.errorCode === 'MODEL_ENTRY_UNAVAILABLE' && snap) {
+              // 只清发起该请求的模式入口；另一模式当前选择保持不动。
+              selection.clearModelEntryForMode(snap.mode)
+              if (shouldClearUiModelEntryOnUnavailable(snap.mode, selection.getMode())) {
+                setModelEntryId(null)
+              }
             }
             setRunError({ errorCode: event.errorCode, message: event.message })
             setTrace((current) => applyAgentEvent(current, event, frozen))
@@ -875,7 +939,14 @@ function PreviewChatThread({
           {t('aiWorkspace.preview.run.servedModel', { model: fallbackServed })}
         </p>
       ) : null}
-      {conversationId != null ? (
+      {!historyReady ? (
+        <div
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-b border-admin-subtle px-[22px] py-2 text-xs text-admin-muted"
+        >
+          <span className="animate-pulse">{t('aiWorkspace.preview.conversation.restoring')}</span>
+        </div>
+      ) : conversationId != null ? (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-admin-subtle px-[22px] py-2 text-xs text-admin-muted">
           <span>{t('aiWorkspace.preview.conversation.resume', { id: conversationId })}</span>
         </div>
@@ -900,7 +971,7 @@ function PreviewChatThread({
                     </span>
                     <div className="min-w-0">
                       <span className="text-xs font-semibold text-admin">
-                        {isUser ? t('aiWorkspace.preview.roleUser', { defaultValue: '用户' }) : 'Agent'}
+                        {isUser ? t('aiWorkspace.preview.roleUser') : t('aiWorkspace.preview.roleAssistant')}
                       </span>
                       <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-admin">{item.content}</p>
                       {item.role === 'ASSISTANT' ? (
@@ -957,13 +1028,18 @@ function PreviewChatThread({
           </ComposerPrimitive.QuoteDismiss>
         </ComposerPrimitive.Quote>
         <ComposerPrimitive.Input
-          className="min-h-[52px] w-full resize-none bg-transparent text-sm text-admin outline-none"
-          placeholder={t('aiWorkspace.preview.placeholder')}
+          className="min-h-[52px] w-full resize-none bg-transparent text-sm text-admin outline-none disabled:opacity-60"
+          placeholder={
+            historyReady
+              ? t('aiWorkspace.preview.placeholder')
+              : t('aiWorkspace.preview.conversation.restoring')
+          }
+          disabled={!historyReady}
         />
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-xs text-admin-muted">{t('aiWorkspace.preview.savedConfigOnly', { defaultValue: '测试已保存配置' })}</span>
+          <span className="text-xs text-admin-muted">{t('aiWorkspace.preview.savedConfigOnly')}</span>
           <div className="ml-auto">
-            <PreviewComposerActions />
+            <PreviewComposerActions historyReady={historyReady} />
           </div>
         </div>
       </ComposerPrimitive.Root>

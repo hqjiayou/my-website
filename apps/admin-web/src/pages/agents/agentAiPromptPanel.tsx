@@ -51,6 +51,7 @@ function parseTemperature(raw: string): number | null | undefined {
 /**
  * 智能体 Prompt 工作台：主编辑器 | 辅助参数（Temperature/来源/模板/调试）| 底栏。
  * 保存竞态：请求期间继续编辑保留草稿 B；模板套用清空撤销历史。
+ * 写操作互斥：save / load-template / save-as 不可并行，并用 writeSeq 丢弃过期成功回调。
  */
 export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
   const { t } = useTranslation('aiAdmin')
@@ -63,6 +64,12 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
   const [confirmingLoad, setConfirmingLoad] = useState(false)
   const [documentEpoch, setDocumentEpoch] = useState(0)
   const submittedRef = useRef<Draft | null>(null)
+  const serverDraftRef = useRef<Draft | null>(null)
+  /** 单调递增；每次发起写操作前 +1，成功回调仅在仍持有最新序号时落库到 UI。 */
+  const writeSeqRef = useRef(0)
+  const saveSeqRef = useRef(0)
+  const loadSeqRef = useRef(0)
+  const saveAsSeqRef = useRef(0)
   const editorRef = useRef<MarkdownPromptEditorHandle>(null)
 
   const configQueryKey = ['sites', agentId, 'ai', 'prompt'] as const
@@ -77,6 +84,7 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
 
   const server = configQuery.data
   const serverDraft = server ? draftFromConfig(server) : null
+  serverDraftRef.current = serverDraft
   const current = draft ?? serverDraft
   const dirty =
     canUpdate &&
@@ -105,6 +113,10 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
         defaultSkillIds: server?.defaultSkillIds ?? [],
       }),
     onSuccess: (config) => {
+      if (saveSeqRef.current !== writeSeqRef.current) {
+        submittedRef.current = null
+        return
+      }
       writeServerConfig(config)
       const submitted = submittedRef.current
       const serverNext = draftFromConfig(config)
@@ -115,7 +127,9 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
       toast.success(t('prompts.saved'))
     },
     onError: (saveError: Error) => {
-      submittedRef.current = null
+      if (saveSeqRef.current === writeSeqRef.current) {
+        submittedRef.current = null
+      }
       toast.error(saveError.message)
     },
   })
@@ -123,6 +137,7 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
   const loadMutation = useMutation({
     mutationFn: () => aiApi.loadAgentPromptTemplate(agentId, Number(templateSelection)),
     onSuccess: (config) => {
+      if (loadSeqRef.current !== writeSeqRef.current) return
       setConfirmingLoad(false)
       writeServerConfig(config)
       setDraft(null)
@@ -135,6 +150,7 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
   const saveAsMutation = useMutation({
     mutationFn: () => aiApi.saveAgentPromptAsTemplate(agentId, templateName.trim()),
     onSuccess: () => {
+      if (saveAsSeqRef.current !== writeSeqRef.current) return
       setTemplateName('')
       void queryClient.invalidateQueries({ queryKey: ['ai', 'prompt-templates'] })
       void queryClient.invalidateQueries({ queryKey: configQueryKey })
@@ -144,17 +160,37 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
     onError: (saveAsError: Error) => toast.error(saveAsError.message),
   })
 
+  const writeBusy =
+    saveMutation.isPending || loadMutation.isPending || saveAsMutation.isPending
+
   function submitDraft() {
-    if (!canUpdate || !current) return
+    if (!canUpdate || !current || writeBusy) return
     const temperature = parseTemperature(current.temperature)
     if (temperature === undefined) return
+    const seq = ++writeSeqRef.current
+    saveSeqRef.current = seq
     submittedRef.current = { ...current }
     saveMutation.mutate({ systemPrompt: current.systemPrompt, temperature })
   }
 
   function discardDraft() {
+    if (writeBusy) return
     setDraft(null)
     bumpDocumentEpoch()
+  }
+
+  function confirmLoadTemplate() {
+    if (!canUpdate || writeBusy || templateSelection === '') return
+    const seq = ++writeSeqRef.current
+    loadSeqRef.current = seq
+    loadMutation.mutate()
+  }
+
+  function submitSaveAsTemplate() {
+    if (!canUpdate || writeBusy || dirty || templateName.trim() === '') return
+    const seq = ++writeSeqRef.current
+    saveAsSeqRef.current = seq
+    saveAsMutation.mutate()
   }
 
   function openFind() {
@@ -202,8 +238,8 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
             <button
               type="button"
               className={adminSecondaryButtonClass}
-              disabled={templateSelection === '' || loadMutation.isPending}
-              onClick={() => (templateSelection ? setConfirmingLoad(true) : undefined)}
+              disabled={templateSelection === '' || writeBusy}
+              onClick={() => (templateSelection && !writeBusy ? setConfirmingLoad(true) : undefined)}
               title={t('prompts.loadTemplate')}
             >
               {t('prompts.loadTemplate')}
@@ -236,14 +272,19 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               ref={editorRef}
               value={current.systemPrompt}
               onChange={(systemPrompt) => {
-                if (!canUpdate) return
-                setDraft({ ...(draft ?? current), systemPrompt })
+                if (!canUpdate || loadMutation.isPending) return
+                setDraft((prev) => {
+                  const base = prev ?? serverDraftRef.current
+                  if (base == null) return { systemPrompt, temperature: '' }
+                  if (base.systemPrompt === systemPrompt) return prev
+                  return { ...base, systemPrompt }
+                })
               }}
               ariaLabel={t('prompts.systemPrompt')}
               placeholder={t('prompts.systemPromptHint')}
               maxLength={PROMPT_MAX_LENGTH}
               documentEpoch={documentEpoch}
-              readOnly={!canUpdate}
+              readOnly={!canUpdate || loadMutation.isPending}
               className="h-full min-h-[320px]"
             />
           </div>
@@ -276,12 +317,18 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               value={current.temperature}
               placeholder={t('prompts.temperaturePlaceholder')}
               title={t('prompts.temperatureHint')}
-              disabled={!canUpdate}
-              readOnly={!canUpdate}
+              disabled={!canUpdate || loadMutation.isPending}
+              readOnly={!canUpdate || loadMutation.isPending}
               aria-invalid={temperatureInvalid || undefined}
               onChange={(event) => {
-                if (!canUpdate) return
-                setDraft({ ...(draft ?? current), temperature: event.target.value })
+                if (!canUpdate || loadMutation.isPending) return
+                const temperature = event.target.value
+                setDraft((prev) => {
+                  const base = prev ?? serverDraftRef.current
+                  if (base == null) return { systemPrompt: '', temperature }
+                  if (base.temperature === temperature) return prev
+                  return { ...base, temperature }
+                })
               }}
             />
             <p className="text-xs text-admin-muted">{t('prompts.temperatureHint')}</p>
@@ -306,7 +353,7 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               id={`prompt-tpl-${agentId}`}
               className={adminFieldClass}
               value={templateSelection}
-              disabled={!canUpdate || templatesQuery.isPending}
+              disabled={!canUpdate || templatesQuery.isPending || writeBusy}
               onChange={(event) => setTemplateSelection(event.target.value)}
             >
               <option value="">{t('prompts.templateNone')}</option>
@@ -324,13 +371,14 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
                   onChange={(event) => setTemplateName(event.target.value)}
                   placeholder={t('prompts.templateNamePlaceholder')}
                   aria-label={t('prompts.templateNamePlaceholder')}
+                  disabled={writeBusy}
                 />
                 <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
                   <button
                     type="button"
                     className={adminSecondaryButtonClass}
-                    disabled={dirty || templateName.trim() === '' || saveAsMutation.isPending}
-                    onClick={() => saveAsMutation.mutate()}
+                    disabled={dirty || templateName.trim() === '' || writeBusy}
+                    onClick={submitSaveAsTemplate}
                   >
                     {saveAsMutation.isPending ? <Spinner /> : null}
                     {t('prompts.saveAsTemplate')}
@@ -367,7 +415,7 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               <button
                 type="button"
                 className={adminGhostButtonClass}
-                disabled={saveMutation.isPending}
+                disabled={writeBusy}
                 onClick={discardDraft}
               >
                 {t('prompts.discard')}
@@ -377,7 +425,7 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               <button
                 type="button"
                 className={adminPrimaryButtonClass}
-                disabled={!dirty || saveMutation.isPending || temperatureInvalid}
+                disabled={!dirty || writeBusy || temperatureInvalid}
                 onClick={submitDraft}
               >
                 {saveMutation.isPending ? <Spinner /> : null}
@@ -412,8 +460,8 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
             <button
               type="button"
               className={adminDangerButtonMdClass}
-              disabled={loadMutation.isPending}
-              onClick={() => loadMutation.mutate()}
+              disabled={writeBusy}
+              onClick={confirmLoadTemplate}
             >
               {loadMutation.isPending ? <Spinner /> : null}
               {t('prompts.loadConfirmAction')}

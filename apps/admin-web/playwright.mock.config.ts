@@ -13,6 +13,8 @@ export default defineConfig({
     '**/06-agent-config-pr4.mock.spec.ts',
     '**/07-agent-config-pr41.mock.spec.ts',
     '**/08-agent-debug-pr5.mock.spec.ts',
+    '**/09-prompt-reliability.mock.spec.ts',
+    '**/10-agent-debug-reliability.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },
