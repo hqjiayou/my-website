@@ -32,14 +32,9 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     })
 
     await page.goto('/agent/42/agent/debug')
-    await expect(page.getByRole('button', { name: /Open debug parameters|打开调试/ })).toBeVisible({
-      timeout: 20_000,
-    })
-
-    // 默认不占左侧常驻 Inspector
-    await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toHaveCount(0)
-
-    await page.getByRole('button', { name: /Open debug parameters|打开调试/ }).click()
+    // V3：Inspector 默认展开；chathead 切换钮带 aria-expanded，区别于面板内 ×。
+    const inspectorToggle = page.getByRole('button', { name: /Close debug parameters|关闭调试/, expanded: true })
+    await expect(inspectorToggle).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数|Inspector/i }).first()).toBeVisible()
     await expect(
       page.getByText(/Applies only to the current turns|仅作用于本预览|测试已保存配置|saved config/i).first(),
@@ -66,8 +61,9 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1024.png', fullPage: true })
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.getByRole('button', { name: /Close|关闭|×/i }).first().click()
+    await inspectorToggle.click()
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Open debug parameters|打开调试/ })).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1440.png', fullPage: true })
   })
 

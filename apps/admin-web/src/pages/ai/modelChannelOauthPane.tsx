@@ -49,8 +49,8 @@ type OauthPaneProps = {
 }
 
 /**
- * OAuth 接入详情：说明与路由前缀、本接入方式下的代理账号、派生模型。
- * 账号来自代理状态，按 provider === cpaProvider 归到本接入。
+ * OAuth 接入详情：channelhead + 账号表 + 模型表（扁平，无全宽卡堆叠）。
+ * 账号来自代理状态，按 provider === cpaProvider 归到本接入；连接态取自后端事实。
  */
 export function ModelChannelOauthPane({
   type,
@@ -94,13 +94,16 @@ export function ModelChannelOauthPane({
 
   return (
     <div className="min-h-0">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-admin-subtle px-6 py-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-admin-subtle px-6 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-semibold tracking-[-0.25px] text-admin">{label}</h2>
             <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
               {t('modelChannels.authOauth')}
             </span>
+            {!channel ? (
+              <span className="text-xs text-admin-muted">{t('modelChannels.notConnected')}</span>
+            ) : null}
           </div>
           <p className="mt-1 text-sm text-admin-muted">
             {BRAND_NAMES[type.brand] ?? type.brand}
@@ -136,7 +139,7 @@ export function ModelChannelOauthPane({
       </div>
 
       {prefixFailed ? (
-        <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-muted px-4 py-3">
+        <div className="mx-6 mt-3 flex items-start gap-3 rounded-md border border-warning/35 bg-warning-muted px-4 py-3">
           <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-warning" aria-hidden />
           <p className="text-sm text-warning-emphasis">
             {t('modelChannels.syncPrefixFailed', { count: syncReport?.prefixFailed ?? 0 })}
@@ -144,14 +147,14 @@ export function ModelChannelOauthPane({
         </div>
       ) : null}
       {syncReport?.prefixEnforced === false ? (
-        <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-muted px-4 py-3">
+        <div className="mx-6 mt-3 flex items-start gap-3 rounded-md border border-warning/35 bg-warning-muted px-4 py-3">
           <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-warning" aria-hidden />
           <p className="text-sm text-warning-emphasis">{t('proxyServices.forcePrefixOffHint')}</p>
         </div>
       ) : null}
 
       <section>
-        <div className="flex items-center justify-between px-6 py-[17px]">
+        <div className="flex items-center justify-between px-6 py-3.5">
           <h3 className="text-sm font-semibold text-admin">
             {t('modelChannels.accountsTitle')}{' '}
             {status ? <span className="font-normal text-admin-muted">{accounts.length}</span> : null}
@@ -191,10 +194,10 @@ export function ModelChannelOauthPane({
             <table className="admin-data-table">
               <thead>
                 <tr>
-                  <th style={{ width: '50%' }}>{t('modelChannels.accountColumn', { defaultValue: '账号' })}</th>
-                  <th>{t('modelChannels.accountStatus', { defaultValue: '认证状态' })}</th>
+                  <th style={{ width: '50%' }}>{t('modelChannels.accountColumn')}</th>
+                  <th>{t('modelChannels.accountStatus')}</th>
                   <th>{t('proxyServices.statQuota')}</th>
-                  <th>{t('modelChannels.actions', { defaultValue: '操作' })}</th>
+                  <th>{t('modelChannels.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -208,7 +211,7 @@ export function ModelChannelOauthPane({
       </section>
 
       <section>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-[17px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5">
           <h3 className="text-sm font-semibold text-admin">
             {t('modelChannels.modelsTitle')}{' '}
             <span className="font-normal text-admin-muted">{visibleEntries.length}</span>
@@ -240,7 +243,7 @@ export function ModelChannelOauthPane({
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-danger-emphasis">
-                {entriesErrorMessage || t('modelManagement.loadFailed')}
+                {entriesErrorMessage || t('modelChannels.entriesLoadFailed')}
               </p>
               <button type="button" className={cn(adminSecondaryButtonSmClass, 'mt-2')} onClick={onRetryEntries}>
                 {t('retry')}
@@ -263,9 +266,9 @@ export function ModelChannelOauthPane({
               </colgroup>
               <thead>
                 <tr>
-                  <th>{t('modelChannels.modelSpecColumn', { defaultValue: '模型 / Model spec' })}</th>
-                  <th>{t('modelChannels.attrsColumn', { defaultValue: '属性' })}</th>
-                  <th>{t('modelChannels.actions', { defaultValue: '操作' })}</th>
+                  <th>{t('modelChannels.modelSpecColumn')}</th>
+                  <th>{t('modelChannels.attrsColumn')}</th>
+                  <th>{t('modelChannels.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -300,7 +303,7 @@ export function ModelChannelOauthPane({
                       </td>
                       <td>
                         <span className="text-xs text-admin-muted">
-                          {entry.derived ? t('modelChannels.readonly', { defaultValue: '只读' }) : '—'}
+                          {entry.derived ? t('modelChannels.readonly') : '—'}
                         </span>
                       </td>
                     </tr>
@@ -339,12 +342,12 @@ function AccountRow({
         <StatusTag status={accountState.tone} tone={accountState.tone} label={accountState.label} />
       </td>
       <td className="text-xs text-admin-muted">
-        {used == null ? t('modelChannels.quotaUnknown', { defaultValue: '未提供' }) : `${Math.round(used)}%`}
+        {used == null ? t('modelChannels.quotaUnknown') : `${Math.round(used)}%`}
       </td>
       <td>
         {canUpdate && !isReady(account) ? (
           <button type="button" className={adminGhostButtonClass} onClick={onRelogin}>
-            {t('modelChannels.relogin', { defaultValue: '重新登录' })}
+            {t('modelChannels.relogin')}
           </button>
         ) : (
           <span className="text-xs text-admin-muted">—</span>

@@ -14,11 +14,11 @@ export function useColumnVisibility<T>(
   options?: { storageKey?: string; defaultHiddenIds?: string[] },
 ) {
   const storageKey = options?.storageKey
+  // 调用方通常传字面量数组；用稳定字符串作依赖，避免每渲重算 / 触发 use-memo 规则。
+  const defaultHiddenIdsKey = (options?.defaultHiddenIds ?? []).join('\0')
   const defaultHiddenIds = useMemo(
-    () => options?.defaultHiddenIds ?? [],
-    // 调用方通常传字面量数组；以 JSON 稳定化为依赖，避免每渲重量化。
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional stringify
-    [JSON.stringify(options?.defaultHiddenIds ?? [])],
+    () => (defaultHiddenIdsKey === '' ? [] : defaultHiddenIdsKey.split('\0')),
+    [defaultHiddenIdsKey],
   )
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
     const stored = storageKey ? readStoredStringArray(storageKey) : null

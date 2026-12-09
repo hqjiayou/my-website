@@ -25,9 +25,10 @@ export const adminSecondaryButtonSmClass =
 export const adminGhostButtonClass =
   `inline-flex items-center gap-1 rounded-[var(--admin-radius-sm)] border-0 bg-transparent px-2 py-1 text-xs text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
-const adminDangerSm = 'h-7 gap-1 rounded-md px-2 text-xs'
-const adminDangerMd = 'gap-2 rounded-lg px-3 text-sm admin-control'
-const adminDangerLg = 'h-11 gap-2 rounded-lg px-4 text-sm'
+const adminDangerSm = 'h-7 gap-1 rounded-[var(--admin-radius-sm)] px-2 text-xs'
+const adminDangerMd =
+  'h-[var(--admin-control-height)] gap-2 rounded-[var(--admin-radius-sm)] px-3 text-sm'
+const adminDangerLg = 'h-11 gap-2 rounded-[var(--admin-radius-sm)] px-4 text-sm'
 
 const adminDangerSolid =
   'admin-danger-solid inline-flex items-center justify-center border border-transparent bg-admin-danger font-medium text-admin-on-danger transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60'

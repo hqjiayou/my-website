@@ -83,6 +83,19 @@ function outboundText(message: {
   return body ? `${block}\n\n${body}` : block
 }
 
+/** 单轮请求快照：发送瞬间冻结，整轮 SSE / Trace 只认这份，不随后续下拉切换漂移。 */
+export interface PreviewRunSnapshot {
+  runId: number
+  requestedModel: string
+  skills: string[]
+  todos: AiPreviewTodoItem[]
+  mode: 'CLI' | 'KEY'
+  modelEntryId: number | null
+  conversationId: number | null
+}
+
+export type PreviewRunBoundary = 'running' | 'completed' | 'cancelled' | 'error'
+
 export interface PreviewAdapterOptions {
   /** 每轮发送时读取最新选择，避免因选择变化重建 runtime（会丢失线程）。 */
   getSkills: () => string[]
@@ -91,15 +104,19 @@ export interface PreviewAdapterOptions {
   getModelEntryId: () => number | null
   getRequestedSpec: () => string
   getConversationId: () => number | null
-  /** 本地线程为空时（例如刷新后）用库内消息拼 history。 */
+  /** 本地线程为空时（例如刷新后）用库内消息拼 history；有本地线程时与之合并。 */
   getPersistedHistory: () => AiPreviewHistoryMessage[]
   /** 定位默认关闭；仅 Inspector 里显式开启后才随请求发送。 */
   getLocationEnabled: () => boolean
   /** 已授权并缓存的坐标；adapter 只读缓存，不触发浏览器定位、不等待。 */
   getCachedLocation: () => PreviewLocation | undefined
+  /** 开启新一轮：递增 runId 并记下本轮快照；返回该轮 token。 */
+  beginRun: (snapshot: Omit<PreviewRunSnapshot, 'runId'>) => PreviewRunSnapshot
+  /** 代际守卫：该 adapter 所属面板仍存活且 runId 仍是当前轮。 */
+  isCurrentRun: (runId: number) => boolean
   onAgentEvent: (event: AiPreviewAgentEvent) => void
-  /** 代际守卫：该 adapter 所属的面板已卸载 / 被换成别的 Agent 时返回 false，迟到事件一律丢弃。 */
-  isCurrent?: () => boolean
+  /** 运行边界（取消 / 完成）；不改 SSE 协议，仅前端态。 */
+  onRunBoundary?: (boundary: PreviewRunBoundary, snapshot: PreviewRunSnapshot) => void
 }
 
 export function createJavaPreviewAdapter(
@@ -125,53 +142,89 @@ export function createJavaPreviewAdapter(
           const content = outboundText(item).trim().slice(0, 8000)
           return content ? [{ role, content }] : []
         })
-      // 刷新后本地线程为空：用已恢复的库内消息；有本地线程时以本地为准。
-      const history = (liveHistory.length ? liveHistory : options.getPersistedHistory()).slice(-20)
-      const skills = options.getSkills()
-      const todos = options.getTodos()
-      const modelEntryId = options.getModelEntryId()
-      const conversationId = options.getConversationId()
-      const requestedModel = options.getRequestedSpec()
+      // 续写：库内恢复历史 + 本页本地线程合并（契约：history 由前端持有回传）。
+      // 新会话：persisted 已清空，只剩 live。
+      const history = [...options.getPersistedHistory(), ...liveHistory].slice(-20)
+
+      // 单轮快照：此后下拉切模型 / 勾选 skill 不再改写本轮请求与 Trace 归属。
+      const snapshot = options.beginRun({
+        requestedModel: options.getRequestedSpec(),
+        skills: options.getSkills(),
+        todos: options.getTodos(),
+        mode: options.getMode(),
+        modelEntryId: options.getModelEntryId(),
+        conversationId: options.getConversationId(),
+      })
+      const isCurrent = () => options.isCurrentRun(snapshot.runId)
       const timezone = sessionTimeZone()
       const location = options.getLocationEnabled() ? options.getCachedLocation() : undefined
 
-      const response = await streamPreviewChat(
-        agentId,
-        {
-          message,
-          history: history.length ? history : undefined,
-          skills,
-          todos: todos.length ? todos : undefined,
-          mode: options.getMode(),
-          ...(modelEntryId != null ? { modelEntryId } : {}),
-          ...(conversationId != null ? { conversationId } : {}),
-          ...(timezone ? { timezone } : {}),
-          ...(location ?? {}),
-        },
-        abortSignal,
-      )
+      options.onRunBoundary?.('running', snapshot)
+
+      let response: Response
+      try {
+        response = await streamPreviewChat(
+          agentId,
+          {
+            message,
+            history: history.length ? history : undefined,
+            skills: snapshot.skills,
+            todos: snapshot.todos.length ? snapshot.todos : undefined,
+            mode: snapshot.mode,
+            ...(snapshot.modelEntryId != null ? { modelEntryId: snapshot.modelEntryId } : {}),
+            ...(snapshot.conversationId != null ? { conversationId: snapshot.conversationId } : {}),
+            ...(timezone ? { timezone } : {}),
+            ...(location ?? {}),
+          },
+          abortSignal,
+        )
+      } catch (error) {
+        if (abortSignal?.aborted) {
+          if (isCurrent()) options.onRunBoundary?.('cancelled', snapshot)
+        } else if (isCurrent()) {
+          options.onRunBoundary?.('error', snapshot)
+        }
+        throw error
+      }
+
       if (!response.ok || !response.body) {
         let detail = `preview stream failed (${response.status})`
-        let message: string | undefined
+        let errMessage: string | undefined
         try {
           const payload = (await response.json()) as { message?: string; errorCode?: string }
           detail = payload.errorCode ?? payload.message ?? detail
-          message = payload.message
+          errMessage = payload.message
         } catch {
           // keep default
         }
-        if (options.isCurrent?.() !== false) {
-          options.onAgentEvent({ type: 'error', errorCode: 'REQUEST_FAILED', message: message ?? detail })
+        if (isCurrent()) {
+          options.onAgentEvent({ type: 'error', errorCode: 'REQUEST_FAILED', message: errMessage ?? detail })
+          options.onRunBoundary?.('error', snapshot)
         }
         throw new Error(detail)
       }
 
-      yield* consumePreviewSse(response.body, {
-        requestedModel,
-        abortSignal,
-        isCurrent: options.isCurrent,
-        onAgentEvent: options.onAgentEvent,
-      })
+      try {
+        yield* consumePreviewSse(response.body, {
+          requestedModel: snapshot.requestedModel,
+          abortSignal,
+          isCurrent,
+          onAgentEvent: (event) => {
+            if (!isCurrent()) return
+            options.onAgentEvent(event)
+            if (event.type === 'error') options.onRunBoundary?.('error', snapshot)
+            if (event.type === 'done') options.onRunBoundary?.('completed', snapshot)
+          },
+        })
+        // 流正常读完但没有 DONE（对端提前关连接）：保持 running→由上层 isRunning 结束；不伪造 completed。
+      } catch (error) {
+        if (abortSignal?.aborted) {
+          if (isCurrent()) options.onRunBoundary?.('cancelled', snapshot)
+        } else if (isCurrent()) {
+          options.onRunBoundary?.('error', snapshot)
+        }
+        throw error
+      }
     },
   }
 }

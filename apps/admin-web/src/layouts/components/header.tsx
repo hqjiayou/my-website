@@ -67,7 +67,7 @@ export function Header() {
         className="sticky top-0 z-20 shrink-0 border-b border-admin-subtle"
         style={{ background: 'var(--header-background)' }}
       >
-        <div className="flex h-[52px] items-center gap-3 px-[22px]">
+        <div className="flex h-[var(--admin-header-height)] items-center gap-3 px-[22px]">
           <button
             type="button"
             onClick={toggleSidebar}

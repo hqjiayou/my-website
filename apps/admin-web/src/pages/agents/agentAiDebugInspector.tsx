@@ -9,6 +9,7 @@ import { focusInitialInPanel, registerModalLayer } from '@/components/admin/moda
 import { aiApi } from '@/api/apps/aiApi'
 import { ROUTES } from '@/router/config/routePaths'
 import type {
+  AiCitation,
   AiPreviewModelEntry,
   AiPreviewTodoItem,
   AiPreviewTodoStatus,
@@ -26,12 +27,18 @@ export interface ToolCallTrace {
   summary?: AiSearchSummary
 }
 
+/** idle=尚无本轮；running=流式中；completed=DONE；cancelled=用户停止；error=ERROR/请求失败。 */
+export type RunTraceStatus = 'idle' | 'running' | 'completed' | 'cancelled' | 'error'
+
 export interface RunTrace {
+  status: RunTraceStatus
   skillsApplied: string[]
   skillsMissing: string[]
   thinking: string
   tools: ToolCallTrace[]
   usage: AiRunUsage | null
+  /** DONE 才有的引用列表；无契约证据时为空，不伪造。 */
+  citations: AiCitation[]
   /** 执行层回报的实际作答模型。 */
   model: string | null
   /** 本轮开始时请求的 spec（取自发送时的选择，不随之后的下拉变化）。 */
@@ -411,6 +418,13 @@ export function AgentAiDebugInspector({
             </button>
             {traceOpen ? (
               <>
+                <p className="mb-2 text-xs text-admin-muted">
+                  {t('aiWorkspace.preview.run.statusLabel')}
+                  <span className="ml-1 text-admin">
+                    {t(`aiWorkspace.preview.run.status.${trace.status}`)}
+                  </span>
+                  {trace.status === 'running' ? <RunLivePulse /> : null}
+                </p>
                 <p className="text-xs text-admin-muted">
                   {t('aiWorkspace.preview.run.requestedModel')}
                   <span className="ml-1 break-all font-mono text-admin">
@@ -478,6 +492,19 @@ export function AgentAiDebugInspector({
                             })}
                           </p>
                         ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="mt-2 text-xs text-admin-muted">{t('aiWorkspace.preview.run.citations')}</p>
+                {trace.citations.length === 0 ? (
+                  <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.run.notProvided')}</p>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {trace.citations.map((citation, index) => (
+                      <li key={`${citation.sourceId}-${citation.chunkIndex}-${index}`} className="truncate text-xs text-admin-muted">
+                        <span className="font-mono text-admin">[{citation.cite ?? index + 1}]</span>{' '}
+                        {citation.title || citation.sourceId}
                       </li>
                     ))}
                   </ul>

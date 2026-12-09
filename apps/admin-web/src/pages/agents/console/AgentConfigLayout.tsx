@@ -60,7 +60,7 @@ export function AgentConfigLayout() {
             ))}
           </nav>
         </aside>
-        <div className="min-h-0 min-w-0 overflow-auto">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-auto">
           <Suspense fallback={<RouteFallback />}>
             <Outlet context={{ site } satisfies AgentWorkspaceOutletContext} />
           </Suspense>

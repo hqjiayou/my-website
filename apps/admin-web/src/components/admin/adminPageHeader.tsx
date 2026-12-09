@@ -29,7 +29,7 @@ export function AdminPageHeader({
   const { t } = useTranslation('common')
 
   return (
-    <header className={cn('mb-[18px]', className)}>
+    <header className={cn('mb-[18px] shrink-0', className)}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav className="mb-2 flex flex-wrap items-center gap-2 text-sm text-admin-muted" aria-label={t('breadcrumb')}>
           {breadcrumbs.map((item, index) => {
@@ -50,6 +50,7 @@ export function AdminPageHeader({
         </nav>
       ) : null}
 
+      {/* V3 heading：24/650 标题 + 14 muted 说明；与 reference .heading 同密度 */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold leading-8 tracking-[-0.5px] text-admin">{title}</h1>

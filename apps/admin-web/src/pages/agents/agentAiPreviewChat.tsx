@@ -24,6 +24,7 @@ import {
   WorkspaceSplitPanel,
   WorkspaceSplitSeparator,
 } from '@/components/admin/workspaceSplit'
+import { usePanelRef } from 'react-resizable-panels'
 import type {
   AiCitation,
   AiMessage,
@@ -43,6 +44,8 @@ import {
   createJavaPreviewAdapter,
   requestPreviewLocation,
   type PreviewLocation,
+  type PreviewRunBoundary,
+  type PreviewRunSnapshot,
 } from './agentAiPreviewAdapter'
 import { PreviewVisualizationPart } from './agentAiPreviewCards'
 import { AiRunMetaSummary } from './agentAiRunMeta'
@@ -244,6 +247,7 @@ const PREVIEW_PART_COMPONENTS = {
 
 /** V3 阅读面：头像 + 角色标签 + 正文，去掉灰底气泡包围。 */
 function PreviewMessage() {
+  const { t } = useTranslation('sites')
   const role = useAuiState((state) => state.message.role)
   const isUser = role === 'user'
   return (
@@ -260,7 +264,9 @@ function PreviewMessage() {
       </span>
       <div className="min-w-0 text-sm leading-6 text-admin">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-admin">{isUser ? '用户' : 'Agent'}</span>
+          <span className="text-xs font-semibold text-admin">
+            {isUser ? t('aiWorkspace.preview.roleUser', { defaultValue: '用户' }) : 'Agent'}
+          </span>
           {!isUser ? <PreviewAssistantLabel /> : null}
         </div>
         {isUser ? (
@@ -278,11 +284,13 @@ function PreviewMessage() {
 }
 
 const EMPTY_TRACE: RunTrace = {
+  status: 'idle',
   skillsApplied: [],
   skillsMissing: [],
   thinking: '',
   tools: [],
   usage: null,
+  citations: [],
   model: null,
   requestedModel: null,
 }
@@ -344,11 +352,26 @@ function createPreviewSelection(initialConversationId: number | null) {
   let locationEpoch = 0
   // 面板存活标记：卸载（切换 Agent）后置 false，旧流迟到事件据此丢弃。
   let alive = false
+  // 前端代际：新建会话 / 新一轮发送递增；迟到 SSE 与恢复回调对照 runId。
+  let runId = 0
+  let runSnapshot: PreviewRunSnapshot | null = null
   return {
     isAlive: () => alive,
     setAlive: (next: boolean) => {
       alive = next
     },
+    /** 作废在途轮次（新建会话、卸载）；下一轮 beginRun 会再 ++。 */
+    invalidateRuns: () => {
+      runId += 1
+      runSnapshot = null
+    },
+    beginRun: (partial: Omit<PreviewRunSnapshot, 'runId'>): PreviewRunSnapshot => {
+      runId += 1
+      runSnapshot = { runId, ...partial }
+      return runSnapshot
+    },
+    isCurrentRun: (id: number) => alive && id === runId,
+    getRunSnapshot: () => runSnapshot,
     getLocationEnabled: () => locationEnabled,
     getCachedLocation: () => cachedLocation,
     setLocation: (next: PreviewLocation) => {
@@ -398,18 +421,29 @@ function applyAgentEvent(trace: RunTrace, event: AiPreviewAgentEvent, requestedS
   switch (event.type) {
     case 'start':
       return {
+        status: 'running',
         skillsApplied: event.skillsApplied,
         skillsMissing: event.skillsMissing,
         thinking: '',
         tools: [],
         usage: null,
+        citations: [],
         model: null,
+        // 冻结发送时的请求快照，不随后续模型下拉变化。
         requestedModel: requestedSpec || null,
       }
     case 'thinking':
       return { ...trace, thinking: trace.thinking + event.delta }
     case 'done':
-      return { ...trace, usage: event.usage, model: event.model }
+      return {
+        ...trace,
+        status: 'completed',
+        usage: event.usage,
+        model: event.model,
+        citations: event.citations,
+      }
+    case 'error':
+      return { ...trace, status: 'error' }
     case 'toolStart':
       return {
         ...trace,
@@ -449,8 +483,10 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
   const [modeChosen, setModeChosen] = useState(false)
   // 新开预览时递增，重挂载 local runtime，清掉 assistant-ui 线程（避免旧 history 拼进新会话）。
   const [threadEpoch, setThreadEpoch] = useState(0)
-  // 调试 Inspector 默认收起：聊天区占满，需要时再右侧停靠（xl+）或抽屉打开（xl 以下）。
-  const [inspectorOpen, setInspectorOpen] = useState(false)
+  // 取消在途恢复：新建会话时递增，旧 listConversationMessages 回调丢弃。
+  const [restoreEpoch, setRestoreEpoch] = useState(0)
+  // V3 reference：宽屏 Inspector 默认展开 320；窄屏同态为抽屉（可关）。
+  const [inspectorOpen, setInspectorOpen] = useState(true)
   /** 与 Inspector 遮罩断点一致：窄屏模态时聊天区 inert，避免只露出输入框却被挡住仍可 Tab。 */
   const [inspectorModal, setInspectorModal] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1279px)').matches : true,
@@ -482,7 +518,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
 
   // 隔离契约：本组件按 agentId 整体重挂载（调用方 key={agentId}），selection / runtime / trace /
   // Inspector 状态都随 agentId 生灭，agentId 在组件生命周期内不变。
-  // selection.isAlive 是兜底守卫：卸载（切换 Agent）后，旧流的迟到事件、定位授权回调一律丢弃。
+  // selection.isCurrentRun 是代际守卫：卸载 / 新建会话 / 新一轮后，旧流迟到事件一律丢弃。
   useEffect(() => {
     const storedId = readStoredConversationId(agentId)
     if (storedId == null) {
@@ -508,7 +544,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
     return () => {
       cancelled = true
     }
-  }, [agentId, selection])
+  }, [agentId, selection, restoreEpoch])
 
   const fallbackServed =
     trace.requestedModel != null && trace.model != null && !isSameModel(trace.requestedModel, trace.model)
@@ -576,51 +612,58 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
   }
 
   const beginNewConversation = () => {
+    // 先作废在途恢复与旧流代际，再清 UI；迟到事件 / 恢复回调对照 runId / restoreEpoch 丢弃。
+    selection.invalidateRuns()
+    selection.nextLocationEpoch()
+    setRestoreEpoch((epoch) => epoch + 1)
     writeStoredConversationId(agentId, null)
     selection.setConversationId(null)
     selection.setPersistedHistory([])
     setConversationId(null)
     setRestoredMessages([])
+    updateTodos([])
     setTrace(EMPTY_TRACE)
     setRunError(null)
     setThreadEpoch((epoch) => epoch + 1)
   }
 
   return (
-    <PreviewChatThread
-      key={threadEpoch}
-      agentId={agentId}
-      selection={selection}
-      mode={mode}
-      modelPending={modelQuery.isPending}
-      namedMissing={namedMissing}
-      activeModel={activeModel}
-      fallbackServed={fallbackServed}
-      conversationId={conversationId}
-      restoredMessages={restoredMessages}
-      runError={runError}
-      setRunError={setRunError}
-      setModelEntryId={setModelEntryId}
-      setConversationId={setConversationId}
-      updateTodos={updateTodos}
-      setTrace={setTrace}
-      inspectorOpen={inspectorOpen}
-      setInspectorOpen={setInspectorOpen}
-      inspectorModal={inspectorModal}
-      onBeginNewConversation={beginNewConversation}
-      onChooseMode={chooseMode}
-      entries={entries}
-      modelEntryId={modelEntryId}
-      entryPicked={picked != null}
-      onChooseEntry={chooseEntry}
-      trace={trace}
-      selectedSkills={selectedSkills}
-      onToggleSkill={toggleSkill}
-      todos={todos}
-      onClearTodos={() => updateTodos([])}
-      locationStatus={locationStatus}
-      onToggleLocation={toggleLocation}
-    />
+    <div className="admin-page-fill min-h-0 flex-1">
+      <PreviewChatThread
+        key={threadEpoch}
+        agentId={agentId}
+        selection={selection}
+        mode={mode}
+        modelPending={modelQuery.isPending}
+        namedMissing={namedMissing}
+        activeModel={activeModel}
+        fallbackServed={fallbackServed}
+        conversationId={conversationId}
+        restoredMessages={restoredMessages}
+        runError={runError}
+        setRunError={setRunError}
+        setModelEntryId={setModelEntryId}
+        setConversationId={setConversationId}
+        updateTodos={updateTodos}
+        setTrace={setTrace}
+        inspectorOpen={inspectorOpen}
+        setInspectorOpen={setInspectorOpen}
+        inspectorModal={inspectorModal}
+        onBeginNewConversation={beginNewConversation}
+        onChooseMode={chooseMode}
+        entries={entries}
+        modelEntryId={modelEntryId}
+        entryPicked={picked != null}
+        onChooseEntry={chooseEntry}
+        trace={trace}
+        selectedSkills={selectedSkills}
+        onToggleSkill={toggleSkill}
+        todos={todos}
+        onClearTodos={() => updateTodos([])}
+        locationStatus={locationStatus}
+        onToggleLocation={toggleLocation}
+      />
+    </div>
   )
 }
 
@@ -692,6 +735,7 @@ function PreviewChatThread({
   onToggleLocation: (enable: boolean) => void
 }) {
   const { t } = useTranslation('sites')
+  const inspectorPanelRef = usePanelRef()
   const adapter = useMemo(
     () =>
       createJavaPreviewAdapter(agentId, {
@@ -704,14 +748,47 @@ function PreviewChatThread({
         getPersistedHistory: selection.getPersistedHistory,
         getLocationEnabled: selection.getLocationEnabled,
         getCachedLocation: selection.getCachedLocation,
-        isCurrent: selection.isAlive,
+        beginRun: selection.beginRun,
+        isCurrentRun: selection.isCurrentRun,
+        onRunBoundary: (boundary: PreviewRunBoundary, snapshot: PreviewRunSnapshot) => {
+          if (!selection.isCurrentRun(snapshot.runId)) return
+          if (boundary === 'running') {
+            setRunError(null)
+            setTrace({
+              ...EMPTY_TRACE,
+              status: 'running',
+              requestedModel: snapshot.requestedModel || null,
+            })
+            return
+          }
+          if (boundary === 'cancelled') {
+            setTrace((current) =>
+              current.status === 'running' || current.status === 'idle'
+                ? {
+                    ...current,
+                    status: 'cancelled',
+                    requestedModel: current.requestedModel ?? (snapshot.requestedModel || null),
+                  }
+                : current,
+            )
+            return
+          }
+          if (boundary === 'error') {
+            setTrace((current) =>
+              current.status === 'error' ? current : { ...current, status: 'error' },
+            )
+          }
+        },
         onAgentEvent: (event) => {
+          // 代际已在 adapter/SSE 过滤；此处再读本轮冻结快照，避免下拉切模型污染 Trace。
+          const frozen = selection.getRunSnapshot()?.requestedModel ?? ''
           if (event.type === 'error') {
             if (event.errorCode === 'MODEL_ENTRY_UNAVAILABLE') {
               selection.setModelEntryId(null)
               setModelEntryId(null)
             }
             setRunError({ errorCode: event.errorCode, message: event.message })
+            setTrace((current) => applyAgentEvent(current, event, frozen))
             return
           }
           if (event.type === 'conversation') {
@@ -722,8 +799,7 @@ function PreviewChatThread({
           }
           if (event.type === 'start') setRunError(null)
           if (event.type === 'done') updateTodos(event.todos)
-          const requestedSpec = selection.getRequestedSpec()
-          setTrace((current) => applyAgentEvent(current, event, requestedSpec))
+          setTrace((current) => applyAgentEvent(current, event, frozen))
         },
       }),
     [agentId, selection, setConversationId, setModelEntryId, setRunError, setTrace, updateTodos],
@@ -734,11 +810,24 @@ function PreviewChatThread({
     selection.setAlive(true)
     return () => {
       selection.setAlive(false)
+      selection.invalidateRuns()
       // 作废未决的定位授权，并中止进行中的流（abort 后读流立即结束，不再写回任何状态）。
       selection.nextLocationEpoch()
       runtime.thread.cancelRun()
     }
   }, [runtime, selection])
+
+  // 宽屏：始终挂载分栏，用 collapse/expand 切换，避免拆树重挂丢失线程与输入草稿。
+  useEffect(() => {
+    if (inspectorModal) return
+    const panel = inspectorPanelRef.current
+    if (!panel) return
+    if (inspectorOpen) {
+      if (panel.isCollapsed()) panel.expand()
+    } else if (!panel.isCollapsed()) {
+      panel.collapse()
+    }
+  }, [inspectorOpen, inspectorModal, inspectorPanelRef])
 
   const chatPane = (
     <ThreadPrimitive.Root
@@ -791,7 +880,7 @@ function PreviewChatThread({
           <span>{t('aiWorkspace.preview.conversation.resume', { id: conversationId })}</span>
         </div>
       ) : null}
-      <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto px-6 py-8">
+      <ThreadPrimitive.Viewport className="admin-pane-scroll min-h-0 flex-1 px-6 py-8">
         <div className="mx-auto grid w-full max-w-[720px] gap-6">
           {restoredMessages.length > 0 ? (
             <ul className="space-y-6 border-b border-admin-subtle pb-6">
@@ -907,21 +996,28 @@ function PreviewChatThread({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      {inspectorOpen && !inspectorModal ? (
-        <WorkspaceSplitGroup className="h-full" orientation="horizontal">
-          <WorkspaceSplitPanel defaultSize="1fr" minSize="40%">
-            {chatPane}
-          </WorkspaceSplitPanel>
-          <WorkspaceSplitSeparator />
-          <WorkspaceSplitPanel defaultSize={320} minSize={260} maxSize={480} collapsible>
-            {inspector}
-          </WorkspaceSplitPanel>
-        </WorkspaceSplitGroup>
-      ) : (
+      {inspectorModal ? (
         <div className="flex h-full min-h-0">
           {chatPane}
           {inspector}
         </div>
+      ) : (
+        <WorkspaceSplitGroup className="h-full" orientation="horizontal">
+          <WorkspaceSplitPanel defaultSize="1fr" minSize="40%">
+            {chatPane}
+          </WorkspaceSplitPanel>
+          <WorkspaceSplitSeparator disabled={!inspectorOpen} />
+          <WorkspaceSplitPanel
+            panelRef={inspectorPanelRef}
+            defaultSize={320}
+            minSize={260}
+            maxSize={480}
+            collapsible
+            collapsedSize={0}
+          >
+            {inspector}
+          </WorkspaceSplitPanel>
+        </WorkspaceSplitGroup>
       )}
     </AssistantRuntimeProvider>
   )

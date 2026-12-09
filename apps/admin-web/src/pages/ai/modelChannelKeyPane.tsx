@@ -372,7 +372,7 @@ export function ModelChannelKeyPane({
         header: t('modelChannels.columns.default'),
         cell: (row) =>
           row.defaultEntry ? (
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
               {t('settings.defaultBadgeKey')}
             </span>
           ) : (
@@ -458,9 +458,9 @@ export function ModelChannelKeyPane({
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgb(var(--border-subtle))] px-6 py-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-admin-subtle px-6 py-4">
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-admin">
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-[-0.25px] text-admin">
             <span className="truncate">{channel.displayName}</span>
             <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
               {t('modelChannels.authApiKey')}
@@ -468,33 +468,28 @@ export function ModelChannelKeyPane({
           </h2>
           <p className="mt-1 text-sm text-admin-muted">
             {channelTypeLabel(type.type, t)} · {t('modelChannels.protocolPrefix')}{' '}
-            <CopyableText value={type.protocolPrefix} className="font-mono text-sm" />
+            <CopyableText value={type.protocolPrefix} className="font-mono text-xs" />
           </p>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="min-w-0">
-              <dt className="text-xs text-admin-muted">{t('settings.apiKey')}</dt>
-              <dd className="mt-1">
-                {channel.apiKeyConfigured ? (
-                  <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
-                    {channel.apiKeyHint || t('modelManagement.keyConfigured')}
-                  </span>
-                ) : (
-                  <StatusTag status="warning" tone="warning" label={t('modelManagement.keyMissing')} />
-                )}
-              </dd>
-              <dd className="mt-1 text-xs text-admin-muted">{t('modelChannels.keyKeepHint')}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs text-admin-muted">{t('settings.baseUrl')}</dt>
-              <dd className="mt-1">
-                {channel.baseUrl ? (
-                  <CopyableText value={channel.baseUrl} className="font-mono text-sm" />
-                ) : (
-                  <span className="text-sm text-admin-muted">{t('modelChannels.baseUrlDefault')}</span>
-                )}
-              </dd>
-            </div>
-          </dl>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-admin-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span>{t('settings.apiKey')}</span>
+              {channel.apiKeyConfigured ? (
+                <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
+                  {channel.apiKeyHint || t('modelManagement.keyConfigured')}
+                </span>
+              ) : (
+                <StatusTag status="warning" tone="warning" label={t('modelManagement.keyMissing')} />
+              )}
+            </span>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0">{t('settings.baseUrl')}</span>
+              {channel.baseUrl ? (
+                <CopyableText value={channel.baseUrl} className="max-w-72 truncate font-mono text-xs" />
+              ) : (
+                <span>{t('modelChannels.baseUrlDefault')}</span>
+              )}
+            </span>
+          </p>
         </div>
         <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -516,7 +511,7 @@ export function ModelChannelKeyPane({
       </div>
 
       <section>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-[17px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
           <h3 className="text-sm font-semibold text-admin">
             {t('modelChannels.modelsTitle')}{' '}
             <span className="font-normal text-admin-muted">{entries.length}</span>
@@ -536,7 +531,7 @@ export function ModelChannelKeyPane({
           </PermissionGate>
         </div>
         <DataTable
-          className="rounded-none border-0 border-t border-[rgb(var(--border-subtle))]"
+          className="rounded-none border-0 border-t border-admin-subtle"
           columns={columns}
           data={entries}
           rowKey={(row) => row.id}

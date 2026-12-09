@@ -5,11 +5,11 @@ import { RouteFallback } from '@/components/page'
 
 /**
  * 主内容区：路由页面通过 `<Outlet />` 渲染。
- * 边距落在工作面内；不再额外套厚卡片感 padding 外壳。
+ * 默认列表滚动（.admin-main overflow:auto）；编辑/调试页根节点挂 .admin-page-fill 改为内部滚动。
  */
 export function MainContainer() {
   return (
-    <main className="min-h-0 flex-1 overflow-auto p-[var(--admin-page-padding)]">
+    <main className="admin-main">
       <Suspense fallback={<RouteFallback />}>
         <Outlet />
       </Suspense>

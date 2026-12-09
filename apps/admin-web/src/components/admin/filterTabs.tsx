@@ -13,10 +13,10 @@ interface FilterTabsProps {
   className?: string
 }
 
-/** V3：弱底边 Tabs，连续工作面，减少分段控件感。 */
+/** V3：弱底边 Tabs，连续工作面；选中态主色底边，紫不进导航浅底。 */
 export function FilterTabs({ tabs, activeKey, onChange, className }: FilterTabsProps) {
   return (
-    <div className={cn('flex gap-[23px] overflow-x-auto', className)} role="tablist">
+    <div className={cn('flex shrink-0 gap-[23px] overflow-x-auto', className)} role="tablist">
       {tabs.map((tab) => {
         const active = tab.key === activeKey
         return (

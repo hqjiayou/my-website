@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Info } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -274,12 +274,12 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
 
   return (
     <div className="@container/model-channels flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 items-stretch gap-0 @[56rem]:grid-cols-[245px_minmax(0,1fr)]">
-        <aside className="border-b border-admin-subtle px-2.5 py-3.5 @[56rem]:border-r @[56rem]:border-b-0">
+      <div className="grid min-h-0 flex-1 items-stretch gap-0 @[56rem]:grid-cols-[var(--admin-model-channels-width)_minmax(0,1fr)]">
+        <aside className="admin-pane-scroll border-b border-admin-subtle px-2 py-3 @[56rem]:border-r @[56rem]:border-b-0">
           {catalogQuery.isPending ? (
             <div className="space-y-2 p-2" aria-hidden>
               {[1, 2, 3, 4, 5].map((n) => (
-                <div key={n} className="admin-skeleton h-10 w-full" />
+                <div key={n} className="admin-skeleton h-8 w-full" />
               ))}
             </div>
           ) : groups.length === 0 ? (
@@ -287,15 +287,15 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
           ) : (
             <nav className="space-y-3" aria-label={t('modelChannels.navLabel')}>
               {groups.map((group) => (
-                <div key={group.brand} className="space-y-1">
-                  <div className="flex items-center gap-2 px-3 pb-1 pt-2">
+                <div key={group.brand} className="space-y-0.5">
+                  <div className="flex items-center gap-2 px-2.5 pb-1 pt-1.5">
                     <span
                       className={cn(
-                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
+                        'flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
                         brandTileClass(group.brand),
                       )}
                     >
-                      <ProviderIcon id={group.brand} className="h-3.5 w-3.5" />
+                      <ProviderIcon id={group.brand} className="h-3 w-3" />
                     </span>
                     <span className="admin-nav-group-title">{BRAND_NAMES[group.brand]}</span>
                   </div>
@@ -308,18 +308,13 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                         <ChannelNavItem
                           key={type.type}
                           label={typeLabel}
-                          auth={
-                            <StatusTag status="info" tone="info" label={t('modelChannels.authOauth')} />
-                          }
                           meta={
                             channel ? (
                               <ModelCount enabled={channel.enabledEntryCount} total={channel.entryCount} />
                             ) : (
-                              <StatusTag
-                                status="neutral"
-                                tone="neutral"
-                                label={t('modelChannels.notConnected')}
-                              />
+                              <span className="shrink-0 text-xs text-admin-muted">
+                                {t('modelChannels.notConnected')}
+                              </span>
                             )
                           }
                           selected={selectedKey === key}
@@ -332,11 +327,10 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                         <ChannelNavItem
                           key={type.type}
                           label={typeLabel}
-                          auth={
-                            <StatusTag status="neutral" tone="neutral" label={t('modelChannels.authApiKey')} />
-                          }
                           meta={
-                            <span className="text-xs text-admin-muted">{t('modelChannels.noApiChannelYet')}</span>
+                            <span className="shrink-0 text-xs text-admin-muted">
+                              {t('modelChannels.noApiChannelYet')}
+                            </span>
                           }
                           selected={false}
                           onSelect={() => {
@@ -349,10 +343,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                       <ChannelNavItem
                         key={channel.id}
                         label={channel.displayName || typeLabel}
-                        sublabel={typeLabel}
-                        auth={
-                          <StatusTag status="neutral" tone="neutral" label={t('modelChannels.authApiKey')} />
-                        }
+                        sublabel={channel.displayName ? typeLabel : undefined}
                         meta={<ModelCount enabled={channel.enabledEntryCount} total={channel.entryCount} />}
                         selected={selectedKey === String(channel.id)}
                         onSelect={() => select(String(channel.id))}
@@ -362,7 +353,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                 </div>
               ))}
               {unassignedCount > 0 ? (
-                <div className="border-t border-admin pt-2">
+                <div className="border-t border-admin-subtle pt-2">
                   <ChannelNavItem
                     label={t('modelChannels.unassigned')}
                     meta={<span className="text-xs tabular-nums text-admin-muted">{unassignedCount}</span>}
@@ -375,14 +366,14 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
           )}
         </aside>
 
-        <div className="min-w-0">
+        <div className="admin-pane-scroll min-w-0">
           {catalogQuery.isPending ? (
-            <div className="space-y-4" aria-hidden>
-              <div className="admin-skeleton h-32 w-full" />
-              <div className="admin-skeleton h-48 w-full" />
+            <div className="space-y-3 px-6 py-5" aria-hidden>
+              <div className="admin-skeleton h-16 w-full" />
+              <div className="admin-skeleton h-40 w-full" />
             </div>
           ) : detail == null ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-12 text-center">
+            <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
               <p className="text-sm font-medium text-admin">{t('modelChannels.noSelection')}</p>
               <p className="text-xs text-admin-muted">{t('modelChannels.noSelectionHint')}</p>
             </div>
@@ -442,14 +433,12 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
 function ChannelNavItem({
   label,
   sublabel,
-  auth,
   meta,
   selected,
   onSelect,
 }: {
   label: string
   sublabel?: string
-  auth?: ReactNode
   meta: ReactNode
   selected: boolean
   onSelect: () => void
@@ -459,20 +448,20 @@ function ChannelNavItem({
       type="button"
       aria-current={selected ? 'page' : undefined}
       onClick={onSelect}
-      className="admin-nav-item admin-focus-ring flex w-full flex-col gap-1 px-[9px] py-[7px] text-left"
+      className="admin-nav-item admin-focus-ring flex w-full flex-col gap-0.5 px-2.5 py-1.5 text-left"
     >
       <span className="flex w-full items-center gap-2">
-        <span className={cn('min-w-0 flex-1 truncate text-sm', selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted')}>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-[13px]',
+            selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted',
+          )}
+        >
           {label}
         </span>
         {meta}
       </span>
-      {auth || sublabel ? (
-        <span className="flex w-full items-center gap-2">
-          {auth}
-          {sublabel ? <span className="min-w-0 truncate text-xs text-admin-muted">{sublabel}</span> : null}
-        </span>
-      ) : null}
+      {sublabel ? <span className="min-w-0 truncate text-xs text-admin-muted">{sublabel}</span> : null}
     </button>
   )
 }
@@ -657,12 +646,13 @@ function UnassignedEntriesPane({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2 rounded-xl border border-info/28 bg-info-muted px-4 py-3 text-sm text-admin">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />
-        <p>{t('modelChannels.unassignedHint')}</p>
+    <div className="min-w-0">
+      <div className="border-b border-admin-subtle px-6 py-4">
+        <h2 className="text-xl font-semibold tracking-[-0.25px] text-admin">{t('modelChannels.unassigned')}</h2>
+        <p className="mt-1 max-w-3xl text-xs text-admin-muted">{t('modelChannels.unassignedHint')}</p>
       </div>
       <DataTable
+        className="rounded-none border-0"
         columns={columns}
         data={entries}
         rowKey={(row) => row.id}

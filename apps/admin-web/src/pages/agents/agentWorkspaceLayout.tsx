@@ -103,12 +103,15 @@ export function AgentWorkspaceLayout() {
 
   const tabs = useMemo(() => {
     if (!site) return []
-    const configTo =
-      firstAgentConfigPath(site.id, { canModel, canPrompt, canKnowledge }) ??
-      ROUTES.apps.agentConfigModels(site.id)
+    // 无任一配置权限时不造假 models 入口；有权限则按 firstAgentConfigPath 顺序。
+    const configTo = firstAgentConfigPath(site.id, { canModel, canPrompt, canKnowledge })
     const items: Array<{ key: WorkspaceTabKey; to: string; end?: boolean; visible: boolean }> = [
       { key: 'overview', to: ROUTES.apps.agent(site.id), end: true, visible: canAi },
-      { key: 'config', to: configTo, visible: canConfig },
+      {
+        key: 'config',
+        to: configTo ?? ROUTES.apps.agent(site.id),
+        visible: canConfig && configTo != null,
+      },
       { key: 'debug', to: ROUTES.apps.agentDebug(site.id), visible: canPrompt },
       { key: 'runs', to: ROUTES.apps.agentRuns(site.id), visible: canConversations },
       { key: 'settings', to: ROUTES.apps.agentSettings(site.id), visible: true },

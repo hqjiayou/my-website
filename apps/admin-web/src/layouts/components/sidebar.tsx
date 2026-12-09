@@ -15,7 +15,7 @@ import {
   type SidebarLink,
 } from '@/utils/menu'
 
-/** ≥lg 才应用桌面折叠宽；移动端抽屉始终 256，避免继承 64px 图标栏。 */
+/** ≥lg 才应用桌面折叠宽；移动端抽屉始终展开宽（220），避免继承 64px 图标栏。 */
 function useDesktopSidebar() {
   const [desktop, setDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true,
@@ -172,15 +172,15 @@ export function Sidebar() {
         aria-modal={desktop || !isSidebarOpen ? undefined : true}
         aria-label={tLayout('sidebar.title')}
         className={cn(
-          // 展开 220／折叠 64；窄屏抽屉仍 220
-          'fixed inset-y-0 left-0 z-50 flex w-[13.75rem] flex-col bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
-          compact && 'lg:w-16',
+          // 展开 220／折叠 64；窄屏抽屉仍 220（token：--admin-sidebar-*）
+          'fixed inset-y-0 left-0 z-50 flex w-[var(--admin-sidebar-width)] flex-col bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
+          compact && 'lg:w-[var(--admin-sidebar-collapsed-width)]',
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div
           className={cn(
-            'relative flex h-[52px] shrink-0 items-center gap-2.5 px-3 max-lg:pr-12',
+            'relative flex h-[var(--admin-header-height)] shrink-0 items-center gap-2.5 px-3 max-lg:pr-12',
             compact && 'lg:justify-center lg:px-2',
           )}
         >

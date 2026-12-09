@@ -15,7 +15,7 @@ import { ProxyClientKeysPane, ProxyStatusCard } from './proxyServicesPanels'
 
 /**
  * 模型 API 管理页：URL `?tab=channels|chains|proxy`；通道选中 `?channel=`。
- * V3：弱 Tabs + 连续工作面，目录/详情细分隔，无多悬浮大白卡。
+ * V3：弱 Tabs + 连续工作面；channels 为 245 通道栏 master-detail（`.admin-page-fill` 内滚）。
  */
 export function AiModelEntriesPage() {
   const { t } = useTranslation('aiAdmin')
@@ -86,15 +86,14 @@ export function AiModelEntriesPage() {
   )
 
   return (
-    <section className="admin-content-data flex min-h-0 flex-col">
+    <section className="admin-page-fill admin-content-data">
       <AdminPageHeader
-        className="mb-0 pb-[18px]"
+        className="mb-0 shrink-0 pb-4"
         title={t('modelManagement.title')}
         description={t('modelManagement.description')}
         action={headerAction}
-        hint={tab === 'channels' ? t('modelChannels.conceptHint') : undefined}
       />
-      <div className="-mb-px flex">
+      <div className="-mb-px flex shrink-0">
         <FilterTabs
           tabs={[
             { key: 'channels', label: t('modelChannels.tabs.channels') },
@@ -105,15 +104,15 @@ export function AiModelEntriesPage() {
           onChange={setTab}
         />
       </div>
-      <div className="min-h-0 flex-1 border-t border-admin-subtle pt-0">
+      <div className="flex min-h-0 flex-1 flex-col border-t border-admin-subtle">
         {tab === 'channels' ? <ModelChannelsPane addChannelNonce={channelAddNonce} /> : null}
         {tab === 'chains' ? (
-          <div className="pt-4">
+          <div className="admin-pane-scroll pt-4">
             <ChainPresetsCard createNonce={chainCreateNonce} />
           </div>
         ) : null}
         {tab === 'proxy' ? (
-          <div className="space-y-4 pt-4">
+          <div className="admin-pane-scroll space-y-4 pt-4">
             <ProxyStatusCard />
             <section>
               <div className="border-b border-admin-subtle px-0 py-3">

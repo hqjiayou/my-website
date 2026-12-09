@@ -1,6 +1,7 @@
 /**
  * 全局入口（globals）：仅负责 Tailwind 入口、分层 import、基础 reset。
  * 业务色/主题见 theme.css；字体见 font.css。不要在本文写页面或模块样式。
+ * 视觉权威：docs/admin-web/design/v3/reference.html（V3）；design-preview.html 为历史。
  */
 @import 'tailwindcss';
 @import './theme.css';

@@ -1,57 +1,65 @@
 # admin-web 设计规范
 
-> 状态：v2（2026-12-08 纠偏）。侧栏 224／顶栏 56／数据页铺满；菜单激活态浅底＋指示条。视觉基准为同目录 `design-preview.html`（v2 预览，含深色/密度/折叠/抽屉/弹窗可交互演示）。**与 `theme.css`／组件实现冲突时以代码为准修订本文**；任何会话新增或修改页面/元素前必须先读本文，并遵守 `.cursor/rules/admin-web-design.mdc` 的硬约束与自检清单。
-> 参考系：**shadcn/ui 的 token 体系**（本仓 token 命名正源于此）与 **Ant Design 后台的尺寸共识**（侧栏 200–256、顶栏 64、4px 间距基准）。
+> 状态：**V3（2026-03-09）**。现行视觉权威＝[`design/v3/reference.html`](./design/v3/reference.html)（说明见 [`design/v3/README.md`](./design/v3/README.md)）。壳层：侧栏 **220**／折叠 **64**／顶栏 **52**／工作面 margin **8**＋radius **9**／内容 padding **24**；配置子导航 **190**／模型通道 **245**／Inspector **320**。页底 `#F7F7F8`；导航选中中性灰；紫仅主按钮与焦点。  
+> **历史**：`design-preview.html`、旧 v2 HTML／`UI_STYLE_AGENT.md` 纠偏稿——可对照，**不得**再作新增/改页验收基准。  
+> **与 `theme.css`／组件实现冲突时以代码为准修订本文**；任何会话新增或修改页面/元素前必须先读本文，并遵守 `.cursor/rules/admin-web-design.mdc` 的硬约束与自检清单。  
+> Token 命名仍沿 shadcn 语义；尺寸以 V3 reference 为准（非 Ant 默认 200–256／64 顶栏）。
 
 ## 0. 设计定调
 
 四个关键词：**克制、扁平、数据优先、低对比分隔**。
 
-- 色彩克制：界面以无彩色（slate 灰阶）为骨，主色只用于主操作、激活态与链接；状态色只表达状态，不作装饰。品牌渐变（primary→chart-2）只许出现在 logo 与头像两处，不进内容区。
-- 扁平：内容卡片只用 1px 边框、不用阴影；阴影只属于浮层，按 §2 的两级阶梯取用。
+- 色彩克制：界面以中性灰阶为骨；**紫色只用于主按钮与焦点环**，导航/表行选中用中性浅底（`--navigation-active`），不作装饰色块。状态色只表达状态。
+- 扁平：内容卡片只用 1px 边框、不用阴影；阴影只属于浮层，按 §2 的两级阶梯取用。禁止渐变大阴影装饰堆叠。
 - 数据优先：表格与表单是主角，密度三档服务于「一屏看多少数据」，不是装饰性留白。
-- 质感来源（v2 定调）：统一的 Lucide 线性图标体系、150–250ms 的微交互、状态的可视化（呼吸点/趋势线/用量条）——丰富来自信息层次，不来自装饰堆叠。
+- 质感来源：统一的 Lucide 线性图标体系、150–250ms 的微交互、状态的可视化——丰富来自信息层次，不来自装饰堆叠。
 
-## 1. 参考对照（现状 → 定案）
+## 1. 参考对照（V3 定案）
 
-| 项目 | 本仓现状 | Ant Design 共识 | shadcn 共识 | **定案** |
-|---|---|---|---|---|
-| 侧栏展开 | 288px | 200（默认）–256 | 240–256 常见 | **224px**（`UI_STYLE_AGENT.md` 2026-12-04；原 256） |
-| 侧栏折叠 | 64px | 80px | 64–72px | **64px** |
-| 顶栏高 | 64px | 64px | 56–64px | **56px**（同上；原 64） |
-| 内容 padding | 14/20/28（密度三档） | 16/24 | 16/24 | **24 / 28 / 16**（default / comfortable / compact；以 `theme.css` 为准） |
-| 内容最大宽 | 无约束 | — | 1280 常见 | **数据页铺满侧栏外可用宽（取消 1460 居中）；设置/表单 1200；文档 880** |
-| 控件高（主档） | 32/36/40（密度三档） | 24/32/40 | 36/40 为主 | **保留三档** |
-| 表格行高 | 36/44/52（密度三档） | 39/47/55 三档 | — | **保留三档**，表头固定 40 |
-| 圆角 | 控件 8 / 容器 12（散值） | 6/8 为主 | `--radius` 基准派生 | **变量化**：基准 8，派生 6/8/10/12/14/16（阶梯成文见 §3） |
-| 间距基准 | Tailwind 4px（未成文） | 4/8 基准 | 4px 基准 | **4px 阶梯成文**（§3） |
-| 颜色 token | 8 个，无状态色 | 完整语义+状态 | 完整语义+状态+图表+sidebar | **补全至 §2 全表** |
+| 项目 | 历史（v2） | **V3 定案（现行）** | token |
+|---|---|---|---|
+| 侧栏展开 | 224 | **220** | `--admin-sidebar-width` |
+| 侧栏折叠 | 64 | **64** | `--admin-sidebar-collapsed-width` |
+| 顶栏高 | 56 | **52** | `--admin-header-height` |
+| 工作面 margin | — | **8**（左贴侧栏为 0） | `--admin-workspace-margin` |
+| 工作面圆角 | — | **9** | `--admin-workspace-radius` |
+| 内容 padding | 24/28/16 | **24**（default；comfortable 28／compact 16） | `--admin-page-padding` |
+| 配置子导航 | — | **190** | `--admin-config-subnav-width` |
+| 模型通道栏 | — | **245** | `--admin-model-channels-width` |
+| Inspector | — | **320**（窄屏可收） | `--admin-inspector-width` |
+| 内容最大宽 | 数据页铺满 | **数据页铺满**；设置/表单 1200；文档 880 | `.admin-content-*` |
+| 控件高（主档） | 32/36/40 | **密度三档**（default ≈34） | `--admin-control-height` |
+| 圆角 | 6/8/10/12/16 | **6/8/9（工作面）/10/12/16** | `--admin-radius-*` |
+| 间距基准 | 4px | **4px 阶梯**（§3） | — |
+| 导航选中 | 主色浅底+指示条 | **中性灰浅底**（无左指示条） | `--navigation-active` |
 
 ## 2. 颜色 Token 体系
 
-现状 8 个（background/foreground/card/card-muted/border/muted-foreground/primary/primary-foreground）不够用，导致页面借 rose/slate 原生色与硬编码 hex 补位。目标全表（浅色值沿用现有 slate/blue 色板逻辑，深色成对给出；RGB 三元组制式不变）：
+V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变）：
 
-**表面与文字（现有，保留）**：`--background`、`--foreground`、`--card`、`--card-muted`、`--border`、`--muted-foreground`。
-**补齐（对齐 shadcn 缺口）**：
-- `--popover` / `--popover-foreground`：下拉、浮层专用面；
-- `--secondary` / `--secondary-foreground`：次级按钮语义底；
-- `--accent` / `--accent-foreground`：hover/选中浅底（起步可与 card-muted 同值，但要有名分）；
-- `--input`：输入框边框专用（先登记，层级分不开时启用）；
-- `--ring`：聚焦环专用色（= primary 28% 透明的成文形式，终结各处手写 `rgb(var(--primary)/x)` 与 `--admin-primary` 笔误）；
-- `--sidebar` / `--sidebar-foreground` / `--sidebar-accent`：侧栏专属面（代码：浅色白底 255 255 255、深色比内容面深半档 23 32 48）。
+| 语义 | 浅色 | 用途 |
+|---|---|---|
+| 页底 / workspace-background | 247 247 248（#F7F7F8） | 壳外灰底 |
+| 工作面 / card | 255 255 255 | 白连续工作面 |
+| 正文 | 36 37 43（#24252B） | `--foreground` |
+| 次文 | 105 107 118（#696B76） | `--muted-foreground` |
+| 边框 | 224 225 230 / 233 233 237 | `--border` / `--border-subtle` |
+| 主色 | 93 80 199（#5D50C7） | **仅**主按钮、链接强调 |
+| 焦点环 | #6959DB ≈45% | `--ring` |
+| 导航选中 | 232 231 237（#E8E7ED） | `--navigation-active`／`--sidebar-accent`（中性，非紫） |
 
-**状态色（新增，各含 base / foreground / muted-bg 三值，浅深成对）**：
-- `--danger`（red-600 浅 / red-400 深）、`--success`（emerald-600 / 400）、`--warning`（amber-600 / 400）、`--info`（sky-600 / 400）。
-- 使用规则：状态标签＝muted-bg（base 的 10–12% 透明）+ base 深一档文字 + 同色状态点；状态按钮（danger）＝base 底 + 白字（浅色）/ 深底亮字（深色）；**禁止再直接写 rose/emerald/amber 的 Tailwind 类**。
-- 对比验收线：任何「文字色×其底色」组合 ≥ 4.5（正文）/ ≥ 3.0（大字与图标），新 token 落地时逐项验算并把结果记在 theme.css 注释里。
+**表面与文字**：`--background`、`--foreground`、`--card`、`--card-muted`、`--border`、`--border-subtle`、`--muted-foreground`、`--workspace-background`、`--workspace-surface`。  
+**补齐**：`--popover`／`--secondary`／`--accent`／`--input`／`--ring`；`--sidebar`／`--sidebar-foreground`／`--sidebar-accent`；`--navigation-active`（侧栏与二级导航选中）。
 
-**深色修正**：`.dark` 补 `--primary` 提亮至 blue-400（96 165 250，对深色卡面实测 5.75）；深色 primary 底上的文字用深色字（primary-foreground 深色值＝15 23 42）；四个主色预设（蓝/紫/绿/橙）各自补深色值（同色相提亮一档）。
+**状态色**（各含 base / foreground / muted；浅深成对）：`--danger`、`--success`、`--warning`、`--info`。状态标签＝muted 底 + 深一档字 + 同色点；**禁止**直接写 rose/emerald/amber 原生类。对比：正文 ≥4.5、大字/图标 ≥3.0。
 
-**图表色（正式启用）**：`--chart-1..4`（蓝/紫/绿/橙，深色各提亮一档），趋势线、用量条、统计卡装饰按序取用，禁止各页自选图表配色。
+**深色**：`.dark` 与浅色**同结构**成对给出（含 `--ring`、`--navigation-active`、`--border-subtle`、workspace 面）。主色预设（蓝/紫/绿/橙）各自有深色提亮档；紫预设默认与 V3 主色一致。
 
-**阴影阶梯（v2 新增，两级）**：`--shadow-pop`（下拉/菜单/toast/可点击卡 hover：浅色 0 4px 16px / slate 8% + 0 1px 3px / 6%，深色以更深的黑 35% 等值）；`--shadow-overlay`（抽屉/弹窗：0 16px 48px / 18% + 0 4px 12px / 10%，深色 50%）。内容卡片默认无阴影。
+**图表色**：`--chart-1..4`，禁止各页自选图表配色。
 
-**桥接**：`@theme inline` 补齐全部 token，页面只用 Tailwind 语义类或 `.bg-admin-*` 语义类，**禁止任意值色与 hex**（图表 SVG 的 stroke/fill 引 chart 变量除外）。**例外（2026-11-12 批次 C #230 定案）**：登录页品牌装饰——`pages/login/loginPage.tsx` 内的海洋像素画背景（内联渐变 / box-shadow 逐像素绘制）——可用字面色 hex，不受本条约束；该例外仅限该文件的装饰层，登录表单与全站其余页面维持 hex 归零。
+**阴影阶梯（两级，仅浮层）**：`--shadow-pop`、`--shadow-overlay`。内容卡片默认无阴影；禁止装饰性大阴影/渐变堆叠。
+
+**桥接**：`@theme inline` + `.bg-admin-*`；页面**禁止任意值色与 hex**（图表 SVG 引 chart 变量除外）。**例外**：登录页 `loginPage.tsx` 装饰层可用字面 hex，仅限该文件装饰，表单与全站其余维持 hex 归零。
 
 ## 3. 间距阶梯
 
@@ -73,46 +81,49 @@
 
 6/10/14 为微间距成员，与 Tailwind 分数刻度同源（gap-1.5＝6、gap-2.5＝10、gap-3.5＝14），2026-11-12 批次 C（#230）按代码既成事实补入，非放宽新规格。禁止 `p-[13px]`、`mt-[7px]` 之类阶梯外任意值出现在页面里（组件内部实现细节除外，但须回到阶梯值）。
 
-**圆角阶梯**（与间距同属本节成文约束）：6（sm 控件、分页钮、骨架）/ 8（md·lg 控件、菜单 item、图标钮，基准）/ 10（组件级：组链节点卡 §10、危险确认图标徽章 §8）/ 12（容器：卡片、表格、抽屉内卡）/ 14（组件级：空状态图标盒 §11）/ 16（大容器上限）。10/14 同为 2026-11-12 批次 C（#230）按代码既成事实补入，与 §8/§10/§11 的既有引用对齐。
+**圆角阶梯**：6（sm 控件、分页、骨架）／8（图标钮等）／**9（工作面 shell，V3）**／10（组件级）／12（容器）／14（空状态图标盒）／16（大容器上限）。
 
 ## 4. 布局壳规格
 
-- 侧栏：展开 **224** / 折叠 64；高度 100dvh 独立滚动；底色用 `--sidebar`，与内容面以 border 分隔；底部可放一张配额/用量卡（见 §5）。视觉与色板以 `UI_STYLE_AGENT.md` 为准。
-- 顶栏：高 **56**，sticky，底色 `--header-background`（白底细分隔），border-b；z-20；右侧用户菜单（密度改在外观抽屉，见 §6）。桌面侧栏折叠钮落在侧栏品牌区；顶栏不并排放抽屉钮＋折叠钮。列表首页顶栏不重复正文主标题。
-- 内容：padding 随密度（24/28/16）；数据页铺满可用宽并对齐标题与表外框；设置/表单页 1200、文档型 880，由骨架模板提供容器类，页面不自设。
-- 响应式：≥lg 侧栏常驻；<lg 侧栏抽屉化（遮罩 z-40、抽屉 z-50），顶栏菜单按钮触发。
-- **z-index 阶梯定案**：内容 0 / 顶栏 20 / 下拉与浮层菜单 30 / 遮罩 40 / 抽屉与弹窗 50 / toast 70。页面禁止自创 z 值。
+证据：`design/v3/reference.html`（`.app` 220 栅格、`.work` margin 8＋radius 9、`.top` 52、`.split` 190、`.modelgrid` 245、`.debuggrid` Inspector 320）。
+
+- **高度与滚动所有权**：外层 `h-dvh` + `overflow:hidden`；工作面 `.admin-workspace-shell` 锁高不外溢。**列表页**由 `.admin-main` 滚动；**编辑/调试**页根挂 `.admin-page-fill`（main 经 `:has` 改为不滚），可滚区挂 `.admin-pane-scroll`。禁止整页与内层双滚动条。
+- 侧栏：展开 **220** / 折叠 **64**；底色 `--sidebar`；菜单区独立 `overflow-y-auto`。
+- 顶栏：高 **52**，sticky，`--header-background`，border-b，z-20；桌面折叠钮在侧栏品牌区；列表首页顶栏不重复正文主标题（保留 Workspace 上下文）。
+- 工作面：桌面 margin **8**（贴侧栏侧为 0）、radius **9**、1px 边；白连续面，不再套厚卡片外壳。
+- 内容：padding 随密度（24／28／16）；数据页铺满；设置/表单 1200、文档 880。
+- 面板宽：配置子导航 **190**（`--admin-config-subnav-width`）；模型通道 **245**（`--admin-model-channels-width`）；Inspector 默认 **320**（`--admin-inspector-width`）。
+- 响应式：≥lg 侧栏常驻；<lg 抽屉化（遮罩 z-40、抽屉 z-50）。
+- **z-index**：内容 0 / 顶栏 20 / 下拉 30 / 遮罩 40 / 抽屉与弹窗 50 / toast 70。禁止自创 z。
 
 **页面骨架（四类，新增页面先对号入座）**：
-1. **列表页**：页头（标题+主操作）→ SearchToolbar/FilterTabs → DataTable（内含分页/空/错状态）；
-2. **设置页**：限宽 1200，分区卡片纵列，卡内表单用 adminFieldClass，底部 FormActions 右对齐；
-3. **详情/编辑页**：页头带面包屑（AdminPageHeader 的 breadcrumb），内容分区卡片；
-4. **工作台页**：左二级导航（与侧栏同款 item 规范）+ 右内容区，内容区内再按 1–3 类骨架组织。
+1. **列表页**：页头 → SearchToolbar/FilterTabs → DataTable；**main 滚动**。
+2. **设置页**：限宽 1200，分区卡片纵列，FormActions 右对齐。
+3. **详情/编辑页**：页头（可选 breadcrumb）+ 分区；优先 **内部滚动**（`.admin-page-fill`）。
+4. **工作台页**：左二级导航（190）+ 右内容；调试＝聊天 + Inspector（320）；模型 API＝通道栏（245）+ 内容。
 
 ## 5. 侧边栏规格
 
-- 品牌区：高 64 与顶栏对齐；logo 块 32、圆角 9、品牌渐变；产品名 15/600；kicker（10px 大写宽距）仅用于品牌区与分组眉题。
-- 分组标题：12px、600、大写、tracking 0.12em、muted 色；组间距 24（首组 16），组内 item 间距 2–4。
-- 菜单 item：高随密度（32/36/40），图标 18（Lucide SVG），图标-文字 12，圆角 8，文字 14/500；hover＝primary 6% 底；**激活态（定案）＝primary 12% 浅底 + 主色文字 + 左 3px 指示条**；可带计数徽标（高 18、pill、primary 14% 底 + 主色字 11/600，右对齐）。折叠态只显图标，激活浅底块保留。
-- 底部配额卡（可选组件）：border + card 底 + 圆角 12，内含标题行（12 muted + 百分比）、6px 用量条（主色）、12 muted 说明；折叠态隐藏。
-- 工作台二级导航与主侧栏共用同一 item 规格（尺寸、激活态、分组标题全一致），禁止另写一套。
+- 品牌区：高与顶栏对齐（52）；logo 块 29、圆角 7、深底标「AC」；产品名约 13/600。
+- 分组标题：11px、600、大写、tracking 0.06em、muted；组间距约 24，组内 gap 3。
+- 菜单 item：高随密度（≈34 default），图标 16（Lucide），圆角 6，文字 14/500；hover＝中性选中色半透明；**激活态＝中性灰浅底 + 正文色加粗（无左指示条、无紫色浅底）**。折叠态只显图标。
+- 工作台二级导航与主侧栏共用同一 item／激活态规格，禁止另写一套选中色。
 
 ## 6. 顶部 Navbar 规格
 
-> 2026-11-12 批次 C（#230）按现行实现回修：本节以 `layouts/components/header.tsx` 为准，此前与代码互斥的定案（顶栏面包屑、全局搜索、通知、深色快捷钮）已删除并改记为非基线（见本节末注）。
+> 以 `layouts/components/header.tsx` 与 V3 `.top` 为准。
 
-- 壳：高 64、sticky、底色 `--header-background`（半透明 + blur）、border-b、z-20（§4 阶梯）。
-- 左：<lg 显示抽屉菜单钮（Menu，36 图标钮）；≥lg 顶栏不再放折叠钮（折叠在侧栏品牌区）。其后为**页面标题文字**（15/600、超长截断）：标题来源为静态 nav 标题键优先、其次后端菜单标题、无匹配时用兜底文案。顶栏只显当前页一级标题，不带层级路径。
-- 右：**用户菜单**（头像 + 用户名 + ChevronDown；下拉宽 200、z-30，含「外观设置」与「退出登录」两项，退出须经二次确认弹窗）。密度不再常驻顶栏，避免操作台首屏被偏好控件占满。
-- 侧栏品牌区：logo 32 + 产品名；≥lg 右侧放折叠/展开（PanelLeftClose / PanelLeftOpen）。
-- 外观抽屉（AppearanceDrawer）：经用户菜单「外观设置」打开，右出 560（规格同 §8 抽屉：遮罩 z-40、抽屉 z-50），内含主题模式（浅色/深色/跟随系统）、字号、**密度**（紧凑/默认/舒适，写 `data-density`）、主色预设、侧栏折叠开关、界面语言与恢复默认；深色模式经此处切换（或跟随系统），顶栏无独立深色快捷钮。
-- 图标按钮统一 36×36、圆角 8、hover＝primary 7% 底（`.admin-icon-button`）；头像 32 圆形（品牌渐变底 + 白字首字母）。
+- 壳：高 **52**、sticky、`--header-background`、border-b、z-20。
+- 左：<lg 抽屉菜单钮；≥lg 无折叠钮。其后为 Workspace 上下文 + 当前页标题（静态 nav 键优先、其次后端菜单标题）。
+- 右：用户菜单（头像 + 名 + ChevronDown；含「外观设置」「退出登录」，退出二次确认）。密度在外观抽屉，不常驻顶栏。
+- 外观抽屉：右出 560；主题／字号／密度／主色／侧栏折叠／语言／恢复默认。
+- 图标钮：`.admin-icon-button`（32）；头像 28 圆。
 
-> **非基线（2026-11-12 批次 C #230 定案）**：顶栏面包屑、全局搜索（含 ⌘K）、通知铃、深色模式快捷钮**不属顶栏基线**，均为未立项功能。理由：本后台为单人使用，页面定位由侧栏激活高亮 + 顶栏标题文字已足够；如需引入，另开 Issue 立项后再回写本节。内容区 AdminPageHeader 的可选 breadcrumbs 属详情/编辑页的页内元素（见 §4 骨架 3），不在此列。
+> **非基线**：顶栏全局搜索、通知铃、深色快捷钮未立项。页内 `AdminPageHeader` breadcrumbs 属详情/编辑页元素，不在此列。
 
 ## 7. 控件规格
 
-**尺寸三档**（高）：sm 28（行内操作、分页、标签旁按钮）／md 随密度 32/36/40（默认主力）／lg 44（页面主 CTA、弹窗确认）。圆角：sm 6 / md·lg 8。
+**尺寸三档**（高）：sm 28（行内操作、分页、标签旁按钮）／md 随密度（default ≈34）／lg 44（页面主 CTA、弹窗确认）。圆角：控件统一 **6**（`--admin-radius-sm`，对齐 V3 button）。
 
 **按钮五类 × 状态矩阵**（底／字／边框取 token，禁止原生色）：
 
@@ -189,16 +200,17 @@
 
 ## 14. 合规自检清单（新增/修改页面或元素后逐项过）
 
-1. 颜色只用 token（无 hex、无 rose/slate 等原生色类、无任意值色）；深色模式下逐屏不露馅。
-2. 元素先查组件选用：表格 DataTable、弹窗/抽屉 FormDialog 系、状态 StatusTag、页头 AdminPageHeader、筛选 SearchToolbar/FilterTabs、密钥 CopyableText——有现成不用现成＝不合规。
-3. 尺寸落在阶梯内：控件三档、间距阶梯（§3，含 6/10/14 微间距）、圆角 6/8/10/12/14/16、字阶六级；行高/密度走变量不写死。
-4. 图标为 Lucide SVG 且语义与附录一致，无字符/emoji 图标。
-5. 状态齐全：加载（骨架）、空（空状态）、错误（Alert/内置错误态）、禁用、focus 环可见。
-6. 缺组件时先开 Issue 登记，不在页面里随手造一次性组件；新 token 先改 theme.css 与本文，再用。
+1. 颜色只用 token（无 hex、无原生色类、无任意值色）；选中态中性灰；紫仅主按钮/焦点；深色成对不露馅。
+2. 元素先查组件：DataTable、FormDialog、StatusTag、AdminPageHeader、SearchToolbar/FilterTabs、CopyableText、controls——有现成不用现成＝不合规。
+3. 尺寸：壳层走 V3 `--admin-*`；控件三档、间距阶梯、圆角含工作面 9、字阶六级；密度变量不写死。
+4. 滚动所有权正确（列表 main 滚／编辑调试内部滚），无双滚动条。
+5. 图标 Lucide、状态齐全（加载/空/错/禁用）、focus 环可见。
+6. 与 `design/v3/reference.html` 同类元素逐眼对照；缺组件先开 Issue；新 token 先改 theme.css 与本文。
 
-## 15. 落地映射（与 #148 UoW 对应）
+## 15. 权威与落地
 
-- 本文即 UoW-1 定稿；强制机制（UoW-2）＝`.cursor/rules/admin-web-design.mdc`（globs 覆盖 pages/components/layouts，含硬约束摘录与 §14 自检清单）+ admin-web.mdc 指针，随本 PR 同批落地。
-- 「规范即代码」项（UoW-3 首批）：theme.css 补 §2 token 与 @theme 桥接、`.dark` primary 提亮、controls 补 danger 三档与 ring 统一、header 两处 `--admin-primary` 笔误修复、DataTable 去 shadow。
-- 存量收敛（UoW-3 长尾）：双页头二选一、settingsPage 等 0 复用页按骨架迁移、41 处 hex 清零，每批一个小 PR、不混功能改动。
-- Portal 分册（UoW-4）另行推进，与本册分开维护。
+- **现行视觉权威**：`docs/admin-web/design/v3/reference.html`（见同目录 `README.md`）。
+- **成文规格**：本文；**执行硬约束**：`.cursor/rules/admin-web-design.mdc`。
+- **实现正源**：`apps/admin-web/src/assets/styles/theme.css` + `layouts/**`；冲突以代码为准并回修本文。
+- **历史**：`design-preview.html`、v2 HTML／旧 UI_STYLE 纠偏——不指导新实现。
+- Portal 分册另行维护，与本册分开。

@@ -1,9 +1,76 @@
 import type { Page, Route } from '@playwright/test'
 
+import { buildCompletePreviewSseBody } from './previewSseMock'
+
 /** 统一业务包装；与 unwrapData 契约一致。 */
 function ok<T>(data: T) {
   return { code: 0, message: 'ok', data }
 }
+
+function fail(message: string, code = 40400) {
+  return { code, message, data: null }
+}
+
+/**
+ * 对齐 MenuNodeDto（menuCode/menuName/sort/path/icon/children）。
+ * 树结构对照 Flyway V76/V77 侧栏 IA：Agent／平台／观测／系统。
+ */
+type MockMenuNode = {
+  id: number
+  menuCode: string
+  menuName: string
+  path: string | null
+  icon: string | null
+  sort: number
+  status: string
+  children: MockMenuNode[]
+}
+
+function leaf(
+  id: number,
+  menuCode: string,
+  menuName: string,
+  sort: number,
+  path: string,
+  icon: string,
+): MockMenuNode {
+  return { id, menuCode, menuName, path, icon, sort, status: 'ACTIVE', children: [] }
+}
+
+function group(
+  id: number,
+  menuCode: string,
+  menuName: string,
+  sort: number,
+  icon: string,
+  children: MockMenuNode[],
+): MockMenuNode {
+  return { id, menuCode, menuName, path: null, icon, sort, status: 'ACTIVE', children }
+}
+
+/** 真实导航所需节点（英文名便于 en-US mock 选择器稳定）。 */
+const MOCK_MENUS: MockMenuNode[] = [
+  group(100, 'admin:menu:apps', 'Agent', 10, 'layers', [
+    leaf(101, 'admin:menu:apps.sites', 'Agent', 10, '/agent', 'layers'),
+  ]),
+  group(200, 'admin:menu:platform', 'Platform', 20, 'blocks', [
+    leaf(201, 'admin:menu:ai.modelentries', 'Model API', 10, '/ai/model-entries', 'plug'),
+    leaf(202, 'admin:menu:ai.knowledgebases', 'Knowledge spaces', 20, '/ai/knowledge-bases', 'book-open'),
+    leaf(203, 'admin:menu:ai.prompttemplates', 'Prompt templates', 30, '/ai/prompt-templates', 'file-text'),
+    leaf(204, 'admin:menu:ai.mcpservers', 'MCP', 40, '/ai/mcp-servers', 'server'),
+    leaf(205, 'admin:menu:ai.skills', 'Skills', 50, '/ai/skills', 'sliders'),
+    leaf(206, 'admin:menu:ai.settings', 'Runtime settings', 60, '/ai/settings', 'settings'),
+  ]),
+  group(300, 'admin:menu:stats', 'Observe', 30, 'chart', [
+    leaf(301, 'admin:menu:ai.usage', 'AI usage', 10, '/ai/usage', 'chart'),
+    leaf(302, 'admin:menu:ai.harnessLab', 'Harness lab', 20, '/ai/harness-lab', 'file-text'),
+  ]),
+  group(400, 'admin:menu:system', 'System', 40, 'setting', [
+    leaf(401, 'admin:menu:system.user', 'Users', 10, '/system/users', 'user'),
+    leaf(402, 'admin:menu:system.role', 'Roles', 20, '/system/roles', 'team'),
+    leaf(403, 'admin:menu:system.menu', 'Menus', 40, '/system/menus', 'menu'),
+  ]),
+]
 
 const AGENT = {
   id: 42,
@@ -39,6 +106,11 @@ const FULL_PERMISSIONS = [
   'admin:ai-conversation:list',
   'admin:ai-model:read',
   'admin:ai-model:update',
+  'admin:user:list',
+  'admin:role:list',
+  'admin:menu:list',
+  'admin:media:list',
+  'admin:content:list',
 ]
 
 const MODEL_ENTRY_KEY = {
@@ -288,25 +360,35 @@ const KNOWLEDGE_BASE_FAIL = {
 export type MockAuthOptions = {
   /** 覆盖 /admin/auth/me 的 permissions；用于无权限冒烟。 */
   permissions?: string[]
+  /**
+   * 覆盖 roles。默认：未限制权限时用 super_admin；显式传入 permissions 时用 mock_admin，
+   * 避免前端 hasPermission 的 super_admin 短路淹没权限冒烟。
+   */
+  roles?: string[]
 }
 
-function buildMe(permissions: string[]) {
+function buildMe(permissions: string[], roles: string[]) {
   return {
-    user: { id: 1, username: 'mock-admin', displayName: 'Mock Admin', status: 'ACTIVE' },
-    roles: ['SUPER_ADMIN'],
+    user: {
+      userCode: 'ADMIN_000001',
+      username: 'mock-admin',
+      displayName: 'Mock Admin',
+      avatarUrl: null,
+      status: 'ACTIVE',
+    },
+    roles,
     permissions,
-    menus: [
-      {
-        id: 1,
-        parentId: null,
-        name: 'Agents',
-        path: '/agent',
-        icon: 'layers',
-        sortOrder: 1,
-        children: [],
-      },
-    ],
+    menus: MOCK_MENUS,
   }
+}
+
+/** 关键读接口未匹配时不得用空对象掩盖；与菜单 / agent / model / preview 同口径。 */
+function isCriticalApiPath(path: string): boolean {
+  if (path === '/admin/auth/me' || path === '/admin/menus' || path === '/admin/agents') return true
+  if (/^\/admin\/agents\/\d+$/.test(path)) return true
+  if (path.includes('/model-channels') || path.includes('/model-entries')) return true
+  if (path.includes('/preview/')) return true
+  return false
 }
 
 async function json(route: Route, body: unknown, status = 200) {
@@ -322,7 +404,10 @@ async function json(route: Route, body: unknown, status = 200) {
  * 标注：此处不验证真实后端契约，只覆盖路由/布局/权限 UI。
  */
 export async function installAgentConsoleMocks(page: Page, options: MockAuthOptions = {}) {
-  const me = buildMe(options.permissions ?? FULL_PERMISSIONS)
+  const permissions = options.permissions ?? FULL_PERMISSIONS
+  const roles =
+    options.roles ?? (options.permissions != null ? ['mock_admin'] : ['super_admin'])
+  const me = buildMe(permissions, roles)
   let chainState = { agentId: 42, keyEntryIds: [1], cliEntryIds: [] as number[] }
   const emptyPrompt = (agentId: number) => ({
     agentId,
@@ -355,6 +440,10 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     }
     if (path === '/admin/auth/me' && method === 'GET') {
       await json(route, ok(me))
+      return
+    }
+    if (path === '/admin/menus' && method === 'GET') {
+      await json(route, ok(MOCK_MENUS))
       return
     }
     if (path === '/admin/agents' && method === 'GET') {
@@ -595,6 +684,17 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(SKILL_CATALOG))
       return
     }
+    if (/\/preview\/chat\/stream$/.test(path) && method === 'POST') {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache',
+        },
+        body: buildCompletePreviewSseBody({ conversationId: 101, text: 'Mock preview reply.' }),
+      })
+      return
+    }
     if (/\/preview\/model/.test(path) && method === 'GET') {
       const mode = url.searchParams.get('mode') === 'CLI' ? 'CLI' : 'KEY'
       const entries = MODEL_ENTRIES.filter((entry) => (entry.mode ?? 'KEY') === mode && entry.enabled)
@@ -619,6 +719,11 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     }
     if (/\/preview\/skills/.test(path) || /\/skills/.test(path)) {
       await json(route, ok(SKILL_CATALOG.skills.map(({ id, description, version }) => ({ id, description, version }))))
+      return
+    }
+    // 未匹配的 preview 子路径：明确失败，禁止 ok({}) 掩盖。
+    if (path.includes('/preview/')) {
+      await json(route, fail(`mock: unhandled preview API ${method} ${path}`), 404)
       return
     }
     if (/\/conversations\/\d+\/messages$/.test(path) && method === 'GET') {
@@ -708,7 +813,13 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(null))
       return
     }
-    await json(route, ok({}))
+    // 未识别关键 API 明确失败；其余未知路径同样不返回空对象掩盖。
+    const status = isCriticalApiPath(path) ? 404 : 501
+    await json(
+      route,
+      fail(`mock: unhandled ${method} ${path}`, isCriticalApiPath(path) ? 40400 : 50100),
+      status,
+    )
   })
 }
 

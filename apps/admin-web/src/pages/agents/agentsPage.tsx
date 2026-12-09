@@ -21,20 +21,22 @@ import {
   adminFilterFieldClass,
   adminGhostButtonClass,
   adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
+  adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { AGENT_KIND_VALUES, SITE_STATUS_VALUES, SITE_TYPE_PRESETS, type AgentKind, type AgentListItem } from '@/types/site'
 
+import { firstAgentConfigPath } from './agentConfigNav'
 import { AgentCreateDialog } from './agentCreateDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
 /**
- * Agent 列表（V3 Gate 1）：Page Header → Toolbar → Table → Pagination。
- * 默认五列视觉单元；列显隐与 kind 变更能力保留。无假统计卡。
+ * Agent 列表（V3 标杆）：Page Header → Toolbar → Table → Pagination。
+ * 默认五列：身份 / 状态 / 模型链 / 能力配置 / 操作。无假统计卡、无健康度指标。
+ * 列表由 `.admin-main` 滚动（不挂 `.admin-page-fill`）。
  */
 export function AgentsPage() {
   const { t } = useTranslation('sites')
@@ -42,6 +44,9 @@ export function AgentsPage() {
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.agentUpdate)
   const canPrompt = useHasPermission(PERMISSION_CODES.aiPromptRead)
+  const canModel = useHasPermission(PERMISSION_CODES.aiModelRead)
+  const canKnowledge = useHasPermission(PERMISSION_CODES.aiKbList)
+  const canConfig = canPrompt || canModel || canKnowledge
   const [createOpen, setCreateOpen] = useState(false)
   const [pageNum, setPageNum] = useState(1)
   const [pageSize, setPageSize] = useState(20)
@@ -84,9 +89,9 @@ export function AgentsPage() {
     () => [
       {
         id: 'identity',
-        header: t('list.columns.agentNameCode', { defaultValue: '名称 / Code' }),
+        header: t('list.columns.agentNameCode'),
         hideable: false,
-        className: 'w-[30%]',
+        className: 'w-[30%] min-w-0',
         headerClassName: 'w-[30%]',
         cell: (row) => (
           <div className="flex min-w-0 items-center gap-2.5 py-0.5">
@@ -125,31 +130,28 @@ export function AgentsPage() {
       {
         id: 'chain',
         header: t('list.columns.chain'),
-        className: 'w-[20%]',
+        className: 'w-[20%] min-w-0',
         headerClassName: 'w-[20%]',
         cell: (row) => {
-          const summary =
-            row.chainKeyCount === 0 && row.chainCliCount === 0
-              ? t('list.associations.chainNone')
-              : t('list.associations.chainConfigured', { defaultValue: '已配置模型链' })
-          const counts =
-            row.chainKeyCount === 0 && row.chainCliCount === 0
-              ? null
-              : `CLI ${row.chainCliCount} · KEY ${row.chainKeyCount}`
+          const hasChain = row.chainKeyCount > 0 || row.chainCliCount > 0
+          if (!hasChain) {
+            return <p className="truncate text-xs text-admin-muted">{t('list.associations.chainNone')}</p>
+          }
+          const counts = `CLI ${row.chainCliCount} · KEY ${row.chainKeyCount}`
           return (
             <div className="min-w-0">
-              {counts ? <p className="truncate font-mono text-xs text-admin">{counts}</p> : null}
-              <p className="mt-0.5 truncate text-xs text-admin-muted" title={summary}>
-                {summary}
+              <p className="truncate font-mono text-xs text-admin" title={counts}>
+                {counts}
               </p>
+              <p className="mt-0.5 truncate text-xs text-admin-muted">{t('list.associations.chainConfigured')}</p>
             </div>
           )
         },
       },
       {
         id: 'capabilities',
-        header: t('list.columns.capabilities', { defaultValue: '能力配置' }),
-        className: 'w-[23%]',
+        header: t('list.columns.capabilities'),
+        className: 'w-[23%] min-w-0',
         headerClassName: 'w-[23%]',
         cell: (row) => {
           const promptText =
@@ -174,7 +176,7 @@ export function AgentsPage() {
       {
         id: 'code',
         header: t('list.columns.agentCode'),
-        className: 'w-[12%]',
+        className: 'w-[12%] min-w-0',
         headerClassName: 'w-[12%]',
         cell: (row) => (
           <span className="block truncate font-mono text-xs text-admin-muted" title={row.agentCode}>
@@ -192,7 +194,7 @@ export function AgentsPage() {
       {
         id: 'prompt',
         header: t('list.columns.prompt'),
-        className: 'w-[14%]',
+        className: 'w-[14%] min-w-0',
         headerClassName: 'w-[14%]',
         cell: (row) => {
           const text =
@@ -208,7 +210,7 @@ export function AgentsPage() {
       {
         id: 'skillsKnowledge',
         header: t('list.columns.skillsKnowledge'),
-        className: 'w-[12%]',
+        className: 'w-[12%] min-w-0',
         headerClassName: 'w-[12%]',
         cell: (row) => {
           const text = t('list.associations.skillsKnowledge', {
@@ -237,8 +239,8 @@ export function AgentsPage() {
         id: 'actions',
         header: t('list.columns.actions'),
         hideable: false,
-        className: 'w-[15%]',
-        headerClassName: 'w-[15%]',
+        className: 'w-[15%] whitespace-nowrap',
+        headerClassName: 'w-[15%] whitespace-nowrap',
         cell: (row) => {
           const moreActions: Array<TableRowAction<AgentListItem>> = []
           if (canUpdate) {
@@ -246,7 +248,7 @@ export function AgentsPage() {
               if (kind === row.agentKind) continue
               moreActions.push({
                 id: `kind-${kind}`,
-                label: `${t('list.actions.setKindPrefix', { defaultValue: 'Set kind' })}: ${t(`list.kind.${kind}`)}`,
+                label: `${t('list.actions.setKindPrefix')}: ${t(`list.kind.${kind}`)}`,
                 onSelect: (item) =>
                   kindMutation.mutate({
                     id: item.id,
@@ -256,22 +258,30 @@ export function AgentsPage() {
               })
             }
           }
+          const configPath = canConfig
+            ? firstAgentConfigPath(row.id, { canModel, canPrompt, canKnowledge })
+            : null
           return (
-            <div className="inline-flex flex-wrap items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
-              <button
-                type="button"
-                className={adminSecondaryButtonClass}
-                onClick={() => navigate(ROUTES.apps.agent(row.id))}
-              >
-                {t('list.actions.configure', { defaultValue: '配置' })}
-              </button>
+            <div
+              className="inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {configPath ? (
+                <button
+                  type="button"
+                  className={adminSecondaryButtonSmClass}
+                  onClick={() => navigate(configPath)}
+                >
+                  {t('list.actions.configure')}
+                </button>
+              ) : null}
               {canPrompt ? (
                 <button
                   type="button"
                   className={adminGhostButtonClass}
                   onClick={() => navigate(ROUTES.apps.agentDebug(row.id))}
                 >
-                  {t('workspace.actions.debug')}
+                  {t('list.actions.debug')}
                 </button>
               ) : null}
               {moreActions.length > 0 ? (
@@ -286,7 +296,7 @@ export function AgentsPage() {
         },
       },
     ],
-    [canPrompt, canUpdate, kindMutation, navigate, t],
+    [canConfig, canKnowledge, canModel, canPrompt, canUpdate, kindMutation, navigate, t],
   )
 
   const columnVisibility = useColumnVisibility(allColumns, {

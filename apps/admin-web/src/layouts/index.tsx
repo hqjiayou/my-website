@@ -11,21 +11,24 @@ import { Sidebar } from './components/sidebar'
 /**
  * 后台基础布局：Sidebar + 白连续工作面（Header + Main）。
  * 壳尺寸对齐 V3 reference：侧栏 220／折叠 64／工作面 margin 8／radius 9。
+ * 高度与滚动：外层锁 100dvh + overflow hidden；列表由 main 滚，编辑/调试用 .admin-page-fill。
  */
 export function AdminLayout() {
   const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
 
   return (
-    <div className="min-h-dvh bg-admin-page text-admin">
+    <div className="h-dvh overflow-hidden bg-admin-page text-admin">
       <SystemThemeSync />
       <Sidebar />
       <div
         className={cn(
-          'min-h-dvh transition-[padding] duration-200 ease-out',
-          sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[13.75rem]',
+          'h-dvh overflow-hidden transition-[padding] duration-200 ease-out',
+          sidebarCollapsed
+            ? 'lg:pl-[var(--admin-sidebar-collapsed-width)]'
+            : 'lg:pl-[var(--admin-sidebar-width)]',
         )}
       >
-        <div className="admin-workspace-shell m-0 min-h-dvh rounded-none border-0 lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:min-h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border lg:border-admin">
+        <div className="admin-workspace-shell m-0 h-full rounded-none border-0 lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border lg:border-admin">
           <Header />
           <MainContainer />
         </div>

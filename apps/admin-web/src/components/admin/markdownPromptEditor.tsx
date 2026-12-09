@@ -1,7 +1,8 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from '@codemirror/search'
+import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import { oneDark } from '@codemirror/theme-one-dark'
 import {
   EditorView,
@@ -11,10 +12,16 @@ import {
   lineNumbers,
   placeholder as placeholderExt,
 } from '@codemirror/view'
-import { useEffect, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 
 import { cn } from '@/lib/cn'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
+
+import { limitInsertToMaxLength, shouldApplyExternalValue } from './markdownPromptEditorLogic'
+
+export type MarkdownPromptEditorHandle = {
+  openFind: () => void
+}
 
 type MarkdownPromptEditorProps = {
   value: string
@@ -22,32 +29,97 @@ type MarkdownPromptEditorProps = {
   ariaLabel: string
   placeholder?: string
   maxLength?: number
+  /** 模板套用 / 放弃修改等：递增后重建文档状态并清空撤销历史。 */
+  documentEpoch?: number
+  readOnly?: boolean
   className?: string
   minHeightClassName?: string
 }
 
+function buildThemeExtensions(isDark: boolean) {
+  return isDark ? [oneDark] : []
+}
+
+function buildEditableExtensions(readOnly: boolean) {
+  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]
+}
+
+function buildPlaceholderExtensions(placeholder?: string) {
+  return placeholder ? [placeholderExt(placeholder)] : []
+}
+
+function maxLengthFilter(maxLength: number) {
+  return EditorState.transactionFilter.of((tr) => {
+    if (!tr.docChanged) return tr
+    if (tr.newDoc.length <= maxLength) return tr
+
+    // 单次变更（键入 / 粘贴）截断插入量；复合变更直接拒绝，避免坐标错位砍尾。
+    const specs: { from: number; to: number; insert: string }[] = []
+    let changeCount = 0
+    tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+      changeCount += 1
+      const raw = inserted.toString()
+      const nextInsert = limitInsertToMaxLength(
+        tr.startState.doc.length,
+        fromA,
+        toA,
+        raw,
+        maxLength,
+      )
+      specs.push({ from: fromA, to: toA, insert: nextInsert })
+    })
+    if (changeCount !== 1) return []
+    const only = specs[0]
+    if (!only || (only.insert === '' && only.from === only.to)) return []
+    return [
+      {
+        changes: only,
+        filter: false,
+      },
+    ]
+  })
+}
+
 /**
- * Prompt 主编辑器：CodeMirror 6 + Markdown，行号与换行，吃满可用高度。
- * 外部 value 变化时同步（如套用模板）；输入走 onChange，不在此做业务校验。
+ * Prompt 主编辑器：CodeMirror 6 + Markdown。
+ * 主题 / 只读 / placeholder 走 Compartment，避免重建丢文档；外部 value 与 onChange 分流。
+ * 全屏编辑：未做。
  */
-export function MarkdownPromptEditor({
-  value,
-  onChange,
-  ariaLabel,
-  placeholder,
-  maxLength = 8000,
-  className,
-  minHeightClassName = 'min-h-[320px]',
-}: MarkdownPromptEditorProps) {
+export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, MarkdownPromptEditorProps>(
+  function MarkdownPromptEditor(
+    {
+      value,
+      onChange,
+      ariaLabel,
+      placeholder,
+      maxLength = 8000,
+      documentEpoch = 0,
+      readOnly = false,
+      className,
+      minHeightClassName = 'min-h-[320px]',
+    },
+    ref,
+  ) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
+  const lastEmittedRef = useRef(value)
+  const themeCompartment = useRef(new Compartment())
+  const editableCompartment = useRef(new Compartment())
+  const placeholderCompartment = useRef(new Compartment())
   const themeMode = useAdminPreferencesStore((state) => state.preferences.themeMode)
   const isDark =
     themeMode === 'dark' ||
     (themeMode === 'system' &&
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
+
+  useImperativeHandle(ref, () => ({
+    openFind: () => {
+      const view = viewRef.current
+      if (view) openSearchPanel(view)
+    },
+  }))
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -59,13 +131,12 @@ export function MarkdownPromptEditor({
 
     const updateListener = EditorView.updateListener.of((update) => {
       if (!update.docChanged) return
-      let next = update.state.doc.toString()
-      if (next.length > maxLength) {
-        next = next.slice(0, maxLength)
-        update.view.dispatch({
-          changes: { from: 0, to: update.state.doc.length, insert: next },
-        })
+      // 跳过外部同步（不入历史）触发的回写，避免受控环。
+      if (update.transactions.some((tr) => tr.annotation(Transaction.addToHistory) === false)) {
+        return
       }
+      const next = update.state.doc.toString()
+      lastEmittedRef.current = next
       onChangeRef.current(next)
     })
 
@@ -77,10 +148,15 @@ export function MarkdownPromptEditor({
       bracketMatching(),
       markdown(),
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      highlightSelectionMatches(),
       EditorView.lineWrapping,
-      keymap.of([...defaultKeymap, ...historyKeymap]),
+      keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+      maxLengthFilter(maxLength),
       updateListener,
       EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+      themeCompartment.current.of(buildThemeExtensions(isDark)),
+      editableCompartment.current.of(buildEditableExtensions(readOnly)),
+      placeholderCompartment.current.of(buildPlaceholderExtensions(placeholder)),
       EditorView.theme({
         '&': {
           height: '100%',
@@ -108,11 +184,16 @@ export function MarkdownPromptEditor({
         '.cm-activeLineGutter': {
           backgroundColor: 'rgb(var(--card-muted))',
         },
+        '.cm-searchMatch': {
+          backgroundColor: 'rgb(var(--warning-muted))',
+        },
+        '.cm-searchMatch.cm-searchMatch-selected': {
+          backgroundColor: 'rgb(var(--warning) / 0.35)',
+        },
       }),
-      ...(placeholder ? [placeholderExt(placeholder)] : []),
-      ...(isDark ? [oneDark] : []),
     ]
 
+    lastEmittedRef.current = value
     const state = EditorState.create({
       doc: value,
       extensions,
@@ -124,17 +205,43 @@ export function MarkdownPromptEditor({
       view.destroy()
       viewRef.current = null
     }
-    // 主题切换时重建编辑器；value 同步见下方 effect。
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/theme only
-  }, [ariaLabel, isDark, maxLength, placeholder])
+    // documentEpoch：模板/放弃等重置历史；主题等用 Compartment，不进此依赖。
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount / epoch / maxLength / aria only
+  }, [ariaLabel, documentEpoch, maxLength])
 
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
-    const current = view.state.doc.toString()
-    if (current === value) return
     view.dispatch({
-      changes: { from: 0, to: current.length, insert: value },
+      effects: themeCompartment.current.reconfigure(buildThemeExtensions(isDark)),
+    })
+  }, [isDark])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    view.dispatch({
+      effects: editableCompartment.current.reconfigure(buildEditableExtensions(readOnly)),
+    })
+  }, [readOnly])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    view.dispatch({
+      effects: placeholderCompartment.current.reconfigure(buildPlaceholderExtensions(placeholder)),
+    })
+  }, [placeholder])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    const docValue = view.state.doc.toString()
+    if (!shouldApplyExternalValue(value, docValue, lastEmittedRef.current)) return
+    lastEmittedRef.current = value
+    view.dispatch({
+      changes: { from: 0, to: docValue.length, insert: value },
+      annotations: Transaction.addToHistory.of(false),
     })
   }, [value])
 
@@ -142,6 +249,8 @@ export function MarkdownPromptEditor({
     <div
       ref={hostRef}
       className={cn('h-full w-full overflow-hidden bg-admin-surface', minHeightClassName, className)}
+      data-readonly={readOnly ? 'true' : undefined}
     />
   )
-}
+  },
+)
