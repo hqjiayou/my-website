@@ -1,4 +1,4 @@
-import { Info, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -14,9 +14,8 @@ import { parseModelPageTab, type ModelPageTab } from './modelEntriesShared'
 import { ProxyClientKeysPane, ProxyStatusCard } from './proxyServicesPanels'
 
 /**
- * 模型 API 管理页：URL `?tab=channels|chains|proxy` 为分区真相源；缺省或非法值
- * replace 规范化为 channels，旧的 `?mode=` 一并去掉。通道分区的选中项在 `?channel=`。
- * 页头主 CTA 随 tab 切换（添加通道 / 新建模板 / 新建客户端 key）。
+ * 模型 API 管理页：URL `?tab=channels|chains|proxy`；通道选中 `?channel=`。
+ * V3：弱 Tabs + 连续工作面，目录/详情细分隔，无多悬浮大白卡。
  */
 export function AiModelEntriesPage() {
   const { t } = useTranslation('aiAdmin')
@@ -87,22 +86,15 @@ export function AiModelEntriesPage() {
   )
 
   return (
-    <section className="admin-content-data">
+    <section className="admin-content-data flex min-h-0 flex-col">
       <AdminPageHeader
-        className="mb-3"
+        className="mb-0 pb-[18px]"
         title={t('modelManagement.title')}
         description={t('modelManagement.description')}
         action={headerAction}
-        hint={
-          tab === 'channels' ? (
-            <div className="flex gap-2 text-sm text-admin">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />
-              <p>{t('modelChannels.conceptHint')}</p>
-            </div>
-          ) : undefined
-        }
+        hint={tab === 'channels' ? t('modelChannels.conceptHint') : undefined}
       />
-      <div className="space-y-4">
+      <div className="-mb-px flex">
         <FilterTabs
           tabs={[
             { key: 'channels', label: t('modelChannels.tabs.channels') },
@@ -112,18 +104,21 @@ export function AiModelEntriesPage() {
           activeKey={tab}
           onChange={setTab}
         />
-
+      </div>
+      <div className="min-h-0 flex-1 border-t border-admin-subtle pt-0">
         {tab === 'channels' ? <ModelChannelsPane addChannelNonce={channelAddNonce} /> : null}
-
-        {tab === 'chains' ? <ChainPresetsCard createNonce={chainCreateNonce} /> : null}
-
+        {tab === 'chains' ? (
+          <div className="pt-4">
+            <ChainPresetsCard createNonce={chainCreateNonce} />
+          </div>
+        ) : null}
         {tab === 'proxy' ? (
-          <div className="space-y-4">
+          <div className="space-y-4 pt-4">
             <ProxyStatusCard />
-            <section className="overflow-hidden rounded-xl border border-admin bg-admin-surface">
-              <div className="border-b border-admin px-5 py-3">
-                <h3 className="text-base font-semibold text-admin">{t('proxyServices.usageKeysTitle')}</h3>
-                <p className="mt-1 text-sm text-admin-muted">{t('proxyServices.keysSectionHint')}</p>
+            <section>
+              <div className="border-b border-admin-subtle px-0 py-3">
+                <h3 className="text-sm font-semibold text-admin">{t('proxyServices.usageKeysTitle')}</h3>
+                <p className="mt-1 text-xs text-admin-muted">{t('proxyServices.keysSectionHint')}</p>
               </div>
               <ProxyClientKeysPane createNonce={proxyCreateNonce} />
             </section>

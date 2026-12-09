@@ -11,12 +11,18 @@ import type { DataTableColumnDef } from './types'
 
 export function useColumnVisibility<T>(
   columns: Array<Pick<DataTableColumnDef<T>, 'id' | 'hideable' | 'defaultVisible' | 'header'>>,
-  options?: { storageKey?: string },
+  options?: { storageKey?: string; defaultHiddenIds?: string[] },
 ) {
   const storageKey = options?.storageKey
+  const defaultHiddenIds = useMemo(
+    () => options?.defaultHiddenIds ?? [],
+    // 调用方通常传字面量数组；以 JSON 稳定化为依赖，避免每渲重量化。
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional stringify
+    [JSON.stringify(options?.defaultHiddenIds ?? [])],
+  )
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
-    if (!storageKey) return []
-    return sanitizeHiddenColumnIds(columns, readStoredStringArray(storageKey) ?? [])
+    const stored = storageKey ? readStoredStringArray(storageKey) : null
+    return sanitizeHiddenColumnIds(columns, stored ?? (options?.defaultHiddenIds ?? []))
   })
 
   const cleanedHiddenIds = useMemo(
@@ -51,8 +57,8 @@ export function useColumnVisibility<T>(
   )
 
   const reset = useCallback(() => {
-    persist([])
-  }, [persist])
+    persist(defaultHiddenIds)
+  }, [defaultHiddenIds, persist])
 
   const isVisible = useCallback((columnId: string) => visibleColumnIds.includes(columnId), [visibleColumnIds])
 

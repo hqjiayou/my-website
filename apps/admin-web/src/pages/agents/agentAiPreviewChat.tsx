@@ -15,6 +15,15 @@ import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetState
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
+import {
+  adminGhostButtonClass,
+  adminSecondaryButtonClass,
+} from '@/components/admin/controls'
+import {
+  WorkspaceSplitGroup,
+  WorkspaceSplitPanel,
+  WorkspaceSplitSeparator,
+} from '@/components/admin/workspaceSplit'
 import type {
   AiCitation,
   AiMessage,
@@ -74,11 +83,7 @@ function PreviewAssistantLabel() {
     return typeof value === 'string' ? value : ''
   })
   if (!spec) return null
-  return (
-    <p className="mb-2 inline-flex max-w-full truncate rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
-      {spec}
-    </p>
-  )
+  return <span className="max-w-full truncate font-mono text-xs text-admin-muted">{spec}</span>
 }
 
 function PreviewMessageActions({ align }: { align: 'start' | 'end' }) {
@@ -237,33 +242,37 @@ const PREVIEW_PART_COMPONENTS = {
   data: { by_name: { visualization: PreviewVisualizationPart } },
 }
 
-/** 用户主色气泡右偏中；助手卡片气泡左偏中；操作栏提供复制与引用。 */
+/** V3 阅读面：头像 + 角色标签 + 正文，去掉灰底气泡包围。 */
 function PreviewMessage() {
   const role = useAuiState((state) => state.message.role)
-  if (role === 'user') {
-    return (
-      <MessagePrimitive.Root className="group mb-3 ml-auto flex w-fit max-w-[min(36rem,78%)] flex-col items-end">
-        <div className="w-fit max-w-full rounded-2xl bg-primary px-3.5 py-2 text-sm text-primary-foreground">
+  const isUser = role === 'user'
+  return (
+    <MessagePrimitive.Root className="group grid grid-cols-[28px_minmax(0,1fr)] gap-2.5">
+      <span
+        className={
+          isUser
+            ? 'admin-avatar h-7 w-7 text-[11px]'
+            : 'inline-grid h-7 w-7 place-items-center rounded-lg border border-admin bg-[rgb(var(--accent-muted))] text-primary'
+        }
+        aria-hidden
+      >
+        {isUser ? 'U' : <MessageSquare className="h-3.5 w-3.5" />}
+      </span>
+      <div className="min-w-0 text-sm leading-6 text-admin">
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-admin">{isUser ? '用户' : 'Agent'}</span>
+          {!isUser ? <PreviewAssistantLabel /> : null}
+        </div>
+        {isUser ? (
           <MessagePrimitive.Quote>
             {({ text }) => (
-              <div className="mb-1.5 border-l-2 border-primary-foreground/45 pl-2 text-xs leading-5 text-primary-foreground/80">
-                {text}
-              </div>
+              <div className="mb-1.5 border-l-2 border-admin pl-2 text-xs leading-5 text-admin-muted">{text}</div>
             )}
           </MessagePrimitive.Quote>
-          <MessagePrimitive.Content components={PREVIEW_PART_COMPONENTS} />
-        </div>
-        <PreviewMessageActions align="end" />
-      </MessagePrimitive.Root>
-    )
-  }
-  return (
-    <MessagePrimitive.Root className="group mb-3 mr-auto flex w-fit max-w-[min(40rem,86%)] flex-col items-start">
-      <div className="w-fit max-w-full rounded-2xl border border-admin bg-admin-surface px-3.5 py-2.5 text-sm leading-6 text-admin">
-        <PreviewAssistantLabel />
+        ) : null}
         <MessagePrimitive.Content components={PREVIEW_PART_COMPONENTS} />
+        <PreviewMessageActions align="start" />
       </div>
-      <PreviewMessageActions align="start" />
     </MessagePrimitive.Root>
   )
 }
@@ -731,82 +740,80 @@ function PreviewChatThread({
     }
   }, [runtime, selection])
 
-  return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <div className="flex h-full min-h-0 gap-4">
-        <ThreadPrimitive.Root
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-admin bg-admin-surface-muted"
-          inert={inspectorOpen && inspectorModal ? true : undefined}
+  const chatPane = (
+    <ThreadPrimitive.Root
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-admin-workspace"
+      inert={inspectorOpen && inspectorModal ? true : undefined}
+    >
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-admin-subtle px-[22px]">
+        <p className="min-w-0 flex-1 truncate text-xs text-admin-muted">
+          <span className="mr-1.5 rounded bg-admin-surface-muted px-1.5 py-0.5 font-medium text-admin">
+            {mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
+          </span>
+          {modelPending ? (
+            t('aiWorkspace.loading')
+          ) : namedMissing ? (
+            t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
+          ) : activeModel ? (
+            <span className="font-mono">{activeModel}</span>
+          ) : (
+            t('aiWorkspace.preview.noEntry')
+          )}
+        </p>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button type="button" className={adminSecondaryButtonClass} onClick={onBeginNewConversation}>
+            {t('aiWorkspace.preview.conversation.new')}
+          </button>
+          <button
+            type="button"
+            aria-expanded={inspectorOpen}
+            aria-label={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
+            title={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
+            className={adminGhostButtonClass}
+            onClick={() => setInspectorOpen((value) => !value)}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            <span className="hidden sm:inline">{t('aiWorkspace.preview.inspector.toggle')}</span>
+          </button>
+        </div>
+      </div>
+      {fallbackServed ? (
+        <p
+          role="status"
+          className="flex shrink-0 items-start gap-1.5 border-b border-admin bg-warning-muted px-[22px] py-1.5 text-xs text-warning-emphasis"
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-admin px-3 py-2 sm:px-6">
-            <p className="min-w-0 flex-1 truncate text-xs text-admin-muted">
-              <span className="mr-1.5 rounded-md bg-admin-surface px-1.5 py-0.5 font-medium text-admin">
-                {mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
-              </span>
-              {modelPending ? (
-                t('aiWorkspace.loading')
-              ) : namedMissing ? (
-                t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
-              ) : activeModel ? (
-                <span className="font-mono">{activeModel}</span>
-              ) : (
-                t('aiWorkspace.preview.noEntry')
-              )}
-            </p>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                className="h-8 rounded-lg border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted"
-                onClick={onBeginNewConversation}
-              >
-                {t('aiWorkspace.preview.conversation.new')}
-              </button>
-              <button
-                type="button"
-                aria-expanded={inspectorOpen}
-                aria-label={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
-                title={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
-                className="flex h-8 items-center gap-1.5 rounded-lg border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted"
-                onClick={() => setInspectorOpen((value) => !value)}
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">{t('aiWorkspace.preview.inspector.toggle')}</span>
-              </button>
-            </div>
-          </div>
-          {fallbackServed ? (
-            <p
-              role="status"
-              className="flex shrink-0 items-start gap-1.5 border-b border-admin bg-warning-muted px-3 py-1.5 text-xs text-warning-emphasis sm:px-6"
-            >
-              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              {t('aiWorkspace.preview.run.servedModel', { model: fallbackServed })}
-            </p>
-          ) : null}
-          {conversationId != null ? (
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-admin px-3 py-2 text-xs text-admin-muted sm:px-6">
-              <span>{t('aiWorkspace.preview.conversation.resume', { id: conversationId })}</span>
-            </div>
-          ) : null}
-          <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-10">
-            {restoredMessages.length > 0 ? (
-              <ul className="mb-4 space-y-3 border-b border-admin pb-4">
-                {restoredMessages.map((item) => {
-                  const isUser = item.role === 'USER'
-                  return (
-                    <li
-                      key={item.id}
-                      className={`flex max-w-[min(40rem,86%)] flex-col ${isUser ? 'ml-auto items-end' : 'mr-auto items-start'}`}
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          {t('aiWorkspace.preview.run.servedModel', { model: fallbackServed })}
+        </p>
+      ) : null}
+      {conversationId != null ? (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-admin-subtle px-[22px] py-2 text-xs text-admin-muted">
+          <span>{t('aiWorkspace.preview.conversation.resume', { id: conversationId })}</span>
+        </div>
+      ) : null}
+      <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto px-6 py-8">
+        <div className="mx-auto grid w-full max-w-[720px] gap-6">
+          {restoredMessages.length > 0 ? (
+            <ul className="space-y-6 border-b border-admin-subtle pb-6">
+              {restoredMessages.map((item) => {
+                const isUser = item.role === 'USER'
+                return (
+                  <li key={item.id} className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5">
+                    <span
+                      className={
+                        isUser
+                          ? 'admin-avatar h-7 w-7 text-[11px]'
+                          : 'inline-grid h-7 w-7 place-items-center rounded-lg border border-admin bg-[rgb(var(--accent-muted))] text-primary'
+                      }
+                      aria-hidden
                     >
-                      <div
-                        className={
-                          isUser
-                            ? 'w-fit max-w-full rounded-2xl bg-primary px-3.5 py-2.5 text-sm leading-6 text-primary-foreground'
-                            : 'w-fit max-w-full rounded-2xl border border-admin bg-admin-surface px-3.5 py-2.5 text-sm leading-6 text-admin'
-                        }
-                      >
-                        <p className="whitespace-pre-wrap break-words">{item.content}</p>
-                      </div>
+                      {isUser ? 'U' : <MessageSquare className="h-3.5 w-3.5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-admin">
+                        {isUser ? t('aiWorkspace.preview.roleUser', { defaultValue: '用户' }) : 'Agent'}
+                      </span>
+                      <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-admin">{item.content}</p>
                       {item.role === 'ASSISTANT' ? (
                         item.agentMeta ? (
                           <AiRunMetaSummary meta={item.agentMeta} />
@@ -816,81 +823,106 @@ function PreviewChatThread({
                           </p>
                         )
                       ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : null}
-            <ThreadPrimitive.Empty>
-              {restoredMessages.length === 0 ? (
-                <div className="flex min-h-full flex-col items-center justify-center gap-2 px-4 py-16 text-center">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin-muted">
-                    <MessageSquare className="h-5 w-5" aria-hidden />
-                  </span>
-                  <p className="text-sm font-medium text-admin">{t('aiWorkspace.preview.empty')}</p>
-                  <p className="max-w-md text-xs leading-5 text-admin-muted">
-                    {t('aiWorkspace.preview.emptyHint')}
-                  </p>
-                </div>
-              ) : null}
-            </ThreadPrimitive.Empty>
-            <ThreadPrimitive.Messages>{() => <PreviewMessage />}</ThreadPrimitive.Messages>
-          </ThreadPrimitive.Viewport>
-          {runError ? (
-            <div role="alert" className="shrink-0 border-t border-danger/35 bg-danger-muted px-3 py-2 text-xs text-danger-emphasis">
-              <p>
-                {t(
-                  `aiWorkspace.preview.errors.${
-                    KNOWN_ERROR_CODES.has(runError.errorCode) ? runError.errorCode : 'SYSTEM_ERROR'
-                  }`,
-                )}
-                <span className="ml-1 font-mono text-danger">({runError.errorCode})</span>
-              </p>
-              {runError.message ? <p className="mt-0.5 break-all text-danger-emphasis">{runError.message}</p> : null}
-            </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           ) : null}
-          <ComposerPrimitive.Root className="shrink-0 px-3 pb-3 pt-1 sm:px-6">
-            <ComposerPrimitive.Quote className="mb-2 flex items-start gap-2 rounded-xl border border-admin bg-admin-surface px-2.5 py-2">
-              <ComposerPrimitive.QuoteText className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs leading-5 text-admin-muted line-clamp-3" />
-              <ComposerPrimitive.QuoteDismiss
-                aria-label={t('aiWorkspace.preview.quoteDismiss')}
-                title={t('aiWorkspace.preview.quoteDismiss')}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </ComposerPrimitive.QuoteDismiss>
-            </ComposerPrimitive.Quote>
-            <div className="flex items-end gap-2 rounded-2xl border border-admin bg-admin-surface p-1.5">
-              <ComposerPrimitive.Input
-                className="min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-admin outline-none"
-                placeholder={t('aiWorkspace.preview.placeholder')}
-              />
-              <PreviewComposerActions />
-            </div>
-          </ComposerPrimitive.Root>
-        </ThreadPrimitive.Root>
-        <AgentAiDebugInspector
-          agentId={agentId}
-          open={inspectorOpen}
-          onClose={() => setInspectorOpen(false)}
-          mode={mode}
-          onChooseMode={onChooseMode}
-          entries={entries}
-          modelEntryId={modelEntryId}
-          entryPicked={entryPicked}
-          onChooseEntry={onChooseEntry}
-          modelPending={modelPending}
-          namedMissing={namedMissing}
-          activeModel={activeModel}
-          trace={trace}
-          selectedSkills={selectedSkills}
-          onToggleSkill={onToggleSkill}
-          todos={todos}
-          onClearTodos={onClearTodos}
-          locationStatus={locationStatus}
-          onToggleLocation={onToggleLocation}
+          <ThreadPrimitive.Empty>
+            {restoredMessages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin-muted">
+                  <MessageSquare className="h-5 w-5" aria-hidden />
+                </span>
+                <p className="text-sm font-medium text-admin">{t('aiWorkspace.preview.empty')}</p>
+                <p className="max-w-md text-xs leading-5 text-admin-muted">{t('aiWorkspace.preview.emptyHint')}</p>
+              </div>
+            ) : null}
+          </ThreadPrimitive.Empty>
+          <ThreadPrimitive.Messages>{() => <PreviewMessage />}</ThreadPrimitive.Messages>
+        </div>
+      </ThreadPrimitive.Viewport>
+      {runError ? (
+        <div role="alert" className="mx-auto w-full max-w-[720px] shrink-0 border border-danger/35 bg-danger-muted px-3 py-2 text-xs text-danger-emphasis">
+          <p>
+            {t(
+              `aiWorkspace.preview.errors.${
+                KNOWN_ERROR_CODES.has(runError.errorCode) ? runError.errorCode : 'SYSTEM_ERROR'
+              }`,
+            )}
+            <span className="ml-1 font-mono text-danger">({runError.errorCode})</span>
+          </p>
+          {runError.message ? <p className="mt-0.5 break-all text-danger-emphasis">{runError.message}</p> : null}
+        </div>
+      ) : null}
+      <ComposerPrimitive.Root className="mx-auto mb-[22px] w-[min(720px,calc(100%-48px))] shrink-0 rounded-[9px] border border-admin p-3">
+        <ComposerPrimitive.Quote className="mb-2 flex items-start gap-2 rounded-md border border-admin bg-admin-surface-muted px-2.5 py-2">
+          <ComposerPrimitive.QuoteText className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs leading-5 text-admin-muted line-clamp-3" />
+          <ComposerPrimitive.QuoteDismiss
+            aria-label={t('aiWorkspace.preview.quoteDismiss')}
+            title={t('aiWorkspace.preview.quoteDismiss')}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </ComposerPrimitive.QuoteDismiss>
+        </ComposerPrimitive.Quote>
+        <ComposerPrimitive.Input
+          className="min-h-[52px] w-full resize-none bg-transparent text-sm text-admin outline-none"
+          placeholder={t('aiWorkspace.preview.placeholder')}
         />
-      </div>
+        <div className="mt-2 flex items-center gap-2">
+          <span className="text-xs text-admin-muted">{t('aiWorkspace.preview.savedConfigOnly', { defaultValue: '测试已保存配置' })}</span>
+          <div className="ml-auto">
+            <PreviewComposerActions />
+          </div>
+        </div>
+      </ComposerPrimitive.Root>
+    </ThreadPrimitive.Root>
+  )
+
+  const inspector = (
+    <AgentAiDebugInspector
+      agentId={agentId}
+      open={inspectorOpen}
+      onClose={() => setInspectorOpen(false)}
+      mode={mode}
+      onChooseMode={onChooseMode}
+      entries={entries}
+      modelEntryId={modelEntryId}
+      entryPicked={entryPicked}
+      onChooseEntry={onChooseEntry}
+      modelPending={modelPending}
+      namedMissing={namedMissing}
+      activeModel={activeModel}
+      trace={trace}
+      selectedSkills={selectedSkills}
+      onToggleSkill={onToggleSkill}
+      todos={todos}
+      onClearTodos={onClearTodos}
+      locationStatus={locationStatus}
+      onToggleLocation={onToggleLocation}
+    />
+  )
+
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      {inspectorOpen && !inspectorModal ? (
+        <WorkspaceSplitGroup className="h-full" orientation="horizontal">
+          <WorkspaceSplitPanel defaultSize="1fr" minSize="40%">
+            {chatPane}
+          </WorkspaceSplitPanel>
+          <WorkspaceSplitSeparator />
+          <WorkspaceSplitPanel defaultSize={320} minSize={260} maxSize={480} collapsible>
+            {inspector}
+          </WorkspaceSplitPanel>
+        </WorkspaceSplitGroup>
+      ) : (
+        <div className="flex h-full min-h-0">
+          {chatPane}
+          {inspector}
+        </div>
+      )}
     </AssistantRuntimeProvider>
   )
 }

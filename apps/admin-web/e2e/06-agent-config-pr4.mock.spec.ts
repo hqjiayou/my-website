@@ -36,9 +36,9 @@ test.describe('Agent Config PR-4 (mock API)', () => {
   test('prompt template hint and knowledge link flow', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent/config/prompt')
-    await expect(page.getByRole('heading', { name: 'Prompt' })).toBeVisible()
-    await expect(page.getByText(/Applying a template copies|套用模板会拷贝/)).toBeVisible()
-    await expect(page.getByText(/no draft try-run API|没有草稿试跑/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: /System Prompt|系统提示/i })).toBeVisible()
+    await expect(page.getByText(/Applying a template copies|套用模板会拷贝/).first()).toBeVisible()
+    await expect(page.getByText(/no draft try-run API|没有草稿试跑|测试已保存配置|saved config/i).first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Choose from catalog' })).toHaveCount(0)
 
     await page.goto('/agent/42/agent/config/knowledge')

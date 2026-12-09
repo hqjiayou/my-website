@@ -64,10 +64,10 @@ export function Header() {
   return (
     <>
       <header
-        className="sticky top-0 z-20 border-b border-admin backdrop-blur"
+        className="sticky top-0 z-20 shrink-0 border-b border-admin-subtle"
         style={{ background: 'var(--header-background)' }}
       >
-        <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+        <div className="flex h-[52px] items-center gap-3 px-[22px]">
           <button
             type="button"
             onClick={toggleSidebar}
@@ -77,20 +77,25 @@ export function Header() {
             <Menu className="h-5 w-5" />
           </button>
 
-          {/* 列表首页主标题在正文；顶栏重复页名时精简（设计稿 §2） */}
-          {location.pathname === ROUTES.apps.sites ? (
-            <div className="mr-auto" />
-          ) : (
-            <nav className="mr-auto min-w-0 text-sm" aria-label={tLayout('header.subtitle')}>
-              <p className="truncate text-sm font-semibold tracking-tight text-admin">{pageTitle}</p>
-            </nav>
-          )}
+          {/* 面包屑式标题；列表页主标题在正文，顶栏只保留 Workspace 上下文 */}
+          <nav
+            className="mr-auto flex min-w-0 items-center gap-2.5 text-[13px] text-admin-muted"
+            aria-label={tLayout('header.subtitle')}
+          >
+            <span className="shrink-0">Workspace</span>
+            {location.pathname === ROUTES.apps.sites ? null : (
+              <>
+                <span aria-hidden>/</span>
+                <b className="truncate font-semibold text-admin">{pageTitle}</b>
+              </>
+            )}
+          </nav>
 
           <div ref={userMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setUserMenuOpen((open) => !open)}
-              className="admin-focus-ring inline-flex max-w-[12rem] items-center gap-2 rounded-lg px-1.5 py-1 text-sm text-admin transition hover:bg-primary/7"
+              className="admin-focus-ring inline-flex max-w-[12rem] items-center gap-2 rounded-md px-1.5 py-1 text-sm text-admin transition hover:bg-admin-surface-muted"
             >
               <span className="admin-avatar" aria-hidden>
                 {avatarLabel}

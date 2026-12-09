@@ -129,60 +129,66 @@ export function AgentWorkspaceLayout() {
   }
 
   // Debug/Runs：固定为视口剩余高度，列表/消息在内部滚动；其它页保持自然高度。
-  const fillViewport = activeTab === 'debug' || activeTab === 'runs'
+  const fillViewport = activeTab === 'debug' || activeTab === 'runs' || activeTab === 'config'
   return (
     <>
     <section
       className={cn(
         fillViewport
-          ? 'grid h-[calc(100dvh-4rem-1px-2*var(--admin-page-padding))] min-h-[32rem] grid-rows-[auto_minmax(0,1fr)] gap-4'
-          : 'space-y-4',
+          ? 'grid h-[calc(100dvh-52px-var(--admin-workspace-margin)*2-2*var(--admin-page-padding))] min-h-[32rem] grid-rows-[auto_minmax(0,1fr)]'
+          : 'space-y-0',
         'admin-content-data',
       )}
     >
-      {/* 单一身份信息带 + 横向主 Tabs；子页不再重复大标题。配置子导航仅在 config 路由出现。 */}
-      <div className="border-b border-admin bg-admin-surface">
-        <div className="flex flex-wrap items-center gap-3 px-1 pb-2 pt-1 sm:px-0">
-          <Link to={ROUTES.apps.sites} className={cn(adminGhostButtonClass, 'shrink-0 gap-1.5')}>
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            <span>{t('workspace.backToList')}</span>
-          </Link>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <Bot className="h-4 w-4" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1 basis-[12rem]">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 text-base font-semibold break-words text-admin sm:text-lg">{site.agentName}</h1>
-              <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
-            </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-admin-muted">
-              <span className="font-mono">{site.agentCode}</span>
-              <span aria-hidden>·</span>
-              <span>{t(`agentType.${site.agentType}`, { defaultValue: site.agentType })}</span>
-              {site.updatedAt ? (
-                <span className="hidden sm:inline">
-                  <span className="mx-0.5" aria-hidden>
-                    ·
+      {/* 身份带 + Tabs：弱边框连续工作面，对齐 V3 reference */}
+      <div className="border-b border-admin-subtle">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-[18px]">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <Link to={ROUTES.apps.sites} className={cn(adminGhostButtonClass, 'mt-1 shrink-0 gap-1.5')}>
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              <span className="sr-only sm:not-sr-only">{t('workspace.backToList')}</span>
+            </Link>
+            <span className="inline-grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg border border-admin bg-[rgb(var(--accent-muted))] text-primary">
+              <Bot className="h-4 w-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold leading-8 tracking-[-0.5px] text-admin">{site.agentName}</h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-admin-muted">
+                <span className="font-mono text-xs">{site.agentCode}</span>
+                <span aria-hidden>·</span>
+                <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
+                {site.updatedAt ? (
+                  <span className="hidden text-xs sm:inline">
+                    <span className="mx-0.5" aria-hidden>
+                      ·
+                    </span>
+                    {formatUpdatedAt(site.updatedAt)}
                   </span>
-                  {t('list.columns.updatedAt')} {formatUpdatedAt(site.updatedAt)}
-                </span>
-              ) : null}
-            </p>
+                ) : null}
+              </p>
+            </div>
           </div>
-          {canList && agents.length > 1 ? (
-            <button
-              type="button"
-              className={cn(headerControlClass, 'max-w-[14rem] border-admin bg-admin-surface text-admin')}
-              aria-label={t('workspace.actions.switchAgent')}
-              onClick={() => setPickerOpen(true)}
-            >
-              <span className="min-w-0 truncate">{site.agentName}</span>
-              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-admin-muted" aria-hidden />
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {canList && agents.length > 1 ? (
+              <button
+                type="button"
+                className={cn(headerControlClass, 'max-w-[14rem] border-admin bg-admin-surface text-admin')}
+                aria-label={t('workspace.actions.switchAgent')}
+                onClick={() => setPickerOpen(true)}
+              >
+                <span className="min-w-0 truncate">{site.agentName}</span>
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-admin-muted" aria-hidden />
+              </button>
+            ) : null}
+            {canPrompt && activeTab !== 'debug' ? (
+              <Link to={ROUTES.apps.agentDebug(site.id)} className={adminGhostButtonClass}>
+                {t('workspace.actions.debug')} ↗
+              </Link>
+            ) : null}
+          </div>
         </div>
 
-        <nav className="-mb-px flex gap-0.5 overflow-x-auto" aria-label={t('workspace.title')}>
+        <nav className="-mb-px flex gap-[23px] overflow-x-auto" aria-label={t('workspace.title')}>
           {tabs.map((tab) => {
             const selected = activeTab === tab.key
             return (
@@ -192,8 +198,8 @@ export function AgentWorkspaceLayout() {
                 end={tab.end}
                 aria-current={selected ? 'page' : undefined}
                 className={cn(
-                  'admin-focus-ring shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-admin-muted transition hover:text-admin',
-                  selected && 'border-primary text-primary',
+                  'admin-focus-ring shrink-0 border-b-2 border-transparent py-[11px] text-sm font-medium text-admin-muted transition hover:text-admin',
+                  selected && 'border-primary font-semibold text-admin',
                 )}
               >
                 {t(`workspace.tabs.${tab.key}`)}

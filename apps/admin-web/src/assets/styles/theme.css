@@ -1,56 +1,53 @@
 /**
  * 主题层（theme）：Design tokens、深浅色、密度/主色偏好、Tailwind 桥接、layout 壳层语义类。
  * 不写 font-family / 根字号；页面专属样式放在各 page 目录，不放入本文件夹。
- * 数值以 docs/admin-web/DESIGN_SYSTEM.md §2 与 design-preview.html 为准。
  *
- * 对比（WCAG，文字×底色；标签底为 base 的 10% 透明叠在白/深色卡面上）：
- * - 浅色标签字（深一档）× muted 底：danger 5.54 / success 4.88 / warning 4.50 / info 5.24，均 ≥ 4.5。
- *   warning 用 12% 时 amber-700 仅 4.42，故 muted 取规范允许的 10% 下限。
- * - 浅色 danger 实底 × 白字 4.83。success 3.77、warning 3.19、info 4.10 未达 4.5，
- *   故这三色只做标签/文字，不做成实心按钮。
- * - 深色 primary blue-400 × 卡面 30 41 59 = 5.75；深色 primary 底 × 深字 15 23 42 = 7.02。
- * - 深色状态实底 × 深字：danger 6.45 / success 9.29 / warning 10.69 / info 8.33。
- * - 深色标签字（400）× 10% muted：danger 4.62 / success 6.24 / warning 7.10 / info 5.63。
- * - 四主色深色档 × 深字：蓝 7.02 / 紫 6.56 / 绿 10.25 / 橙 7.89；× 卡面均 ≥ 5.38。
+ * Gate 1 视觉基准：docs/admin-web/design/v3/reference.html（优先于旧 DESIGN_SYSTEM 尺寸/色）。
+ * API/RBAC/SSE/安全/数据语义仍以契约与代码为准。
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * 色板对齐 agent-admin-ui-style-design.md（2026-12-04）：
- * 页面 #F6F7FA／字 #172033／次字 #526075／边 #E1E5EC·#CCD3DF／主色 #6D28D9。
- * 与旧 DESIGN_SYSTEM v2 蓝主色冲突：以本提案为准（用户确认执行）。
+ * V3 HQ Console（浅色默认）：
+ * 页底 #F7F7F8／字 #24252B／次字 #696B76／边 #E0E1E6·#E9E9ED／主色 #5D50C7。
+ * 侧栏选中为中性灰 #E8E7ED，紫色仅主按钮与明确焦点。
  */
 :root {
-  --background: 246 247 250;
-  --foreground: 23 32 51;
+  --workspace-background: 247 247 248;
+  --workspace-surface: 255 255 255;
+  --background: 247 247 248;
+  --foreground: 36 37 43;
   --card: 255 255 255;
-  --card-muted: 246 247 250;
-  --border: 225 229 236;
-  --muted-foreground: 82 96 117;
-  --primary: 109 40 217;
+  --card-muted: 250 250 251;
+  --border: 224 225 230;
+  --border-subtle: 233 233 237;
+  --muted-foreground: 105 107 118;
+  --primary: 93 80 199;
   --primary-foreground: 255 255 255;
 
   --popover: 255 255 255;
-  --popover-foreground: 23 32 51;
-  --secondary: 246 247 250;
-  --secondary-foreground: 23 32 51;
-  --accent: 243 237 255;
-  --accent-foreground: 91 33 182;
-  --input: 204 211 223;
-  --ring: rgb(var(--primary) / 0.28);
-  --sidebar: 255 255 255;
-  --sidebar-foreground: 23 32 51;
-  --sidebar-accent: 243 237 255;
+  --popover-foreground: 36 37 43;
+  --secondary: 247 247 248;
+  --secondary-foreground: 36 37 43;
+  --accent: 240 238 249;
+  --accent-foreground: 93 80 199;
+  --accent-muted: 240 238 249;
+  --input: 222 223 229;
+  --ring: rgb(105 89 219 / 0.45);
+  --sidebar: 247 247 248;
+  --sidebar-foreground: 85 87 98;
+  --sidebar-accent: 232 231 237;
+  --navigation-active: 232 231 237;
 
-  /* 状态：设计稿 success/warning/danger 字色与底色 */
+  /* 状态：保留可读对比；success 对齐 reference 绿点 */
   --danger: 153 27 27;
   --danger-foreground: 255 255 255;
   --danger-emphasis: 153 27 27;
   --danger-muted: rgb(254 226 226);
-  --success: 22 101 52;
+  --success: 40 116 78;
   --success-foreground: 255 255 255;
-  --success-emphasis: 22 101 52;
+  --success-emphasis: 40 116 78;
   --success-muted: rgb(220 252 231);
   --warning: 146 64 14;
   --warning-foreground: 255 255 255;
@@ -61,74 +58,82 @@
   --info-emphasis: 3 105 161;
   --info-muted: rgb(var(--info) / 0.1);
 
-  --chart-1: 109 40 217;
-  --chart-2: 91 33 182;
-  --chart-3: 22 163 74;
+  --chart-1: 93 80 199;
+  --chart-2: 80 66 176;
+  --chart-3: 40 116 78;
   --chart-4: 234 88 12;
 
   --header-background: rgb(255 255 255);
-  --shadow-pop: 0 4px 16px rgb(23 32 51 / 0.08), 0 1px 3px rgb(23 32 51 / 0.06);
-  --shadow-overlay: 0 16px 48px rgb(23 32 51 / 0.18), 0 4px 12px rgb(23 32 51 / 0.1);
+  --shadow-pop: 0 4px 16px rgb(36 37 43 / 0.08), 0 1px 3px rgb(36 37 43 / 0.06);
+  --shadow-overlay: 0 16px 48px rgb(36 37 43 / 0.18), 0 4px 12px rgb(36 37 43 / 0.1);
   /* 不占用 Tailwind 的 --radius-*，避免改写全站 rounded 刻度 */
   --admin-radius-sm: 6px;
   --admin-radius-md: 8px;
-  --admin-radius-lg: 12px;
-  --admin-radius-xl: 16px;
+  --admin-radius-lg: 10px;
+  --admin-radius-xl: 12px;
+  --admin-workspace-radius: 9px;
 
-  /* 壳：侧栏 224／顶栏 56；控件与导航偏紧凑，避免字号/按钮「大而笨」 */
-  --admin-sidebar-width: 14rem;
+  /* 壳：侧栏 220／顶栏 52／页边 24；控件 ~34；导航 34–36 */
+  --admin-sidebar-width: 13.75rem;
   --admin-sidebar-collapsed-width: 4rem;
-  --admin-header-height: 3.5rem;
+  --admin-header-height: 3.25rem;
   --admin-page-padding: 1.5rem;
+  --admin-workspace-margin: 0.5rem;
+  --admin-control-height: 2.125rem;
   --admin-control-py: 0.375rem;
-  --admin-table-row-py: 0.625rem;
-  --admin-nav-item-height: 2.25rem;
+  --admin-table-row-py: 0.8125rem;
+  --admin-nav-item-height: 2.125rem;
 }
 
 .dark {
-  --background: 15 23 42;
-  --foreground: 241 245 249;
-  --card: 30 41 59;
-  --card-muted: 51 65 85;
-  --border: 51 65 85;
-  --muted-foreground: 148 163 184;
-  --primary: 96 165 250;
-  --primary-foreground: 15 23 42;
+  --workspace-background: 15 17 23;
+  --workspace-surface: 24 26 33;
+  --background: 15 17 23;
+  --foreground: 236 237 241;
+  --card: 24 26 33;
+  --card-muted: 32 34 42;
+  --border: 48 50 60;
+  --border-subtle: 42 44 54;
+  --muted-foreground: 148 150 162;
+  --primary: 151 140 232;
+  --primary-foreground: 18 16 36;
 
-  --popover: 30 41 59;
-  --popover-foreground: 241 245 249;
-  --secondary: 51 65 85;
-  --secondary-foreground: 241 245 249;
-  --accent: 76 29 149;
-  --accent-foreground: 221 214 254;
-  --input: 51 65 85;
-  --sidebar: 23 32 48;
-  --sidebar-foreground: 241 245 249;
-  --sidebar-accent: 30 41 59;
+  --popover: 24 26 33;
+  --popover-foreground: 236 237 241;
+  --secondary: 32 34 42;
+  --secondary-foreground: 236 237 241;
+  --accent: 48 42 78;
+  --accent-foreground: 206 200 255;
+  --accent-muted: 48 42 78;
+  --input: 48 50 60;
+  --sidebar: 15 17 23;
+  --sidebar-foreground: 196 198 208;
+  --sidebar-accent: 42 44 54;
+  --navigation-active: 42 44 54;
 
   --danger: 248 113 113;
-  --danger-foreground: 15 23 42;
+  --danger-foreground: 15 17 23;
   --danger-emphasis: 248 113 113;
   --danger-muted: rgb(248 113 113 / 0.16);
-  --success: 52 211 153;
-  --success-foreground: 15 23 42;
-  --success-emphasis: 52 211 153;
-  --success-muted: rgb(52 211 153 / 0.16);
+  --success: 74 222 128;
+  --success-foreground: 15 17 23;
+  --success-emphasis: 74 222 128;
+  --success-muted: rgb(74 222 128 / 0.16);
   --warning: 251 191 36;
-  --warning-foreground: 15 23 42;
+  --warning-foreground: 15 17 23;
   --warning-emphasis: 251 191 36;
   --warning-muted: rgb(251 191 36 / 0.16);
   --info: 56 189 248;
-  --info-foreground: 15 23 42;
+  --info-foreground: 15 17 23;
   --info-emphasis: 56 189 248;
   --info-muted: rgb(56 189 248 / 0.16);
 
-  --chart-1: 96 165 250;
+  --chart-1: 151 140 232;
   --chart-2: 167 139 250;
   --chart-3: 74 222 128;
   --chart-4: 251 146 60;
 
-  --header-background: rgb(23 32 48 / 0.9);
+  --header-background: rgb(24 26 33 / 0.92);
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.35);
   --shadow-overlay: 0 16px 48px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.5);
 }
@@ -140,7 +145,7 @@ html[data-primary-color='blue']:not(.dark) {
 }
 
 html[data-primary-color='purple']:not(.dark) {
-  --primary: 109 40 217;
+  --primary: 93 80 199;
   --primary-foreground: 255 255 255;
 }
 
@@ -160,8 +165,8 @@ html.dark[data-primary-color='blue'] {
 }
 
 html.dark[data-primary-color='purple'] {
-  --primary: 167 139 250;
-  --primary-foreground: 15 23 42;
+  --primary: 151 140 232;
+  --primary-foreground: 18 16 36;
 }
 
 html.dark[data-primary-color='green'] {
@@ -174,25 +179,28 @@ html.dark[data-primary-color='orange'] {
   --primary-foreground: 15 23 42;
 }
 
-/* 密度偏好：default 对齐设计稿 24px 内容边距、40px 导航行、~48px 表行 */
+/* 密度偏好：default 对齐 V3 24px 边距、34px 导航/控件 */
 html[data-density='comfortable'] {
   --admin-page-padding: 1.75rem;
+  --admin-control-height: 2.25rem;
   --admin-control-py: 0.5rem;
-  --admin-table-row-py: 0.75rem;
-  --admin-nav-item-height: 2.5rem;
+  --admin-table-row-py: 0.875rem;
+  --admin-nav-item-height: 2.25rem;
 }
 
 html[data-density='default'] {
   --admin-page-padding: 1.5rem;
+  --admin-control-height: 2.125rem;
   --admin-control-py: 0.375rem;
-  --admin-table-row-py: 0.625rem;
-  --admin-nav-item-height: 2.25rem;
+  --admin-table-row-py: 0.8125rem;
+  --admin-nav-item-height: 2.125rem;
 }
 
 html[data-density='compact'] {
   --admin-page-padding: 1rem;
+  --admin-control-height: 2rem;
   --admin-control-py: 0.25rem;
-  --admin-table-row-py: 0.5rem;
+  --admin-table-row-py: 0.625rem;
   --admin-nav-item-height: 2rem;
 }
 
@@ -247,7 +255,11 @@ html[data-density='compact'] {
 /* layout 壳层语义类（全局复用，非单页样式）
    2026-11-12 #236：以下语义色/阴影类以 Tailwind v4 @utility 定义，hover:/placeholder: 等变体可正常生效。 */
 @utility bg-admin-page {
-  background-color: rgb(var(--background));
+  background-color: rgb(var(--workspace-background));
+}
+
+@utility bg-admin-workspace {
+  background-color: rgb(var(--workspace-surface));
 }
 
 @utility bg-admin-surface {
@@ -264,6 +276,10 @@ html[data-density='compact'] {
 
 @utility border-admin {
   border-color: rgb(var(--border));
+}
+
+@utility border-admin-subtle {
+  border-color: rgb(var(--border-subtle));
 }
 
 @utility text-admin {
@@ -441,108 +457,163 @@ html[data-density='compact'] {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgb(var(--primary)), rgb(var(--chart-2)));
   color: rgb(255 255 255);
   font-weight: 600;
 }
 
 .admin-brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  font-size: 13px;
+  width: 29px;
+  height: 29px;
+  border-radius: 7px;
+  background: rgb(40 40 51);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
+.dark .admin-brand-mark {
+  background: rgb(var(--primary));
+  color: rgb(var(--primary-foreground));
+}
+
 .admin-avatar {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
+  background: rgb(var(--accent-muted));
+  color: rgb(var(--accent-foreground));
   font-size: 12px;
 }
 
 .admin-nav-item {
   position: relative;
-  height: var(--admin-nav-item-height);
-  border-radius: var(--admin-radius-md);
+  min-height: var(--admin-nav-item-height);
+  border-radius: var(--admin-radius-sm);
   color: rgb(var(--sidebar-foreground));
+  font-weight: 500;
   transition: background-color 150ms, color 150ms;
 }
 
 .admin-nav-item:hover {
-  background-color: rgb(var(--primary) / 0.06);
+  background-color: rgb(var(--navigation-active) / 0.55);
+  color: rgb(var(--foreground));
 }
 
 .admin-nav-item[aria-current='page'] {
-  background-color: rgb(var(--accent));
-  color: rgb(var(--accent-foreground));
+  background-color: rgb(var(--navigation-active));
+  color: rgb(var(--foreground));
+  font-weight: 650;
 }
 
 .admin-active-inset {
-  background-color: rgb(var(--accent));
+  background-color: rgb(var(--navigation-active));
 }
 
 .admin-nav-item[aria-current='page']:hover {
-  background-color: rgb(var(--accent));
+  background-color: rgb(var(--navigation-active));
 }
 
 .admin-nav-group-title {
+  color: rgb(116 118 128);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dark .admin-nav-group-title {
   color: rgb(var(--muted-foreground));
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: none;
+}
+
+/* V3 工作面：白连续面，去掉「每页再套厚卡片」 */
+.admin-workspace-shell {
+  display: flex;
+  min-height: calc(100dvh - var(--admin-workspace-margin) * 2);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(222 223 228);
+  border-radius: var(--admin-workspace-radius);
+  background: rgb(var(--workspace-surface));
+}
+
+.dark .admin-workspace-shell {
+  border-color: rgb(var(--border));
 }
 
 .admin-table-shell {
   overflow: hidden;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--admin-radius-lg);
-  background: rgb(var(--card));
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .admin-table-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid rgb(var(--border));
-  background: rgb(var(--card-muted));
-  padding: 10px 12px;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: none;
+  background: transparent;
+  padding: 0 0 14px;
 }
 
 .admin-data-table {
   width: 100%;
-  border-collapse: separate;
+  border-collapse: collapse;
   border-spacing: 0;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
+  table-layout: fixed;
 }
 
 .admin-data-table thead th {
-  height: 40px;
-  border-bottom: 1px solid rgb(var(--border));
+  height: auto;
+  border-top: 1px solid rgb(var(--border-subtle));
+  border-bottom: 1px solid rgb(var(--border-subtle));
   background: rgb(var(--card-muted));
-  padding: 0 12px;
+  padding: 10px 14px;
   color: rgb(var(--muted-foreground));
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 550;
   letter-spacing: 0;
+  line-height: 18px;
   text-transform: none;
   white-space: nowrap;
 }
 
+.admin-data-table thead th:first-child,
+.admin-data-table tbody td:first-child {
+  padding-left: 26px;
+}
+
+.admin-data-table thead th:last-child,
+.admin-data-table tbody td:last-child {
+  padding-right: 26px;
+}
+
 .admin-data-table tbody td {
-  border-bottom: 1px solid rgb(var(--border));
-  padding-right: 12px;
-  padding-left: 12px;
+  border-bottom: 1px solid rgb(237 237 240);
+  padding: 13px 14px;
   vertical-align: middle;
   color: rgb(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+.dark .admin-data-table tbody td {
+  border-bottom-color: rgb(var(--border));
 }
 
 .admin-data-table tbody tr:last-child td {
-  border-bottom: none;
+  border-bottom: 1px solid rgb(237 237 240);
+}
+
+.admin-data-table tbody tr:hover {
+  background-color: rgb(250 250 250);
+}
+
+.dark .admin-data-table tbody tr:hover {
+  background-color: rgb(var(--card-muted) / 0.55);
 }
 
 .admin-seg {

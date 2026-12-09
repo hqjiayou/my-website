@@ -133,12 +133,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     const demoRow = page.getByRole('row', { name: /Demo Agent/ })
-    const kindSelect = demoRow.locator('select').filter({ has: page.locator('option[value="AI_ONLY"]') })
-    await expect(kindSelect).toBeVisible()
-    await kindSelect.focus()
-    await page.keyboard.press('ArrowDown')
+    await demoRow.getByRole('button', { name: 'More actions for Demo Agent' }).click()
+    const setKindSite = page.getByRole('menuitem', { name: /Set kind.*Site|设为.*Site/i })
+    await expect(setKindSite).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(page).toHaveURL(/\/agent\/?$/)
-    await kindSelect.selectOption('SITE')
+    await demoRow.getByRole('button', { name: 'More actions for Demo Agent' }).click()
+    await page.getByRole('menuitem', { name: /Set kind.*Site|设为.*Site/i }).click()
     await expect(page).toHaveURL(/\/agent\/?$/)
 
     // 知识关联入口在 Config → Knowledge spaces，不在列表行内。
@@ -162,15 +163,11 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent')
 
     const otherRow = page.getByRole('row', { name: /Other Agent/ })
+    await expect(otherRow.getByRole('button', { name: /Debug|调试/ })).toBeVisible()
     await otherRow.getByRole('button', { name: 'More actions for Other Agent' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Debug' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /Set kind|设为/i }).first()).toBeVisible()
     await expect(page).toHaveURL(/\/agent\/?$/)
     await page.keyboard.press('Escape')
-
-    const otherKind = otherRow.locator('select').first()
-    await otherKind.focus()
-    await page.keyboard.press(' ')
-    await expect(page).toHaveURL(/\/agent\/?$/)
 
     // 非交互区点击仍可进入工作区（鼠标捷径，不是唯一入口）。
     await otherRow.getByText('other-agent').click()

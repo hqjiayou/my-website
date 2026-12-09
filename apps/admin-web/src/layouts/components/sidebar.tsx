@@ -104,8 +104,8 @@ export function Sidebar() {
         onFocus={compactMode ? showTooltip : undefined}
         onBlur={compactMode ? hideTooltip : undefined}
         className={cn(
-          'admin-nav-item admin-focus-ring flex items-center text-[13px] font-medium',
-          compactMode ? 'justify-center px-0' : 'gap-2.5 px-2.5',
+          'admin-nav-item admin-focus-ring flex items-center px-[9px] py-[7px] text-sm',
+          compactMode ? 'justify-center px-0' : 'gap-2.5',
         )}
       >
         <item.icon className="h-4 w-4 shrink-0 opacity-80" strokeWidth={1.5} aria-hidden />
@@ -127,12 +127,12 @@ export function Sidebar() {
     const activeChild = sidebarGroupHasActiveChild(group, location.pathname)
 
     return (
-      <div key={group.id} className="pt-3 first:pt-0">
+      <div key={group.id} className="grid gap-[3px] pt-6 first:pt-0">
         <button
           type="button"
           onClick={() => toggleGroup(group)}
           className={cn(
-            'admin-nav-group-title admin-focus-ring mb-1 flex h-7 w-full items-center justify-between px-2.5 text-left',
+            'admin-nav-group-title admin-focus-ring mb-1 flex h-7 w-full items-center justify-between px-[9px] text-left',
             activeChild && 'cursor-default',
           )}
           aria-expanded={expanded}
@@ -148,7 +148,7 @@ export function Sidebar() {
           />
         </button>
         {expanded ? (
-          <div className="flex flex-col gap-0.5">{group.children.map((child) => renderLeafLink(child))}</div>
+          <div className="grid gap-[3px]">{group.children.map((child) => renderLeafLink(child))}</div>
         ) : null}
       </div>
     )
@@ -172,15 +172,15 @@ export function Sidebar() {
         aria-modal={desktop || !isSidebarOpen ? undefined : true}
         aria-label={tLayout('sidebar.title')}
         className={cn(
-          // 展开 224（w-56）／折叠 64（w-16）；窄屏抽屉仍 224
-          'fixed inset-y-0 left-0 z-50 flex w-56 flex-col border-r border-admin bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
+          // 展开 220／折叠 64；窄屏抽屉仍 220
+          'fixed inset-y-0 left-0 z-50 flex w-[13.75rem] flex-col bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
           compact && 'lg:w-16',
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div
           className={cn(
-            'relative flex h-14 shrink-0 items-center gap-2 border-b border-admin px-3 max-lg:pr-12',
+            'relative flex h-[52px] shrink-0 items-center gap-2.5 px-3 max-lg:pr-12',
             compact && 'lg:justify-center lg:px-2',
           )}
         >
@@ -227,7 +227,7 @@ export function Sidebar() {
           </button>
         </div>
 
-        <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
+        <nav className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-sm text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}
@@ -237,7 +237,7 @@ export function Sidebar() {
               entry.type === 'group' ? (
                 renderGroup(entry)
               ) : (
-                <div key={entry.path} className="mb-0.5">
+                <div key={entry.path} className="grid gap-[3px]">
                   {renderLeafLink(entry, compact)}
                 </div>
               ),

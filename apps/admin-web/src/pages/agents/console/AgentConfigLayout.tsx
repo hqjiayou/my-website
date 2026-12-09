@@ -11,11 +11,10 @@ import { buildAgentConfigNavItems, firstAgentConfigPath } from '../agentConfigNa
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 
 const subNavClass =
-  'admin-focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin'
+  'admin-nav-item admin-focus-ring flex w-full items-center gap-2.5 px-[9px] py-[7px] text-left text-[13px] text-admin-muted'
 
 /**
- * 配置区壳：按**内容容器宽**分栏（约 56rem），不足时横向滚动 tabs。
- * 避免仅凭 viewport `lg` 在 1024–1279 + 全局侧栏时挤扁表单。
+ * 配置区壳：190px 子导航 + 连续内容面（V3 split），弱分隔无卡片套卡片。
  */
 export function AgentConfigLayout() {
   const { t } = useTranslation('sites')
@@ -39,13 +38,12 @@ export function AgentConfigLayout() {
   }
 
   return (
-    <div className="@container/agent-config">
-      <div className="grid items-start gap-3 @[56rem]:grid-cols-[12rem_minmax(0,1fr)]">
-        {/* 子导航仅在此出现；无外层卡片边框，避免与 SectionShell 边框套边框 */}
-        <aside className="@[56rem]:sticky @[56rem]:top-[calc(3.5rem+var(--admin-page-padding))]">
+    <div className="@container/agent-config flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 items-stretch gap-0 @[56rem]:grid-cols-[190px_minmax(0,1fr)]">
+        <aside className="border-b border-admin-subtle @[56rem]:border-r @[56rem]:border-b-0">
           <nav
             ref={navRef}
-            className="flex gap-1 overflow-x-auto pb-1 @[56rem]:flex-col @[56rem]:overflow-visible @[56rem]:pb-0"
+            className="flex gap-1 overflow-x-auto px-2.5 py-4 @[56rem]:flex-col @[56rem]:overflow-visible"
             aria-label={t('workspace.tabs.config')}
           >
             {items.map((item) => (
@@ -53,20 +51,16 @@ export function AgentConfigLayout() {
                 key={item.key}
                 to={item.to}
                 className={({ isActive }) =>
-                  cn(
-                    subNavClass,
-                    'shrink-0 whitespace-nowrap @[56rem]:w-full',
-                    isActive && 'bg-primary/12 text-primary',
-                  )
+                  cn(subNavClass, 'shrink-0 whitespace-nowrap @[56rem]:w-full', isActive && 'text-admin')
                 }
               >
-                <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                <item.icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
                 {t(item.labelKey)}
               </NavLink>
             ))}
           </nav>
         </aside>
-        <div className="min-w-0">
+        <div className="min-h-0 min-w-0 overflow-auto">
           <Suspense fallback={<RouteFallback />}>
             <Outlet context={{ site } satisfies AgentWorkspaceOutletContext} />
           </Suspense>

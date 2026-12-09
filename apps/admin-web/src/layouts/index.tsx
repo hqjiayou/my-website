@@ -9,26 +9,26 @@ import { MainContainer } from './components/mainContainer'
 import { Sidebar } from './components/sidebar'
 
 /**
- * 后台基础布局：Sidebar + Header + Main 三栏组合。
- * 仅负责壳层结构与偏好同步，业务菜单等内容由各自模块注入。
- * 内容最大宽类在 theme.css：admin-content-data / admin-content-form / admin-content-doc。
+ * 后台基础布局：Sidebar + 白连续工作面（Header + Main）。
+ * 壳尺寸对齐 V3 reference：侧栏 220／折叠 64／工作面 margin 8／radius 9。
  */
 export function AdminLayout() {
   const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
 
   return (
-    <div className="min-h-screen bg-admin-page text-admin">
+    <div className="min-h-dvh bg-admin-page text-admin">
       <SystemThemeSync />
       <Sidebar />
-      {/* 侧栏占位与 aside 宽同步：展开 224（w-56）／折叠 64（w-16），避免正文假偏移 */}
       <div
         className={cn(
-          'transition-[padding] duration-200 ease-out',
-          sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-56',
+          'min-h-dvh transition-[padding] duration-200 ease-out',
+          sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[13.75rem]',
         )}
       >
-        <Header />
-        <MainContainer />
+        <div className="admin-workspace-shell m-0 min-h-dvh rounded-none border-0 lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:min-h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border lg:border-admin">
+          <Header />
+          <MainContainer />
+        </div>
       </div>
     </div>
   )

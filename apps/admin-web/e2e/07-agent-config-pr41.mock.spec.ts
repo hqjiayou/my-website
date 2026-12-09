@@ -9,10 +9,12 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
   test('unsaved draft blocks config navigation; stay keeps edits', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent/config/prompt')
-    await expect(page.getByRole('heading', { name: 'Prompt' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /System Prompt|系统提示/i })).toBeVisible()
 
-    const promptBox = page.locator('textarea').first()
-    await promptBox.fill('Draft prompt — do not lose me')
+    const promptBox = page.locator('.cm-content').first()
+    await promptBox.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('Draft prompt — do not lose me')
     await expect(page.getByText('Unsaved changes').or(page.getByRole('button', { name: 'Discard' }))).toBeVisible()
 
     await page.getByRole('link', { name: 'Knowledge' }).click()
@@ -20,7 +22,7 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
     await expect(leaveDialog).toBeVisible()
     await leaveDialog.getByRole('button', { name: 'Keep editing' }).click()
     await expect(page).toHaveURL(/\/config\/prompt/)
-    await expect(promptBox).toHaveValue('Draft prompt — do not lose me')
+    await expect(promptBox).toContainText('Draft prompt — do not lose me')
 
     await page.getByRole('link', { name: 'Knowledge' }).click()
     await expect(leaveDialog).toBeVisible()
@@ -34,10 +36,12 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
     await page.goto('/agent/42/agent/config/models')
     await page.getByRole('link', { name: 'Prompt' }).first().click()
     await expect(page).toHaveURL(/\/config\/prompt/)
-    await expect(page.getByRole('heading', { name: 'Prompt' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /System Prompt|系统提示/i })).toBeVisible()
 
-    const promptBox = page.locator('textarea').first()
-    await promptBox.fill('Draft prompt — back button')
+    const promptBox = page.locator('.cm-content').first()
+    await promptBox.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('Draft prompt — back button')
     const leaveDialog = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
 
     await page.goBack()
@@ -45,7 +49,7 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
     await leaveDialog.getByRole('button', { name: 'Keep editing' }).click()
     await expect(leaveDialog).toBeHidden()
     await expect(page).toHaveURL(/\/config\/prompt/)
-    await expect(promptBox).toHaveValue('Draft prompt — back button')
+    await expect(promptBox).toContainText('Draft prompt — back button')
 
     // 再次后退：仍拦截（无循环 / 历史错乱）；放弃后真正回到上一页，且不再弹窗。
     await page.goBack()

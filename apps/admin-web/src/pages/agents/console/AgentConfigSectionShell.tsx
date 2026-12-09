@@ -5,8 +5,7 @@ import { cn } from '@/lib/cn'
 type EditState = 'clean' | 'dirty' | 'saving' | 'saved' | 'error'
 
 /**
- * 配置子页统一壳：一张卡，标题行（标题 + 行内摘要 + 右侧操作）→ 内容。
- * 不承载业务保存逻辑，只统一视觉层次。
+ * 配置子页统一壳：连续工作面，弱边框，减少边框套边框。
  */
 export function AgentConfigSectionShell({
   title,
@@ -24,18 +23,17 @@ export function AgentConfigSectionShell({
   summary?: ReactNode
   editState?: EditState
   editStateLabel?: string
-  /** 标题行右侧主操作（如跳转平台页） */
   action?: ReactNode
   actions?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
-    <section className={cn('space-y-3 rounded-xl border border-admin bg-admin-surface p-4', className)}>
-      <header>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className={cn('flex min-h-0 flex-1 flex-col', className)}>
+      {title || description || summary || action || editState ? (
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-sm font-semibold text-admin">{title}</h2>
+            {title ? <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">{title}</h2> : null}
             {summary ? <span className="text-xs text-admin-muted">{summary}</span> : null}
             {description ? <p className="basis-full text-xs text-admin-muted">{description}</p> : null}
           </div>
@@ -44,7 +42,7 @@ export function AgentConfigSectionShell({
             {editState && editState !== 'clean' && editStateLabel ? (
               <span
                 className={cn(
-                  'sticky top-2 z-[1] shrink-0 rounded-full px-2.5 py-1 text-xs font-medium',
+                  'sticky top-2 z-[1] shrink-0 rounded-md px-2.5 py-1 text-xs font-medium',
                   editState === 'dirty' && 'bg-warning-muted text-warning-emphasis',
                   editState === 'saving' && 'bg-info-muted text-info-emphasis',
                   editState === 'saved' && 'bg-success-muted text-success-emphasis',
@@ -56,10 +54,10 @@ export function AgentConfigSectionShell({
               </span>
             ) : null}
           </div>
-        </div>
-      </header>
-      <div className="min-w-0 space-y-4">{children}</div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 border-t border-admin pt-3">{actions}</div> : null}
+        </header>
+      ) : null}
+      <div className="min-h-0 min-w-0 flex-1">{children}</div>
+      {actions ? <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-admin-subtle pt-3">{actions}</div> : null}
     </section>
   )
 }

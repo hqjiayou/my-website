@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Settings2 } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -7,10 +7,10 @@ import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { FormDialog, Spinner } from '@/components/admin'
+import { MarkdownPromptEditor } from '@/components/admin/markdownPromptEditor'
 import {
   adminDangerButtonMdClass,
   adminFieldClass,
-  adminFilterFieldClass,
   adminFormActionsClass,
   adminGhostButtonClass,
   adminPrimaryButtonClass,
@@ -45,16 +45,13 @@ function parseTemperature(raw: string): number | null | undefined {
 }
 
 /**
- * 智能体 Prompt 配置（Issue #214 UoW-4）：本地副本（systemPrompt＋temperature）存 agent 行，
- * 保存即生效（正式对话/试聊同口径）。模板只提供拷贝：「套用」覆写本地副本并刷新来源留痕，
- * 「另存为模板」把已保存的副本存入模板库。默认技能集在「技能 / MCP」页维护，
- * 这里保存时原样回传服务端的 defaultSkillIds，不改动它。
+ * 智能体 Prompt 配置：V3 editorgrid（主编辑 + 248px 参数栏 + SaveBar）。
+ * 保存语义与未保存守卫不变；无草稿试跑 API，参数栏标明仅测已保存配置。
  */
 export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
   const { t } = useTranslation('aiAdmin')
   const { t: tSites } = useTranslation('sites')
   const queryClient = useQueryClient()
-  // 草稿为 null 表示跟随服务端值；编辑后才落草稿，保存/套用成功后回到跟随。
   const [draft, setDraft] = useState<Draft | null>(null)
   const [templateSelection, setTemplateSelection] = useState('')
   const [templateName, setTemplateName] = useState('')
@@ -150,52 +147,153 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
       : (server.promptTemplateName ?? `#${server.promptTemplateId}`)
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <p className="text-xs text-admin-muted">
-          {t('prompts.sourceLabel')}
-          <span className="ml-1.5 font-medium text-admin">{sourceName}</span>
-        </p>
-        <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
-        <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+        <div>
+          <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">
+            {t('prompts.systemPrompt', { defaultValue: 'System Prompt' })}
+          </h2>
+          <p className="mt-0.5 text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+        </div>
+        <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+          <button
+            type="button"
+            className={adminSecondaryButtonClass}
+            disabled={templateSelection === '' || loadMutation.isPending}
+            onClick={() => (templateSelection ? setConfirmingLoad(true) : undefined)}
+            title={t('prompts.loadTemplate')}
+          >
+            {t('prompts.loadTemplate')}
+          </button>
+        </PermissionGate>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex items-center gap-2 text-xs text-admin-muted">
-          {t('prompts.temperature')}
-          <input
-            className={cn(adminFilterFieldClass, 'w-24')}
-            type="number"
-            min={0}
-            max={2}
-            step={0.1}
-            value={current.temperature}
-            placeholder={t('prompts.temperaturePlaceholder')}
-            title={t('prompts.temperatureHint')}
-            aria-invalid={temperatureInvalid || undefined}
-            onChange={(event) => setDraft({ ...current, temperature: event.target.value })}
-          />
-        </label>
-        {temperatureInvalid ? (
-          <span className="text-xs text-danger-emphasis" role="alert">
-            {t('prompts.temperatureInvalid')}
-          </span>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2">
-          {dirty ? (
-            <>
-              <span className="text-xs font-medium text-warning-emphasis" role="status">
-                {tSites('aiWorkspace.chainPreset.dirty')}
+      <div className="grid min-h-[320px] flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_248px]">
+        <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden rounded-[7px] border border-admin">
+          <div className="flex h-10 shrink-0 items-center justify-between border-b border-admin bg-admin-surface-muted px-3">
+            <b className="text-xs font-semibold text-admin">{t('prompts.systemPrompt')}</b>
+            <span className="text-xs text-admin-muted">Markdown</span>
+          </div>
+          <div className="min-h-0 flex-1">
+            <MarkdownPromptEditor
+              value={current.systemPrompt}
+              onChange={(systemPrompt) => setDraft({ ...current, systemPrompt })}
+              ariaLabel={t('prompts.systemPrompt')}
+              placeholder={t('prompts.systemPromptHint')}
+              className="h-full min-h-[320px]"
+            />
+          </div>
+          <div className="flex h-10 shrink-0 items-center justify-between border-t border-admin bg-admin-surface-muted px-3">
+            <span className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</span>
+            <span className="text-xs tabular-nums text-admin-muted">
+              {current.systemPrompt.length} / 8000
+            </span>
+          </div>
+        </div>
+
+        <aside className="min-w-0">
+          <div className="mb-5 grid gap-1.5">
+            <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
+              {t('prompts.temperature')}
+            </label>
+            <input
+              id={`prompt-temp-${agentId}`}
+              className={cn(adminFieldClass)}
+              type="number"
+              min={0}
+              max={2}
+              step={0.1}
+              value={current.temperature}
+              placeholder={t('prompts.temperaturePlaceholder')}
+              title={t('prompts.temperatureHint')}
+              aria-invalid={temperatureInvalid || undefined}
+              onChange={(event) => setDraft({ ...current, temperature: event.target.value })}
+            />
+            <p className="text-xs text-admin-muted">{t('prompts.temperatureHint')}</p>
+            {temperatureInvalid ? (
+              <span className="text-xs text-danger-emphasis" role="alert">
+                {t('prompts.temperatureInvalid')}
               </span>
+            ) : null}
+          </div>
+
+          <div className="mb-5 grid gap-1.5">
+            <label className="text-[13px] font-semibold text-admin">{t('prompts.sourceLabel')}</label>
+            <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
+            <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
+          </div>
+
+          <div className="mb-5 grid gap-1.5">
+            <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
+              {t('prompts.templateLabel')}
+            </label>
+            <select
+              id={`prompt-tpl-${agentId}`}
+              className={adminFieldClass}
+              value={templateSelection}
+              disabled={templatesQuery.isPending}
+              onChange={(event) => setTemplateSelection(event.target.value)}
+            >
+              <option value="">{t('prompts.templateNone')}</option>
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </select>
+            <input
+              className={adminFieldClass}
+              value={templateName}
+              onChange={(event) => setTemplateName(event.target.value)}
+              placeholder={t('prompts.templateNamePlaceholder')}
+              aria-label={t('prompts.templateNamePlaceholder')}
+            />
+            <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
               <button
                 type="button"
-                className={adminGhostButtonClass}
-                disabled={saveMutation.isPending}
-                onClick={() => setDraft(null)}
+                className={adminSecondaryButtonClass}
+                disabled={dirty || templateName.trim() === '' || saveAsMutation.isPending}
+                onClick={() => saveAsMutation.mutate()}
               >
-                {t('prompts.discard')}
+                {saveAsMutation.isPending ? <Spinner /> : null}
+                {t('prompts.saveAsTemplate')}
               </button>
-            </>
+            </PermissionGate>
+            <Link
+              to={ROUTES.ai.promptTemplates}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              <Settings2 className="h-4 w-4" aria-hidden />
+              {t('prompts.manageTemplates')}
+            </Link>
+          </div>
+
+          <div className="grid gap-1.5">
+            <label className="text-[13px] font-semibold text-admin">
+              {t('prompts.debugBehavior', { defaultValue: '调试行为' })}
+            </label>
+            <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+            <Link to={ROUTES.apps.agentDebug(agentId)} className={cn(adminSecondaryButtonClass, 'w-fit')}>
+              {tSites('workspace.actions.debug')} ↗
+            </Link>
+          </div>
+        </aside>
+      </div>
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-admin bg-admin-surface py-3">
+        <span className="text-xs text-admin-muted" role="status">
+          {dirty ? tSites('aiWorkspace.chainPreset.dirty') : t('prompts.savedState', { defaultValue: '已保存' })}
+        </span>
+        <div className="flex items-center gap-2">
+          {dirty ? (
+            <button
+              type="button"
+              className={adminGhostButtonClass}
+              disabled={saveMutation.isPending}
+              onClick={() => setDraft(null)}
+            >
+              {t('prompts.discard')}
+            </button>
           ) : null}
           <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
             <button
@@ -210,81 +308,6 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
           </PermissionGate>
         </div>
       </div>
-
-      <div>
-        <textarea
-          className={cn(adminFieldClass, 'min-h-[26rem] font-mono text-sm leading-6')}
-          rows={18}
-          maxLength={8000}
-          value={current.systemPrompt}
-          aria-label={t('prompts.systemPrompt')}
-          placeholder={t('prompts.systemPromptHint')}
-          onChange={(event) => setDraft({ ...current, systemPrompt: event.target.value })}
-        />
-        <p className="mt-1 text-right text-xs tabular-nums text-admin-muted">
-          {current.systemPrompt.length} / 8000
-        </p>
-      </div>
-
-      <details className="group border-t border-admin pt-3">
-        <summary className="admin-focus-ring cursor-pointer list-none text-xs font-medium text-admin-muted hover:text-admin">
-          <span className="inline-flex items-center gap-1">
-            <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" aria-hidden />
-            {t('prompts.templateLabel')}
-          </span>
-        </summary>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <select
-            className={adminFilterFieldClass}
-            value={templateSelection}
-            disabled={templatesQuery.isPending}
-            onChange={(event) => setTemplateSelection(event.target.value)}
-            aria-label={t('prompts.templateLabel')}
-          >
-            <option value="">{t('prompts.templateNone')}</option>
-            {templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.name}
-              </option>
-            ))}
-          </select>
-          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              disabled={templateSelection === '' || loadMutation.isPending}
-              onClick={() => setConfirmingLoad(true)}
-            >
-              {t('prompts.loadTemplate')}
-            </button>
-          </PermissionGate>
-          <input
-            className={adminFilterFieldClass}
-            value={templateName}
-            onChange={(event) => setTemplateName(event.target.value)}
-            placeholder={t('prompts.templateNamePlaceholder')}
-            aria-label={t('prompts.templateNamePlaceholder')}
-          />
-          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              disabled={dirty || templateName.trim() === '' || saveAsMutation.isPending}
-              onClick={() => saveAsMutation.mutate()}
-            >
-              {saveAsMutation.isPending ? <Spinner /> : null}
-              {t('prompts.saveAsTemplate')}
-            </button>
-          </PermissionGate>
-          <Link
-            to={ROUTES.ai.promptTemplates}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
-          >
-            <Settings2 className="h-4 w-4" aria-hidden />
-            {t('prompts.manageTemplates')}
-          </Link>
-        </div>
-      </details>
 
       {confirmingLoad ? (
         <FormDialog

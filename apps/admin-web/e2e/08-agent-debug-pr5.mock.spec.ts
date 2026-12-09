@@ -40,8 +40,10 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toHaveCount(0)
 
     await page.getByRole('button', { name: /Open debug parameters|打开调试/ }).click()
-    await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toBeVisible()
-    await expect(page.getByText(/Applies only to the current turns|仅作用于本预览/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Debug parameters|调试参数|Inspector/i }).first()).toBeVisible()
+    await expect(
+      page.getByText(/Applies only to the current turns|仅作用于本预览|测试已保存配置|saved config/i).first(),
+    ).toBeVisible()
 
     await page.getByRole('button', { name: 'API Key' }).click()
     await expect(page.locator('select').first()).toBeVisible()
@@ -64,7 +66,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1024.png', fullPage: true })
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.getByRole('complementary', { name: /Debug parameters|调试参数/ }).getByRole('button', { name: /Close/ }).click()
+    await page.getByRole('button', { name: /Close|关闭|×/i }).first().click()
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toHaveCount(0)
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1440.png', fullPage: true })
   })

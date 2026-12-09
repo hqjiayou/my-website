@@ -3,7 +3,7 @@
 const adminFocusRing = 'admin-focus-ring'
 
 const adminFieldChrome =
-  'admin-field-chrome h-8 rounded-md border border-admin bg-admin-surface px-2.5 text-[13px] text-admin outline-none placeholder:text-admin-muted transition focus:border-primary disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted'
+  'admin-field-chrome h-[var(--admin-control-height)] rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-sm text-admin outline-none placeholder:text-admin-muted transition focus:border-primary disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted'
 
 export const adminFieldClass = `w-full ${adminFieldChrome}`
 
@@ -13,17 +13,17 @@ export const adminFilterFieldClass = `w-36 ${adminFieldChrome}`
 export const adminFormActionsClass = 'mt-4 flex justify-end gap-2'
 
 export const adminPrimaryButtonClass =
-  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-admin-primary px-2.5 text-[13px] font-medium text-admin-on-primary transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
+  `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] bg-admin-primary px-[11px] text-sm font-medium leading-5 text-admin-on-primary transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
 
 export const adminSecondaryButtonClass =
-  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-admin bg-admin-surface px-2.5 text-[13px] font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
+  `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-[11px] text-sm font-medium leading-5 text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
 
-/** 次按钮 sm 档（28）：Alert 重试、行内次级操作等紧凑场景；与 md 档同一视觉家族。 */
+/** 次按钮 sm 档：行内次级操作；与 md 档同一视觉家族。 */
 export const adminSecondaryButtonSmClass =
-  `inline-flex h-7 items-center justify-center gap-1 rounded-md border border-admin bg-admin-surface px-2 text-xs font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
+  `inline-flex h-8 items-center justify-center gap-1 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
 export const adminGhostButtonClass =
-  `inline-flex items-center gap-1 rounded-md border border-admin bg-admin-surface px-2 py-1 text-xs text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
+  `inline-flex items-center gap-1 rounded-[var(--admin-radius-sm)] border-0 bg-transparent px-2 py-1 text-xs text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
 const adminDangerSm = 'h-7 gap-1 rounded-md px-2 text-xs'
 const adminDangerMd = 'gap-2 rounded-lg px-3 text-sm admin-control'

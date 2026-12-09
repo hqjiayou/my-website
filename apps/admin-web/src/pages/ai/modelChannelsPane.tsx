@@ -273,9 +273,9 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
   }
 
   return (
-    <div className="@container/model-channels">
-      <div className="grid items-start gap-4 @[56rem]:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-admin bg-admin-surface p-2">
+    <div className="@container/model-channels flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 items-stretch gap-0 @[56rem]:grid-cols-[245px_minmax(0,1fr)]">
+        <aside className="border-b border-admin-subtle px-2.5 py-3.5 @[56rem]:border-r @[56rem]:border-b-0">
           {catalogQuery.isPending ? (
             <div className="space-y-2 p-2" aria-hidden>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -457,15 +457,12 @@ function ChannelNavItem({
   return (
     <button
       type="button"
-      aria-current={selected ? 'true' : undefined}
+      aria-current={selected ? 'page' : undefined}
       onClick={onSelect}
-      className={cn(
-        'admin-focus-ring flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left transition hover:bg-admin-surface-muted',
-        selected && 'admin-active-inset bg-primary/12 hover:bg-primary/12',
-      )}
+      className="admin-nav-item admin-focus-ring flex w-full flex-col gap-1 px-[9px] py-[7px] text-left"
     >
       <span className="flex w-full items-center gap-2">
-        <span className={cn('min-w-0 flex-1 truncate text-sm font-medium', selected ? 'text-primary' : 'text-admin')}>
+        <span className={cn('min-w-0 flex-1 truncate text-sm', selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted')}>
           {label}
         </span>
         {meta}

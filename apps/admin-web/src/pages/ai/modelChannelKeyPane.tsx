@@ -45,9 +45,6 @@ import {
   formatEntryUpdatedAt,
   type ModelEntryDraft,
 } from './modelEntriesShared'
-import { ProviderIcon } from './providerIcon'
-import { brandTileClass } from './proxyServicesShared'
-
 const ALIAS_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/
 
 type ChannelDraft = {
@@ -460,75 +457,70 @@ export function ModelChannelKeyPane({
   const deleteBlocked = channel.entryCount > 0
 
   return (
-    <div className="space-y-4">
-      <section className="space-y-4 rounded-xl border border-admin bg-admin-surface p-5">
-        <div className="flex flex-wrap items-start gap-3">
-          <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', brandTileClass(type.brand))}>
-            <ProviderIcon id={type.brand} className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-base font-semibold text-admin">{channel.displayName}</h3>
-              <StatusTag status="neutral" tone="neutral" label={t('modelChannels.authApiKey')} />
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgb(var(--border-subtle))] px-6 py-6">
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-admin">
+            <span className="truncate">{channel.displayName}</span>
+            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
+              {t('modelChannels.authApiKey')}
+            </span>
+          </h2>
+          <p className="mt-1 text-sm text-admin-muted">
+            {channelTypeLabel(type.type, t)} · {t('modelChannels.protocolPrefix')}{' '}
+            <CopyableText value={type.protocolPrefix} className="font-mono text-sm" />
+          </p>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-xs text-admin-muted">{t('settings.apiKey')}</dt>
+              <dd className="mt-1">
+                {channel.apiKeyConfigured ? (
+                  <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
+                    {channel.apiKeyHint || t('modelManagement.keyConfigured')}
+                  </span>
+                ) : (
+                  <StatusTag status="warning" tone="warning" label={t('modelManagement.keyMissing')} />
+                )}
+              </dd>
+              <dd className="mt-1 text-xs text-admin-muted">{t('modelChannels.keyKeepHint')}</dd>
             </div>
-            <p className="mt-1 text-sm text-admin-muted">
-              {channelTypeLabel(type.type, t)} · {channelTypeNote(type.type, t)}
-            </p>
-          </div>
-          <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <button type="button" className={adminSecondaryButtonClass} onClick={() => setEditingChannel(true)}>
-                {t('modelChannels.editChannel')}
-              </button>
-              <span title={deleteBlocked ? t('modelChannels.deleteBlocked', { count: channel.entryCount }) : undefined}>
-                <button
-                  type="button"
-                  className={adminDangerGhostButtonMdClass}
-                  disabled={deleteBlocked}
-                  onClick={() => setDeletingChannel(true)}
-                >
-                  {t('modelChannels.deleteChannel')}
-                </button>
-              </span>
+            <div className="min-w-0">
+              <dt className="text-xs text-admin-muted">{t('settings.baseUrl')}</dt>
+              <dd className="mt-1">
+                {channel.baseUrl ? (
+                  <CopyableText value={channel.baseUrl} className="font-mono text-sm" />
+                ) : (
+                  <span className="text-sm text-admin-muted">{t('modelChannels.baseUrlDefault')}</span>
+                )}
+              </dd>
             </div>
-          </PermissionGate>
+          </dl>
         </div>
-        <dl className="grid gap-3 sm:grid-cols-3">
-          <div className="min-w-0">
-            <dt className="text-xs text-admin-muted">{t('modelChannels.protocolPrefix')}</dt>
-            <dd className="mt-1">
-              <CopyableText value={type.protocolPrefix} className="font-mono text-sm" />
-            </dd>
+        <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setEditingChannel(true)}>
+              {t('modelChannels.editChannel')}
+            </button>
+            <span title={deleteBlocked ? t('modelChannels.deleteBlocked', { count: channel.entryCount }) : undefined}>
+              <button
+                type="button"
+                className={adminDangerGhostButtonMdClass}
+                disabled={deleteBlocked}
+                onClick={() => setDeletingChannel(true)}
+              >
+                {t('modelChannels.deleteChannel')}
+              </button>
+            </span>
           </div>
-          <div className="min-w-0">
-            <dt className="text-xs text-admin-muted">{t('settings.apiKey')}</dt>
-            <dd className="mt-1">
-              {channel.apiKeyConfigured ? (
-                <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
-                  {channel.apiKeyHint || t('modelManagement.keyConfigured')}
-                </span>
-              ) : (
-                <StatusTag status="warning" tone="warning" label={t('modelManagement.keyMissing')} />
-              )}
-            </dd>
-            <dd className="mt-1 text-xs text-admin-muted">{t('modelChannels.keyKeepHint')}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-xs text-admin-muted">{t('settings.baseUrl')}</dt>
-            <dd className="mt-1">
-              {channel.baseUrl ? (
-                <CopyableText value={channel.baseUrl} className="font-mono text-sm" />
-              ) : (
-                <span className="text-sm text-admin-muted">{t('modelChannels.baseUrlDefault')}</span>
-              )}
-            </dd>
-          </div>
-        </dl>
-      </section>
+        </PermissionGate>
+      </div>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-admin">{t('modelChannels.modelsTitle')}</h3>
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-[17px]">
+          <h3 className="text-sm font-semibold text-admin">
+            {t('modelChannels.modelsTitle')}{' '}
+            <span className="font-normal text-admin-muted">{entries.length}</span>
+          </h3>
           <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
             <button
               type="button"
@@ -544,6 +536,7 @@ export function ModelChannelKeyPane({
           </PermissionGate>
         </div>
         <DataTable
+          className="rounded-none border-0 border-t border-[rgb(var(--border-subtle))]"
           columns={columns}
           data={entries}
           rowKey={(row) => row.id}

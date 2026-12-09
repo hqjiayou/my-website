@@ -13,9 +13,10 @@ interface FilterTabsProps {
   className?: string
 }
 
+/** V3：弱底边 Tabs，连续工作面，减少分段控件感。 */
 export function FilterTabs({ tabs, activeKey, onChange, className }: FilterTabsProps) {
   return (
-    <div className={cn('admin-seg w-fit', className)} role="tablist">
+    <div className={cn('flex gap-[23px] overflow-x-auto', className)} role="tablist">
       {tabs.map((tab) => {
         const active = tab.key === activeKey
         return (
@@ -25,11 +26,14 @@ export function FilterTabs({ tabs, activeKey, onChange, className }: FilterTabsP
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.key)}
-            className={cn('admin-focus-ring inline-flex items-center gap-1.5', active && 'is-on')}
+            className={cn(
+              'admin-focus-ring shrink-0 border-b-2 border-transparent py-[11px] text-sm font-medium text-admin-muted transition hover:text-admin',
+              active && 'border-primary font-semibold text-admin',
+            )}
           >
             <span>{tab.label}</span>
             {tab.count != null ? (
-              <span className="text-xs font-semibold text-primary tabular-nums">{tab.count}</span>
+              <span className="ml-1.5 text-xs font-semibold text-admin-muted tabular-nums">{tab.count}</span>
             ) : null}
           </button>
         )

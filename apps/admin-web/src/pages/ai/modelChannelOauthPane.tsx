@@ -24,12 +24,11 @@ import { PERMISSION_CODES } from '@/types/rbac'
 
 import {
   accountQuotaPercent,
+  BRAND_NAMES,
   channelModelId,
   channelTypeLabel,
-  channelTypeNote,
 } from './modelEntriesShared'
-import { ProviderIcon } from './providerIcon'
-import { accountStatus, accountTitle, brandTileClass, isReady } from './proxyServicesShared'
+import { accountStatus, accountTitle, isReady } from './proxyServicesShared'
 
 const EMPTY_ACCOUNTS: ProxyServicesAccount[] = []
 
@@ -94,62 +93,47 @@ export function ModelChannelOauthPane({
   const prefixFailed = syncReport != null && (syncReport.prefixFailed > 0 || syncReport.status === 'PREFIX_FAILED')
 
   return (
-    <div className="space-y-4">
-      <section className="space-y-4 rounded-xl border border-admin bg-admin-surface p-5">
-        <div className="flex flex-wrap items-start gap-3">
-          <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', brandTileClass(type.brand))}>
-            <ProviderIcon id={type.brand} className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold text-admin">{label}</h3>
-              <StatusTag status="info" tone="info" label={t('modelChannels.authOauth')} />
-              {channel ? null : <StatusTag status="neutral" tone="neutral" label={t('modelChannels.notConnected')} />}
-            </div>
-            <p className="mt-1 text-sm text-admin-muted">{channelTypeNote(type.type, t)}</p>
+    <div className="min-h-0">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-admin-subtle px-6 py-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-[-0.25px] text-admin">{label}</h2>
+            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+              {t('modelChannels.authOauth')}
+            </span>
           </div>
-          <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {channel ? (
-                <button
-                  type="button"
-                  className={adminSecondaryButtonClass}
-                  disabled={syncPending}
-                  title={t('modelChannels.syncHint')}
-                  onClick={onSync}
-                >
-                  {syncPending ? <Spinner /> : <RefreshCw className="h-4 w-4" />}
-                  {t('modelChannels.sync')}
-                </button>
-              ) : null}
-              <button type="button" className={adminPrimaryButtonClass} onClick={onLogin}>
-                <Zap className="h-4 w-4" />
-                {channel ? t('modelChannels.addAccount') : t('modelChannels.connect')}
-              </button>
-            </div>
-          </PermissionGate>
+          <p className="mt-1 text-sm text-admin-muted">
+            {BRAND_NAMES[type.brand] ?? type.brand}
+            {type.cpaPrefix ? (
+              <>
+                {' · '}
+                {t('modelChannels.routePrefix')}{' '}
+                <span className="font-mono text-xs">{type.cpaPrefix}</span>
+              </>
+            ) : null}
+          </p>
         </div>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="min-w-0">
-            <dt className="text-xs text-admin-muted">{t('modelChannels.routePrefix')}</dt>
-            <dd className="mt-1">
-              {type.cpaPrefix ? <CopyableText value={type.cpaPrefix} className="font-mono text-sm" /> : '—'}
-            </dd>
-            <dd className="mt-1 text-xs text-admin-muted">
-              {t('modelChannels.routePrefixHint', { prefix: type.cpaPrefix ?? '' })}
-            </dd>
+        <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {channel ? (
+              <button
+                type="button"
+                className={adminSecondaryButtonClass}
+                disabled={syncPending}
+                title={t('modelChannels.syncHint')}
+                onClick={onSync}
+              >
+                {syncPending ? <Spinner /> : <RefreshCw className="h-4 w-4" />}
+                {t('modelChannels.sync')}
+              </button>
+            ) : null}
+            <button type="button" className={adminPrimaryButtonClass} onClick={onLogin}>
+              <Zap className="h-4 w-4" />
+              {channel ? t('modelChannels.addAccount') : t('modelChannels.connect')}
+            </button>
           </div>
-          {channel ? (
-            <div className="min-w-0">
-              <dt className="text-xs text-admin-muted">{t('modelChannels.clientKey')}</dt>
-              <dd className="mt-1 font-mono text-sm text-admin">
-                {channel.apiKeyConfigured ? channel.apiKeyHint || t('modelManagement.keyConfigured') : '—'}
-              </dd>
-              <dd className="mt-1 text-xs text-admin-muted">{t('modelChannels.clientKeyHint')}</dd>
-            </div>
-          ) : null}
-        </dl>
-      </section>
+        </PermissionGate>
+      </div>
 
       {prefixFailed ? (
         <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-muted px-4 py-3">
@@ -166,13 +150,15 @@ export function ModelChannelOauthPane({
         </div>
       ) : null}
 
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-base font-semibold text-admin">{t('modelChannels.accountsTitle')}</h3>
-          {status ? <span className="text-xs tabular-nums text-admin-muted">{accounts.length}</span> : null}
+      <section>
+        <div className="flex items-center justify-between px-6 py-[17px]">
+          <h3 className="text-sm font-semibold text-admin">
+            {t('modelChannels.accountsTitle')}{' '}
+            {status ? <span className="font-normal text-admin-muted">{accounts.length}</span> : null}
+          </h3>
         </div>
         {statusQuery.isError ? (
-          <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
+          <div className="mx-6 flex items-start gap-3 rounded-md border border-danger/35 bg-danger-muted px-4 py-3">
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-danger-emphasis">{t('modelManagement.proxyStatusError')}</p>
@@ -186,45 +172,47 @@ export function ModelChannelOauthPane({
             </div>
           </div>
         ) : !status ? (
-          <div className="grid gap-3 sm:grid-cols-2" aria-hidden>
+          <div className="space-y-2 px-6" aria-hidden>
             {[1, 2].map((n) => (
-              <div key={n} className="space-y-3 rounded-xl border border-admin bg-admin-surface p-4">
-                <div className="admin-skeleton h-4 w-40" />
-                <div className="admin-skeleton h-1.5 w-full" />
-                <div className="admin-skeleton h-3 w-24" />
-              </div>
+              <div key={n} className="admin-skeleton h-10 w-full" />
             ))}
           </div>
         ) : !status.reachable || !status.managementConfigured ? (
-          <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-muted px-4 py-3">
+          <div className="mx-6 flex items-start gap-3 rounded-md border border-warning/35 bg-warning-muted px-4 py-3">
             <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-warning" aria-hidden />
             <p className="text-sm text-warning-emphasis">{t('modelChannels.proxyUnavailable')}</p>
           </div>
         ) : accounts.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-8 text-center">
-            <p className="text-sm font-medium text-admin">{t('modelChannels.accountsEmpty', { label })}</p>
-            <p className="text-xs text-admin-muted">{t('modelChannels.accountsEmptyHint')}</p>
-          </div>
+          <p className="px-6 py-8 text-center text-sm text-admin-muted">
+            {t('modelChannels.accountsEmpty', { label })}
+          </p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {accounts.map((account) => (
-              <AccountCard
-                key={account.name}
-                account={account}
-                canUpdate={canUpdate}
-                onRelogin={onLogin}
-              />
-            ))}
+          <div className="overflow-x-auto">
+            <table className="admin-data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '50%' }}>{t('modelChannels.accountColumn', { defaultValue: '账号' })}</th>
+                  <th>{t('modelChannels.accountStatus', { defaultValue: '认证状态' })}</th>
+                  <th>{t('proxyServices.statQuota')}</th>
+                  <th>{t('modelChannels.actions', { defaultValue: '操作' })}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <AccountRow key={account.name} account={account} canUpdate={canUpdate} onRelogin={onLogin} />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h3 className="text-base font-semibold text-admin">{t('modelChannels.modelsTitle')}</h3>
-            <p className="text-sm text-admin-muted">{t('modelChannels.oauthModelsHint')}</p>
-          </div>
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-[17px]">
+          <h3 className="text-sm font-semibold text-admin">
+            {t('modelChannels.modelsTitle')}{' '}
+            <span className="font-normal text-admin-muted">{visibleEntries.length}</span>
+          </h3>
           {disabledEntries.length > 0 ? (
             <label className="flex items-center gap-2 text-xs text-admin-muted">
               <input
@@ -238,17 +226,17 @@ export function ModelChannelOauthPane({
           ) : null}
         </div>
         {!channel ? (
-          <p className="rounded-xl border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
+          <p className="px-6 py-6 text-center text-sm text-admin-muted">
             {t('modelChannels.placeholderHint', { label })}
           </p>
         ) : entriesLoading ? (
-          <div className="flex flex-wrap gap-2" aria-hidden>
-            {Array.from({ length: 8 }, (_, i) => (
-              <div key={i} className="admin-skeleton h-8 w-36 rounded-lg" />
+          <div className="space-y-2 px-6" aria-hidden>
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="admin-skeleton h-10 w-full" />
             ))}
           </div>
         ) : entriesError ? (
-          <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
+          <div className="mx-6 flex items-start gap-3 rounded-md border border-danger/35 bg-danger-muted px-4 py-3">
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-danger-emphasis">
@@ -260,56 +248,75 @@ export function ModelChannelOauthPane({
             </div>
           </div>
         ) : visibleEntries.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
+          <p className="px-6 py-6 text-center text-sm text-admin-muted">
             {entries.length === 0
               ? t('modelChannels.oauthModelsEmpty')
               : t('modelChannels.oauthModelsAllDisabled')}
           </p>
         ) : (
-          <ul className="divide-y divide-admin overflow-hidden rounded-xl border border-admin bg-admin-surface">
-            {visibleEntries.map((entry) => {
-              const modelId = channelModelId(entry.modelSpec, type)
-              return (
-                <li
-                  key={entry.id}
-                  className={cn(
-                    'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3',
-                    !entry.enabled && 'opacity-60',
-                  )}
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-mono text-sm font-medium text-admin">{modelId}</span>
-                      {entry.defaultEntry ? (
-                        <StatusTag status="info" tone="info" label={t('settings.defaultBadgeCli')} />
-                      ) : null}
-                      {!entry.enabled ? (
-                        <StatusTag status="DISABLED" tone="disabled" label={t('settings.disabledBadge')} />
-                      ) : null}
-                      {entry.derived ? (
-                        <StatusTag
-                          status="neutral"
-                          tone="neutral"
-                          label={t('modelChannels.derivedReadonly')}
-                        />
-                      ) : null}
-                    </div>
-                    <CopyableText value={entry.modelSpec} className="font-mono text-xs text-admin-muted" />
-                  </div>
-                  {entry.alias ? (
-                    <span className="shrink-0 font-mono text-xs text-admin-muted">{entry.alias}</span>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="admin-data-table">
+              <colgroup>
+                <col style={{ width: '62%' }} />
+                <col style={{ width: '22%' }} />
+                <col style={{ width: '16%' }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>{t('modelChannels.modelSpecColumn', { defaultValue: '模型 / Model spec' })}</th>
+                  <th>{t('modelChannels.attrsColumn', { defaultValue: '属性' })}</th>
+                  <th>{t('modelChannels.actions', { defaultValue: '操作' })}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleEntries.map((entry) => {
+                  const modelId = channelModelId(entry.modelSpec, type)
+                  return (
+                    <tr key={entry.id} className={cn(!entry.enabled && 'opacity-60')}>
+                      <td>
+                        <b className="text-sm text-admin">{modelId}</b>
+                        <div className="mt-0.5">
+                          <CopyableText value={entry.modelSpec} className="font-mono text-xs text-admin-muted" />
+                        </div>
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap gap-1">
+                          {entry.defaultEntry ? (
+                            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+                              {t('settings.defaultBadgeCli')}
+                            </span>
+                          ) : null}
+                          {entry.derived ? (
+                            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+                              {t('modelChannels.derivedReadonly')}
+                            </span>
+                          ) : null}
+                          {!entry.enabled ? (
+                            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+                              {t('settings.disabledBadge')}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="text-xs text-admin-muted">
+                          {entry.derived ? t('modelChannels.readonly', { defaultValue: '只读' }) : '—'}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
+      <p className="px-6 py-3 text-xs text-admin-muted">{t('modelChannels.oauthModelsHint')}</p>
     </div>
   )
 }
 
-function AccountCard({
+function AccountRow({
   account,
   canUpdate,
   onRelogin,
@@ -321,56 +328,29 @@ function AccountCard({
   const { t } = useTranslation('aiAdmin')
   const accountState = accountStatus(account, t)
   const used = accountQuotaPercent(account)
-  const topModels = Object.entries(account.modelUsedPercent)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
 
   return (
-    <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-admin">{accountTitle(account)}</p>
-          <p className="truncate font-mono text-xs text-admin-muted">{account.name}</p>
-        </div>
+    <tr>
+      <td>
+        <p className="truncate text-sm text-admin">{accountTitle(account)}</p>
+        <p className="truncate font-mono text-xs text-admin-muted">{account.name}</p>
+      </td>
+      <td>
         <StatusTag status={accountState.tone} tone={accountState.tone} label={accountState.label} />
-      </div>
-      <div>
-        <div className="flex items-center justify-between text-xs text-admin-muted">
-          <span>{t('proxyServices.statQuota')}</span>
-          <span className="tabular-nums">
-            {used != null ? `${Math.round(used)}%` : t('proxyServices.quotaUnknown')}
-          </span>
-        </div>
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-admin-surface-muted">
-          <div
-            className={cn('h-full rounded-full', used != null && used >= 85 ? 'bg-warning' : 'bg-chart-1')}
-            style={{ width: `${Math.min(100, Math.max(0, used ?? 0))}%` }}
-          />
-        </div>
-        {used == null ? (
-          <p className="mt-1 text-xs text-admin-muted">{t('modelChannels.quotaEmptyHint')}</p>
-        ) : topModels.length > 0 ? (
-          <p className="mt-1 truncate text-xs text-admin-muted">
-            {topModels.map(([name, pct]) => `${name} ${Math.round(pct)}%`).join(' · ')}
-          </p>
-        ) : null}
-      </div>
-      <div className="flex items-center gap-4 text-xs text-admin-muted">
-        <span>
-          {t('proxyServices.statSuccess')}{' '}
-          <span className="tabular-nums text-admin">{account.success}</span>
-        </span>
-        <span>
-          {t('proxyServices.statFailed')}{' '}
-          <span className="tabular-nums text-admin">{account.failed}</span>
-        </span>
+      </td>
+      <td className="text-xs text-admin-muted">
+        {used == null ? t('modelChannels.quotaUnknown', { defaultValue: '未提供' }) : `${Math.round(used)}%`}
+      </td>
+      <td>
         {canUpdate && !isReady(account) ? (
-          <button type="button" className={cn(adminGhostButtonClass, 'ml-auto')} onClick={onRelogin}>
-            {t('modelManagement.relogin')}
+          <button type="button" className={adminGhostButtonClass} onClick={onRelogin}>
+            {t('modelChannels.relogin', { defaultValue: '重新登录' })}
           </button>
-        ) : null}
-      </div>
-    </article>
+        ) : (
+          <span className="text-xs text-admin-muted">—</span>
+        )}
+      </td>
+    </tr>
   )
 }
 
