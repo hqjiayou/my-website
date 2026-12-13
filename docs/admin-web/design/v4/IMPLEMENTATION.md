@@ -1075,3 +1075,43 @@ V3 对照（`theme.css` 浅色）：`foreground` on card 15.28；`muted-foregrou
 - 亮色命中底 `254 243 199` 对页面底 `250 250 251` 只有约 1.1:1（非文本对比，装饰性命中色；文字对比 15.9），肉眼偏淡，没有为此换色。
 - 390 Studio 顶栏的 Publish（32 高）、Open playground（32 高）等其它按钮 <sm 仍低于 44，不在本刀「头像」范围。
 - 没验证：真机触控与非 Chromium 浏览器（伪元素命中是标准行为，但只在 Chromium 下测过）；`themeMode: system` 走系统暗色的路径；zh-CN / ja-JP 下的头像与占位（占位文案不变，颜色与语言无关）；暗色 Studio 的占位截图（只量了数值，未截图）。
+
+## 31. 刀 21 记录（Versions 差异与摘要里把 id 解析成名称）
+
+基线 `8e2f0f98`。只解析展示，不碰后端 / DTO / 契约；「任意两条修订互相对比」不在本刀；live / prev / working 对比切换、Publish / 恢复 / 设为线上的行为、顶栏按钮触控区均未改。没有新增 i18n key。
+
+### 1. 字段 → 列表 → queryKey（全部复用，无新 key）
+
+| 字段 | 名称来源 | queryKey | 启用权限 |
+|---|---|---|---|
+| `promptTemplateId` | `aiApi.listPromptTemplates` → `name` | `queryKeys.ai.promptTemplates`（复用） | `aiPromptRead` |
+| `chainKeyEntryIds` | `aiApi.listModelEntries`（链条目 id 即模型条目 id，同 Build 面板 `entryById`） | `queryKeys.ai.modelEntries`（复用） | `aiModelRead` |
+| `chainCliEntryIds` | 同上 | 同上 | 同上 |
+| `knowledgeBaseIds` | `aiApi.listAllKnowledgeBases` → `name` | `queryKeys.ai.knowledgeBases`（复用） | `aiKbList` |
+
+- 实现在 `AgentStudioVersionsPane.tsx` 的 `useSnapshotNames()`：三条 `useQuery` 并行，`enabled` 取各自权限，`staleTime` 60s；只被「修订详情」与「工作副本差异」两个展开面板调用，所以 Versions 列表打开时不发这三个请求。解析是 `Map<number, string>` 查表（`toNameMap` / `labelWithId` 在 `AgentStudioVersionDiff.ts`），没有 Helper / Manager。
+- 展示文本 `{名称} #id`；查不到 / 无权限 / 列表请求失败 → `#id`，`title` 为 `#id`，不编名称。query 没有全局错误 toast，失败不弹提示、不挡差异。
+- 对比仍按 id：`diffSet` 用 `String(id)` 集合，`reordered` 比 `join(',')`，格式化在 diff 之后；同名不同 id 算变更，名称相同的重排仍报 reordered。模板标量由 `diffTemplate` 按 id 判等，名称只用于展示。
+- `describeChanges`（设为线上 / 恢复确认框的变化摘要）保持仅数量，仍吃 `NO_NAMES` 默认值。
+
+### 2. 展示位置
+
+`SnapshotSummary`（修订详情与工作副本两处，模板行 + 两条链 + 知识库）与 `DiffGroupView`（模板标量、三个集合的 added / removed chip）。差异里模板空值仍是 `EMPTY_VALUE`。
+
+### 3. 顺带改动
+
+`e2e/mockApi.ts` 的 `load-template` 读请求体 `templateId`（缺省仍为 11，既有用例不变），原来无论请求哪个模板都固定返回 11，造不出「模板 id 变化」的修订。
+
+### 测试
+
+`e2e/04-agent-console-v2.mock.spec.ts` 新增 `Versions name resolution (knife 21)` 7 例（未新建文件）：四字段名称 + `#id` 且确认框仍为数量；同名不同 id 仍为变更、同名重排仍 reordered；模板 / 条目 / 知识库列表各自 500 时仅该字段降级为 `#id`、其它字段保留名称、差异头可见、`[data-sonner-toast]` 为 0；列表中不存在的 id 显示 `#id`；懒加载与并行（打开列表 0/0/0，首次展开 1/1/1 且起始时间差 <500ms，再展开另一修订仍 1/1/1）。刀 14 / 15 原有用例断言未改。
+
+- 红绿：把 `labelWithId` 临时强制成只返回 `#id`，新 7 例全部在名称断言上失败；恢复后全过。
+- `pnpm run build` 通过；本次改动文件 eslint 仅剩 `e2e/mockApi.ts` 的 `_snapshot` / `_schema` 两条（HEAD 同有）；`eslint src` 的 9 条 error 全在未改动文件，`agentAiPreviewChat` 4、`agentAiRunMeta` 1 与前刀登记一致，另 `agentAiPromptPanel` 1、`agentPages` 3 非本刀文件；`pnpm run test:e2e:mock` 74 个全过（67 + 7），无 flaky。
+
+### 仍差 / 未验证
+
+- 只支持「当前 live → 工作副本 / 前一修订」的对比，仍不做任意两条修订互比。
+- 无对应权限的用户看到的是 `#id`（不会为解析名称去调无权接口）。
+- 已删除的模板 / 条目 / 知识库显示 `#id`，不另标「已删除」。
+- 没验证：真实后端下三个列表接口的权限 / 分页边界（`listAllKnowledgeBases` 的上限行为按现有接口不变）；zh-CN / ja-JP 文案下的长名称换行；窄屏 390 下很长名称在摘要行（`truncate` + `title`）与 diff chip 里的观感未截图确认。

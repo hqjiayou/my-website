@@ -31,11 +31,15 @@ import {
   DIFF_FIELD_LABEL_KEYS,
   diffSnapshots,
   EMPTY_VALUE,
+  labelWithId,
   showScalar,
   splitLines,
+  toNameMap,
   type DiffFieldKey,
   type DiffGroup,
   type DiffLine,
+  type NameMap,
+  type SnapshotNames,
 } from './AgentStudioVersionDiff'
 
 function formatPublishedAt(value: string) {
@@ -58,6 +62,48 @@ function revisionDetailQuery(agentId: number, revisionNo: number) {
     queryFn: () => aiApi.getPublishedRevision(agentId, revisionNo),
     staleTime: Infinity,
   }
+}
+
+// 名称只是展示层，不值得为它频繁重取：同一展开会话内收起 / 换一条再展开不再重复请求。
+// 列表被其它页面改动时由各自的 invalidate 失效。
+const NAME_LISTS_STALE_MS = 60_000
+
+/**
+ * 快照里 id 的名称表。只在详情 / 差异面板挂载（= 展开）时调用，三份列表并行、互不依赖，
+ * 与同页其它请求（修订详情等）也不串行。queryKey 与 Build / 平台列表页共用，不重复登记。
+ * 失败、无权限、加载中都只得到空表 → 调用方显示 `#id`；这里刻意不弹 toast、不抛错，不能挡住差异展示。
+ * 无权限时不发请求（权限码与各列表接口的 @PreAuthorize 一致）。
+ */
+function useSnapshotNames(): SnapshotNames {
+  const canTemplates = useHasPermission(PERMISSION_CODES.aiPromptRead)
+  const canEntries = useHasPermission(PERMISSION_CODES.aiModelRead)
+  const canKnowledge = useHasPermission(PERMISSION_CODES.aiKbList)
+  const templates = useQuery({
+    queryKey: queryKeys.ai.promptTemplates,
+    queryFn: () => aiApi.listPromptTemplates(),
+    enabled: canTemplates,
+    staleTime: NAME_LISTS_STALE_MS,
+  })
+  const entries = useQuery({
+    queryKey: queryKeys.ai.modelEntries,
+    queryFn: () => aiApi.listModelEntries(),
+    enabled: canEntries,
+    staleTime: NAME_LISTS_STALE_MS,
+  })
+  const bases = useQuery({
+    queryKey: queryKeys.ai.knowledgeBases,
+    queryFn: () => aiApi.listAllKnowledgeBases(),
+    enabled: canKnowledge,
+    staleTime: NAME_LISTS_STALE_MS,
+  })
+  // 按 id 建 Map，渲染里只做 get，不在每个 chip 里 find。
+  const promptTemplates = useMemo(() => toNameMap(templates.data, (item) => item.name), [templates.data])
+  const modelEntries = useMemo(() => toNameMap(entries.data, (item) => item.displayName), [entries.data])
+  const knowledgeBases = useMemo(() => toNameMap(bases.data, (item) => item.name), [bases.data])
+  return useMemo(
+    () => ({ promptTemplates, modelEntries, knowledgeBases }),
+    [promptTemplates, modelEntries, knowledgeBases],
+  )
 }
 
 const addedChipClass = 'border-success/35 bg-success-muted text-success-emphasis'
@@ -137,25 +183,39 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
       </div>
       {group.scalar ? (
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-xs">
-          <span className="text-admin-muted">{group.scalar.from}</span>
+          <span className="text-admin-muted" title={group.scalar.fromTitle}>
+            {group.scalar.from}
+          </span>
           <span aria-hidden className="text-admin-muted">
             →
           </span>
-          <span className="font-semibold text-admin">{group.scalar.to}</span>
+          <span className="font-semibold text-admin" title={group.scalar.toTitle}>
+            {group.scalar.to}
+          </span>
         </p>
       ) : null}
       {group.set ? (
         <ul className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-xs">
           {group.set.added.map((item) => (
-            <li key={`add-${item}`} data-diff-op="add" className={cn('rounded border px-1.5 py-px', addedChipClass)}>
+            <li
+              key={`add-${item.text}`}
+              data-diff-op="add"
+              title={item.title}
+              className={cn('rounded border px-1.5 py-px', addedChipClass)}
+            >
               <span aria-hidden>+ </span>
-              {item}
+              {item.text}
             </li>
           ))}
           {group.set.removed.map((item) => (
-            <li key={`del-${item}`} data-diff-op="del" className={cn('rounded border px-1.5 py-px', removedChipClass)}>
+            <li
+              key={`del-${item.text}`}
+              data-diff-op="del"
+              title={item.title}
+              className={cn('rounded border px-1.5 py-px', removedChipClass)}
+            >
               <span aria-hidden>− </span>
-              {item}
+              {item.text}
             </li>
           ))}
           {group.set.reordered ? (
@@ -170,12 +230,13 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
   )
 }
 
-function SnapshotSummary({ snapshot }: { snapshot: AiAgentRuntimeSnapshot }) {
+function SnapshotSummary({ snapshot, names }: { snapshot: AiAgentRuntimeSnapshot; names: SnapshotNames }) {
   const { t } = useTranslation('sites')
   const promptLines = splitLines(snapshot.systemPrompt)
   const firstLine = promptLines.find((line) => line.trim() !== '')
-  const joined = (values: readonly (string | number)[], prefix = '') =>
-    values.length === 0 ? EMPTY_VALUE : values.map((v) => `${prefix}${v}`).join(', ')
+  const joined = (values: readonly string[]) => (values.length === 0 ? EMPTY_VALUE : values.join(', '))
+  const joinedIds = (ids: readonly number[], map: NameMap) =>
+    ids.length === 0 ? EMPTY_VALUE : ids.map((id) => labelWithId(map, id)).join(', ')
   const rows: [DiffFieldKey, string][] = [
     [
       'systemPrompt',
@@ -184,17 +245,20 @@ function SnapshotSummary({ snapshot }: { snapshot: AiAgentRuntimeSnapshot }) {
         : EMPTY_VALUE,
     ],
     ['temperature', showScalar(snapshot.temperature)],
-    ['promptTemplateId', snapshot.promptTemplateId === null ? EMPTY_VALUE : `#${snapshot.promptTemplateId}`],
+    [
+      'promptTemplateId',
+      snapshot.promptTemplateId === null ? EMPTY_VALUE : labelWithId(names.promptTemplates, snapshot.promptTemplateId),
+    ],
     ['defaultSkillIds', joined(snapshot.defaultSkillIds)],
-    ['chainKeyEntryIds', joined(snapshot.chainKeyEntryIds, '#')],
-    ['chainCliEntryIds', joined(snapshot.chainCliEntryIds, '#')],
+    ['chainKeyEntryIds', joinedIds(snapshot.chainKeyEntryIds, names.modelEntries)],
+    ['chainCliEntryIds', joinedIds(snapshot.chainCliEntryIds, names.modelEntries)],
     [
       'mcp',
       snapshot.mcp.serverNames.length > 0
         ? `${snapshot.mcp.mode}: ${snapshot.mcp.serverNames.join(', ')}`
         : snapshot.mcp.mode,
     ],
-    ['knowledgeBaseIds', joined(snapshot.knowledgeBaseIds, '#')],
+    ['knowledgeBaseIds', joinedIds(snapshot.knowledgeBaseIds, names.knowledgeBases)],
   ]
   return (
     <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
@@ -234,6 +298,7 @@ function RevisionDetailPanel({
   workingCopy: UseQueryResult<AiAgentWorkingCopySnapshot>
 }) {
   const { t } = useTranslation('sites')
+  const names = useSnapshotNames()
   const liveAvailable = !isLive && liveRevisionNo !== undefined
   const prevAvailable = revisionNo > 1
   // 工作副本取不到（加载中 / 请求失败）时禁用，不拿旧数据凑数。
@@ -263,9 +328,9 @@ function RevisionDetailPanel({
   const groups = useMemo(() => {
     if (!revision) return null
     // 「恢复该修订会发生什么」：base = 工作副本（现状）、target = 该修订（恢复后），与 Restore 确认框摘要同向。
-    if (mode === 'working') return workingSnapshot ? diffSnapshots(workingSnapshot, revision.snapshot) : null
-    return base ? diffSnapshots(base.snapshot, revision.snapshot) : null
-  }, [revision, base, mode, workingSnapshot])
+    if (mode === 'working') return workingSnapshot ? diffSnapshots(workingSnapshot, revision.snapshot, names) : null
+    return base ? diffSnapshots(base.snapshot, revision.snapshot, names) : null
+  }, [revision, base, mode, workingSnapshot, names])
 
   const loading = revisionQuery.isPending || (baseNo !== undefined && baseQuery.isPending)
   const failed = revisionQuery.isError || (baseNo !== undefined && baseQuery.isError)
@@ -344,7 +409,7 @@ function RevisionDetailPanel({
         <>
           <section aria-label={t('studio.versions.viewSummaryTitle')} data-testid={`studio-version-summary-${revisionNo}`}>
             <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
-            <SnapshotSummary snapshot={revision.snapshot} />
+            <SnapshotSummary snapshot={revision.snapshot} names={names} />
           </section>
           <section aria-label={t('studio.versions.diffTitle')}>
             <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
@@ -393,6 +458,7 @@ function WorkingCopyDiffPanel({
   query: UseQueryResult<AiAgentWorkingCopySnapshot>
 }) {
   const { t } = useTranslation('sites')
+  const names = useSnapshotNames()
   const workingCopy = query.isSuccess ? query.data : undefined
   const liveNo = workingCopy?.liveRevisionNo ?? undefined
   // live 修订详情与 RevisionDetailPanel 共用 queryKey / 缓存。
@@ -400,8 +466,8 @@ function WorkingCopyDiffPanel({
   const liveSnapshot = liveQuery.data?.snapshot
   const workingSnapshot = workingCopy?.snapshot
   const groups = useMemo(
-    () => (liveSnapshot && workingSnapshot ? diffSnapshots(liveSnapshot, workingSnapshot) : null),
-    [liveSnapshot, workingSnapshot],
+    () => (liveSnapshot && workingSnapshot ? diffSnapshots(liveSnapshot, workingSnapshot, names) : null),
+    [liveSnapshot, workingSnapshot, names],
   )
 
   const failed = query.isError || (liveNo !== undefined && liveQuery.isError)
@@ -440,7 +506,7 @@ function WorkingCopyDiffPanel({
         </p>
         <section aria-label={t('studio.versions.viewSummaryTitle')} data-testid="studio-workingcopy-summary">
           <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
-          <SnapshotSummary snapshot={workingCopy.snapshot} />
+          <SnapshotSummary snapshot={workingCopy.snapshot} names={names} />
         </section>
       </>
     )

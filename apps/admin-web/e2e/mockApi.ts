@@ -720,13 +720,15 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       }
       const agentId = Number(path.split('/')[3])
       const current = promptByAgent.get(agentId) ?? emptyPrompt(agentId)
+      // 与真实请求体一致（{ templateId }）；缺省仍是 11，既有用例不变。其它 id 只用于 Versions 名称解析用例。
+      const templateId = (request.postDataJSON() as { templateId?: number } | null)?.templateId ?? 11
       const next = {
         ...current,
         agentId,
         systemPrompt: 'Copied from template.',
         temperature: 0.4,
-        promptTemplateId: 11,
-        promptTemplateName: 'Support template',
+        promptTemplateId: templateId,
+        promptTemplateName: templateId === 11 ? 'Support template' : `Template ${templateId}`,
       }
       promptByAgent.set(agentId, next)
       await json(route, ok(next))

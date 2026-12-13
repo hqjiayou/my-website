@@ -25,13 +25,55 @@ export interface DiffLine {
   text: string
 }
 
+/** 集合差异的一项：text 是展示文本；title 只在 id 类字段上有，放原始 id（解析不到时 text 本身就是 `#id`）。 */
+export interface DiffItem {
+  text: string
+  title?: string
+}
+
 /** 只有真有变化的部分才会出现；三者都缺省 = 该字段无变化。 */
 export interface DiffGroup {
   key: DiffFieldKey
   changed: boolean
-  scalar?: { from: string; to: string }
-  set?: { added: string[]; removed: string[]; reordered: boolean }
+  scalar?: { from: string; to: string; fromTitle?: string; toTitle?: string }
+  set?: { added: DiffItem[]; removed: DiffItem[]; reordered: boolean }
   lines?: DiffLine[]
+}
+
+/**
+ * id → 名称，只服务展示：比较永远按 id，名称不参与「是否变化」「是否换序」。
+ * 取不到（加载中 / 失败 / 无权限）就是空表，调用方统一落回 `#id`。
+ */
+export type NameMap = ReadonlyMap<number, string>
+
+export interface SnapshotNames {
+  promptTemplates: NameMap
+  modelEntries: NameMap
+  knowledgeBases: NameMap
+}
+
+export const NO_NAMES: SnapshotNames = {
+  promptTemplates: new Map(),
+  modelEntries: new Map(),
+  knowledgeBases: new Map(),
+}
+
+export function toNameMap<T extends { id: number }>(items: readonly T[] | undefined, pick: (item: T) => string): NameMap {
+  const map = new Map<number, string>()
+  for (const item of items ?? []) {
+    const name = pick(item).trim()
+    if (name !== '') map.set(item.id, name)
+  }
+  return map
+}
+
+/**
+ * 解析到名称时写成 `{名称} #12`，否则只写 `#12`，绝不编造名称。
+ * 名称与 id 并列：两个条目同名时只有 id 能区分它们。
+ */
+export function labelWithId(names: NameMap, id: number) {
+  const name = names.get(id)
+  return name ? `${name} #${id}` : `#${id}`
 }
 
 export const EMPTY_VALUE = '—'
@@ -95,7 +137,8 @@ export function diffLines(base: string[], target: string[]): DiffLine[] {
   ]
 }
 
-function diffSet(base: readonly (string | number)[], target: readonly (string | number)[], format: (v: string) => string) {
+function diffSet(base: readonly (string | number)[], target: readonly (string | number)[], format: (v: string) => DiffItem) {
+  // 先按原值（id / 名字）比出增删，再格式化；格式化只影响展示，不改变判定。
   const baseSet = new Set(base.map(String))
   const targetSet = new Set(target.map(String))
   const added = [...targetSet].filter((v) => !baseSet.has(v)).map(format)
@@ -113,24 +156,51 @@ function diffGroup(key: DiffFieldKey, parts: Pick<DiffGroup, 'scalar' | 'set' | 
   return { key, changed: Boolean(parts.scalar || parts.set || parts.lines), ...parts }
 }
 
-/** 两份快照的按字段分组差异；约定 base 为「旧」、target 为「新」（added = 只在 target 里）。 */
-export function diffSnapshots(base: AiAgentRuntimeSnapshot, target: AiAgentRuntimeSnapshot): DiffGroup[] {
+const plainItem = (v: string): DiffItem => ({ text: v })
+
+/** 模板是单值：按 id 判是否变化；同名不同 id 也算变化，展示成 `名称 #11 → 名称 #12`。 */
+function diffTemplate(base: number | null, target: number | null, names: NameMap): DiffGroup['scalar'] {
+  if (base === target) return undefined
+  const side = (id: number | null) =>
+    id === null ? { text: EMPTY_VALUE, title: undefined } : { text: labelWithId(names, id), title: `#${id}` }
+  const from = side(base)
+  const to = side(target)
+  return { from: from.text, to: to.text, fromTitle: from.title, toTitle: to.title }
+}
+
+/**
+ * 两份快照的按字段分组差异；约定 base 为「旧」、target 为「新」（added = 只在 target 里）。
+ * names 只决定 id 怎么显示；省略时一律 `#id`（确认框摘要只用计数，不需要名称）。
+ */
+export function diffSnapshots(
+  base: AiAgentRuntimeSnapshot,
+  target: AiAgentRuntimeSnapshot,
+  names: SnapshotNames = NO_NAMES,
+): DiffGroup[] {
   const promptLines = diffLines(splitLines(base.systemPrompt), splitLines(target.systemPrompt))
-  const asId = (v: string) => `#${v}`
+  const idItem =
+    (map: NameMap) =>
+    (v: string): DiffItem => ({ text: labelWithId(map, Number(v)), title: `#${v}` })
   return [
     diffGroup('systemPrompt', { lines: promptLines.some((line) => line.op !== 'same') ? promptLines : undefined }),
     diffGroup('temperature', { scalar: diffScalar(showScalar(base.temperature), showScalar(target.temperature)) }),
     diffGroup('promptTemplateId', {
-      scalar: diffScalar(showScalar(base.promptTemplateId), showScalar(target.promptTemplateId)),
+      scalar: diffTemplate(base.promptTemplateId, target.promptTemplateId, names.promptTemplates),
     }),
-    diffGroup('defaultSkillIds', { set: diffSet(base.defaultSkillIds, target.defaultSkillIds, String) }),
-    diffGroup('chainKeyEntryIds', { set: diffSet(base.chainKeyEntryIds, target.chainKeyEntryIds, asId) }),
-    diffGroup('chainCliEntryIds', { set: diffSet(base.chainCliEntryIds, target.chainCliEntryIds, asId) }),
+    diffGroup('defaultSkillIds', { set: diffSet(base.defaultSkillIds, target.defaultSkillIds, plainItem) }),
+    diffGroup('chainKeyEntryIds', {
+      set: diffSet(base.chainKeyEntryIds, target.chainKeyEntryIds, idItem(names.modelEntries)),
+    }),
+    diffGroup('chainCliEntryIds', {
+      set: diffSet(base.chainCliEntryIds, target.chainCliEntryIds, idItem(names.modelEntries)),
+    }),
     diffGroup('mcp', {
       scalar: diffScalar(base.mcp.mode, target.mcp.mode),
-      set: diffSet(base.mcp.serverNames, target.mcp.serverNames, String),
+      set: diffSet(base.mcp.serverNames, target.mcp.serverNames, plainItem),
     }),
-    diffGroup('knowledgeBaseIds', { set: diffSet(base.knowledgeBaseIds, target.knowledgeBaseIds, asId) }),
+    diffGroup('knowledgeBaseIds', {
+      set: diffSet(base.knowledgeBaseIds, target.knowledgeBaseIds, idItem(names.knowledgeBases)),
+    }),
   ]
 }
 

@@ -1688,3 +1688,287 @@ test.describe('Studio debt (knife 20)', () => {
     expect(matchBg).not.toBe('rgba(0, 0, 0, 0)')
   })
 })
+
+test.describe('Versions name resolution (knife 21)', () => {
+  const LISTS = {
+    templates: /\/api\/admin\/ai\/prompt-templates$/,
+    entries: /\/api\/admin\/ai\/model-entries$/,
+    bases: /\/api\/admin\/ai\/knowledge-bases$/,
+  } as const
+  type ListKey = keyof typeof LISTS
+  type SeedState = { key: number[]; cli: number[]; template?: number; linkKbs?: number[] }
+
+  /** 直接打 mock 接口改工作副本状态（页面内 fetch 同样被 page.route 拦截）。 */
+  async function callMock(page: Page, method: string, path: string, body?: unknown) {
+    await page.evaluate(
+      async ({ method, path, body }) => {
+        const res = await fetch(`/api${path}`, {
+          method,
+          headers: { 'content-type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}`)
+      },
+      { method, path, body },
+    )
+  }
+
+  async function seedAndPublish(page: Page, revisionNo: number, state: SeedState) {
+    await callMock(page, 'PUT', '/admin/agents/42/ai/chain/KEY', { entryIds: state.key })
+    await callMock(page, 'PUT', '/admin/agents/42/ai/chain/CLI', { entryIds: state.cli })
+    if (state.template !== undefined) {
+      await callMock(page, 'POST', '/admin/agents/42/ai/prompt/load-template', { templateId: state.template })
+    }
+    for (const baseId of state.linkKbs ?? []) {
+      await callMock(page, 'POST', `/admin/ai/knowledge-bases/${baseId}/links/42`)
+    }
+    await page.getByTestId('studio-publish').click()
+    // 指针停在 Publish 上会压在 toast 上，sonner 悬停时暂停倒计时：先移开。
+    await page.mouse.move(600, 700)
+    const published = page.getByText(new RegExp(`Published as revision ${revisionNo}`))
+    await expect(published).toBeVisible()
+    // 对照：toast 选择器本身有效，后面「没有错误 toast」的断言才有意义。
+    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+    // toast 会盖住右上角的 Publish：等它消失再发下一次。
+    await expect(published).toBeHidden({ timeout: 15_000 })
+  }
+
+  async function seedTwoRevisions(page: Page, r1: SeedState, r2: SeedState) {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent/versions')
+    await expect(page.getByTestId('studio-version-current')).toBeVisible({ timeout: 20_000 })
+    await seedAndPublish(page, 1, r1)
+    await seedAndPublish(page, 2, r2)
+  }
+
+  /** 重载页面得到全新的 QueryClient：之后的请求计数不含 seed 阶段缓存。 */
+  async function reloadVersions(page: Page) {
+    await page.goto('/agent/42/agent/versions')
+    await expect(page.getByTestId('studio-version-published-2')).toHaveAttribute('data-live', 'true', { timeout: 20_000 })
+  }
+
+  function stubList(page: Page, key: ListKey, reply: { data: unknown } | { status: number }) {
+    const stub = { hits: 0 }
+    return page
+      .route(LISTS[key], async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        stub.hits += 1
+        if ('status' in reply) {
+          await route.fulfill({
+            status: reply.status,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: 50001, message: 'mock: list failed', data: null }),
+          })
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 0, message: 'ok', data: reply.data }),
+        })
+      })
+      .then(() => stub)
+  }
+
+  const ddOf = (section: ReturnType<Page['locator']>, label: string) =>
+    section.getByText(label, { exact: true }).locator('xpath=following-sibling::dd[1]')
+
+  const R1: SeedState = { key: [1], cli: [2] }
+  const R2: SeedState = { key: [3, 1], cli: [2], template: 11, linkKbs: [8] }
+
+  test('summary and diff show name + #id for all four fields; compare stays by id; confirm summary stays count-only', async ({
+    page,
+  }) => {
+    await seedTwoRevisions(page, R1, R2)
+    await reloadVersions(page)
+
+    // r1：KEY [1]、CLI [2]、KB {7}、无模板；live = r2：KEY [3,1]、CLI [2]、模板 11、KB {7,8}
+    await page.getByTestId('studio-version-view-1').click()
+    const summary = page.getByTestId('studio-version-summary-1')
+    await expect(ddOf(summary, 'Chain (KEY)')).toHaveText('Mock Model #1')
+    await expect(ddOf(summary, 'Chain (CLI)')).toHaveText('gpt-test-cli #2')
+    await expect(ddOf(summary, 'Knowledge bases')).toHaveText('Demo KB #7')
+    await expect(ddOf(summary, 'Template')).toHaveText('—')
+
+    // live r2 → r1：只在 r2 里的 KEY #3、KB #8、模板 #11 被「移除」；CLI 两边都是 #2，名称解析不改变「无变化」
+    await expect(page.getByTestId('studio-diff-promptTemplateId')).toContainText('Support template #11')
+    await expect(page.getByTestId('studio-diff-promptTemplateId')).toContainText('—')
+    const keyDel = page.getByTestId('studio-diff-chainKeyEntryIds').locator('[data-diff-op="del"]')
+    await expect(keyDel).toContainText('Disabled Model #3')
+    await expect(keyDel).toHaveAttribute('title', '#3')
+    const kbDel = page.getByTestId('studio-diff-knowledgeBaseIds').locator('[data-diff-op="del"]')
+    await expect(kbDel).toContainText('Shared KB #8')
+    await expect(kbDel).toHaveAttribute('title', '#8')
+    await expect(page.getByTestId('studio-diff-chainCliEntryIds')).toHaveAttribute('data-changed', 'false')
+
+    // 「设为线上」确认框摘要仍只依赖计数：不出现名称，也不出现 #id
+    await page.getByTestId('studio-version-setlive-1').click()
+    const confirmDiff = page.getByTestId('studio-setlive-confirm-diff')
+    await expect(confirmDiff).toContainText('Knowledge bases −1')
+    await expect(confirmDiff).not.toContainText('Shared KB')
+    await expect(confirmDiff).not.toContainText(/#\d/)
+    await page.getByRole('dialog').getByRole('button', { name: /^Cancel$/ }).click()
+
+    // r2 摘要：链条目保持原顺序（3 在 1 前），模板解析到名称
+    await page.getByTestId('studio-version-view-1').click()
+    await page.getByTestId('studio-version-view-2').click()
+    const summary2 = page.getByTestId('studio-version-summary-2')
+    await expect(ddOf(summary2, 'Chain (KEY)')).toHaveText('Disabled Model #3, Mock Model #1')
+    await expect(ddOf(summary2, 'Template')).toHaveText('Support template #11')
+    await expect(ddOf(summary2, 'Knowledge bases')).toHaveText('Demo KB #7, Shared KB #8')
+  })
+
+  test('same name, different id is still a change; reorder is detected even when names are identical', async ({
+    page,
+  }) => {
+    await seedTwoRevisions(
+      page,
+      { key: [1, 3], cli: [1], template: 11 },
+      { key: [3, 1], cli: [3], template: 12, linkKbs: [8] },
+    )
+    const twinEntry = { displayName: 'Twin model', modelSpec: 'openai:twin' }
+    await stubList(page, 'entries', { data: [{ id: 1, ...twinEntry }, { id: 3, ...twinEntry }] })
+    await stubList(page, 'templates', {
+      data: [
+        { id: 11, name: 'Twin tpl' },
+        { id: 12, name: 'Twin tpl' },
+      ],
+    })
+    await stubList(page, 'bases', {
+      data: [
+        { id: 7, name: 'Twin KB' },
+        { id: 8, name: 'Twin KB' },
+      ],
+    })
+    await reloadVersions(page)
+
+    await page.getByTestId('studio-version-view-1').click()
+    // 模板：同名但 id 11 ↔ 12 → 变化，且两侧都带 id
+    const template = page.getByTestId('studio-diff-promptTemplateId')
+    await expect(template).toHaveAttribute('data-changed', 'true')
+    await expect(template).toContainText('Twin tpl #12')
+    await expect(template).toContainText('Twin tpl #11')
+    // CLI：[1] ↔ [3] 同名 → 一删一增，各带自己的 id
+    const cli = page.getByTestId('studio-diff-chainCliEntryIds')
+    await expect(cli).toHaveAttribute('data-changed', 'true')
+    await expect(cli.locator('[data-diff-op="del"]')).toContainText('Twin model #3')
+    await expect(cli.locator('[data-diff-op="add"]')).toContainText('Twin model #1')
+    // KEY：[1,3] ↔ [3,1] 名称完全相同，仍判为「顺序变化」，没有增删项
+    const key = page.getByTestId('studio-diff-chainKeyEntryIds')
+    await expect(key).toHaveAttribute('data-changed', 'true')
+    await expect(key).toContainText('Order changed')
+    await expect(key.locator('[data-diff-op]')).toHaveCount(0)
+    // 知识库：{7} ↔ {7,8} 同名，多出来的 #8 仍是新增项（按名称会被误判为无变化）
+    const kb = page.getByTestId('studio-diff-knowledgeBaseIds')
+    await expect(kb).toHaveAttribute('data-changed', 'true')
+    await expect(kb.locator('[data-diff-op="del"]')).toContainText('Twin KB #8')
+  })
+
+  for (const failing of ['templates', 'entries', 'bases'] as const) {
+    test(`list ${failing} returns 500: that field degrades to #id, diff still works, no error toast`, async ({
+      page,
+    }) => {
+      await seedTwoRevisions(page, R1, R2)
+      const stub = await stubList(page, failing, { status: 500 })
+      await reloadVersions(page)
+
+      await page.getByTestId('studio-version-view-1').click()
+      // 差异照常出现
+      await expect(page.getByTestId('studio-diff-header')).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByTestId('studio-diff-promptTemplateId')).toHaveAttribute('data-changed', 'true')
+      await expect(page.getByTestId('studio-diff-chainKeyEntryIds')).toHaveAttribute('data-changed', 'true')
+      await expect(page.getByTestId('studio-diff-knowledgeBaseIds')).toHaveAttribute('data-changed', 'true')
+      // 默认重试一次，等重试也落地后再断言「仍是 #id、没有 toast」
+      await expect.poll(() => stub.hits).toBeGreaterThanOrEqual(2)
+
+      const summary = page.getByTestId('studio-version-summary-1')
+      const template = page.getByTestId('studio-diff-promptTemplateId')
+      const keyDel = page.getByTestId('studio-diff-chainKeyEntryIds').locator('[data-diff-op="del"]')
+      const kbDel = page.getByTestId('studio-diff-knowledgeBaseIds').locator('[data-diff-op="del"]')
+      if (failing === 'templates') {
+        await expect(template).toContainText('#11')
+        await expect(template).not.toContainText('Support template')
+        await expect(keyDel).toContainText('Disabled Model #3')
+        await expect(kbDel).toContainText('Shared KB #8')
+      } else if (failing === 'entries') {
+        await expect(ddOf(summary, 'Chain (KEY)')).toHaveText('#1')
+        await expect(keyDel).toHaveText(/^\s*−\s*#3$/)
+        await expect(template).toContainText('Support template #11')
+        await expect(kbDel).toContainText('Shared KB #8')
+      } else {
+        await expect(ddOf(summary, 'Knowledge bases')).toHaveText('#7')
+        await expect(kbDel).toHaveText(/^\s*−\s*#8$/)
+        await expect(template).toContainText('Support template #11')
+        await expect(keyDel).toContainText('Disabled Model #3')
+      }
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+      await expect(page.getByTestId('studio-version-detail-error')).toHaveCount(0)
+    })
+  }
+
+  test('ids missing from the lists render as #id (never blank / undefined), with the raw id in title', async ({
+    page,
+  }) => {
+    await seedTwoRevisions(page, R1, R2)
+    await stubList(page, 'entries', { data: [{ id: 1, displayName: 'Mock Model', modelSpec: 'openai:gpt-test' }] })
+    await stubList(page, 'templates', { data: [] })
+    await stubList(page, 'bases', { data: [{ id: 8, name: 'Shared KB' }] })
+    await reloadVersions(page)
+
+    await page.getByTestId('studio-version-view-1').click()
+    const summary = page.getByTestId('studio-version-summary-1')
+    await expect(ddOf(summary, 'Chain (KEY)')).toHaveText('Mock Model #1')
+    await expect(ddOf(summary, 'Chain (CLI)')).toHaveText('#2')
+    await expect(ddOf(summary, 'Chain (CLI)')).toHaveAttribute('title', '#2')
+    await expect(ddOf(summary, 'Knowledge bases')).toHaveText('#7')
+
+    // live r2 → r1：模板 11 不在列表里 → `#11`；KEY #3 不在列表里 → `#3`
+    const template = page.getByTestId('studio-diff-promptTemplateId')
+    await expect(template).toContainText('#11')
+    await expect(template).not.toContainText(/Support template|undefined|null/)
+    const keyDel = page.getByTestId('studio-diff-chainKeyEntryIds').locator('[data-diff-op="del"]')
+    await expect(keyDel).toHaveText(/^\s*−\s*#3$/)
+    await expect(keyDel).toHaveAttribute('title', '#3')
+    await expect(page.getByTestId('studio-version-detail-1')).not.toContainText(/undefined|NaN/)
+  })
+
+  test('name lists are requested only when a detail or diff is expanded, in parallel, and reused afterwards', async ({
+    page,
+  }) => {
+    await seedTwoRevisions(page, R1, R2)
+    const hits = { templates: 0, entries: 0, bases: 0 }
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') return
+      for (const key of Object.keys(LISTS) as ListKey[]) {
+        if (LISTS[key].test(request.url())) hits[key] += 1
+      }
+    })
+    await reloadVersions(page)
+    await expect(page.getByTestId('studio-workingcopy-status')).toHaveAttribute('data-state', /synced|unpublished/)
+    await page.waitForTimeout(500)
+    // 列表刚打开：三份都没请求
+    expect(hits).toEqual({ templates: 0, entries: 0, bases: 0 })
+
+    // 展开详情：各发一次，并行（请求时间窗重叠，不是串行）
+    const starts: number[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'GET' && Object.values(LISTS).some((re) => re.test(request.url()))) {
+        starts.push(Date.now())
+      }
+    })
+    await page.getByTestId('studio-version-view-1').click()
+    await expect(page.getByTestId('studio-version-summary-1')).toContainText('Mock Model #1')
+    expect(hits).toEqual({ templates: 1, entries: 1, bases: 1 })
+    expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(500)
+
+    // 换一条再展开：缓存命中，不重复请求
+    await page.getByTestId('studio-version-view-1').click()
+    await page.getByTestId('studio-version-view-2').click()
+    await expect(page.getByTestId('studio-version-summary-2')).toContainText('Support template #11')
+    expect(hits).toEqual({ templates: 1, entries: 1, bases: 1 })
+  })
+})
