@@ -943,3 +943,42 @@ V3 对照（`theme.css` 浅色）：`foreground` on card 15.28；`muted-foregrou
 - 不改字体、圆角档、字号档；v4 稿的 4px / 5px 圆角、13.5 / 12.5 / 11px 字号没有引入。
 - `chart-1..4` 与 `agentAiPreviewChart.tsx` 兜底色的既有漂移、§26 记的 4 个「顺带发现」问题均未处理。
 - 本机 `vite preview` 有另一个进程（端口 4199）占着该项目的命令锁，`pnpm run test:e2e:mock` 的 `webServer` 起不来；验证时用 `%TEMP%` 下的配置副本（仅加 `--bypass-lock`、绝对 testDir）跑同一套 spec，仓库里的配置未改。
+
+## 28. 刀 18 记录（Studio 亮色占位文字对比度 + 全局退出守卫）
+
+基线 commit `0c55fd53`。不改 Java、不改文案（只复用 `common:unsavedChanges.*`，无新 i18n key）。
+
+### 子任务 1：占位文字
+
+- 在 Studio 路由全集（Build、config/models|prompt|knowledge|tools、Runs、Settings、Versions、Contents、Files、Theme；亮 / 暗各一遍）里枚举所有带 `placeholder` 的 `input`/`textarea`，读 `getComputedStyle(el, '::placeholder').color` 并按有效背景合成后算 WCAG 比值。结果：`adminFieldClass` 字段（Advanced 的 Temperature、模板名、Settings 的域名等）本就是 `placeholder:text-admin-muted`；只有 Playground composer 没有占位色类，走 Tailwind preflight 的 `currentColor` 50%。
+- 改动：`theme.css` 在 `.studio-skin-v4` 块后追加 `:root:not(.dark) .studio-skin-v4 :is(input, textarea)::placeholder { color: rgb(var(--muted-foreground)); }`。无字面色，没动 `font.css`、`markdownPromptEditor.tsx`、`agentAiPreviewChat.tsx`。`--muted-foreground`（82 82 91）对白 7.73，不需要比正文更淡的专门取值。
+
+| 位置（亮色 Studio） | 前景 on 背景 | 改前 | 改后 |
+|---|---|---|---|
+| Playground composer（11 个 Studio 页面里同一个元素） | 139 139 141 → 82 82 91，on 255 255 255 | 3.40 | 7.73 |
+| Advanced 的 Temperature / 模板名 / Settings 域名 等 `adminFieldClass` 字段（8 处） | 82 82 91 on 255 255 255 | 7.73 | 7.73（未变） |
+| Playground composer（暗色 Studio） | 130 132 137 on 24 26 33 | 4.64 | 4.64（未变，raw `oklab(0.946474 0.00051567 -0.00542253 / 0.5)`） |
+| `adminFieldClass` 字段（暗色 Studio） | 148 150 162 on 24 26 33 | 5.91 | 5.91（未变） |
+| CodeMirror `.cm-placeholder`（Instructions 清空后；**未处理**） | 136 136 136（#888）on 250 250 251 | 3.40 | 3.40 |
+| 同上，暗色（**未处理**） | 136 136 136 on 42 49 61 | 3.69 | 3.69 |
+
+枚举脚本（临时探针，已删）前后各跑一次：亮色 19 行里 11 行变化（全是 composer），暗色 19 行 0 行变化。
+
+### 子任务 2：全局退出守卫
+
+- `UserMenu`（`header.tsx`）：`unsavedDirty` 改为可选且无默认值；组件内用 `useSyncExternalStore(subscribeUnsavedDirty, getUnsavedDirtySnapshot, () => false)` 取 store 值，`unsavedDirty = prop ?? storeDirty`。其余（文案、对话框、按钮）不变。
+- 引用方核对：`UserMenu` 只有两处引用。(1) `header.tsx:64` 全局 Header，`<UserMenu />` 不传 → 用 store 值；(2) `agentWorkspaceLayout.tsx:285`，传 `hasUnsaved`，而 `hasUnsaved` 就是 `useUnsavedChangesGuard()` 里同一个 store 的 `when` → 值恒等。两处不会同时存在：`layouts/index.tsx` 在 Studio 路径下不渲染 `<Header />`（`studio ? null : <Header />`）。不会双份对话框：退出确认只由 `UserMenu` 渲染；`useUnsavedChangesGuard` 的离开对话框只在 router blocker 触发时出现，而 blocker 对跳转 `/login` 一律放行。Studio 内多一个订阅（layout 与 `UserMenu` 各一个）是同一 store 的廉价监听。
+- dirty store 登记核对：`useUnsavedDirtyKey` 只有 `agentAiPromptPanel`（`agent-prompt-{id}`）、`agentAiRuntimePanel`（skills / mcp）、`agentAiChainPresetSection`（chain）三处。非 Studio 路由里实际渲染这些面板的只有 `/ai/prompts`（`promptsPage.tsx` → `AgentAiPromptPanel`）；e2e 即用该页制造 dirty。`agentPages.tsx` 里的 `AgentPromptPage` / `AgentRuntimePage` 在 `adminRoutes.tsx` 没有被路由引用。
+- 非 Studio 页面没有调用 `useUnsavedChangesGuard`：这些页面上 `UserMenu` 的退出确认是唯一拦截点；刷新 / 关页的 `beforeunload` 与路由内跳转拦截不会在该页生效。这是现状，本刀不扩。
+
+### 测试（`e2e/04-agent-console-v2.mock.spec.ts`，未新建文件）
+
+- 新增 6 例：Studio 亮色 composer 占位色 = `82,82,91`、对白 ≥4.5；Studio 暗色 composer 占位 raw 色与合成色等于改前基线；非 Studio（`/ai/prompts`）亮色占位仍是 V3 `105,107,118` 且不在 `.studio-skin-v4` 内；非 Studio 页有 dirty → 退出出现「Unsaved changes」，Keep editing 不登出且草稿还在；Discard and leave 登出到 `/login`；无 dirty 仍是普通退出确认且能登出。
+- 红绿验证：把 `header.tsx` 的守卫改动暂时还原重建后，两个 dirty 用例失败、无 dirty 用例通过；composer 亮色用例的改前值即上表 3.40。
+- 原有的「Advanced 字段占位 ≥4.5」断言未改，仅更新了其注释（composer 不再是「不在范围」）。
+
+### 仍差 / 取舍
+
+- CodeMirror 占位文字（#888，亮 3.40 / 暗 3.69）不达标；改它要动 `markdownPromptEditor.tsx` 的 `EditorView.theme`，按旧决定未动。
+- 非 Studio 页面里没有登记进 dirty store 的草稿（例如各 `FormDialog` 表单、`/ai/*` 其它页面的行内编辑）退出时仍直接丢——本刀只核对了已登记的三处面板，未扩。
+- 开工时 `git status` 已有 11 张 `e2e/artifacts/*.png` 为 modified，另有若干 `services/website-services/admin/src/test/**` 文件被其它进程修改；均非本任务所改，未触碰。

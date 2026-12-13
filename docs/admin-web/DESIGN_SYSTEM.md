@@ -98,6 +98,7 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 | 同上 on `--card-muted` 250 250 251 | 7.41 | ≥4.5 |
 | 同上 on hover（`sidebar-accent` 55% 叠在 card-muted 上，238 238 240） | 6.67 | ≥4.5 |
 | 同上 on active（228 228 231） | 6.09 | ≥4.5 |
+| Playground composer 占位文字 82 82 91 on 白（刀 18；此前浏览器默认色 139 139 141） | 7.73（此前 3.40） | ≥4.5 |
 | `--sidebar-foreground` 63 63 70 on card-muted / hover / active | 10.01 / 9.01 / 8.23 | ≥4.5 |
 | `--foreground` 24 24 27 on 白 / on active | 17.72 / 13.96 | ≥4.5 |
 | `--primary-foreground` 白 on `--primary` 24 24 27 | 17.72 | ≥4.5 |
@@ -107,7 +108,9 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 对照：v4 原值 `#71717a` 在 background / hover / active（均按 v4 值）上为 4.51 / 4.17 / 3.81；V3 的 105 107 118 在 V3 的 hover / active（232 231 237）上为 4.64 / 4.31（active 本就不过）。
 
-**已知不由 token 管的项**：Playground composer 的占位文字用浏览器默认色（随 `text-admin` 取约 54%），Studio 亮色下约 3.4:1，V3 约 3.5:1，与本皮肤无关；`Save` 禁用态靠 `opacity` 变灰，不是 token。
+**占位文字（刀 18）**：Studio 亮色内所有 `input`/`textarea` 的 `::placeholder` 统一取 `--muted-foreground`（`theme.css` 作用域块后的一条规则 `:root:not(.dark) .studio-skin-v4 :is(input, textarea)::placeholder`）。`adminFieldClass` 字段本就是 `placeholder:text-admin-muted`，取值不变（7.73）；只有 Playground composer（assistant-ui 的 textarea，无占位色类，走 Tailwind preflight 的 currentColor 50%）由 3.40 变为 7.73。Studio 暗色与非 Studio 页面不在作用域内，渲染不变（暗色 composer 占位 130 132 137 on 24 26 33 = 4.64，e2e 有基线断言）。CodeMirror 的占位（`.cm-placeholder`，Instructions 编辑器清空时出现）不在本规则范围：固定 #888，亮色 3.40（对 250 250 251）、暗色 3.69（对 42 49 61），仅记录未改（`markdownPromptEditor.tsx` 不动）。
+
+**已知不由 token 管的项**：`Save` 禁用态靠 `opacity` 变灰，不是 token。
 
 ## 3. 间距阶梯
 

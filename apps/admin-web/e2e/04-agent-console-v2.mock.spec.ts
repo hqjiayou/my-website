@@ -1222,14 +1222,54 @@ test.describe('Studio light skin (v4 tokens)', () => {
       await readTextColors(page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' })),
       4.5,
     )
-    // 占位文字：Build 的 Advanced 里的字段走 adminFieldClass（placeholder:text-admin-muted）。
-    // Playground composer 的占位文字是浏览器默认色（随 text-admin 取 54%），不是 token，不在本刀范围。
+    // 占位文字：Build 的 Advanced 里的字段走 adminFieldClass（placeholder:text-admin-muted）；
+    // Playground composer 无占位色类，由 theme.css 的 Studio 亮色作用域规则补成 --muted-foreground（刀 18）。
     await page.locator('details').filter({ hasText: 'Advanced' }).locator('summary').click()
     await expectContrast(
       'field placeholder',
       await readTextColors(page.locator('input[id^="prompt-temp-"]'), '::placeholder'),
       4.5,
     )
+  })
+
+  test('light: Playground composer placeholder is --muted-foreground and >= 4.5:1 (was 3.40)', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    const composer = page.getByRole('complementary', { name: 'Playground' }).getByPlaceholder('Preview message…')
+    await expect(composer).toBeVisible()
+    const colors = await readTextColors(composer, '::placeholder')
+    // 与同作用域内 adminFieldClass 字段的占位色一致：对白 7.73
+    expect(colors.fg.map(Math.round)).toEqual([82, 82, 91])
+    expect(colors.bg.map(Math.round)).toEqual([255, 255, 255])
+    await expectContrast('composer placeholder', colors, 4.5)
+  })
+
+  test('dark: Playground composer placeholder is unchanged from before the skin rule', async ({ page }) => {
+    await setPrefs(page, 'dark', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    const composer = page.getByRole('complementary', { name: 'Playground' }).getByPlaceholder('Preview message…')
+    await expect(composer).toBeVisible()
+    // 基线取自改动前 HEAD(0c55fd53) 构建：Tailwind preflight 的 currentColor 50%（对 24 26 33 为 4.64）。
+    expect(await composer.evaluate((node) => getComputedStyle(node, '::placeholder').color)).toBe(
+      'oklab(0.946474 0.00051567 -0.00542253 / 0.5)',
+    )
+    const colors = await readTextColors(composer, '::placeholder')
+    expect(colors.fg.map(Math.round)).toEqual([130, 132, 137])
+    expect(colors.bg.map(Math.round)).toEqual([24, 26, 33])
+  })
+
+  test('light: outside Studio the placeholder stays V3 (skin rule is scoped)', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/ai/prompts')
+    const field = page.getByPlaceholder('New template name')
+    await expect(field).toBeVisible({ timeout: 20_000 })
+    expect(await field.evaluate((node) => node.closest('.studio-skin-v4') === null)).toBe(true)
+    // V3 --muted-foreground 105 107 118（Studio 内是 82 82 91）
+    expect((await readTextColors(field, '::placeholder')).fg.map(Math.round)).toEqual([105, 107, 118])
   })
 
   test('light: keyboard focus ring on Studio buttons is neutral and >= 3:1', async ({ page }) => {
@@ -1320,5 +1360,65 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.getByTestId('account-menu-appearance').click()
     await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
     await expect(page.getByTestId('appearance-primary-studio-note')).toHaveCount(0)
+  })
+})
+
+/** 刀 18：全局 Header 的 UserMenu 自己订阅 unsavedDirtyStore（非 Studio 页面也不能静默丢草稿）。 */
+test.describe('Global header sign-out guard (non-Studio)', () => {
+  async function openPromptsWithDraft(page: Page) {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/ai/prompts')
+    const promptBox = page.locator('.cm-content').first()
+    await expect(promptBox).toBeVisible({ timeout: 20_000 })
+    await promptBox.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('Draft outside Studio')
+    return promptBox
+  }
+
+  test('dirty draft: sign-out shows Unsaved changes; Keep editing stays signed in with the draft', async ({ page }) => {
+    const promptBox = await openPromptsWithDraft(page)
+    // 全局 Header 在场、Studio 顶栏不在：确认走的是 Header 里不传 prop 的 UserMenu
+    await expect(page.locator('.studio-skin-v4')).toHaveCount(0)
+
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-logout').click()
+    const guard = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
+    await expect(guard).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await expect(guard.getByRole('button', { name: 'Discard and leave' })).toBeVisible()
+    await guard.getByRole('button', { name: 'Keep editing' }).click()
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/ai\/prompts$/)
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible()
+    await expect(promptBox).toContainText('Draft outside Studio')
+  })
+
+  test('dirty draft: Discard and leave signs out to the login page', async ({ page }) => {
+    await openPromptsWithDraft(page)
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-logout').click()
+    const guard = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
+    await expect(guard).toBeVisible()
+    await page.getByTestId('account-logout-confirm').click()
+    await expect(page).toHaveURL(/\/login/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('no draft: sign-out is the plain confirmation, and it signs out', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/ai/prompts')
+    await expect(page.locator('.cm-content').first()).toBeVisible({ timeout: 20_000 })
+
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-logout').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Are you sure you want to sign out?')
+    await expect(dialog).not.toContainText('Unsaved changes')
+    await page.getByTestId('account-logout-confirm').click()
+    await expect(page).toHaveURL(/\/login/)
   })
 })

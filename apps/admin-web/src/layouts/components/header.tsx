@@ -1,5 +1,5 @@
 import { ChevronDown, LogOut, Menu, Settings2, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -14,6 +14,7 @@ import {
 import { FormDialog } from '@/components/admin/formDialog'
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
 import type { FontSize, PageDensity, PrimaryColor, ThemeMode } from '@/config/preferences'
+import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
 import { cn } from '@/lib/cn'
 import { resolveNavTitleKey } from '@/router/navigation'
@@ -70,14 +71,15 @@ export function Header() {
 /**
  * 用户菜单（外观 / 退出登录）+ 外观抽屉 + 退出确认：全局 Header 与 Agent Studio 顶栏共用。
  * - compact：只显示头像，菜单内多一行当前用户（Studio 顶栏只有 44px 高，放不下姓名）。
- * - unsavedDirty：调用方有未保存草稿时，退出确认改用「未保存」文案（继续编辑 / 放弃并离开）。
- *   useUnsavedChangesGuard 对跳转 login 一律放行，退出不会被 blocker 拦下，所以由调用方传入 dirty 自行把关。
+ * - unsavedDirty：有未保存草稿时，退出确认改用「未保存」文案（继续编辑 / 放弃并离开）。
+ *   useUnsavedChangesGuard 对跳转 login 一律放行，退出不会被 blocker 拦下，所以由这里自行把关。
+ *   不传时订阅 unsavedDirtyStore（全局 Header 即走这条）；调用方显式传入则以传入值为准（Studio 传 hasUnsaved，同一真相源）。
  * - skinClassName：调用方的皮肤作用域类（Studio 的 studio-skin-v4）。弹层 portal 到 body，盖不到调用方的作用域，
  *   所以给 portal 容器补挂同一个类；外观抽屉也据此在「主色」下提示该选项在 Studio 亮色内不生效。不传则不多包一层 DOM。
  */
 export function UserMenu({
   compact = false,
-  unsavedDirty = false,
+  unsavedDirty: unsavedDirtyProp,
   skinClassName,
 }: {
   compact?: boolean
@@ -85,6 +87,8 @@ export function UserMenu({
   skinClassName?: string
 }) {
   const navigate = useNavigate()
+  const storeDirty = useSyncExternalStore(subscribeUnsavedDirty, getUnsavedDirtySnapshot, () => false)
+  const unsavedDirty = unsavedDirtyProp ?? storeDirty
   const { t: tLayout } = useTranslation('layout')
   const { t: tCommon } = useTranslation('common')
   const user = useAuthStore((state) => state.user)

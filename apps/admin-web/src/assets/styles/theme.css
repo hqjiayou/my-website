@@ -214,6 +214,15 @@ html.dark[data-primary-color='orange'] {
   --ring: rgb(82 82 91); /* v4 --focus #52525b，对白 7.73 */
 }
 
+/*
+ * Studio 亮色的占位文字：与 adminFieldClass 的 placeholder:text-admin-muted 同色（--muted-foreground，对白 7.73）。
+ * 只有 Playground composer（assistant-ui 的 textarea，无占位色类）走 Tailwind preflight 的 currentColor 50%，
+ * 对白只有 3.40；暗色与非 Studio 不在此作用域内，保持原样。
+ */
+:root:not(.dark) .studio-skin-v4 :is(input, textarea)::placeholder {
+  color: rgb(var(--muted-foreground));
+}
+
 /* 密度偏好：default 对齐 V3 24px 边距、34px 导航/控件 */
 html[data-density='comfortable'] {
   --admin-page-padding: 1.75rem;
