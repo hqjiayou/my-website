@@ -681,3 +681,220 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 - 全局 Header 的退出仍绕过未保存守卫（见上）；守卫对 login 放行是有意设计，要不要改需另议
 - 没有 Esc 关闭下拉菜单、没有方向键菜单导航（Header 原本也没有）
 - 不做视觉 SoT（V3 → v4）换肤、Studio 内全局搜索 / 通知
+
+## 26. 刀 17 调研记录（v4 视觉换肤，只读）
+
+范围：只读调研，未改任何源码、样式、i18n、测试、契约、CI。截图与脚本在 `%TEMP%\v4-research\`（不在仓库）。v4 仍是方向稿，不是 SoT（`v4/README.md`）；下文所有「换肤」都以用户切换 SoT 为前提。
+
+### 结论摘要
+
+1. 推荐 **B：只给 Studio（`/agent/:id/**`）做 token 级换肤**，全局 V3 不动。代码约 2–4 个文件（`theme.css` 加作用域块、`agentWorkspaceLayout.tsx` 加一个 class，可选 `font.css` / `markdownPromptEditor.tsx`），外加 3 份文档。Studio 源码里没有一处字面色（只有 3 处 token 写法的任意值），颜色全走 token，所以覆盖变量即可换色。
+2. 肉眼可见的差距里，**纯 token 级只有 4 类**：主色紫→墨黑、状态色写法、字体、导航选中色相。中性色 ΔE2000 都在 0–2.7（几乎看不出）。其余差距（标题信息带、Playground 头、Runs 双栏、Versions 操作列）是**密度/结构级**，不属于换肤。
+3. 风险 1：**作用域外泄漏**。`UserMenu` 的退出确认/外观抽屉 portal 到 `document.body`，`DataTableRowActions` 菜单、`sonner` Toaster 也在 body 下，作用域 class 盖不到，同一屏会出现两套皮肤。
+4. 风险 2：**v4 原值不能照抄**。原型 24 个文本对比对里 8 个不到 AA（`--muted` 压在 hover/active/bg 上 3.81–4.40、`--ok`/`--warn` 当文字 3.30/2.94、占位/行号 `#a1a1aa` 2.5），要在值层修正，否则换肤等于引入可访问性回退。
+5. 无像素基线：仓库里没有 `toHaveScreenshot` / 基线目录，CI 只上传 gate2 截图；换肤不需要改 `.github/workflows`，但**测试也抓不到视觉回归**，只能靠人工看图。
+
+### Q1 token 映射（ΔE = CIEDE2000，V3 取 `theme.css` `:root`）
+
+判定：一致 ΔE<1；近似 1–5；冲突 >5 或语义不同；缺失 = V3 没有对应 token。
+
+| v4 变量 / 值 | 最近的 V3 token | ΔE | 判定 |
+|---|---|---|---|
+| `--surface` #fff | `--card` / `--workspace-surface` 255 255 255 | 0.00 | 一致 |
+| `--bg` #f4f4f5 | `--workspace-background` / `--background` 247 247 248 | 0.61 | 一致 |
+| `--surface-2` #fafafa | `--card-muted` 250 250 251 | 0.54 | 一致 |
+| `.rail` 底 #f7f7f8 | `--workspace-background` | 0.00 | 一致 |
+| `.status fail` 字 #991b1b | `--danger` 153 27 27 | 0.00 | 一致 |
+| `--line` #e4e4e7 | `--border` 224 225 230 | 1.21 | 近似 |
+| `--line-strong` #d4d4d8 | `--input` 222 223 229 | 2.69 | 近似（V3 无「更深边」档，借 input） |
+| `--hover` #f4f4f5 | 无 token；`theme.css:657` 字面 `rgb(250 250 250)` | 1.32 | 近似（V3 hover 是字面值，不可被变量覆盖） |
+| `--active` #e4e4e7 | `--navigation-active` / `--sidebar-accent` 232 231 237 | 1.84 | 近似（V3 偏紫，hsl 250°，v4 为 240°/6%） |
+| `--ink` #18181b | `--foreground` 36 37 43 | 4.47 | 近似（v4 更黑） |
+| `--muted` #71717a | `--muted-foreground` 105 107 118 | 2.76 | 近似 |
+| 主按钮 hover #27272a | `--foreground` | 2.03 | 近似 |
+| `.dot.live` #52525b | `--sidebar-foreground` 85 87 98 | 2.09 | 近似 |
+| `--ink-2` #3f3f46 | `--sidebar-foreground` | 8.37 | 缺失（V3 无「次级墨」） |
+| `--ok` #16a34a | `--success` 40 116 78 | 18.23 | 冲突（v4 更亮；#16a34a 恰是 V3 green 预设的主色，ΔE 0.00） |
+| `--warn` #ca8a04 | `--warning` 146 64 14 | 29.67 | 冲突（黄 vs 棕） |
+| `--danger` #dc2626 | `--danger` 153 27 27 | 14.00 | 冲突（亮红 vs 深红） |
+| `--focus` #52525b | `--ring`（紫 45%，`rgb(105 89 219 / .45)`） | 23.48 | 冲突（语义：v4 焦点中性，V3 焦点紫） |
+| 主按钮底 = `--ink` #18181b | `--primary` 93 80 199 | 34.94 | 冲突（核心差异） |
+| `.dot` / 行号 / 占位 #a1a1aa | `--muted-foreground` | 19.75 | 缺失（V3 无「更浅的装饰灰」） |
+| `.status ok` 底 #ecfdf3 / 字 #166534 | `--success-muted` 220 252 231 / `--success` | 6.23 / 6.42 | 冲突（轻微，同色系） |
+| `.status fail` 底 #fef2f2 | `--danger-muted` 254 226 226 | 6.38 | 冲突（轻微） |
+
+v4 有、V3 完全没有的项（Q1 要求单列）：
+
+- `--ink-2`、`--hover`/`--active` 中性叠色、`--line-strong`、`--dot` 灰、中性 `--focus`。
+- 字体变量 `--sans` / `--mono`：V3 没有字体 token，`font.css:7` 把栈写死在 `body`，等宽靠 Tailwind 默认 `font-mono`。
+- 尺寸：`--play` 340。V3 的 Playground 宽度是 `agentWorkspaceLayout.tsx:290` 的字面 `23rem`（实测 368；`CURRENT_STATE` 写「约 340」，**文档与代码漂移**，以代码为准）。`--rail` 220 与 `--admin-sidebar-width` 一致。
+- 圆角 4/5/7（徽章、按钮）：V3 规则只允许 6/8/9/10/12/16，**违反 `admin-web-design.mdc`**，属 token 体系变更，不是换色。
+- 字号 13.5 / 12.5 / 11 / 10.5：不在 V3 的 10/12/14/16/20/24 档里。Studio 已有 18 处 `text-[Npx]` 任意字号（是否越档未逐个核）。
+
+### Q2 对比度（WCAG 2.x）
+
+v4 原值：
+
+| 对 | 比值 | AA |
+|---|---|---|
+| `--ink` / `--ink-2` 在 surface、hover、active 上 | 8.23–17.72 | 通过 |
+| `--muted` on `--surface` / `--surface-2` / rail | 4.83 / 4.63 / 4.51 | 通过（压线） |
+| `--muted` on `--bg` / `--hover` / seg 底 | **4.40** | **不通过** |
+| `--muted` on `--active`（当前导航/选中 agent 的图标） | **3.81** | **不通过** |
+| `--ok` #16a34a 当文字 on 白 | **3.30** | **不通过** |
+| `--warn` #ca8a04 当文字 on 白 | **2.94** | **不通过** |
+| `--danger` #dc2626 on 白 | 4.83 | 通过 |
+| status 徽章 #166534 on #ecfdf3 / #991b1b on #fef2f2 | 6.76 / 7.60 | 通过 |
+| 行号 `#a1a1aa` on `--surface-2` / 占位符 on 白 | **2.46 / 2.56** | **不通过** |
+| 主按钮白字 on #18181b | 17.72 | 通过 |
+| 焦点 #52525b vs 白（非文本 ≥3） | 7.73 | 通过 |
+| `--line-strong` 控件边 vs 白（非文本 ≥3） | **1.48** | 不通过 |
+| `--line` 分割线 vs 白 | 1.27 | 装饰性，不适用 |
+
+说明：`--ok`/`--warn` 在原型里只当圆点和徽章底用，徽章字走 #166534 / #991b1b，所以只要不把它们当正文色就没事；上表是按「状态文字」口径算的。24 个文本对里 8 个不通过。
+
+V3 对照（`theme.css` 浅色）：`foreground` on card 15.28；`muted-foreground` on card 5.30 / card-muted 5.08 / workspace 4.95，**on navigation-active 4.31（不通过）**；`success/warning/danger` on 白 5.68 / 7.09 / 8.31；`--ring` 45% on 白 **1.92**、`border` / `input` 1.31 / 1.33（非文本，同样不过）；green / orange 预设的白字按钮 **3.30 / 3.56（不通过）**，blue 5.17 通过。
+
+结论：v4 的焦点环比 V3 好得多（7.73 vs 1.92）；v4 文本侧比 V3 多出 `muted on hover/active/bg`、占位符这几处；控件边框两边一样不够 3:1，不是换肤引入的新问题。
+
+### Q3 暗色与主色预设
+
+- v4 原型**没有暗色**（`prototype.html` 无 `.dark`、无 `prefers-color-scheme`，只有 860/1100 的 `@media` 宽度断点）。
+- `theme.css` `:root` 共 64 个自定义属性：47 个颜色类（含 `--shadow-pop` / `--shadow-overlay`）+ 17 个 `--admin-*` 尺寸。`.dark` 重写同样 47 个。全局换肤要写 94 个值；Studio 作用域则要写 `.studio-v4` 与 `.dark .studio-v4` 两份。
+- Studio 作用域实际要重写的 47 个里：约 30 个 v4 有对应或可推出（背景/surface/墨/边/主色/ring/侧栏/状态三色），**17 个 v4 没定义**：`popover`×2、`accent`×3（含 `accent-muted`，Playground 头像紫淡底用它：`agentAiPreviewChat.tsx:326,1066`）、`secondary-foreground`、`info`×4、`chart-1..4`、`header-background`、两个 shadow。这 17 个要么沿用 V3（会混入紫/蓝），要么另外定值。
+- 形态陷阱：`--ring`、全部 `*-muted`、`--header-background` 是**完整颜色**（`rgb(...)`，暗色带 alpha），不是 RGB 三元组（`theme.css:37,47,51,55,59,66,116…`）；覆盖时必须同形。`@theme inline` 把 `--color-*` 内联成 `rgb(var(--primary))`，所以在祖先上覆盖 `--primary` 对所有 `bg-primary` / `bg-admin-primary` 生效（`controls.ts:16` 主按钮即此写法）。
+- `theme.css` 里有 **10 处字面色不受变量覆盖**：`:442`（overlay）、`:468`、`:476`（品牌块）、`:546`（工作面外框）、`:641`、`:653`（表格行线）、`:657`（表格 hover）、`:685`、`:753`、`:754`。Studio 里用到的主要是 `:546`、表格线与 hover。
+- 若做暗色：把 v4 反相成 zinc 暗色（#09090b / #18181b / #fafafa …）试算，只有 `muted on active` 4.07 不过，`line-strong` 对 surface 1.70（非文本，同 V3）。结论：暗色可推，但这是新设计，v4 没有给值，**需要用户拍板**。V3 暗色现状全部通过（muted on nav-active 4.72）。
+- 主色预设：类型 `PrimaryColor = 'blue' | 'purple' | 'green' | 'orange'`（`preferences.ts:20`），默认 `purple`（`:35`），列表 `:43`，`pickEnum` 校验（`:76`，非法值回落默认，所以删预设不会因 localStorage 旧值崩），`root.dataset.primaryColor`（`:115`）。`theme.css:150–188` 是 8 个块（4 色 × 亮/暗），只改 `--primary` / `--primary-foreground`。浅色值：blue 37 99 235、purple 93 80 199、green 22 163 74、orange 234 88 12。UI 入口 `header.tsx:269,340`（`AppearanceDrawer`），文案在 `layout.ts` ×3 语言。
+- 关键机制：作用域 class 直接写在 Studio 根元素上的 `--primary`，**无条件压过** `html[data-primary-color]`（预设写在 `html` 上，子元素自己声明的变量永远赢继承值，与选择器权重无关）。所以 B 下 Studio 内预设不生效。但 Studio 顶栏账户菜单里的外观抽屉仍显示「主色」选项且改了没效果，这是误导 UI。
+- 预设本身的可访问性：green / orange 白字按钮 3.30 / 3.56 本来就不过 AA。
+
+### Q4 字体：IBM Plex vs 现状
+
+- 现状：`font.css:7` 为 `Inter, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif`，但**仓库没有加载 Inter**（`package.json` 无字体依赖、无 `@font-face`）。实测 Windows 上渲染的是 Segoe UI（`metrics.json`：`Segoe UI Semibold (system)`），等宽是 Consolas（CodeMirror 栈 `ui-monospace, SFMono-Regular, Consolas, monospace`）。macOS 上推断会先落到 PingFang SC 的拉丁字形（未实测），Linux CI 又是另一套。
+- 许可：IBM Plex 为 SIL OFL 1.1，可自托管、可随产物分发；需随字体保留许可证文本，不得单独售卖字体本身。
+- 体积（Google Fonts 实测，woff2）：Plex Sans 可变字重（400–700）latin 30,964 B、latin-ext 13,160 B；Plex Mono latin 400 / 500 各约 13.4 KB、latin-ext 各约 6 KB。合计 latin 约 31 + 13（只 400）= 44 KB，带 500 约 58 KB；对照 Inter 可变 latin 85,164 B。没有 SC / TC 子集，也**不含 CJK**。
+- CJK：Plex 只覆盖拉丁/西里尔/希腊/越南；中文一律落到栈里下一个字体。v4 原型的 `--sans` 栈（`"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif`）和 `--mono` 栈（`"IBM Plex Mono", ui-monospace, Consolas, monospace`）都**没写中文兜底**；原型实测等宽区域的中文落到了 **NSimSun**（152 个节点，`metrics.json` `monoFonts`），很难看。引入 Plex 时要在栈尾补 `'PingFang SC','Noto Sans SC','Microsoft YaHei'`，等宽也要补。
+- 宽度影响（Playwright canvas 实测，同字号）：Plex Sans 相对 Segoe UI 宽 **+1.0%～+2.6%**（600 字重 +1.7%～+3.2%），相对 Inter 窄 4.8%～6.5%；Plex Mono 12px 相对 Consolas 宽 **+9.1%**。`font-mono` 全仓 95 处、Studio 48 处（run id、模型名、hash、编辑器），这些单元格会整体变宽 9%。
+- 对布局的触点：`text-[Npx]` 固定字号 + 固定行高的地方不变高；宽度敏感的是 390 顶栏（刀 16 时 390 宽已经压到溢出 27px 才收的）、Runs 卡片的 id 行、Versions 行内按钮组。`04` 里只有 3 处 `boundingBox/scrollWidth` 溢出检查，不覆盖全部。
+- `font-display`：原型用 `display=swap`。自托管可选 `swap`（首屏回流，±2% 宽度）或 `optional`（零回流但首访可能不应用）。建议 latin woff2 在 `index.html` `preload`。
+- 编辑器字体不在 `font.css`：`markdownPromptEditor.tsx:160` 起的 `EditorView.theme` 另写，换等宽字体要多改这一个文件（引用方仅 1 个：Prompt 面板）。
+- 副作用收益：自托管 webfont 会让本地与 CI 截图字体一致（今天是 Segoe UI vs Linux 默认字体，两边截图不可比）。目前没有像素对比，所以这不是必需。
+
+### Q5 影响面量化
+
+计数口径：正则统计 token 类用法（`bg|text|border|ring|… -(admin-*|primary|muted-foreground|foreground|card|accent|danger|success|warning|info|border|input|sidebar|…)`），近似值。
+
+| 区域 | 含 token 类的 tsx | 出现次数 |
+|---|---|---|
+| Studio 核心（`pages/agents` 去掉列表/创建/旧站点页 + `components/ai`，22 个 tsx） | 21 | 495 |
+| `pages/agents` 非 Studio（列表、创建、旧页，12 个） | 9 | 192 |
+| `layouts/` | 3 | 27 |
+| `components/admin` + `components/page` | 18 | 90 |
+| 其他页面（`pages/ai` 20、`users`/`roles` 各 3、`menus`/`permissions`/`operation`… ） | 35 | 628 |
+| 全仓（110 个 tsx） | 86 | 1432 |
+
+- Studio 字面色：**0 处** hex / rgb / hsl / oklch；`raw palette` 类（`bg-red-500` 之类）0 处。仅有 3 处 token 写法的任意值：`agentAiPreviewChat.tsx:326,1066`（`bg-[rgb(var(--accent-muted))]`）、`agentWorkspaceLayout.tsx:312`（`bg-[rgb(var(--border))]`）。`agentAiPreviewChart.tsx:28–31` 的图表兜底色（37 99 235 / 124 58 237 / 22 163 74 / 234 88 12）与 `theme.css:61–64`（93 80 199 / 80 66 176 / 40 116 78 / 234 88 12）已经漂移，兜底只在读不到变量时生效。
+- 全仓字面色：`pages/login/loginPage.tsx`、`types/appearance.ts`（站点外观预览，不属后台皮肤）、`pages/apps/style/agentAppearancePreview.tsx` 有 8 处裸 palette 类。
+- Studio 里 `text-primary` / `border-primary` / `bg-primary` 链接与强调（`agentAiPreviewChat`、`agentWorkspaceLayout` 等多处，未逐处计数）会随 `--primary` 变成墨黑，这是 v4 想要的，但「链接 = 墨黑」要目检。
+- **作用域覆盖清单**（B）：`.studio-v4` 与 `.dark .studio-v4` 各重写 Q3 那 47 个里需要的部分（约 30 个有值 + 17 个待定）。字面色 10 处不覆盖，只能接受 V3 值或改 `theme.css` 把字面值换成变量（那就碰到了共享样式）。
+- **对共享组件的泄漏**（按谁在作用域里渲染区分）：
+  - 渲染在 Studio 树内、会被作用域覆盖（是期望）：`FormDialog`（23 个引用方，其中 `pages/agents`+`components/ai` 下 10，含列表/创建页）、`Spinner`（31，Studio 11）、`StatusTag`（25，Studio 7）、`ResourcePickerDrawer`（6，Studio 3）、`DataTable`（16，Studio 4）、`CopyableText`、`FilterTabs`。它们在 V3 页里仍是 V3 皮肤，因为作用域是祖先关系，不存在反向泄漏。
+  - **逃出作用域**（portal 到 `document.body` 或根）：`UserMenu` 的退出确认 + `AppearanceDrawer`（`header.tsx`，刀 16 的 `createPortal`）、`DataTableRowActions` 的行菜单、`main.tsx:23` 的 `<Toaster/>`。这些在 Studio 里仍是 V3 紫皮肤。
+  - 解法有两种：（a）作用域放 `html[data-skin]`，Studio 布局 `useEffect` 设/清（覆盖 portal，但切路由有一帧闪烁和清理时序风险）；（b）接受 portal 保持 V3，或在 `header.tsx` 的 portal 容器上手动加 scope class（多改 1 个共享文件）。
+  - CodeMirror：浅色是默认主题，暗色是固定的 `oneDark`（`markdownPromptEditor.tsx:6,40`），不跟 token 走；`:188` 写的 `rgb(var(--warning-muted))` 无效（该变量本身就是 `rgb(...)`），属既有缺陷，只记录不修。
+- **A/B/C 规模**（文件数 / 风险，不估时）：
+
+| 方案 | 代码文件 | 文档 | 风险 |
+|---|---|---|---|
+| A 不换肤 | 0 | 0 | 无；差距 4 类 token 级 + 全部密度/结构级保留 |
+| B 仅 Studio 作用域 | 2（`theme.css`、`agentWorkspaceLayout.tsx`）；加字体 +2（`font.css`、`markdownPromptEditor.tsx`）+ 字体文件/依赖；处理 portal +1（`header.tsx`） | 3（`DESIGN_SYSTEM.md`、`admin-web-design.mdc` 的「紫色只用于主按钮与焦点」例外、`CURRENT_STATE.md` 里「颜色/字体仍以 V3 token 为准」） | 中：portal 外泄、双皮肤并存、预设在 Studio 失效、17 个未定义 token |
+| C 全局换肤 | `theme.css` 94 个值 + 8 个预设块 + 10 处字面色；若砍预设再加 `preferences.ts`、`adminPreferencesStore.ts`、`header.tsx`、`layout.ts`×3；字体 `font.css` | ≥5 | 高：86 个文件 / 1432 处 token 用法全部变色，需逐页目检（全部后台路由 × 亮/暗）；表格 hover/行线是字面色；v4 对表格、表单密集页没有设计；测试抓不到 |
+
+### Q6 PNG 基线与 CI
+
+- 全仓**没有**像素对比：`rg toHaveScreenshot|toMatchSnapshot|pixelmatch|snapshotDir|updateSnapshots` 在 `e2e/`、各 playwright 配置、`package.json`、`.github/` 均 0 命中。所有 PNG 都是「只产出、不比较」。
+- 被提交进仓库的 11 张 `e2e/artifacts/*.png`（工作区开工时就已是 modified）由 `test:e2e:mock` 的 4 个 spec 写出：`04`（`agent-console-v2-mobile/desktop`、`studio-build-default`、`studio-build-capabilities-tools`）、`05`（`model-entries-{1440,1024,390}`）、`06`（`agent-config-pr4-models`）、`08`（`agent-debug-pr5-{390,1024,1440}`）。它们每次跑 mock E2E 都会被覆盖，所以在不同机器上 git 里常年是 modified。
+- Gate 2：`playwright.gate2-shots.config.ts` 跑 `e2e/gate2-v3-shots.mock.spec.ts`，写到 `apps/admin-web/tmp/design-v3/after/`（`.gitignore` 的 `tmp/` 忽略，不进仓库）；CI 的 `Upload Gate 2 V3 artifacts` 步骤把它作为 artifact `admin-web-gate2-v3-shots` 上传，仅供人工看图。该 spec 把 localStorage 里 `primaryColor` 固定为 `'purple'`（`:118`），没有颜色/字体断言。
+- P0 截图（`99-p0-screenshots.mock.spec.ts`）不在 CI 里，只在本地用 `playwright.p0-shots.config.ts` 跑。
+- 「基线怎么更新」：不存在基线更新流程。换肤后要么重跑 `test:e2e:mock` 覆盖那 11 张并提交一次（只会让 Studio 相关的 `studio-build-*`、`agent-console-v2-*` 有实质变化，其余是机器噪声），要么不提交。
+- 对 `.github/workflows` 的影响：无需修改——换肤文件全在 `apps/admin-web/**`，已在触发 paths 内；未引入新命令、新产物路径。唯一间接影响：自托管字体会改变 CI 上 Gate 2 artifact 里的字体渲染。
+
+### Q7 渲染差距（实测）
+
+方法：一次性 Playwright 脚本（`%TEMP%\v4-research\shots.mjs`，复用 `loginWithMocks` 的 mock API），Chromium，视口 1440×900 与 390×844；原型打开本地 `prototype.html`，当前页跑 `vite preview` + mock。截图只留路径：
+
+- 原型：`%TEMP%\v4-research\shots\proto-{build,runs,versions}-{1440,390}.png`、`proto-default-overlay-390.png`
+- 当前：`shots\cur-{build,runs,versions}-{1440,390}.png`、`cur-build-playground-{1440,390}.png`、`cur-versions-k14-revision-expanded-{1440,390}.png`（刀 14）、`cur-versions-k15-workingcopy-expanded-{1440,390}.png`（刀 15）
+- 数值：`shots\metrics.json`
+
+注意：**原型 390 宽不是响应式**（内容被裁切），所以没有 390 的 v4 规格可对照；390 的对比只能当「当前移动态是否会被换肤弄坏」的参考。
+
+| # | 位置 | v4 | 当前 | 级别 |
+|---|---|---|---|---|
+| 1 | 顶栏 Publish | 墨黑底 #18181b 白字 | 紫 `rgb(93 80 199)`，32px 高 | token |
+| 2 | 编辑器 Save / 发送钮 | 黑色圆角方钮；无 Save | 紫淡 disabled Save；紫淡发送钮 | token（Save 本身是结构） |
+| 3 | 左栏背景与选中 | #f7f7f8 / 选中 #e4e4e7 | #fafafb（card-muted）/ 选中 `232 231 237`（偏紫 250°） | token（ΔE 1.8） |
+| 4 | 左栏 agent 圆点 | 灰点，live 深灰 | 绿点（success） | token |
+| 5 | Playground agent 头像 | 灰底字母「A」小圆 | `--accent-muted` 紫淡底 + `text-primary` 图标 | token |
+| 6 | 状态 / 来源徽章 | `ok` 绿 tint、`error` 红 tint，11px，圆角 4 | `Preview` 蓝 info、`Active` 绿、`live` 灰描边 | token（圆角 4 违反 V3 圆角档，属 token 体系） |
+| 7 | 字体 | IBM Plex Sans 13.5px / Plex Mono 12.5px | Segoe UI / Consolas，Studio 内 text-sm 13–14px | token（含字号档变化） |
+| 8 | 焦点环 | #52525b 中性 | 紫 45% | token |
+| 9 | 标题信息带 | h1 20px / 650 / -0.6 + 一行描述，tabs 上下 9/10px | 16px / 600 + `code` + Active 徽章 + 时间一行，tabs 34px 高 | 密度（也有结构成分） |
+| 10 | 顶栏 | 44px：品牌 / 面包屑 / `Draft·v12` pill / 文字 Playground / Publish | 44px：同位置 + `Saved` pill + 边框图标按钮 + **账户菜单**（刀 16） | 结构（账户菜单 v4 没有） |
+| 11 | Build 的 Model | 一个 39.6px select | 链摘要行（CLI / KEY 双链，可进 `?cap=models`） | 结构 |
+| 12 | Build 的编辑器 | 行号灰、无工具栏，12.5px/20.6px | CodeMirror 13px/25px，带 Find / Save 工具栏 / 字数 / Advanced | 结构 + 密度 |
+| 13 | Capabilities | Tools / Knowledge / Memory 三行 41px | Tools·Skills·MCP / Knowledge / Memory(Future) 三行 | 基本对齐（密度差 ≈ 4px） |
+| 14 | Playground 头 | `Playground | Chat·Trace | Reset` | `Chat·This run | API key chip | New preview` + 运行摘要 + `View this run` | 结构 |
+| 15 | Runs | 单列 3 张卡片：`#id` + ok/error + 右侧耗时/tok | 左列表 + 右侧详情两栏，列表里是来源徽章 + 时间 + title | 结构（v4 稿里没有详情面板） |
+| 16 | Versions 行 | 3 行：`v12 Draft editing` / `v11 Published live` / `v10`，无按钮 | Working copy + `r2 live` + `r1`，行内 View / Restore / Set live + 虚线说明框 | 结构（功能比 v4 多） |
+| 17 | Versions 展开（刀 14 / 15） | 无对应稿 | 快照摘要 + 红/绿 diff 块（`danger-muted` / `success-muted`）+ 对比切换 | 结构；仅 diff 块红绿色是 token 级 |
+| 18 | 390 宽 | 原型被裁切（无规格） | 顶栏图标化、单列、Model 行不折行 | — |
+
+结论：18 行里 token 级 8 行（1–8），属换肤范围；其余是密度或结构，换皮后差距仍在，需要另开密度/结构刀。
+
+### 决策题（需用户拍板）
+
+1. **换肤范围**
+   - A 不换：成本 0，Studio 继续紫主色；与 v4 稿持续有 4 类色/字差距。
+   - B 仅 Studio 作用域（推荐）：约 2–4 个代码文件 + 3 份文档；V3 其余页不动；代价是双皮肤并存，portal 弹层要另决（见题 6）。
+   - C 全局：约 12–15 个文件 + ≥5 份文档，全站 86 个文件目检；与「V3 现行 SoT」冲突，需要先正式改 SoT。
+2. **主色预设的去留**
+   - 保留，Studio 内忽略预设：改动最小；Studio 账户菜单里的「主色」选项会无效，需要在 Studio 内隐藏或加说明（多 1 处文案）。
+   - 全局下线预设（只留 purple 或中性）：删 `theme.css` 8 块 + `preferences.ts` / store / `header.tsx` / `layout.ts`×3，旧 localStorage 值靠 `pickEnum` 回落；属 C 级动作。
+   - 新增第 5 个「中性（墨）」预设并作为 Studio 默认：多 2 个 `theme.css` 块，用户可切回彩色；但「Studio 主按钮 = 墨」不再是强制，而是偏好。
+3. **是否引入 IBM Plex**
+   - 不引入：零成本，Windows 仍 Segoe UI；v4 的字体观感差距保留。
+   - 自托管 Plex Sans（latin）+ Plex Mono，仅 Studio：约 44–58 KB，改 `font.css`、`markdownPromptEditor.tsx`、可能加依赖/字体文件；必须补 CJK 兜底，390 顶栏要复测，等宽单元格 +9%。
+   - 全局引入：同上，且影响所有表格列宽，需全站复测。
+4. **暗色怎么处理**
+   - 只做亮色，Studio 暗色沿用 V3 暗色值（作用域块只写 `:not(.dark)`）：最省，但暗色下 Studio 会残留紫主色，和亮色不一致。
+   - 反相 zinc 暗色（本表已试算，`muted on active` 4.07 需微调）：多约 30 个暗色值，需看图验收；v4 无设计，等于新设计。
+   - 暂时让 Studio 暗色回退成 V3 全套并禁用作用域：最安全，但「换肤」只在亮色成立。
+5. **截图基线更新**
+   - 不提交重生成的 PNG：零噪声；`e2e/artifacts` 与新皮肤不一致。
+   - 换肤那一刀只提交 `studio-build-*` 与 `agent-console-v2-*` 4 张，其余不动：diff 可审，但另外 7 张继续「modified 常驻」。
+   - 把 11 张全部重生成提交：仓库里的图一致，但会带入本机字体差异的噪声。
+6. **逃出作用域的弹层**（`UserMenu` 弹层、行菜单、toast）
+   - 接受保持 V3 皮肤：0 个额外文件。
+   - 作用域上移到 `html[data-skin]`：覆盖全部 portal，需 Studio 布局设/清属性。
+   - 在 `header.tsx` portal 容器上加 scope class：多改 1 个共享文件，toast 仍不覆盖。
+
+### 拆刀顺序（仅建议，B 路线）
+
+- **刀 17a 作用域 + 主色/中性色**：`theme.css` 加 `.studio-v4` / `.dark .studio-v4`（先只写 30 个有值的，其余沿用 V3 并目检），`agentWorkspaceLayout.tsx` 根元素加 class；同刀处理预设在 Studio 内的呈现（题 2）。验收：Q2 表里 8 个不过项在 Studio 内全部 ≥4.5（改值修正，不照抄原型）；`--ring` 在 Studio 内 ≥3:1；V3 其他页截图不变；亮/暗各看 Build / Runs / Versions（含刀 14/15 展开）1440 与 390；mock e2e 全绿。
+- **刀 17b 弹层归属**：按题 6 的决定处理 `UserMenu` 弹层 / 行菜单 / toast。验收：Studio 内打开账户菜单、外观抽屉、退出确认，颜色与 Studio 一致（或明确保留 V3 并记录）。
+- **刀 17c 字体（可选）**：自托管 Plex latin + Mono、补 CJK 兜底、`markdownPromptEditor.tsx` 同步；`index.html` preload。验收：390 顶栏无溢出（含 dirty）、Runs/Versions 行不新增折行、`font-mono` 单元格不破版、本地与 CI 截图字体一致。
+- **刀 17d 密度/结构（另议，不属换肤）**：标题信息带、Playground 头、Runs 卡片密度；其中圆角 4/5、字号 13.5/12.5/11/10.5 要先改 V3 档位规则再动。
+- 每刀同步文档：`DESIGN_SYSTEM.md`、`admin-web-design.mdc`（紫色/圆角例外）、`CURRENT_STATE.md`。
+
+### 与指令不一致 / 数据缺口
+
+- **ui-ux-pro-max 检索脚本未运行**：本机没有 `python` / `py`，只读了该 Skill 的 `SKILL.md` 规则表（对比度 4.5:1、非文本 3:1、灰字叠灰底反模式）用于判断；未执行 `--design-system`，未写任何文件。
+- Q2 的 `--ok`/`--warn` 按「状态文字」口径算；原型实际不拿它们当文字用，所以这两项不是原型缺陷，只是**不能被当文字色引入 Studio**。
+- Q5 的 token 类计数是正则近似；与调研中间稿的 27 文件 / 778 处口径不同（中间稿含共享组件），此处按上表口径重算。
+- 原型 390 不是响应式，没有移动规格；Q7 的 390 只用于回归参考。
+- Q7 的 Versions 展开态只截了「刀 14 修订展开」和「刀 15 工作副本展开」各一张，v4 对这两种状态没有稿，全部归结构级。
+- 字体宽度用 Google Fonts 版 Plex/Inter 的 canvas 测量，Segoe UI / Consolas 取本机（Windows）系统字体；macOS / Linux 的基线不同。
+- 开工时 `git status` 就有 11 张 `e2e/artifacts/*.png` 为 modified（非本任务所改，未恢复，也未触碰）；本任务新增的写入只有本节。
+- 顺带发现但**未修**：`markdownPromptEditor.tsx:188` 的无效 `rgb(var(--warning-muted))`；`agentAiPreviewChart.tsx` 兜底色与 `theme.css` 漂移；`CURRENT_STATE` 里 Playground「约 340」与代码 368 不一致；暗色 `oneDark` 固定色板。
