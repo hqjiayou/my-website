@@ -8,6 +8,32 @@ DELETE FROM site_content;
 DELETE FROM media_reference;
 DELETE FROM media_file;
 DELETE FROM site_appearance;
+-- AI 域表：所有 admin MVC 测试共用同一份内存 H2（admin_test，DB_CLOSE_DELAY=-1），而下方
+-- ALTER TABLE agent ... RESTART WITH 1 会让 agentId 在方法/类间复用；这些表按 agent_id / base_id 取数，
+-- 不清就会读到前序用例的残留行。表名与 rbac-h2-schema.sql / Flyway 对齐；子表先于父表
+-- （message/share → conversation；document/subscription/embedding_class → knowledge_base；
+-- usage/embedding_class/entry → model_entry/channel/gateway_access_key），与 PG 外键方向一致。
+DELETE FROM agent_ai_message;
+DELETE FROM agent_ai_conversation_share;
+DELETE FROM agent_ai_conversation;
+DELETE FROM agent_user_memory;
+DELETE FROM agent_user;
+DELETE FROM agent_ai_knowledge_document;
+DELETE FROM agent_ai_knowledge_base_subscription;
+DELETE FROM agent_embedding_class;
+DELETE FROM agent_embedding_class_materialization;
+DELETE FROM agent_ai_knowledge_base;
+DELETE FROM agent_ai_usage;
+DELETE FROM agent_experience_lesson;
+DELETE FROM agent_ai_mcp_selection;
+DELETE FROM agent_ai_prompt_profile;
+DELETE FROM agent_model_entry;
+DELETE FROM agent_model_channel;
+DELETE FROM agent_ai_chain_preset;
+DELETE FROM agent_prompt_template;
+DELETE FROM agent_ai_config_preset;
+DELETE FROM agent_runtime_config;
+DELETE FROM gateway_access_key;
 DELETE FROM agent_ai_published_revision;
 DELETE FROM agent;
 

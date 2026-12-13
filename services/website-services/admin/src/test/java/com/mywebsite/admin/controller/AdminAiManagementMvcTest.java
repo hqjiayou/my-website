@@ -54,11 +54,11 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -67,7 +67,10 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@AutoConfigureMockMvc
+// 预览 SSE 由 adminAiStreamExecutor 线程经 SseEmitter 写 MockHttpServletResponse 头，而 MockMvc 默认的
+// 全局 print（LinesWritingResultHandler）在 perform() 返回时遍历同一份响应头（LinkedCaseInsensitiveMap），
+// 两线程竞争即偶发 ConcurrentModificationException。关掉全局 print 即可，生产代码无此遍历。
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Sql(
         scripts = {"/rbac/rbac-h2-schema.sql", "/rbac/rbac-h2-data.sql"},
         executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
@@ -110,36 +113,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
 
     @MockBean
     private AgentClient agentClient;
-
-    /**
-     * 本类会创建全站（agentId 为空）模型入口，而 @Sql 的 rbac-h2-data.sql 只清
-     * RBAC/agent 等表、不清 agent_model_entry，入口会跨方法残留并污染后续方法
-     * （缺省模式判定、全站默认回退、runtime overlay 都读全站入口，见 Issue #163）。
-     * 每个方法前清干净，保证方法间隔离。
-     */
-    @BeforeEach
-    void clearModelEntries() {
-        modelEntryMapper.delete(new LambdaQueryWrapper<AdminAiModelEntryEntity>());
-        modelChannelMapper.delete(new LambdaQueryWrapper<AdminAiModelChannelEntity>());
-    }
-
-    /**
-     * 同一问题的 agent 维度版本：@Sql 把 agent 自增 id 重置为 1，但会话/消息、知识空间/文档/订阅、
-     * MCP 选择等 AI 表不在 rbac-h2-data.sql 清理范围，而这些行按 agentId 取数。本类前序方法、
-     * 以及同一 H2 内先跑的其他测试类（如 AdminAgentPublishedRevisionMvcTest 留下多条 agentId=1 的
-     * 默认知识空间与 mode=OFF 的 MCP 选择、AdminAgentManagementMvcTest 留下 agentId=1 的会话）
-     * 会让复用 agentId=1 的新 agent 读到别人的行（selectOne 命中多行 500、total 偏大、
-     * mcp 选择 OFF 使探测走未 stub 的带参重载）。子表先于父表删除。
-     */
-    @BeforeEach
-    void clearAgentScopedAiRows() {
-        jdbcTemplate.update("DELETE FROM agent_ai_message");
-        jdbcTemplate.update("DELETE FROM agent_ai_conversation");
-        jdbcTemplate.update("DELETE FROM agent_ai_knowledge_document");
-        jdbcTemplate.update("DELETE FROM agent_ai_knowledge_base_subscription");
-        jdbcTemplate.update("DELETE FROM agent_ai_knowledge_base");
-        jdbcTemplate.update("DELETE FROM agent_ai_mcp_selection");
-    }
 
     /** 建一个 API_KEY 通道（凭据真相），返回 channelId。 */
     private long createKeyChannel(String token, String channelType, String apiKey, String baseUrl) throws Exception {
@@ -455,8 +428,7 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .when(agentClient)
                 .chatStream(captor.capture(), any());
 
-        // 无已批准条目时不带字段（Issue #184 UoW-4）：先清空条目表保确定性。
-        jdbcTemplate.execute("DELETE FROM agent_experience_lesson");
+        // 无已批准条目时不带字段（Issue #184 UoW-4）；条目表由 rbac-h2-data.sql 每方法清空。
         ObjectNode body = MAPPER.createObjectNode();
         body.put("message", "hello");
         MvcResult first = mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/preview/chat/stream")
@@ -1002,7 +974,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     void previewDoneWithToolTracePersistsToolSpanAndToolCallId() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);
-        clearConversationRows(agentId);
         createPreviewEntry(token, agentId, "preview-trace-tool", "openai:muse-wonder-1.0", true);
         stubPreviewDoneWithTrace(
                 "with tools",
@@ -1052,7 +1023,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     void previewDoneWithoutToolsPersistsAgentRootOnly() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);
-        clearConversationRows(agentId);
         createPreviewEntry(token, agentId, "preview-trace-plain", "openai:muse-wonder-1.0", true);
         stubPreviewDoneWithTrace(
                 "plain",
@@ -1091,7 +1061,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     void previewPersistsWorkingCopyBundleEvenWhenAgentHasLiveRevision() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);
-        clearConversationRows(agentId);
         createPreviewEntry(token, agentId, "preview-bundle", "openai:muse-wonder-1.0", true);
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -1103,25 +1072,19 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
 
         long conversationId = conversationIdFrom(streamPreview(token, agentId, "{\"message\":\"hello\"}"));
 
-        try {
-            mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data[0].agentMeta").doesNotExist())
-                    .andExpect(jsonPath("$.data[1].agentMeta.bundle.source").value("WORKING_COPY"))
-                    .andExpect(jsonPath("$.data[1].agentMeta.bundle.revisionNo").doesNotExist())
-                    .andExpect(jsonPath("$.data[1].agentMeta.bundle.contentHash").doesNotExist());
-        } finally {
-            // 会话表不在 rbac-h2-data.sql 清理范围，agentId 会被后续用例复用（IDENTITY 重置）。
-            clearConversationRows(agentId);
-        }
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].agentMeta").doesNotExist())
+                .andExpect(jsonPath("$.data[1].agentMeta.bundle.source").value("WORKING_COPY"))
+                .andExpect(jsonPath("$.data[1].agentMeta.bundle.revisionNo").doesNotExist())
+                .andExpect(jsonPath("$.data[1].agentMeta.bundle.contentHash").doesNotExist());
     }
 
     @Test
     void previewDonePersistsAdminPreviewConversationWithoutMemory() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);
-        clearConversationRows(agentId);
         createPreviewEntry(token, agentId, "preview-persist", "openai:muse-wonder-1.0", true);
         stubPreviewDone("hello back");
         Integer memoryBefore = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM agent_user_memory", Integer.class);
@@ -1164,7 +1127,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     void previewWithoutDoneDoesNotPersist() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);
-        clearConversationRows(agentId);
         createPreviewEntry(token, agentId, "preview-nodone", "openai:muse-wonder-1.0", true);
         doAnswer(invocation -> {
                     awaitPreviewGate();
@@ -1191,8 +1153,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         String token = tokenFor(500L);
         long agentId = createSite(token);
         long otherAgentId = createSite(token);
-        clearConversationRows(agentId);
-        clearConversationRows(otherAgentId);
         long portalConversationId = insertConversation(agentId, "portal chat");
         stubPreviewDone("x");
         long foreignPreviewId = conversationIdFrom(streamPreviewOnNewEntry(token, otherAgentId));
@@ -1208,15 +1168,6 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         assertThat(messageMapper.selectCount(new LambdaQueryWrapper<AdminAiMessageEntity>()
                         .eq(AdminAiMessageEntity::getConversationId, portalConversationId)))
                 .isEqualTo(2L);
-    }
-
-    /**
-     * 会话/消息表不在 rbac-h2-data.sql 的清理范围，agentId 在方法间会复用（IDENTITY 重置），
-     * 按 agentId 对比计数的用例须先清掉前一个方法残留的行。
-     */
-    private void clearConversationRows(long agentId) {
-        jdbcTemplate.update("DELETE FROM agent_ai_message WHERE agent_id = ?", agentId);
-        jdbcTemplate.update("DELETE FROM agent_ai_conversation WHERE agent_id = ?", agentId);
     }
 
     /**

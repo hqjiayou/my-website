@@ -14,14 +14,12 @@ import com.mywebsite.admin.service.AdminAiExperienceExtractionService;
 import com.mywebsite.admin.testsupport.AbstractAdminSpringBootTest;
 import com.mywebsite.admin.testsupport.AdminTestJwtSigner;
 import com.nimbusds.jose.jwk.RSAKey;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -44,16 +42,8 @@ class AdminAiExperienceLessonMvcTest extends AbstractAdminSpringBootTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     @MockBean
     private AdminAiExperienceExtractionService extractionService;
-
-    @BeforeEach
-    void cleanLessons() {
-        jdbcTemplate.execute("DELETE FROM agent_experience_lesson");
-    }
 
     private String tokenFor(long userId) throws Exception {
         RSAKey pk = AdminTestJwtSigner.loadRsaFromClasspathPrivatePem("jwt/test-private.pem");
