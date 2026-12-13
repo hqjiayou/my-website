@@ -1,6 +1,5 @@
 package com.mywebsite.agent.service.impl;
 
-import com.mywebsite.agent.dto.AgentRuntimeBundle;
 import com.mywebsite.agent.dto.AgentRuntimeBundleCodec;
 import com.mywebsite.agent.entity.AgentAiPublishedRevisionEntity;
 import com.mywebsite.agent.entity.AgentEntity;
@@ -27,7 +26,7 @@ public class AgentLiveRuntimeBundleServiceImpl implements AgentLiveRuntimeBundle
     }
 
     @Override
-    public Optional<AgentRuntimeBundle> findLiveBundle(long agentId) {
+    public Optional<LiveBundle> findLive(long agentId) {
         try {
             AgentEntity agent = agentMapper.selectById(agentId);
             if (agent == null || agent.getLiveRevisionId() == null) {
@@ -41,7 +40,8 @@ public class AgentLiveRuntimeBundleServiceImpl implements AgentLiveRuntimeBundle
                         agent.getLiveRevisionId());
                 return Optional.empty();
             }
-            return Optional.of(AgentRuntimeBundleCodec.parse(revision.getSnapshotJson()));
+            return Optional.of(new LiveBundle(
+                    AgentRuntimeBundleCodec.parse(revision.getSnapshotJson()), revision.getRevisionNo()));
         } catch (RuntimeException ex) {
             log.warn("live revision lookup failed for agent {}; falling back to working copy", agentId, ex);
             return Optional.empty();

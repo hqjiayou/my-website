@@ -674,6 +674,8 @@ export default {
       mode: '模式：{{mode}}',
       citation: '引用 {{n}} · {{title}}{{location}}',
       traceTree: '本轮 spans',
+      bundleLive: 'r{{revisionNo}} · 线上',
+      bundleWorkingCopy: '工作副本',
     },
     runtime: {
       statusTitle: '当前运行状态',

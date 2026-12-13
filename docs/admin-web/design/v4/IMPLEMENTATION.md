@@ -541,3 +541,26 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 ### 仍差
 
 - 切 live 的 Rollback；修订 diff 详情 UI
+
+## 21. 刀 12 记录（Run 归属：每轮用的是 live rN 还是工作副本）
+
+目标：刀 9/11 后 Portal 读 live、Preview 读工作副本，但 `agent_meta` 不记这一轮用了哪个；Runs 回读时看不出。只做落库回读，不新增接口。
+
+### 落地
+
+- Java：`AgentRunMeta` 新增可空 `bundle{source: LIVE|WORKING_COPY, revisionNo?, contentHash?}`（旧构造点/旧 JSON 缺省 null；`withoutTrace` 保留；admin `withTraceRefs` 重建时携带）。
+- 写入点：Portal 由 `AgentAiConversationServiceImpl.prepare` 解析 bundle——`AgentLiveRuntimeBundleService` 新增 `findLive`（返回 bundle + `revisionNo`；`findLiveBundle` 改为默认委托，既有调用方不变）——结果放进 `ChatPreparation.bundle`，`AgentAiServiceImpl.persistTurn`（同步/流式/断连补落库）并入 runMeta，执行层回报的 bundle 不采信；LIVE 的 hash 复用 `AgentRuntimeBundleCodec.contentHash`。Admin Preview 在 `AdminAiPreviewServiceImpl` 两处落库点恒标 `WORKING_COPY`。
+- 偏离设计：`WORKING_COPY` 不记 `contentHash`（null）。工作副本可变、其装配（`assembleWorkingCopyBundle`）只在 admin 侧且依赖 admin 实体；Portal 无 live 分支要 hash 就得在 agent-core 复制一份装配，违反「不复制」；本刀 UI 也不显示 hash。
+- admin 读侧：`AdminAiMessageDto.agentMeta` 原样透出，无新接口。
+- 前端：`AiRunMeta.bundle`；`AiRunMetaSummary` 加一行（LIVE「r{n} · 线上」/ WORKING_COPY「工作副本」/ null 不渲染），i18n zh/en/ja `aiWorkspace.runMeta.bundle*`。`studio.runs.note` 措辞未受影响，未改。
+- Playground 实时：Preview DONE 由 Python 直转、不含 bundle，不为此另做转发；Playground 本刀不显示。
+
+### 验收
+
+- [x] Java：Portal live → LIVE+revisionNo+hash；无 live → WORKING_COPY；Preview（即使已有 live）→ WORKING_COPY；旧 JSON 无 bundle 可反序列化；Portal 落库保留 bundle 无 trace
+- [x] e2e `08`：Runs 详情出现 r3 · live（en）与 Working copy，旧消息无该行
+- [x] 未改 Python、Trace schemaVersion、Publish/Restore、CI、header/sidebar/theme/agentsPage
+
+### 仍差
+
+- 未记录的历史消息不回填；工作副本归属无 hash（若要追溯需把装配上提到共享位置）

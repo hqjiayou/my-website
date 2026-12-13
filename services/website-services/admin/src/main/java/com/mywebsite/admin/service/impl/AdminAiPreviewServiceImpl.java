@@ -589,7 +589,11 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
             if (StringUtils.hasText(doneReply.get())) {
                 // 预览不带附件：落库的用户消息即下发给执行层的已 trim 文本。
                 long persistedId = conversationService.recordPreviewExchange(
-                        agentId, conversationId, agentRequest.message(), doneReply.get(), doneMeta.get());
+                        agentId,
+                        conversationId,
+                        agentRequest.message(),
+                        doneReply.get(),
+                        withWorkingCopyBundle(doneMeta.get()));
                 sendEventQuietly(emitter, "CONVERSATION", "{\"conversationId\":\"" + persistedId + "\"}");
             }
             emitter.complete();
@@ -599,7 +603,11 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
             if (StringUtils.hasText(doneReply.get())) {
                 try {
                     conversationService.recordPreviewExchange(
-                            agentId, conversationId, agentRequest.message(), doneReply.get(), doneMeta.get());
+                            agentId,
+                            conversationId,
+                            agentRequest.message(),
+                            doneReply.get(),
+                            withWorkingCopyBundle(doneMeta.get()));
                 } catch (RuntimeException persistEx) {
                     log.warn("admin ai preview reply was not stored after client disconnect", persistEx);
                 }
@@ -613,6 +621,11 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
             sendEventQuietly(emitter, "ERROR", "{\"errorCode\":\"SYSTEM_ERROR\"}");
             emitter.complete();
         }
+    }
+
+    /** 试聊只读工作副本（见 loadPromptProfile 等），落库时标注归属；DONE 元数据缺失/损坏时只落归属。 */
+    private static AgentRunMeta withWorkingCopyBundle(AgentRunMeta runMeta) {
+        return (runMeta == null ? AgentRunMeta.EMPTY : runMeta).withBundle(AgentRunMeta.Bundle.workingCopy());
     }
 
     /** DONE 的 reply 文本；缺失或损坏返回空串（视为无有效 DONE，不落库）。 */

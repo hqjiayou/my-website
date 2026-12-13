@@ -9,15 +9,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mywebsite.agent.client.AgentClient;
 import com.mywebsite.agent.client.AgentStreamListener;
 import com.mywebsite.agent.dto.AgentAiMessageDto;
 import com.mywebsite.agent.dto.AgentChatRequest;
+import com.mywebsite.agent.dto.AgentMcpSelection;
+import com.mywebsite.agent.dto.AgentRuntimeBundle;
+import com.mywebsite.agent.dto.AgentRuntimeBundleCodec;
 import com.mywebsite.agent.service.AgentAiConversationService;
 import com.mywebsite.agent.testsupport.AbstractAgentSpringBootTest;
 import com.mywebsite.agent.testsupport.AgentTestJwtSigner;
 import com.nimbusds.jose.jwk.RSAKey;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -251,7 +256,9 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
                                     + "\"spans\":[{\"spanId\":\"r1\",\"parentSpanId\":null,\"kind\":\"AGENT\","
                                     + "\"name\":\"Agent execution\",\"status\":\"ok\","
                                     + "\"startedAt\":\"2026-12-10T12:00:00.000Z\",\"attributes\":{},"
-                                    + "\"input\":null,\"output\":null}]}}");
+                                    + "\"input\":null,\"output\":null}]}"
+                                    // 执行层回报的 bundle 不采信：归属以 Java prepare 解析为准。
+                                    + ",\"bundle\":{\"source\":\"LIVE\",\"revisionNo\":99,\"contentHash\":\"forged\"}}");
                     return null;
                 })
                 .when(agentClient)
@@ -276,6 +283,65 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
                 String.class,
                 conversationId);
         assertThat(agentMeta).doesNotContain("must-not-persist").doesNotContain("\"trace\"");
+        // 刀 12：Portal 落库剥 trace 但保留归属；无 live → 工作副本，伪造的 LIVE 被覆盖。
+        JsonNode bundle = new ObjectMapper().readTree(agentMeta).path("bundle");
+        assertThat(bundle.path("source").asText()).isEqualTo("WORKING_COPY");
+        assertThat(bundle.has("revisionNo")).isFalse();
+        assertThat(bundle.has("contentHash")).isFalse();
+    }
+
+    @Test
+    void streamPersistsLiveRevisionBundleOnAssistantMessage() throws Exception {
+        long entryId = jdbcTemplate.queryForObject("SELECT id FROM agent_model_entry", Long.class);
+        AgentRuntimeBundle liveBundle = new AgentRuntimeBundle(
+                "live prompt",
+                new BigDecimal("0.20"),
+                null,
+                List.of(),
+                List.of(entryId),
+                List.of(),
+                AgentMcpSelection.inherit(),
+                List.of());
+        jdbcTemplate.update("DELETE FROM agent_ai_published_revision WHERE agent_id = 10");
+        jdbcTemplate.update(
+                "INSERT INTO agent_ai_published_revision"
+                        + " (agent_id, revision_no, snapshot_json, snapshot_schema_version, content_hash)"
+                        + " VALUES (10, 3, ?, ?, ?)",
+                AgentRuntimeBundleCodec.toCanonicalJson(liveBundle),
+                AgentRuntimeBundle.SCHEMA_VERSION,
+                AgentRuntimeBundleCodec.contentHash(liveBundle));
+        Long revisionId = jdbcTemplate.queryForObject(
+                "SELECT id FROM agent_ai_published_revision WHERE agent_id = 10 AND revision_no = 3", Long.class);
+        jdbcTemplate.update("UPDATE agent SET live_revision_id = ?, live_revision_no = 3 WHERE id = 10", revisionId);
+        doAnswer(invocation -> {
+                    AgentStreamListener listener = invocation.getArgument(1);
+                    // 极简 DONE（无 usage/trace）也必须落归属。
+                    listener.onEvent("DONE", "{\"reply\":\"hi\",\"providerStatus\":\"LIVE\"}");
+                    return null;
+                })
+                .when(agentClient)
+                .chatStream(any(), any());
+
+        String body = streamBody();
+        Matcher matcher = Pattern.compile("\"conversationId\":\"(\\d+)\"").matcher(body);
+        assertThat(matcher.find()).isTrue();
+        long conversationId = Long.parseLong(matcher.group(1));
+
+        String agentMeta = jdbcTemplate.queryForObject(
+                "SELECT agent_meta FROM agent_ai_message WHERE conversation_id = ? AND role = 'ASSISTANT'",
+                String.class,
+                conversationId);
+        JsonNode bundle = new ObjectMapper().readTree(agentMeta).path("bundle");
+        assertThat(bundle.path("source").asText()).isEqualTo("LIVE");
+        assertThat(bundle.path("revisionNo").asInt()).isEqualTo(3);
+        assertThat(bundle.path("contentHash").asText()).isEqualTo(AgentRuntimeBundleCodec.contentHash(liveBundle));
+        assertThat(agentMeta).doesNotContain("\"trace\"");
+        // 归属不下发给站点用户：消息列表 DTO 不含 bundle。
+        assertThat(new ObjectMapper()
+                        .findAndRegisterModules()
+                        .writeValueAsString(conversationService.listMessages(10L, 200L, conversationId)))
+                .doesNotContain("bundle")
+                .doesNotContain("contentHash");
     }
 
     @Test

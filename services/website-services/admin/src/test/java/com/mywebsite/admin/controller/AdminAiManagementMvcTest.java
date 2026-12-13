@@ -339,7 +339,9 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data[1].agentMeta.tools[0].name").value("list_todos"))
                 .andExpect(jsonPath("$.data[1].agentMeta.skillsApplied[0]").value("orchestration"))
                 // 旧 fixture 无 trace：读侧为 null，不得合成树。
-                .andExpect(jsonPath("$.data[1].agentMeta.trace").doesNotExist());
+                .andExpect(jsonPath("$.data[1].agentMeta.trace").doesNotExist())
+                // 旧 fixture 无 bundle：读侧为 null（未记录），不得回填。
+                .andExpect(jsonPath("$.data[1].agentMeta.bundle").doesNotExist());
     }
 
     @Test
@@ -1062,7 +1064,39 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[1].agentMeta.trace.spans.length()").value(1))
                 .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[0].kind").value("AGENT"))
-                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1]").doesNotExist());
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1]").doesNotExist())
+                // withTraceRefs 重建 runMeta 时不得丢 bundle。
+                .andExpect(jsonPath("$.data[1].agentMeta.bundle.source").value("WORKING_COPY"));
+    }
+
+    @Test
+    void previewPersistsWorkingCopyBundleEvenWhenAgentHasLiveRevision() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        clearConversationRows(agentId);
+        createPreviewEntry(token, agentId, "preview-bundle", "openai:muse-wonder-1.0", true);
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"live now\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.live").value(true));
+        stubPreviewDone("from working copy");
+
+        long conversationId = conversationIdFrom(streamPreview(token, agentId, "{\"message\":\"hello\"}"));
+
+        try {
+            mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].agentMeta").doesNotExist())
+                    .andExpect(jsonPath("$.data[1].agentMeta.bundle.source").value("WORKING_COPY"))
+                    .andExpect(jsonPath("$.data[1].agentMeta.bundle.revisionNo").doesNotExist())
+                    .andExpect(jsonPath("$.data[1].agentMeta.bundle.contentHash").doesNotExist());
+        } finally {
+            // 会话表不在 rbac-h2-data.sql 清理范围，agentId 会被后续用例复用（IDENTITY 重置）。
+            clearConversationRows(agentId);
+        }
     }
 
     @Test

@@ -677,6 +677,8 @@ export default {
       mode: 'モード：{{mode}}',
       citation: '引用 {{n}} · {{title}}{{location}}',
       traceTree: '今回の spans',
+      bundleLive: 'r{{revisionNo}} · live',
+      bundleWorkingCopy: '作業コピー',
     },
     runtime: {
       statusTitle: '現在のランタイム',

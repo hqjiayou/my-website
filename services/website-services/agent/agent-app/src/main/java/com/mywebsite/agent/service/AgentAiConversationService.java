@@ -121,11 +121,24 @@ public interface AgentAiConversationService {
      * （Issue #211 UoW-9 引入时挂在配置预设上，#214 UoW-4 改存 agent 自有字段）：
      * 非空时正式对话以此下发 {@code AgentChatRequest.skills}，自有集为空时为
      * null（Python 以平台 env 默认兜底）。
+     * {@code bundle} 是 prepare 解析出的本轮配置归属（LIVE 修订或 WORKING_COPY），落库时并入 runMeta。
      */
     record ChatPreparation(
             AgentAiConversationEntity conversation,
             List<AgentChatHistoryMessage> history,
             AgentPromptProfile promptProfile,
             List<AgentTodoItem> todos,
-            List<String> defaultSkills) {}
+            List<String> defaultSkills,
+            AgentRunMeta.Bundle bundle) {
+
+        /** 兼容尚无归属信息的构造点（bundle 缺省 null = 不并入）。 */
+        public ChatPreparation(
+                AgentAiConversationEntity conversation,
+                List<AgentChatHistoryMessage> history,
+                AgentPromptProfile promptProfile,
+                List<AgentTodoItem> todos,
+                List<String> defaultSkills) {
+            this(conversation, history, promptProfile, todos, defaultSkills, null);
+        }
+    }
 }

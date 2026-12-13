@@ -3,6 +3,7 @@ package com.mywebsite.agent.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mywebsite.agent.dto.AgentPromptProfile;
+import com.mywebsite.agent.dto.AgentRunMeta;
 import com.mywebsite.agent.dto.AgentRuntimeBundle;
 import com.mywebsite.agent.dto.AgentRuntimeBundleCodec;
 import com.mywebsite.agent.dto.AgentMcpSelection;
@@ -34,6 +35,8 @@ class AgentAiLiveRevisionResolutionTest extends AbstractAgentSpringBootTest {
         assertThat(preparation.promptProfile())
                 .isEqualTo(new AgentPromptProfile("working prompt", 0.5d));
         assertThat(preparation.defaultSkills()).containsExactly("skill-work");
+        // 刀 12：无 live → 归属工作副本（无修订号、不记 hash）。
+        assertThat(preparation.bundle()).isEqualTo(AgentRunMeta.Bundle.workingCopy());
     }
 
     @Test
@@ -60,6 +63,9 @@ class AgentAiLiveRevisionResolutionTest extends AbstractAgentSpringBootTest {
         assertThat(preparation.promptProfile())
                 .isEqualTo(new AgentPromptProfile("live prompt", 0.2d));
         assertThat(preparation.defaultSkills()).containsExactly("skill-live");
+        // 刀 12：有 live → 归属 LIVE + 修订号 + 快照 hash，不受工作副本脏改影响。
+        assertThat(preparation.bundle())
+                .isEqualTo(AgentRunMeta.Bundle.live(1, AgentRuntimeBundleCodec.contentHash(liveBundle)));
     }
 
     private long insertAgent(int tag, String prompt, String temperature, String skillsJson) {

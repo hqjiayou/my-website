@@ -139,6 +139,15 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
   return (
     <div className="mt-2 space-y-1 border-t border-admin pt-2">
       <AiRunUsageLine usage={meta.usage} />
+      {meta.bundle?.source === 'LIVE' && meta.bundle.revisionNo != null ? (
+        <p className="font-mono text-xs text-admin-muted" data-testid="run-meta-bundle">
+          {t('aiWorkspace.runMeta.bundleLive', { revisionNo: meta.bundle.revisionNo })}
+        </p>
+      ) : meta.bundle?.source === 'WORKING_COPY' ? (
+        <p className="font-mono text-xs text-admin-muted" data-testid="run-meta-bundle">
+          {t('aiWorkspace.runMeta.bundleWorkingCopy')}
+        </p>
+      ) : null}
       {meta.tools.length ? (
         <ul className="flex flex-wrap gap-1">
           {meta.tools.map((tool, index) => (

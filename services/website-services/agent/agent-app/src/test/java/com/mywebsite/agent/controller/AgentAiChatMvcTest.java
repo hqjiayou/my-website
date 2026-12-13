@@ -382,6 +382,9 @@ class AgentAiChatMvcTest extends AbstractAgentSpringBootTest {
         assertEquals("kb:9", stored.path("citations").path(0).path("sourceId").asText());
         assertEquals(3, stored.path("citations").path(0).path("chunkIndex").asInt());
         assertEquals(0.75d, stored.path("citations").path(0).path("score").asDouble());
+        // 刀 12：同步 chat 路径同样落归属（agent 10 无 live 修订 → 工作副本）。
+        assertEquals("WORKING_COPY", stored.path("bundle").path("source").asText());
+        assertTrue(stored.path("bundle").path("revisionNo").isMissingNode());
 
         List<AgentAiMessageDto> listed = conversationService.listMessages(10L, 200L, conversationId);
         assertEquals(2, listed.size());

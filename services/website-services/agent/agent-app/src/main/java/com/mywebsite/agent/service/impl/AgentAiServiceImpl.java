@@ -656,12 +656,16 @@ public class AgentAiServiceImpl implements AgentAiService {
             List<String> extractedMemories,
             String requestedModelSpec,
             String mode) {
+        // 归属以 prepare 解析 bundle 的结果为准（同步/流式/断连补落库都经此处）；执行层回报的 bundle 不采信。
+        AgentRunMeta persistedMeta = preparation.bundle() == null
+                ? runMeta
+                : (runMeta == null ? AgentRunMeta.EMPTY : runMeta).withBundle(preparation.bundle());
         conversationService.recordExchange(
                 preparation.conversation(),
                 userMessage,
                 reply,
                 todos,
-                runMeta,
+                persistedMeta,
                 userAttachments,
                 citations,
                 requestedModelSpec,

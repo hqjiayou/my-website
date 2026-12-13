@@ -678,6 +678,8 @@ export default {
       mode: 'Mode: {{mode}}',
       citation: 'Citation {{n}} · {{title}}{{location}}',
       traceTree: 'This-run spans',
+      bundleLive: 'r{{revisionNo}} · live',
+      bundleWorkingCopy: 'Working copy',
     },
     runtime: {
       statusTitle: 'Current runtime',

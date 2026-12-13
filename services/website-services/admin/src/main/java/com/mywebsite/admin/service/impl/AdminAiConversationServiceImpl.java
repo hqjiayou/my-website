@@ -195,7 +195,8 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
                 runMeta.requestedModel(),
                 runMeta.mode(),
                 runMeta.citations(),
-                runMeta.trace().withRefs(cid, mid));
+                runMeta.trace().withRefs(cid, mid),
+                runMeta.bundle());
     }
 
     /** 观测数据序列化失败不得让已成功的一轮回滚：记日志后存 NULL（与 agent-app 同口径）。 */

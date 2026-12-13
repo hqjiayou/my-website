@@ -1024,6 +1024,18 @@ export interface AiRunMeta {
   citations?: AiCitation[] | null
   /** DONE.trace 落库回读；旧消息无则 null/缺省，读侧不合成树。 */
   trace?: AiAgentTrace | null
+  /** 本轮配置归属：Portal 读 live 修订、Preview 读工作副本。旧消息无则 null/缺省（未记录，不回填）。 */
+  bundle?: AiRunBundle | null
+}
+
+export type AiRunBundleSource = 'LIVE' | 'WORKING_COPY'
+
+export interface AiRunBundle {
+  source: AiRunBundleSource
+  /** 仅 LIVE。 */
+  revisionNo?: number | null
+  /** 仅 LIVE；工作副本不记 hash。 */
+  contentHash?: string | null
 }
 
 export interface AiMessage {

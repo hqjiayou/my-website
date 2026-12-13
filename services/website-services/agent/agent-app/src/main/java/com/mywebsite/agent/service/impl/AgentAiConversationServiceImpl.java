@@ -110,15 +110,16 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
             history = List.of();
         }
         // 拍板 B：有 live 修订则正式对话读冻结快照；无 live 兼容读工作副本。
-        java.util.Optional<AgentRuntimeBundle> live = liveRuntimeBundleService.findLiveBundle(agentId);
+        java.util.Optional<AgentLiveRuntimeBundleService.LiveBundle> live = liveRuntimeBundleService.findLive(agentId);
         if (live.isPresent()) {
-            AgentRuntimeBundle bundle = live.get();
+            AgentRuntimeBundle bundle = live.get().bundle();
             return new ChatPreparation(
                     conversation,
                     history,
                     toPromptProfile(bundle),
                     readTodos(conversation),
-                    ownSkillIds(bundle.defaultSkillIds()));
+                    ownSkillIds(bundle.defaultSkillIds()),
+                    live.get().toRunBundle());
         }
         AgentEntity agent = agentMapper.selectById(agentId);
         return new ChatPreparation(
@@ -126,7 +127,8 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                 history,
                 toPromptProfile(agent),
                 readTodos(conversation),
-                ownSkillIds(agent));
+                ownSkillIds(agent),
+                AgentRunMeta.Bundle.workingCopy());
     }
 
     @Override
@@ -830,7 +832,8 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                 requested != null ? requested : runMeta.requestedModel(),
                 resolvedMode != null ? resolvedMode : runMeta.mode(),
                 runMeta.citations(),
-                runMeta.trace());
+                runMeta.trace(),
+                runMeta.bundle());
     }
 
     /**

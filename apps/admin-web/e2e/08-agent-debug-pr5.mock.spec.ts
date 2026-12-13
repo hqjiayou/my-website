@@ -108,6 +108,69 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(page.getByText('Hello from preview')).toHaveCount(0)
   })
 
+  test('runs detail shows per-turn bundle attribution; legacy turn has no bundle line', async ({ page }) => {
+    await loginWithMocks(page)
+    const usage = { requests: 1, toolCalls: 0, inputTokens: 1, outputTokens: 1 }
+    await page.route('**/api/**/conversations/101/messages', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: [
+            { id: 1, role: 'USER', content: 'q1', createdAt: '2026-11-09T01:00:00Z', agentMeta: null },
+            {
+              id: 2,
+              role: 'ASSISTANT',
+              content: 'answer from live',
+              createdAt: '2026-11-09T01:00:01Z',
+              agentMeta: {
+                usage,
+                tools: [],
+                skillsApplied: [],
+                bundle: { source: 'LIVE', revisionNo: 3, contentHash: 'abc123' },
+              },
+            },
+            { id: 3, role: 'USER', content: 'q2', createdAt: '2026-11-09T01:01:00Z', agentMeta: null },
+            {
+              id: 4,
+              role: 'ASSISTANT',
+              content: 'answer from working copy',
+              createdAt: '2026-11-09T01:01:01Z',
+              agentMeta: { usage, tools: [], skillsApplied: [], bundle: { source: 'WORKING_COPY' } },
+            },
+            { id: 5, role: 'USER', content: 'q3', createdAt: '2026-11-09T01:02:00Z', agentMeta: null },
+            {
+              id: 6,
+              role: 'ASSISTANT',
+              content: 'legacy answer',
+              createdAt: '2026-11-09T01:02:01Z',
+              agentMeta: { usage, tools: [], skillsApplied: [] },
+            },
+          ],
+        }),
+      })
+    })
+
+    await page.goto('/agent/42/agent/runs')
+    await page.getByRole('button', { name: /Preview debug session/ }).click()
+    await expect(page.getByText('answer from live')).toBeVisible()
+
+    const bundleLines = page.getByTestId('run-meta-bundle')
+    await expect(bundleLines).toHaveCount(2)
+    await expect(bundleLines.nth(0)).toHaveText('r3 · live')
+    await expect(bundleLines.nth(1)).toHaveText('Working copy')
+    // 旧消息（有 meta 无 bundle）不渲染该行，也不回填。
+    const legacyTurn = page.getByRole('listitem').filter({ hasText: 'legacy answer' })
+    await expect(legacyTurn).toBeVisible()
+    await expect(legacyTurn.getByTestId('run-meta-bundle')).toHaveCount(0)
+  })
+
   test('platform /ai/conversations renders without Open playground', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/ai/conversations')
