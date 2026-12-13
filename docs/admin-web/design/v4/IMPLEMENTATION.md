@@ -982,3 +982,31 @@ V3 对照（`theme.css` 浅色）：`foreground` on card 15.28；`muted-foregrou
 - CodeMirror 占位文字（#888，亮 3.40 / 暗 3.69）不达标；改它要动 `markdownPromptEditor.tsx` 的 `EditorView.theme`，按旧决定未动。
 - 非 Studio 页面里没有登记进 dirty store 的草稿（例如各 `FormDialog` 表单、`/ai/*` 其它页面的行内编辑）退出时仍直接丢——本刀只核对了已登记的三处面板，未扩。
 - 开工时 `git status` 已有 11 张 `e2e/artifacts/*.png` 为 modified，另有若干 `services/website-services/admin/src/test/**` 文件被其它进程修改；均非本任务所改，未触碰。
+
+## 29. 刀 19 记录（Studio 17d：标题带 / Playground 头 / Runs 密度）
+
+基线 commit `ab8b97bc`（刀 18 已提交）。只改结构与密度，不改 API / 类型 / i18n key（live chip 复用 `aiWorkspace.runMeta.bundleLive` 与 `studio.versions.workingCopyNeverPublished`；「新预览」图标按钮复用 `aiWorkspace.preview.conversation.new` 作 `aria-label`/`title`），无新档位。
+
+### 现状 → 目标（截图在 `%TEMP%\k19-shots\`，不入库；`before-*` / `after-*`，亮暗各一套，`*-1440|1024|390.png`）
+
+| 位置 | 现状 | 改动 |
+|---|---|---|
+| 标题带 `agentWorkspaceLayout` | 名称后跟「code · 状态 · 更新时间」一团；live 版本不可见；草稿态藏在顶栏；390 下 Tab 高约 30、宽 <44 | 一行：名称 · 状态 · live chip（`studio-live-chip`）· 草稿态；code/更新时间 ≥sm `ml-auto`；<sm Tab `min-h-11 min-w-11`。草稿态从顶栏移入带内（同一元素，仅换位置；顶栏 390 高仍 44，原用例通过） |
+| Playground 头 | 文本按钮「New preview」挤占，模型行被截成 `API key openai:gp…`；用量行与「View this run」因 flex-wrap 掉成 3 行；<sm 触控 ~26/32 | 「新预览」图标化（w-8，<sm 44）；<sm 头高 48，Chat/This run 40 高、收起 44；用量 `flex-1` + 入口同排，<sm `min-h-11`；模型行加 `title` |
+| Runs 卡片 / 详情 | 卡片 `px-3.5 py-3 gap-1.5` ≈ 64px、间距 8；归属行排在用量下面；助手气泡限 78% 宽把 5 行元信息挤窄；390 详情头里「#101 Preview」被「Open playground」压住 | 卡片 `px-3 py-2 gap-1` ≈ 54px、间距 6；归属 chip 与用量同行且在前；其余 skills / 模型 / 模式并成一个换行流；助手气泡在 Studio 下放宽到整列；详情头徽章组 `basis-24` 不够就整组换行；<sm 返回 / Open playground / 分页 `min-h-11` |
+
+### 三断点检查（亮 + 暗，探针 + 04 spec 新例）
+
+- 1440×900 / 1024×768 / 390×844：`documentElement.scrollWidth <= clientWidth`（三断点三视图均通过）。
+- <sm 触控：标题带 4 个 Tab、Playground 头「新预览」「收起」、Runs 卡片、详情「Open playground」均 ≥44×44（spec 断言）。
+- 键盘焦点：「This run」→ Tab → 「新预览」命中 `:focus-visible` 且有 outline / box-shadow（spec 断言）。
+
+### 测试
+
+`e2e/04-agent-console-v2.mock.spec.ts` 新增 1 例（`Studio 17d density …`，未新建文件）：live chip 文案、草稿态在带内不在顶栏、三断点无横向溢出、<sm 触控 ≥44、新预览有名称与焦点环、卡片高 ≤58、归属在用量前同行/上方、详情头无压盖。`pnpm run build` 通过；`pnpm run test:e2e:mock` 61 个全过；本次改动文件的 ESLint 剩余 5 条与 HEAD 逐条相同（`agentAiPreviewChat` 的 `react-hooks/set-state-in-effect`×2、`react-hooks/refs`×2，`agentAiRunMeta` 的 `react-refresh/only-export-components`），非本刀引入。
+
+### 待决 / 未覆盖
+
+- 顶栏（`header` 44 高）里的头像按钮来自共享 `UserMenu`（`header.tsx`，与全局 Header 共用），<sm 约 32px，未达 44；顶栏高度被刀 16 的用例钉在 44，不在本刀三处范围，未动。要达标需放宽顶栏高度或放大头像触控区，属于改全局壳层的决定。
+- 390 下 Playground 头的模型行仍会被截断（`API key openai:gpt…`，已加 `title`）：控件占满 44px 触控后水平空间不够，要完整展示需要把模型行折到第二行（头高再 +16）或隐藏模式 chip。
+- 其它仍使用 `rounded-sm` / `rounded`（4px）的存量元素（如左栏、Tab 以外的零散 chip）未在本刀处理，只顺手改了本刀触到的几处。

@@ -110,6 +110,8 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 **占位文字（刀 18）**：Studio 亮色内所有 `input`/`textarea` 的 `::placeholder` 统一取 `--muted-foreground`（`theme.css` 作用域块后的一条规则 `:root:not(.dark) .studio-skin-v4 :is(input, textarea)::placeholder`）。`adminFieldClass` 字段本就是 `placeholder:text-admin-muted`，取值不变（7.73）；只有 Playground composer（assistant-ui 的 textarea，无占位色类，走 Tailwind preflight 的 currentColor 50%）由 3.40 变为 7.73。Studio 暗色与非 Studio 页面不在作用域内，渲染不变（暗色 composer 占位 130 132 137 on 24 26 33 = 4.64，e2e 有基线断言）。CodeMirror 的占位（`.cm-placeholder`，Instructions 编辑器清空时出现）不在本规则范围：固定 #888，亮色 3.40（对 250 250 251）、暗色 3.69（对 42 49 61），仅记录未改（`markdownPromptEditor.tsx` 不动）。
 
+**Studio 结构与密度（刀 19）**：只用既有档位。标题带一行装下「名称 · 状态 · live 版本 · 草稿态」，meta（code / 更新时间）≥sm 靠右；Playground 头 36（<sm 48），新预览图标化；Runs 卡片 `px-3 py-2 gap-1`、卡片间距 6；元信息归属 chip（圆角 6、`font-mono` 12）与用量同行。<sm 的触控目标（标题带 Tab、Playground 头三个按钮、「查看本轮」、Runs 卡片/返回/打开 Playground/分页）统一 `min-h-11` / `min-w-11`；≥sm 保持紧凑。凡是触到的 `rounded`/`rounded-sm`（4px）顺手落到 `rounded-md`（6），未新增 4/5 圆角。详见 `design/v4/IMPLEMENTATION.md` §29。
+
 **已知不由 token 管的项**：`Save` 禁用态靠 `opacity` 变灰，不是 token。
 
 ## 3. 间距阶梯

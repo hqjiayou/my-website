@@ -1025,6 +1025,131 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
   })
 
+  test('Studio 17d density: title band, Playground head and Runs cards hold at 1440 / 1024 / 390', async ({ page }) => {
+    await loginWithMocks(page)
+    const usage = { requests: 1, toolCalls: 2, inputTokens: 420, outputTokens: 88 }
+    await page.route('**/api/**/conversations/101/messages', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: [
+            { id: 1, role: 'USER', content: 'q1', createdAt: '2026-11-09T01:00:00Z', agentMeta: null },
+            {
+              id: 2,
+              role: 'ASSISTANT',
+              content: 'answer from live',
+              createdAt: '2026-11-09T01:00:01Z',
+              agentMeta: {
+                usage,
+                tools: [],
+                skillsApplied: [],
+                model: 'gpt-x',
+                mode: 'CLI',
+                bundle: { source: 'LIVE', revisionNo: 3, contentHash: 'abc' },
+              },
+            },
+          ],
+        }),
+      })
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+
+    const noHorizontalOverflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+    const intersects = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      const mobile = vp.width < 640
+      await page.setViewportSize(vp)
+      await page.goto('/agent/42/agent')
+      await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+      // 1) 标题信息带：live 版本在带内，草稿态从顶栏移入带内
+      await expect(page.getByTestId('studio-live-chip')).toHaveText('r1 · live')
+      const draftPill = page.getByRole('status').filter({ hasText: /^Saved$/ })
+      await expect(draftPill).toBeVisible()
+      await expect(page.locator('header').first().getByText('Saved', { exact: true })).toHaveCount(0)
+      const pillBox = (await draftPill.boundingBox())!
+      expect(pillBox.y).toBeGreaterThanOrEqual(44)
+      expect(await noHorizontalOverflow()).toBe(true)
+      if (mobile) {
+        const tabs = page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link')
+        for (let i = 0; i < (await tabs.count()); i += 1) {
+          const box = (await tabs.nth(i).boundingBox())!
+          expect(box.height).toBeGreaterThanOrEqual(44)
+          expect(box.width).toBeGreaterThanOrEqual(44)
+        }
+      }
+
+      // 2) Playground 头：新对话为图标按钮（有名称）；<sm 触控 ≥44；模型行不撑破
+      if (vp.width < 1280) {
+        await page.getByRole('button', { name: 'Open playground', exact: true }).click()
+      }
+      const playground = page.getByRole('complementary', { name: 'Playground' })
+      const newPreview = playground.getByRole('button', { name: /New preview/ })
+      await expect(newPreview).toBeVisible()
+      const newBox = (await newPreview.boundingBox())!
+      if (mobile) {
+        expect(newBox.width).toBeGreaterThanOrEqual(44)
+        expect(newBox.height).toBeGreaterThanOrEqual(44)
+        const closeBox = (await playground.getByRole('button', { name: 'Collapse playground' }).boundingBox())!
+        expect(closeBox.width).toBeGreaterThanOrEqual(44)
+        expect(closeBox.height).toBeGreaterThanOrEqual(44)
+      } else {
+        expect(newBox.width).toBeLessThanOrEqual(36)
+      }
+      // 键盘焦点可见：Tab 进入后命中 :focus-visible 且有轮廓
+      await playground.getByRole('button', { name: 'This run' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(newPreview).toBeFocused()
+      const ring = await newPreview.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return el.matches(':focus-visible') && (style.outlineStyle !== 'none' || style.boxShadow !== 'none')
+      })
+      expect(ring).toBe(true)
+      expect(await noHorizontalOverflow()).toBe(true)
+      if (vp.width < 1280) {
+        await page.getByRole('button', { name: 'Collapse playground', exact: true }).last().click()
+      }
+
+      // 3) Runs：卡片更紧；归属在用量之前同一行；详情头不互相压盖
+      await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
+      const card = page.getByTestId('studio-run-card').first()
+      await expect(card).toBeVisible()
+      const cardBox = (await card.boundingBox())!
+      expect(cardBox.height).toBeLessThanOrEqual(58)
+      if (mobile) expect(cardBox.height).toBeGreaterThanOrEqual(44)
+      await card.click()
+      await expect(page.getByText('answer from live')).toBeVisible()
+      const bundleBox = (await page.getByTestId('run-meta-bundle').boundingBox())!
+      const usageBox = (await page.getByText(/1 model requests/).boundingBox())!
+      // 归属永远在用量之前：同一行时在其左侧，窄屏换行时在其上方
+      expect(bundleBox.y <= usageBox.y && (bundleBox.x < usageBox.x || bundleBox.y < usageBox.y)).toBe(true)
+      if (vp.width === 1440) expect(Math.abs(bundleBox.y - usageBox.y)).toBeLessThan(8)
+      const openBox = (await page.getByRole('button', { name: 'Open playground', exact: true }).last().boundingBox())!
+      for (const label of ['#101', 'Preview']) {
+        const detailBadge = (await page.getByText(label, { exact: true }).last().boundingBox())!
+        expect(intersects(openBox, detailBadge)).toBe(false)
+      }
+      if (mobile) expect(openBox.height).toBeGreaterThanOrEqual(44)
+      expect(await noHorizontalOverflow()).toBe(true)
+    }
+  })
+
   test('Global header (Agents list): account menu and Appearance entry are unchanged', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 1440, height: 900 })

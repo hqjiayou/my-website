@@ -104,9 +104,9 @@ export function AgentAiConversationsPanel({
     if (isPending) {
       if (studio) {
         return (
-          <div className="grid gap-2">
+          <div className="grid gap-1.5">
             {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="rounded-md border border-admin bg-admin-surface px-3.5 py-3">
+              <div key={index} className="rounded-md border border-admin bg-admin-surface px-3 py-2">
                 <div className="admin-skeleton h-3 w-2/3" />
                 <div className="admin-skeleton mt-2 h-3 w-4/5" />
               </div>
@@ -148,7 +148,7 @@ export function AgentAiConversationsPanel({
     }
     if (studio) {
       return (
-        <ul className="grid gap-2">
+        <ul className="grid gap-1.5">
           {records.map((item) => {
             const title = item.title?.trim() || t('aiWorkspace.conversations.untitled')
             const selectedCard = selectedId === item.id
@@ -160,7 +160,7 @@ export function AgentAiConversationsPanel({
                   aria-pressed={selectedCard}
                   onClick={() => setSelectedId(item.id)}
                   className={cn(
-                    'admin-focus-ring grid w-full gap-1.5 rounded-md border border-admin bg-admin-surface px-3.5 py-3 text-left transition hover:bg-admin-surface-muted',
+                    'admin-focus-ring grid w-full gap-1 rounded-md border border-admin bg-admin-surface px-3 py-2 text-left transition hover:bg-admin-surface-muted',
                     selectedCard && 'border-foreground/25 bg-admin-surface-muted',
                   )}
                 >
@@ -225,7 +225,7 @@ export function AgentAiConversationsPanel({
               setPageNum((page) => page - 1)
               setSelectedId(null)
             }}
-            className={cn(adminGhostButtonClass, 'disabled:opacity-40')}
+            className={cn(adminGhostButtonClass, 'max-sm:min-h-11 disabled:opacity-40')}
           >
             {tCommon('table.prev')}
           </button>
@@ -239,7 +239,7 @@ export function AgentAiConversationsPanel({
               setPageNum((page) => page + 1)
               setSelectedId(null)
             }}
-            className={cn(adminGhostButtonClass, 'disabled:opacity-40')}
+            className={cn(adminGhostButtonClass, 'max-sm:min-h-11 disabled:opacity-40')}
           >
             {tCommon('table.next')}
           </button>
@@ -327,14 +327,15 @@ export function AgentAiConversationsPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className={cn(adminGhostButtonClass, 'gap-1.5 @[48rem]:hidden')}
+                    className={cn(adminGhostButtonClass, 'gap-1.5 max-sm:min-h-11 @[48rem]:hidden')}
                     onClick={() => setSelectedId(null)}
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
                     {t('aiWorkspace.conversations.backToList')}
                   </button>
                   {selected ? (
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-admin-muted">
+                    // basis-24：剩余宽不足一枚徽章时整组换行，而不是缩到 0 宽压在右侧按钮上（390 实测过）。
+                    <div className="flex min-w-0 grow basis-24 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-admin-muted">
                       <span className="font-mono text-admin">#{selected.id}</span>
                       <SourceBadge source={selected.source} />
                       {studio ? null : (
@@ -361,7 +362,7 @@ export function AgentAiConversationsPanel({
                   {openPlayground ? (
                     <button
                       type="button"
-                      className={cn(adminSecondaryButtonSmClass, 'ml-auto gap-1.5')}
+                      className={cn(adminSecondaryButtonSmClass, 'ml-auto gap-1.5 max-sm:min-h-11')}
                       title={t('studio.runs.openPlaygroundHint')}
                       onClick={() => openPlayground('trace')}
                     >
@@ -393,15 +394,17 @@ export function AgentAiConversationsPanel({
                   <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.messagesEmpty')}</p>
                 </div>
               ) : (
-                <ul className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4">
+                <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                   {(messages ?? []).map((item) => {
                     const isUser = item.role === 'USER'
                     return (
                       <li
                         key={item.id}
                         className={cn(
-                          'flex max-w-[min(36rem,78%)] flex-col',
-                          isUser ? 'ml-auto items-end' : 'mr-auto items-start',
+                          'flex flex-col',
+                          isUser ? 'ml-auto max-w-[min(36rem,78%)] items-end' : 'mr-auto items-start',
+                          // 助手气泡带运行元信息：studio 下放宽到整列，免得元信息在窄屏被 78% 挤成长条。
+                          !isUser && (studio ? 'max-w-full' : 'max-w-[min(36rem,78%)]'),
                         )}
                       >
                         <p

@@ -138,22 +138,31 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
   const historySpans = displayableTraceSpans(meta.trace ?? null)
   return (
     <div className="mt-2 space-y-1 border-t border-admin pt-2">
-      <AiRunUsageLine usage={meta.usage} />
-      {meta.bundle?.source === 'LIVE' && meta.bundle.revisionNo != null ? (
-        <p className="font-mono text-xs text-admin-muted" data-testid="run-meta-bundle">
-          {t('aiWorkspace.runMeta.bundleLive', { revisionNo: meta.bundle.revisionNo })}
-        </p>
-      ) : meta.bundle?.source === 'WORKING_COPY' ? (
-        <p className="font-mono text-xs text-admin-muted" data-testid="run-meta-bundle">
-          {t('aiWorkspace.runMeta.bundleWorkingCopy')}
-        </p>
-      ) : null}
+      {/* 归属（r{n} · 线上 / 工作副本）与用量同一行：归属在前，作为这一轮「跑的是哪一版」的第一信息。 */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {meta.bundle?.source === 'LIVE' && meta.bundle.revisionNo != null ? (
+          <p
+            className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin"
+            data-testid="run-meta-bundle"
+          >
+            {t('aiWorkspace.runMeta.bundleLive', { revisionNo: meta.bundle.revisionNo })}
+          </p>
+        ) : meta.bundle?.source === 'WORKING_COPY' ? (
+          <p
+            className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin"
+            data-testid="run-meta-bundle"
+          >
+            {t('aiWorkspace.runMeta.bundleWorkingCopy')}
+          </p>
+        ) : null}
+        <AiRunUsageLine usage={meta.usage} />
+      </div>
       {meta.tools.length ? (
         <ul className="flex flex-wrap gap-1">
           {meta.tools.map((tool, index) => (
             <li
               key={`${tool.name}-${index}`}
-              className={`rounded px-1.5 py-0.5 font-mono text-xs ${
+              className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${
                 tool.ok ? 'bg-success-muted text-success-emphasis' : 'bg-danger-muted text-danger-emphasis'
               }`}
               title={t(`aiWorkspace.preview.run.toolState.${tool.ok ? 'ok' : 'failed'}`)}
@@ -169,23 +178,31 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
           <AiTraceSpanTree trace={meta.trace} />
         </div>
       ) : null}
-      {meta.skillsApplied.length ? (
-        <p className="text-xs text-admin-muted">
-          {t('aiWorkspace.runMeta.skills', { ids: meta.skillsApplied.join(', ') })}
-        </p>
-      ) : null}
-      {meta.model ? (
-        <p className="font-mono text-xs text-admin-muted">
-          {t('aiWorkspace.runMeta.modelActual', { model: meta.model })}
-        </p>
-      ) : null}
-      {meta.requestedModel && meta.model && modelPartOfSpec(meta.requestedModel) !== meta.model ? (
-        <p className="font-mono text-xs text-admin-muted">
-          {t('aiWorkspace.runMeta.modelRequested', { model: meta.requestedModel })}
-        </p>
-      ) : null}
-      {meta.mode ? (
-        <p className="text-xs text-admin-muted">{t('aiWorkspace.runMeta.mode', { mode: meta.mode })}</p>
+      {/* skills / 模型 / 模式：短条目并成一个换行流，而不是每项独占一行。 */}
+      {meta.skillsApplied.length ||
+      meta.model ||
+      (meta.requestedModel && meta.model && modelPartOfSpec(meta.requestedModel) !== meta.model) ||
+      meta.mode ? (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          {meta.skillsApplied.length ? (
+            <p className="text-xs text-admin-muted">
+              {t('aiWorkspace.runMeta.skills', { ids: meta.skillsApplied.join(', ') })}
+            </p>
+          ) : null}
+          {meta.model ? (
+            <p className="font-mono text-xs text-admin-muted">
+              {t('aiWorkspace.runMeta.modelActual', { model: meta.model })}
+            </p>
+          ) : null}
+          {meta.requestedModel && meta.model && modelPartOfSpec(meta.requestedModel) !== meta.model ? (
+            <p className="font-mono text-xs text-admin-muted">
+              {t('aiWorkspace.runMeta.modelRequested', { model: meta.requestedModel })}
+            </p>
+          ) : null}
+          {meta.mode ? (
+            <p className="text-xs text-admin-muted">{t('aiWorkspace.runMeta.mode', { mode: meta.mode })}</p>
+          ) : null}
+        </div>
       ) : null}
       {meta.citations?.length ? (
         <ul className="space-y-0.5">

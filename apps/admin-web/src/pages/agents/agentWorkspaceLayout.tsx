@@ -235,19 +235,6 @@ export function AgentWorkspaceLayout() {
             <span className="min-w-0 truncate font-medium text-admin">{site.agentName}</span>
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {/* Draft 只映射真实的未保存守卫状态：dirty → 未保存；否则 → 已保存。 */}
-            <span
-              role="status"
-              title={hasUnsaved ? t('studio.draft.dirtyTitle') : t('studio.draft.savedTitle')}
-              className={cn(
-                'rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                hasUnsaved
-                  ? 'border-transparent bg-warning-muted text-warning-emphasis'
-                  : 'border-admin bg-admin-surface-muted text-admin-muted',
-              )}
-            >
-              {hasUnsaved ? t('studio.draft.dirty') : t('studio.draft.saved')}
-            </span>
             {canPrompt ? (
               <button
                 type="button"
@@ -356,18 +343,45 @@ export function AgentWorkspaceLayout() {
 
           {/* 中栏：Agent 标题 + Build | Runs | Versions | Settings */}
           <section className="flex min-h-0 min-w-0 flex-col bg-admin-workspace">
-            <div className="shrink-0 border-b border-admin-subtle px-4 pt-2.5">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 pb-1.5">
-                <h1 className="min-w-0 truncate text-base font-semibold leading-6 tracking-[-0.2px] text-admin">
+            <div className="shrink-0 border-b border-admin-subtle px-4 pt-2">
+              {/* 标题信息带：名称 · 状态 · live 版本 · 草稿态为一组（左），code / 更新时间为元信息（≥sm 靠右）。 */}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2">
+                <h1 className="min-w-0 max-w-full truncate text-base font-semibold leading-6 tracking-[-0.2px] text-admin">
                   {site.agentName}
                 </h1>
-                <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-admin-muted">
-                  <span className="font-mono">{site.agentCode}</span>
-                  <span aria-hidden>·</span>
-                  <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
+                <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
+                {/* live 指针取自工作副本快照（与 Publish 提示同一请求）；取不到不渲染，不假装。 */}
+                {workingCopyQuery.data ? (
+                  <span
+                    data-testid="studio-live-chip"
+                    className={cn(
+                      'inline-flex h-5 items-center rounded-md bg-admin-surface-muted px-1.5 text-xs',
+                      workingCopyQuery.data.liveRevisionNo != null ? 'font-mono text-admin' : 'text-admin-muted',
+                    )}
+                  >
+                    {workingCopyQuery.data.liveRevisionNo != null
+                      ? t('aiWorkspace.runMeta.bundleLive', { revisionNo: workingCopyQuery.data.liveRevisionNo })
+                      : t('studio.versions.workingCopyNeverPublished')}
+                  </span>
+                ) : null}
+                {/* Draft 只映射真实的未保存守卫状态：dirty → 未保存；否则 → 已保存。 */}
+                <span
+                  role="status"
+                  title={hasUnsaved ? t('studio.draft.dirtyTitle') : t('studio.draft.savedTitle')}
+                  className={cn(
+                    'inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium',
+                    hasUnsaved
+                      ? 'border-transparent bg-warning-muted text-warning-emphasis'
+                      : 'border-admin bg-admin-surface-muted text-admin-muted',
+                  )}
+                >
+                  {hasUnsaved ? t('studio.draft.dirty') : t('studio.draft.saved')}
+                </span>
+                <p className="flex min-w-0 items-center gap-1.5 text-xs text-admin-muted sm:ml-auto">
+                  <span className="truncate font-mono">{site.agentCode}</span>
                   {site.updatedAt ? (
-                    <span className="hidden sm:inline">
-                      <span className="mx-0.5" aria-hidden>
+                    <span className="hidden shrink-0 tabular-nums sm:inline">
+                      <span className="mr-1.5" aria-hidden>
                         ·
                       </span>
                       {formatUpdatedAt(site.updatedAt)}
@@ -375,7 +389,7 @@ export function AgentWorkspaceLayout() {
                   ) : null}
                 </p>
               </div>
-              <nav className="-mb-px flex gap-4 overflow-x-auto" aria-label={t('workspace.title')}>
+              <nav className="-mb-px flex gap-2 overflow-x-auto sm:gap-4" aria-label={t('workspace.title')}>
                 {tabs.map((tab) => {
                   const selected = activeTab === tab.key
                   return (
@@ -385,7 +399,8 @@ export function AgentWorkspaceLayout() {
                       end={tab.end}
                       aria-current={selected ? 'page' : undefined}
                       className={cn(
-                        'admin-focus-ring shrink-0 border-b-2 border-transparent py-1.5 text-sm font-medium text-admin-muted transition hover:text-admin',
+                        // <sm：触控目标 ≥44（min-h/min-w 11）；≥sm 保持原 py-1.5 的紧凑高度。
+                        'admin-focus-ring inline-flex shrink-0 items-center justify-center border-b-2 border-transparent py-1.5 text-sm font-medium text-admin-muted transition hover:text-admin max-sm:min-h-11 max-sm:min-w-11 max-sm:px-2',
                         // Studio Tab：中性墨色下划线；紫留给主按钮/焦点（V3 纪律）。
                         selected && 'border-foreground font-semibold text-admin',
                       )}

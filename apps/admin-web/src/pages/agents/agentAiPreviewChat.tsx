@@ -10,7 +10,7 @@ import {
   type TextMessagePartProps,
 } from '@assistant-ui/react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUp, Check, Copy, MessageSquare, Quote, SlidersHorizontal, Square, TriangleAlert, X } from 'lucide-react'
+import { ArrowUp, Check, Copy, MessageSquare, MessageSquarePlus, Quote, SlidersHorizontal, Square, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -297,13 +297,14 @@ function PlaygroundViewThisRunBar({
   const { t } = useTranslation('sites')
   if (!visible) return null
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-admin-subtle px-3 py-2">
+    // 点 · 用量（可换行，占满剩余宽）· 入口按钮同排；原先 flex-wrap 会把按钮甩到第三行。
+    <div className="flex shrink-0 items-center gap-2 border-b border-admin-subtle px-3 py-1.5">
       <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden />
-      {usage ? <AiRunUsageLine usage={usage} /> : null}
+      <div className="min-w-0 flex-1">{usage ? <AiRunUsageLine usage={usage} /> : null}</div>
       <button
         type="button"
         data-testid="studio-view-this-run"
-        className="ml-auto text-xs font-medium text-primary transition hover:underline"
+        className="admin-focus-ring shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-primary transition hover:underline max-sm:min-h-11 max-sm:px-2"
         onClick={onOpen}
       >
         {t('studio.playground.viewThisRun')}
@@ -975,8 +976,15 @@ function PreviewChatThread({
   }, [inspectorOpen, drawerModal, playground, inspectorPanelRef])
 
   const modelLine = (
-    <p className="min-w-0 flex-1 truncate text-xs text-admin-muted">
-      <span className="mr-1.5 rounded bg-admin-surface-muted px-1.5 py-0.5 font-medium text-admin">
+    <p
+      className="min-w-0 flex-1 truncate text-xs text-admin-muted"
+      title={
+        modelPending || namedMissing || !activeModel
+          ? undefined
+          : `${mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')} · ${activeModel}`
+      }
+    >
+      <span className="mr-1.5 rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-medium text-admin">
         {mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
       </span>
       {modelPending ? (
@@ -1195,7 +1203,8 @@ function PreviewChatThread({
     return (
       <AssistantRuntimeProvider runtime={runtime}>
         <div className="flex h-full min-h-0 flex-1 flex-col">
-          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-admin-subtle px-2.5">
+          {/* <sm 头高 48，切换/新对话/收起均 ≥44 触控；≥sm 保持 36 紧凑头。 */}
+          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-admin-subtle px-2.5 max-sm:h-12">
             <div
               role="group"
               aria-label={t('studio.playground.view')}
@@ -1207,7 +1216,7 @@ function PreviewChatThread({
                   type="button"
                   aria-pressed={playgroundView === view}
                   className={cn(
-                    'admin-focus-ring rounded-sm px-2 py-0.5 text-xs font-medium transition',
+                    'admin-focus-ring rounded-md px-2 py-0.5 text-xs font-medium transition max-sm:h-10 max-sm:px-3 max-sm:py-0',
                     playgroundView === view
                       ? 'bg-admin-surface text-admin shadow-sm'
                       : 'text-admin-muted hover:text-admin',
@@ -1219,13 +1228,20 @@ function PreviewChatThread({
               ))}
             </div>
             {modelLine}
-            <button type="button" className={cn(adminSecondaryButtonSmClass, 'shrink-0')} onClick={onBeginNewConversation}>
-              {t('aiWorkspace.preview.conversation.new')}
+            {/* 图标化：把横向空间还给模型行（原先被截成 "API key openai:gp…"）；名称走 aria-label / title。 */}
+            <button
+              type="button"
+              className={cn(adminSecondaryButtonSmClass, 'w-8 shrink-0 justify-center px-0 max-sm:h-11 max-sm:w-11')}
+              aria-label={t('aiWorkspace.preview.conversation.new')}
+              title={t('aiWorkspace.preview.conversation.new')}
+              onClick={onBeginNewConversation}
+            >
+              <MessageSquarePlus className="h-4 w-4" aria-hidden />
             </button>
             {onClosePlayground ? (
               <button
                 type="button"
-                className={cn(adminGhostButtonClass, 'shrink-0 xl:hidden')}
+                className={cn(adminGhostButtonClass, 'shrink-0 max-sm:h-11 max-sm:w-11 xl:hidden')}
                 aria-label={t('studio.playground.close')}
                 title={t('studio.playground.close')}
                 onClick={onClosePlayground}
