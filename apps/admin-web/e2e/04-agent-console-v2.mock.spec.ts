@@ -1547,3 +1547,144 @@ test.describe('Global header sign-out guard (non-Studio)', () => {
     await expect(page).toHaveURL(/\/login/)
   })
 })
+
+/** 刀 20：头像触控区、CodeMirror 占位对比度与查找命中底色。 */
+test.describe('Studio debt (knife 20)', () => {
+  /** 在浏览器里量账户按钮：本体框、44×44 可点区是否真能命中它、同排兄弟按钮是否被抢点。 */
+  async function measureAvatar(page: Page) {
+    return page.evaluate(() => {
+      const trigger = document.querySelector('[data-testid="account-menu-trigger"]') as HTMLElement
+      const box = trigger.getBoundingClientRect()
+      const cx = box.x + box.width / 2
+      const cy = box.y + box.height / 2
+      const hits = (x: number, y: number, target: Element) => {
+        const el = document.elementFromPoint(x, y)
+        return !!el && (el === target || target.contains(el))
+      }
+      // 以按钮中心为心的 44×44 方框：四角 + 四边中点都必须命中按钮
+      const half = 21.5
+      const probes: [number, number][] = [
+        [cx - half, cy - half], [cx + half, cy - half], [cx - half, cy + half], [cx + half, cy + half],
+        [cx, cy - half], [cx, cy + half], [cx - half, cy], [cx + half, cy],
+      ]
+      const header = document.querySelector('header') as HTMLElement
+      // 同排其它按钮：中心点仍命中它自己（伪元素没盖过去）
+      const neighboursOk = [...header.querySelectorAll('button, a')]
+        .filter((el) => el !== trigger && el.getBoundingClientRect().width > 0)
+        .every((el) => {
+          const r = el.getBoundingClientRect()
+          return hits(r.x + r.width / 2, r.y + r.height / 2, el)
+        })
+      return {
+        trigger: { w: box.width, h: box.height },
+        avatarW: trigger.querySelector('.admin-avatar')!.getBoundingClientRect().width,
+        allHit: probes.every(([x, y]) => hits(x, y, trigger)),
+        headerH: header.getBoundingClientRect().height,
+        headerOverflow: header.scrollWidth - header.clientWidth,
+        neighboursOk,
+      }
+    })
+  }
+
+  test('390: Studio avatar hit area is >= 44x44, visual box and 44px top bar are unchanged', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
+    const m = await measureAvatar(page)
+    expect(m.allHit, 'a 44x44 box centred on the avatar button must hit it').toBe(true)
+    expect(m.trigger.w).toBeGreaterThanOrEqual(44)
+    // 视觉不变：按钮本体仍是 32 高（不是靠放大本体凑 44），头像 28
+    expect(m.trigger.h).toBe(32)
+    expect(m.avatarW).toBe(28)
+    expect(m.headerH).toBe(44)
+    expect(m.headerOverflow).toBe(0)
+    expect(m.neighboursOk).toBe(true)
+  })
+
+  test('390: global Header avatar hit area is >= 44x44, header height is unchanged', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/agent')
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
+    const m = await measureAvatar(page)
+    expect(m.allHit).toBe(true)
+    expect(m.trigger.w).toBeGreaterThanOrEqual(44)
+    expect(m.trigger.h).toBe(36)
+    expect(m.avatarW).toBe(28)
+    expect(m.headerH).toBe(53) // 顶栏 52 + 下边框 1
+    expect(m.headerOverflow).toBe(0)
+    expect(m.neighboursOk).toBe(true)
+    // 菜单照常能开
+    await page.getByTestId('account-menu-trigger').click()
+    await expect(page.getByTestId('account-menu')).toBeVisible()
+  })
+
+  async function clearedPlaceholderColors(page: Page, path: string) {
+    await page.goto(path)
+    const box = page.locator('.cm-content').first()
+    await expect(box).toBeVisible({ timeout: 20_000 })
+    await box.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Delete')
+    const placeholder = page.locator('.cm-placeholder').first()
+    await expect(placeholder).toBeVisible()
+    return readTextColors(placeholder)
+  }
+
+  test('light: CodeMirror placeholder is >= 4.5:1 in Studio and outside it (was #888 = 3.40)', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expectContrast('Studio .cm-placeholder', await clearedPlaceholderColors(page, '/agent/42/agent'), 4.5)
+    // 非 Studio 的 --muted-foreground 是 V3 值 105 107 118，对活动行底 250 250 251 要自己够 4.5
+    await expectContrast('/ai/prompts .cm-placeholder', await clearedPlaceholderColors(page, '/ai/prompts'), 4.5)
+  })
+
+  test('dark: CodeMirror placeholder is >= 4.5:1 on the oneDark background (was #888 = 3.69)', async ({ page }) => {
+    await setPrefs(page, 'dark', 'purple')
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const studio = await clearedPlaceholderColors(page, '/agent/42/agent')
+    // 底是 oneDark 的 #282c34 叠活动行，不是 token 面
+    expect(studio.bg.map(Math.round)).toEqual([42, 49, 61])
+    await expectContrast('Studio .cm-placeholder (dark)', studio, 4.5)
+    await expectContrast('/ai/prompts .cm-placeholder (dark)', await clearedPlaceholderColors(page, '/ai/prompts'), 4.5)
+  })
+
+  /** 在 Instructions 里搜 "a"，回读第一个非选中命中的计算底色，以及 --warning-muted 解析后的颜色。 */
+  async function searchMatchBackgrounds(page: Page) {
+    await openStudioBuild(page)
+    await page.locator('.cm-content').first().click()
+    await page.keyboard.press('ControlOrMeta+F')
+    await page.locator('.cm-search input[name="search"]').fill('a')
+    await page.locator('.cm-search button[name="next"]').click()
+    const match = page.locator('.cm-searchMatch:not(.cm-searchMatch-selected)').first()
+    await expect(match).toBeVisible()
+    const matchBg = await bgOf(match)
+    const tokenBg = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = 'var(--warning-muted)'
+      document.body.appendChild(probe)
+      const value = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return value
+    })
+    return { matchBg, tokenBg }
+  }
+
+  test('light: find match background is the --warning-muted token (was transparent: rgb(var(--warning-muted)) is invalid)', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    const { matchBg, tokenBg } = await searchMatchBackgrounds(page)
+    expect(matchBg).not.toBe('rgba(0, 0, 0, 0)')
+    expect(matchBg).toBe(tokenBg)
+  })
+
+  test('dark: find match background is not transparent (oneDark own match colour still wins here)', async ({ page }) => {
+    await setPrefs(page, 'dark', 'purple')
+    await loginWithMocks(page)
+    const { matchBg } = await searchMatchBackgrounds(page)
+    expect(matchBg).not.toBe('rgba(0, 0, 0, 0)')
+  })
+})

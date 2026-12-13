@@ -276,7 +276,7 @@ export function AgentWorkspaceLayout() {
         <div
           className={cn(
             'grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[var(--admin-sidebar-width)_minmax(0,1fr)]',
-            // 试跑列略加宽，避免 340 内 composer 过挤。
+            // 试跑列 23rem（368），避免更窄时 composer 过挤。
             showPlayground && 'xl:grid-cols-[var(--admin-sidebar-width)_minmax(0,1fr)_23rem]',
           )}
         >

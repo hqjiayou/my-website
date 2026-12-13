@@ -36,8 +36,16 @@ type MarkdownPromptEditorProps = {
   minHeightClassName?: string
 }
 
+// 占位文字底色：亮色是 card-muted 活动行（250 250 251），暗色是 oneDark 的 #282c34 叠活动行（≈43 49 61）。
+// 亮色 --muted-foreground（V3 105 107 118；Studio 82 82 91）对其 ≥5.0；暗色 --muted-foreground（148 150 162）
+// 对叠了活动行的底只有 ≈4.4，所以暗色改用更亮一档的 --sidebar-foreground（196 198 208）。
+// 放在 theme compartment 里随主题切换；compartment 在下方基础 EditorView.theme 之前，同权重下它的规则优先（与 oneDark 覆盖本文件亮色底同理）。
+const darkPlaceholderTheme = EditorView.theme({
+  '.cm-placeholder': { color: 'rgb(var(--sidebar-foreground))' },
+})
+
 function buildThemeExtensions(isDark: boolean) {
-  return isDark ? [oneDark] : []
+  return isDark ? [oneDark, darkPlaceholderTheme] : []
 }
 
 function buildEditableExtensions(readOnly: boolean) {
@@ -178,6 +186,9 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
           borderRight: '1px solid rgb(var(--border-subtle))',
           color: 'rgb(var(--muted-foreground))',
         },
+        '.cm-placeholder': {
+          color: 'rgb(var(--muted-foreground))',
+        },
         '.cm-activeLine': {
           backgroundColor: 'rgb(var(--card-muted))',
         },
@@ -185,7 +196,8 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
           backgroundColor: 'rgb(var(--card-muted))',
         },
         '.cm-searchMatch': {
-          backgroundColor: 'rgb(var(--warning-muted))',
+          // --warning-muted 本身就是完整颜色（rgb(...) / 带 alpha），不是三元组，不能再包 rgb()。
+          backgroundColor: 'var(--warning-muted)',
         },
         '.cm-searchMatch.cm-searchMatch-selected': {
           backgroundColor: 'rgb(var(--warning) / 0.35)',

@@ -1010,3 +1010,68 @@ V3 对照（`theme.css` 浅色）：`foreground` on card 15.28；`muted-foregrou
 - 顶栏（`header` 44 高）里的头像按钮来自共享 `UserMenu`（`header.tsx`，与全局 Header 共用），<sm 约 32px，未达 44；顶栏高度被刀 16 的用例钉在 44，不在本刀三处范围，未动。要达标需放宽顶栏高度或放大头像触控区，属于改全局壳层的决定。
 - 390 下 Playground 头的模型行仍会被截断（`API key openai:gpt…`，已加 `title`）：控件占满 44px 触控后水平空间不够，要完整展示需要把模型行折到第二行（头高再 +16）或隐藏模式 chip。
 - 其它仍使用 `rounded-sm` / `rounded`（4px）的存量元素（如左栏、Tab 以外的零散 chip）未在本刀处理，只顺手改了本刀触到的几处。
+
+## 30. 刀 20 记录（Studio 收尾债：头像触控区 / CodeMirror 占位对比度 / 无效颜色 / 文档漂移）
+
+基线 `89202604`（刀 19 之后）。只做下面 4 件；§26「顺带发现」里的 Toaster / 行菜单 / `font.css` / 其它 4px 圆角 / 暗色 Studio 皮肤 / `agentAiPreviewChart.tsx` 兜底色 / Studio 外 dirty 登记均未碰。没有 API / 类型 / i18n 变化。
+
+### 1. 头像触控区（`header.tsx` 的 `UserMenu` 触发钮）
+
+- 做法：伪元素扩点击区，不放大按钮本体。触发钮加 `relative`，`max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:top-1/2 max-sm:before:h-11 max-sm:before:-translate-y-1/2`。选伪元素而不是 `min-h-11` + 负 margin，是因为本体带 hover 底和 `admin-focus-ring`（outline），放大本体会让它们跟着变大，等于改视觉；伪元素只参与命中。≥sm 不生效。
+- 取舍：横向没扩（Studio compact 按钮 52 宽、全局 Header ≥120 宽，本来就 ≥44）。
+- 引用方：`UserMenu` 两处（全局 `Header`、Studio 顶栏），都吃到这条。390 宽实测（`elementFromPoint` 逐像素扫按钮中心的命中范围）：
+
+| 位置（390 宽） | 改前 按钮框 → 命中区 | 改后 按钮框 → 命中区 | 顶栏高 | 同排按钮 |
+|---|---|---|---|---|
+| Studio 顶栏 | 52×32 → 52×32 | 52×32 → 52×44 | 44 → 44 | Open playground（x 207）/ Publish（x 253，宽 62）位置、尺寸不变，中心点仍命中自己 |
+| 全局 Header | 151×36 → ≥121×36（扫描上限 60/侧，非实际宽） | 151×36 → 宽不变 ×44 | 53 → 53（52 + 边框） | 只有汉堡 / 品牌，不变 |
+
+- 按钮本体 28px 头像、32/36 高、hover 底、焦点环与改前一致；`docOverflow` 0。
+
+### 2. CodeMirror 占位文字（`markdownPromptEditor.tsx`）
+
+实际背景用浏览器合成（逐层沿祖先合成到不透明），不凭 token 猜：
+
+- 亮色：`.cm-placeholder` 在活动行里，底是 `.cm-activeLine` 的 `--card-muted`（250 250 251；Studio 内也是它，作用域未覆盖 `--card-muted`）。
+- 暗色：`oneDark` 把 `.cm-editor` 底定成 `#282c34`（40 44 52），本文件写的 `backgroundColor: transparent` 被它压过；活动行是 oneDark 的 `rgba(102,153,255,.043)`，叠出 ≈42 49 61。本文件的 `.cm-activeLine: card-muted` 在暗色同样被 oneDark 压过。原因：theme compartment 排在基础 `EditorView.theme` 之前，同权重下前者优先。
+
+| 位置 | 前景 on 底 | 改前 | 改后 |
+|---|---|---|---|
+| 亮色，非 Studio（`/ai/prompts`） | #888 → `--muted-foreground` V3 105 107 118，on 250 250 251 | 3.40 | **5.08**（on 白 5.30） |
+| 亮色，Studio | #888 → `--muted-foreground` Studio 82 82 91，on 250 250 251 | 3.40 | **7.41** |
+| 暗色（Studio 与非 Studio 同） | #888 → `--sidebar-foreground` 196 198 208，on ≈42 49 61 | 3.69 | **7.68** |
+
+- 非 Studio 亮色用现成的 `--muted-foreground` 就够（最坏底 5.08），所以没有换更深的 token。
+- 暗色**不能**用 `--muted-foreground`（148 150 162）：对叠了活动行的底只有 **4.45**（对不叠的 `#282c34` 是 4.76），差 0.05。改取现成 token 里更亮的一档 `--sidebar-foreground`；没有写新字面色。放进 `buildThemeExtensions(isDark)` 的 dark 分支（`[oneDark, darkPlaceholderTheme]`），不新增 Compartment。其它编辑器行为不动。
+
+### 3. 无效颜色（`markdownPromptEditor.tsx` 查找命中底色）
+
+- 真实格式：`--warning-muted` 是**完整颜色**，不是 RGB 三元组：亮 `rgb(254 243 199)`、暗 `rgb(251 191 36 / 0.16)`（`theme.css` 55 / 133）。项目里其它引用：Tailwind `bg-warning-muted`（`--color-warning-muted: var(--warning-muted)`）与 `@utility bg-admin-warning-muted`（`background-color: var(--warning-muted)`），都是直接 `var(--warning-muted)`。`rgb(var(--warning-muted))` 展开成 `rgb(rgb(...))`，声明无效被浏览器丢弃。
+- 改成 `backgroundColor: 'var(--warning-muted)'`（`.cm-searchMatch`）。同处的 `.cm-searchMatch-selected` 是 `rgb(var(--warning) / 0.35)`，`--warning` 是三元组，本来就有效，不动。
+- 原来就是「没生效」：Instructions 里 Ctrl+F 搜 `a`，实测命中（非选中）的计算底色：
+
+| 主题 | 改前 | 改后 | 变化 |
+|---|---|---|---|
+| 亮色 | `rgba(0,0,0,0)`（**没有任何底色**，只有选中那一处有 35% 棕） | `rgb(254, 243, 199)`（= `--warning-muted`） | **可见变化**：所有命中现在有一层米黄底；文字 `rgb(24 24 27)` 对它 15.9，可读 |
+| 暗色 | `rgba(114,161,255,.35)` + 1px 蓝描边（oneDark 自带） | 同左，不变 | **无变化**：oneDark 在 compartment 里排在本文件主题之前，命中色（含选中）仍用它自己的蓝；本文件那条规则在暗色下依旧被压过。没有为此改优先级（超出本刀，且会改暗色编辑器观感） |
+
+- 截图（一次性探针截的，不入库、已删）：改前亮色只有选中的那一处有棕色底；改后亮色所有命中有米黄底、选中为棕色；暗色是 oneDark 的蓝色命中，文字清晰。亮、暗均可读。
+
+### 4. 文档漂移
+
+- `CURRENT_STATE.md`：Playground「约 340」→「23rem = 368」（在「右栏 Playground（…，常驻挂载，窄屏为覆盖层）」处，措辞是「约 340」，所以 grep 数字 + 汉字不命中词组）。`agentWorkspaceLayout.tsx:279` 注释「避免 340 内 composer 过挤」→「试跑列 23rem（368），避免更窄时 composer 过挤」。§26 那句描述漂移的话是历史记录，未改。
+
+### 测试
+
+`e2e/04-agent-console-v2.mock.spec.ts` 新增 `Studio debt (knife 20)` 一组 6 例（未新建文件）：Studio / 全局 Header 各一例（390 宽：以按钮中心的 44×44 方框八个探测点都命中按钮；按钮框仍 32 / 36 高、头像 28；顶栏高 44 / 53；同排按钮中心仍命中自己）；占位对比度亮 / 暗各一例（Instructions 清空后读 `.cm-placeholder`，Studio 与 `/ai/prompts` 都算，≥4.5；暗色额外钉底色 42 49 61）；查找命中底色亮 / 暗各一例（亮色：非透明且等于 `var(--warning-muted)` 解析值；暗色：非透明）。
+
+- 红绿：把 `header.tsx` 与 `markdownPromptEditor.tsx` 暂时还原，新用例 6 个里 **5 个失败**（Studio / 全局头像命中区；亮 / 暗占位 3.40 / 3.69；亮色命中底色透明），恢复后全过。暗色命中底色那例**不是**回归守卫（oneDark 的蓝色在改前改后都非透明），只防暗色被改成透明。亮色那例若只断言「非透明」也守不住：因此加了「等于 token」这一条。
+- `pnpm run build` 通过；本次 4 个改动文件 eslint 0 条；全仓该规则的存量 5 条（`agentAiPreviewChat` 4、`agentAiRunMeta` 1）未变；`pnpm run test:e2e:mock` 67 个全过（61 原有 + 6 新增）。
+
+### 仍差 / 未验证
+
+- 暗色查找命中仍是 oneDark 的蓝，不是 `--warning-muted`（见上）；要让它生效得动 compartment 与基础主题的优先级。
+- 暗色占位（196）与正文（236）的层次差小于亮色；`--muted-foreground` 差 0.05 才到 4.5，没有更暗的现成 token 可用。
+- 亮色命中底 `254 243 199` 对页面底 `250 250 251` 只有约 1.1:1（非文本对比，装饰性命中色；文字对比 15.9），肉眼偏淡，没有为此换色。
+- 390 Studio 顶栏的 Publish（32 高）、Open playground（32 高）等其它按钮 <sm 仍低于 44，不在本刀「头像」范围。
+- 没验证：真机触控与非 Chromium 浏览器（伪元素命中是标准行为，但只在 Chromium 下测过）；`themeMode: system` 走系统暗色的路径；zh-CN / ja-JP 下的头像与占位（占位文案不变，颜色与语言无关）；暗色 Studio 的占位截图（只量了数值，未截图）。

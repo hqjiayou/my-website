@@ -171,8 +171,10 @@ export function UserMenu({
           aria-label={compact ? displayName : undefined}
           title={compact ? displayName : undefined}
           data-testid="account-menu-trigger"
+          // <sm 触控：按钮本体（hover 底、焦点环、顶栏 44 高）不变，用伪元素把可点区纵向扩到 44（横向已 ≥44）。
           className={cn(
-            'admin-focus-ring inline-flex items-center rounded-md text-sm text-admin transition hover:bg-admin-surface-muted',
+            'admin-focus-ring relative inline-flex items-center rounded-md text-sm text-admin transition hover:bg-admin-surface-muted',
+            'max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:top-1/2 max-sm:before:h-11 max-sm:before:-translate-y-1/2',
             compact ? 'shrink-0 gap-1 p-0.5' : 'max-w-[12rem] gap-2 px-1.5 py-1',
           )}
         >
