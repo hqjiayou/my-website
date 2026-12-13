@@ -68,6 +68,48 @@ class AgentAiLiveRevisionResolutionTest extends AbstractAgentSpringBootTest {
                 .isEqualTo(AgentRunMeta.Bundle.live(1, AgentRuntimeBundleCodec.contentHash(liveBundle)));
     }
 
+    /** 刀 13 set-live：只把指针从 r2 切回 r1（admin 侧唯一写入），Portal 下一轮 prepare 即解析 r1。 */
+    @Test
+    void prepareFollowsLivePointerAfterSwitchBackToEarlierRevision() {
+        long agentId = insertAgent(9203, "working prompt", "0.50", "[\"skill-work\"]");
+        AgentRuntimeBundle r1 = new AgentRuntimeBundle(
+                "r1 prompt",
+                new BigDecimal("0.10"),
+                null,
+                List.of("skill-r1"),
+                List.of(),
+                List.of(),
+                AgentMcpSelection.inherit(),
+                List.of());
+        AgentRuntimeBundle r2 = new AgentRuntimeBundle(
+                "r2 prompt",
+                new BigDecimal("0.80"),
+                null,
+                List.of("skill-r2"),
+                List.of(),
+                List.of(),
+                AgentMcpSelection.inherit(),
+                List.of());
+        insertLiveRevision(agentId, 1, r1);
+        insertLiveRevision(agentId, 2, r2);
+        assertThat(conversationService.prepare(agentId, 200L, null).bundle())
+                .isEqualTo(AgentRunMeta.Bundle.live(2, AgentRuntimeBundleCodec.contentHash(r2)));
+
+        Long r1Id = jdbcTemplate.queryForObject(
+                "SELECT id FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 1",
+                Long.class,
+                agentId);
+        jdbcTemplate.update(
+                "UPDATE agent SET live_revision_id = ?, live_revision_no = 1 WHERE id = ?", r1Id, agentId);
+
+        ChatPreparation preparation = conversationService.prepare(agentId, 200L, null);
+
+        assertThat(preparation.promptProfile()).isEqualTo(new AgentPromptProfile("r1 prompt", 0.1d));
+        assertThat(preparation.defaultSkills()).containsExactly("skill-r1");
+        assertThat(preparation.bundle())
+                .isEqualTo(AgentRunMeta.Bundle.live(1, AgentRuntimeBundleCodec.contentHash(r1)));
+    }
+
     private long insertAgent(int tag, String prompt, String temperature, String skillsJson) {
         jdbcTemplate.update(
                 "INSERT INTO agent (id, agent_code, agent_name, prompt_system_prompt, prompt_temperature,"

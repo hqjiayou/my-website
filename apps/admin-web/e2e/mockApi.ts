@@ -785,6 +785,26 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(next))
       return
     }
+    if (/\/ai\/published-revisions\/\d+\/set-live$/.test(path) && method === 'POST') {
+      const parts = path.split('/')
+      const agentId = Number(parts[3])
+      const revisionNo = Number(parts[6])
+      const existing = revisionsByAgent.get(agentId) ?? []
+      const row = existing.find((item) => item.revisionNo === revisionNo)
+      if (!row) {
+        await json(route, fail('mock: published revision not found', 1004), 404)
+        return
+      }
+      if (row.live) {
+        await json(route, fail('common.error.conflict', 1005), 409)
+        return
+      }
+      // 只切 live 标记；工作副本（promptByAgent 等）与修订列表长度都不动。
+      const updated = existing.map((item) => ({ ...item, live: item.revisionNo === revisionNo }))
+      revisionsByAgent.set(agentId, updated)
+      await json(route, ok(updated.find((item) => item.revisionNo === revisionNo)))
+      return
+    }
     if (/\/ai\/published-revisions\/\d+\/restore$/.test(path) && method === 'POST') {
       const parts = path.split('/')
       const agentId = Number(parts[3])

@@ -16,6 +16,7 @@ import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedD
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
@@ -33,7 +34,7 @@ function formatPublishedAt(value: string) {
 
 /**
  * Studio · Versions：当前工作态一行 + GET published-revisions。
- * 无假 v11 历史；Restore 只改写工作副本，不切 live。
+ * 无假 v11 历史；Restore 只改写工作副本，不切 live；「设为线上」只切 live 指针，不动工作副本。
  */
 export function AgentStudioVersionsPane() {
   const { t } = useTranslation('sites')
@@ -72,6 +73,30 @@ export function AgentStudioVersionsPane() {
   })
   const restoreDisabled = hasUnsaved || restoreMutation.isPending
   const restoreTitle = hasUnsaved ? t('studio.versions.restoreDirtyHint') : t('studio.versions.restoreHint')
+
+  // 设为线上立刻影响 Portal 用户：同样先记目标修订、开确认框，确认后才 mutate。
+  // 只切指针、不动工作副本，所以 dirty 不禁用（与「恢复」相反）。
+  const [setLiveTarget, setSetLiveTarget] = useState<number | null>(null)
+  const liveRevisionNo = revisions.find((item) => item.live)?.revisionNo
+  const setLiveMutation = useMutation({
+    mutationFn: (revisionNo: number) => aiApi.setLiveRevision(site.id, revisionNo),
+    meta: { skipGlobalErrorToast: true },
+    onSettled: () => setSetLiveTarget(null),
+    onSuccess: (detail) => {
+      toast.success(t('studio.versions.setLiveSuccess', { revisionNo: detail.revisionNo }))
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.detail(site.id) })
+    },
+    onError: (error: unknown) => {
+      if (isApiError(error) && (error.status === 409 || error.status === 404)) {
+        // 列表可能已过期（别处已切换 / 修订已不在）：先刷新再如实提示。
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })
+        toast.error(t(error.status === 409 ? 'studio.versions.setLiveAlready' : 'studio.versions.setLiveNotFound'))
+        return
+      }
+      toast.error(error instanceof Error ? error.message : t('studio.versions.setLiveFailed'))
+    },
+  })
 
   return (
     <section className="max-w-[44rem]">
@@ -154,6 +179,18 @@ export function AgentStudioVersionsPane() {
                 {t('studio.versions.restore')}
               </button>
             ) : null}
+            {canUpdate && !item.live ? (
+              <button
+                type="button"
+                data-testid={`studio-version-setlive-${item.revisionNo}`}
+                disabled={setLiveMutation.isPending}
+                title={t('studio.versions.setLiveHint')}
+                className={adminSecondaryButtonSmClass}
+                onClick={() => setSetLiveTarget(item.revisionNo)}
+              >
+                {t('studio.versions.setLive')}
+              </button>
+            ) : null}
           </div>
         ))}
       </div>
@@ -196,6 +233,45 @@ export function AgentStudioVersionsPane() {
             >
               {restoreMutation.isPending ? <Spinner /> : null}
               {t('studio.versions.restoreConfirmAction')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+
+      {setLiveTarget !== null ? (
+        <FormDialog
+          title={t('studio.versions.setLiveConfirmTitle', { revisionNo: setLiveTarget })}
+          closeLabel={t('list.actions.cancel')}
+          onClose={() => {
+            if (!setLiveMutation.isPending) setSetLiveTarget(null)
+          }}
+          size="s"
+          danger
+        >
+          <p className="text-sm text-admin" data-testid="studio-setlive-confirm-body">
+            {t('studio.versions.setLiveConfirmBody', {
+              revisionNo: setLiveTarget,
+              currentRevisionNo: liveRevisionNo ?? '—',
+            })}
+          </p>
+          <div className={adminFormActionsClass}>
+            <button
+              type="button"
+              className={adminSecondaryButtonClass}
+              disabled={setLiveMutation.isPending}
+              onClick={() => setSetLiveTarget(null)}
+            >
+              {t('list.actions.cancel')}
+            </button>
+            <button
+              type="button"
+              data-testid="studio-setlive-confirm"
+              className={adminDangerButtonMdClass}
+              disabled={setLiveMutation.isPending}
+              onClick={() => setLiveMutation.mutate(setLiveTarget)}
+            >
+              {setLiveMutation.isPending ? <Spinner /> : null}
+              {t('studio.versions.setLiveConfirmAction')}
             </button>
           </div>
         </FormDialog>

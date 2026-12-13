@@ -351,7 +351,17 @@ export default {
       restoreSuccess: '已从 r{{revisionNo}} 恢复工作副本；线上版本未变。',
       restoreSkippedKb: '快照中有 {{count}} 个知识空间已不存在，已跳过。',
       restoreFailed: '恢复失败',
-      note: '上方为当前工作副本；下方为已发布修订。恢复只改写工作副本，不会切换线上版本。实体 version 仅用于并发保护。',
+      setLive: '设为线上',
+      setLiveHint: '把线上版本切到该修订；工作副本不变，随时可再切回。',
+      setLiveConfirmTitle: '把 r{{revisionNo}} 设为线上？',
+      setLiveConfirmBody:
+        '确认后，Portal 用户的下一轮对话会立刻使用 r{{revisionNo}}。工作副本不会改变，也不会新增或删除任何修订；当前线上的 r{{currentRevisionNo}} 之后可以再切回来。',
+      setLiveConfirmAction: '设为线上',
+      setLiveSuccess: '已切换到 r{{revisionNo}}',
+      setLiveAlready: '该修订已经是线上版本',
+      setLiveNotFound: '修订不存在',
+      setLiveFailed: '切换线上版本失败',
+      note: '上方为当前工作副本；下方为已发布修订。恢复只改写工作副本，不会切换线上版本；设为线上只切换线上指针，不改工作副本、不增删修订。实体 version 仅用于并发保护。',
     },
   },
   workspace: {

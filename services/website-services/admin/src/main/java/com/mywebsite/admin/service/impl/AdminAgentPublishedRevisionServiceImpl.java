@@ -101,6 +101,26 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     }
 
     @Override
+    @Transactional
+    public AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        AgentAiPublishedRevisionEntity target = requireRevision(agentId, revisionNo);
+        // 目标已是 live：与 Publish 的「无变更」同语义，409。
+        if (target.getId().equals(agent.getLiveRevisionId())) {
+            throw new BusinessException(ErrorCode.CONFLICT);
+        }
+        Integer previousNo = agent.getLiveRevisionNo();
+        // 只动指针；updateById 带回的工作副本列是刚读出的同值（与 Publish 同口径），修订行、MCP、订阅都不碰。
+        agent.setLiveRevisionId(target.getId());
+        agent.setLiveRevisionNo(target.getRevisionNo());
+        if (agentMapper.updateById(agent) == 0) {
+            throw new BusinessException(ErrorCode.CONFLICT);
+        }
+        log.info("agent {} live revision switched from {} to {}", agentId, previousNo, revisionNo);
+        return toDetail(requireAgent(agentId), target);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<AdminAgentPublishedRevisionListItemDto> list(long agentId) {
         AdminAgentEntity agent = requireAgent(agentId);

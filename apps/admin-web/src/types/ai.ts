@@ -649,6 +649,9 @@ export interface AiAgentRestoreResult {
   skippedKnowledgeBaseIds: number[]
 }
 
+/** set-live 结果：复用修订详情 DTO（`live` 已为 true）；不新增响应形状。 */
+export type AiAgentSetLiveResult = AiAgentPublishedRevisionDetail
+
 /** 经验条目状态（与后端 agent_experience_lesson.status 状态机一致，Issue #184）。 */
 export type AiExperienceLessonStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED'
 

@@ -15,7 +15,7 @@
 | 原型区域 | DOM / 视觉 | 第一刀目标 |
 |----------|------------|------------|
 | 顶栏品牌 + 面包屑 | `.top` · `.brand` · `.crumb` | 进入某 Agent 后可读为 **Agent Studio**，面包屑落到当前 Agent |
-| Draft · Publish 心智 | `#draftPill` · `Publish` | Draft＝未保存守卫；Publish 已接 `published-revisions`（dirty 禁用；409 诚实无变更；无 Rollback） |
+| Draft · Publish 心智 | `#draftPill` · `Publish` | Draft＝未保存守卫；Publish 已接 `published-revisions`（dirty 禁用；409 诚实无变更；Rollback 见 §22「设为线上」） |
 | 左栏 Agent 切换 | `.rail` · `.agent-list` | **可简化**：Agent 列表切换够用；Workspace 资源导航（Models/Tools/…）可收成链到既有平台页或暂藏 |
 | 中栏标题 + Tabs | `.center-head` · `.tabs` | Tabs 改为 **Build \| Runs \| Versions \| Settings**（取代 Overview/Config/Debug 主导） |
 | Build：Model / Instructions / Capabilities | `#pane-build` | 同屏构建面：接现有模型摘要 + Prompt 编辑 + 能力入口行 |
@@ -53,7 +53,7 @@
 
 **必须新 API（本刀不做，标依赖）：**
 
-- Agent 配置 **Rollback**（Publish / 版本列表已接线，见 §18）
+- ~~Agent 配置 **Rollback**~~：Publish / 版本列表见 §18，Restore 见 §20，设为线上（Rollback）已于刀 13 落地，见 §22
 - 执行观测 **完整 Trace 树**（跨 turn span / I/O）
 
 **暂不碰：**
@@ -102,7 +102,7 @@
 
 - [ ] Gate3 V3 分批换皮 / 对齐 V3 四试点修补  
 - [ ] 完整 Trace 假装上线 / Conversations 改文案成 Trace  
-- [x] 真 Publish / Versions 列表（§18）；Rollback 仍未做  
+- [x] 真 Publish / Versions 列表（§18）；Rollback（设为线上）已于刀 13 落地（§22）  
 - [ ] 重写 Prompt 编辑器或 Preview transport  
 - [ ] 去掉全局侧栏的平台入口（除非拍板「Studio 全屏替换 AC 壳」）  
 - [ ] Memory 产品能力（无契约）  
@@ -490,7 +490,7 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 
 ### 仍差
 
-- Rollback / 修订 diff 详情 UI
+- ~~Rollback~~（刀 13 已落地，§22）/ 修订 diff 详情 UI
 - Memory / 跨轮完整 Trace；视觉 SoT 仍 V3
 
 ---
@@ -540,7 +540,7 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 
 ### 仍差
 
-- 切 live 的 Rollback；修订 diff 详情 UI
+- ~~切 live 的 Rollback~~（刀 13 已落地，§22）；修订 diff 详情 UI
 
 ## 21. 刀 12 记录（Run 归属：每轮用的是 live rN 还是工作副本）
 
@@ -564,3 +564,28 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 ### 仍差
 
 - 未记录的历史消息不回填；工作副本归属无 hash（若要追溯需把装配上提到共享位置）
+
+## 22. 刀 13 记录（Rollback：把 live 切到已有修订）
+
+目标：Versions 里对**非 live 的已发布修订**提供「设为线上」。只切 `agent.live_revision_id/no` 指针；不新增修订、不改工作副本、不删任何修订。
+
+### 落地
+
+- Java：`POST /api/admin/agents/{id}/ai/published-revisions/{revisionNo}/set-live`（`admin:agent:update`，与 Publish/Restore 同权限）。`AdminAgentPublishedRevisionServiceImpl.setLive` 单事务：`requireAgent` → `requireRevision`（不存在或不属于该 agent → 404）→ 目标 id 已等于 `live_revision_id` → 409（与 Publish「无变更」同语义）→ 写 `liveRevisionId/No` → `updateById` 返回 0 → 409 → `log.info`。不碰工作副本列、MCP selection、知识订阅，不 insert/delete 修订行。响应复用 `AdminAgentPublishedRevisionDetailDto`（`toDetail`，`live=true`），未新增 DTO。Portal 读 live 逻辑不改（`findLive` 每轮读最新指针）。
+- 前端：`aiApi.setLiveRevision(agentId, revisionNo)`（类型 `AiAgentSetLiveResult` = 修订详情）；`AgentStudioVersionsPane` 在已发布且非 live 的行、`admin:agent:update` 下于「恢复」旁显示「设为线上」；点击先开 `FormDialog`（沿用 §20 的 11.1 范式，danger 确认钮，不新建 Confirm 组件），正文三点：立刻影响 Portal 用户 / 工作副本不变 / 当前 live 的 `r{x}` 之后可再切回；pending 时确认与取消都禁用。成功 toast「已切换到 r{n}」+ 失效 `sites.ai.publishedRevisions` 与 `sites.detail`，live 徽标随列表刷新移到新行。409 →「该修订已经是线上版本」、404 →「修订不存在」（两者都顺带刷新列表）。**dirty 不禁用**。i18n zh/en/ja `studio.versions.setLive*`；`studio.versions.note` 补一句设为线上只切指针。
+- mockApi 加 set-live（404 / 409 / 只切 live 标记）。e2e `04` 新增：Publish r1 → 改 Prompt Save → Publish r2（live=r2）→ live 行无按钮 → 对 r1 点「设为线上」先确认、取消 live 不变 → 再确认 live=r1、r2 行仍在且无 r3 → Build 里工作副本仍是 r2 内容。
+- 测试：`AdminAgentPublishedRevisionMvcTest` 新增 6 例（r1/r2 → set-live r1：`live_revision_no=1`、修订数不变、r2 行不变、工作副本 agent 行/MCP/订阅逐位不变；对 live 409；不存在 404；无权限 403；回滚后工作副本≠新 live → Publish 生成 r3；restore 到与新 live 相同 → Publish 409）。`AgentAiLiveRevisionResolutionTest` 新增 1 例：指针从 r2 切回 r1 后 `prepare` 解析 `LIVE` + `revisionNo=1` + r1 hash 与 r1 的 prompt/skills。
+
+### 验收
+
+- [x] 只写 live 指针；修订总数、r2 内容、工作副本、MCP/订阅不变（Java 测试断言）
+- [x] 对当前 live 409；不存在 404；缺权限 403
+- [x] 回滚后 Publish 照常对比新 live hash（不同 → r3；相同 → 409）
+- [x] Portal prepare 回滚后解析 r1（agent-app 测试）
+- [x] e2e `04` / `08` / `10` mock 绿；未改 CI、Trace、Python、header/sidebar/theme/agentsPage、Portal 读 live 逻辑
+
+### 仍差
+
+- 修订 diff 详情 UI；「恢复并 Publish」不做
+- dirty 下按钮「仍可点」只有代码保证，无 e2e 断言：Versions 页面本身到达不了 dirty 态（dirty 来源都在 Build 面板内，离开时被未保存守卫拦截，放弃后即清 dirty）
+- 无并发保护：两个管理员同时设为线上，后写者生效（同 Publish，靠 `updateById` 命中行数兜底，不新增版本字段）

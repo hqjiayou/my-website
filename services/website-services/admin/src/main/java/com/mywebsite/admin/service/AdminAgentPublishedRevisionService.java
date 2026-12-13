@@ -9,6 +9,9 @@ public interface AdminAgentPublishedRevisionService {
 
     AdminAgentPublishedRevisionDetailDto publish(long agentId, String note);
 
+    /** 把 live 指针切到已有修订；不新增/删除修订、不改工作副本。目标已是 live → CONFLICT。 */
+    AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo);
+
     List<AdminAgentPublishedRevisionListItemDto> list(long agentId);
 
     AdminAgentPublishedRevisionDetailDto get(long agentId, int revisionNo);

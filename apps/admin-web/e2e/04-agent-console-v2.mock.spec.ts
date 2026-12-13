@@ -121,7 +121,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(versionCurrent.getByText(/^(Draft|Working copy)$/)).toBeVisible()
     await expect(versionCurrent.getByText(/^(editing|current)$/)).toBeVisible()
     await expect(page.getByTestId('studio-versions-empty')).toBeVisible()
-    // 不得再出现「无后端契约 / no backend contract」过时文案（Rollback 未接入说明除外）。
+    // 不得再出现「无后端契约 / no backend contract」过时文案。
     await expect(page.getByText(/no backend contract|尚无后端契约|バックエンド契約はまだ/)).toHaveCount(0)
     await expect(page.getByText(/immutable version history are not wired/)).toHaveCount(0)
     await expect(page.getByTestId('studio-publish')).toBeEnabled()
@@ -610,6 +610,64 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
     await expect(page.locator('.cm-content').first()).toContainText('You are a helpful assistant.')
     await expect(page.locator('.cm-content').first()).not.toContainText('restore-me-marker')
+  })
+
+  test('Set live: only moves the live pointer; confirm dialog; live row has no button', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const editor = page.locator('.cm-content').first()
+    await expect(editor).toContainText('You are a helpful assistant.')
+    const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
+
+    // Publish r1（初始 prompt）→ 改 Prompt、Save、Publish r2；此时 live = r2
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+    await editor.click()
+    await page.keyboard.type(' set-live-r2-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 2|已发布为修订 2|リビジョン 2/)).toBeVisible()
+
+    await nav.getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    const r1 = page.getByTestId('studio-version-published-1')
+    const r2 = page.getByTestId('studio-version-published-2')
+    await expect(r2).toHaveAttribute('data-live', 'true')
+    await expect(r1).toHaveAttribute('data-live', 'false')
+    // live 行不显示「设为线上」；非 live 行显示
+    await expect(page.getByTestId('studio-version-setlive-2')).toHaveCount(0)
+    await expect(page.getByTestId('studio-version-setlive-1')).toBeEnabled()
+
+    // 先弹确认；取消后 live 不变、无成功提示
+    await page.getByTestId('studio-version-setlive-1').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(page.getByTestId('studio-setlive-confirm-body')).toContainText(/r1/)
+    await expect(page.getByTestId('studio-setlive-confirm-body')).toContainText(/r2/)
+    await dialog.getByRole('button', { name: /^(Cancel|取消|キャンセル)$/ }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(r2).toHaveAttribute('data-live', 'true')
+    await expect(r1).toHaveAttribute('data-live', 'false')
+
+    // 确认后 live → r1；r2 行仍在；徽标移到新行
+    await page.getByTestId('studio-version-setlive-1').click()
+    await page.getByTestId('studio-setlive-confirm').click()
+    await expect(page.getByText(/Switched to r1|已切换到 r1|r1 に切り替えました/)).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await expect(r1).toHaveAttribute('data-live', 'true')
+    await expect(r2).toBeVisible()
+    await expect(r2).toHaveAttribute('data-live', 'false')
+    await expect(page.getByTestId('studio-version-setlive-1')).toHaveCount(0)
+    await expect(page.getByTestId('studio-version-setlive-2')).toBeEnabled()
+    await expect(page.getByTestId('studio-version-published-3')).toHaveCount(0)
+
+    // 工作副本不变：Build 里仍是 r2 的内容
+    await nav.getByRole('link', { name: 'Build' }).click()
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(page.locator('.cm-content').first()).toContainText('set-live-r2-marker')
   })
 
   test('Build: dirty Instructions must not silently vanish when opening Tools or Models', async ({ page }) => {

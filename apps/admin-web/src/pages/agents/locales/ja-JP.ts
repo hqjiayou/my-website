@@ -353,7 +353,17 @@ export default {
       restoreSuccess: 'r{{revisionNo}} から作業コピーを復元しました。live は変わりません。',
       restoreSkippedKb: 'スナップショット内の {{count}} 件のナレッジスペースは存在しないためスキップしました。',
       restoreFailed: '復元に失敗しました',
-      note: '上段は作業コピー、下段は公開済みリビジョンです。復元は作業コピーのみを書き換え、live は切り替えません。エンティティの version は同時書き込み保護専用です。',
+      setLive: 'live にする',
+      setLiveHint: 'live をこのリビジョンに切り替えます。作業コピーは変わらず、いつでも元に戻せます。',
+      setLiveConfirmTitle: 'r{{revisionNo}} を live にしますか？',
+      setLiveConfirmBody:
+        '確定すると、Portal ユーザーの次のターンから r{{revisionNo}} が使われます。作業コピーは変わらず、リビジョンの追加・削除もありません。現在 live の r{{currentRevisionNo}} には後で切り戻せます。',
+      setLiveConfirmAction: 'live にする',
+      setLiveSuccess: 'r{{revisionNo}} に切り替えました',
+      setLiveAlready: 'このリビジョンはすでに live です',
+      setLiveNotFound: 'リビジョンが見つかりません',
+      setLiveFailed: 'live の切り替えに失敗しました',
+      note: '上段は作業コピー、下段は公開済みリビジョンです。復元は作業コピーのみを書き換え、live は切り替えません。「live にする」は live ポインタだけを切り替え、作業コピーの変更やリビジョンの増減はありません。エンティティの version は同時書き込み保護専用です。',
     },
   },
   workspace: {

@@ -65,6 +65,15 @@ public class AdminAgentPublishedRevisionController {
                 ResponseMessages.SUCCESS, publishedRevisionService.get(agentId, revisionNo)));
     }
 
+    @PostMapping("/{revisionNo}/set-live")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
+    @Operation(summary = "设为线上：只把 live 指针切到已有修订（不新增修订、不改工作副本；已是 live 返回 409）")
+    public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> setLive(
+            @PathVariable long agentId, @PathVariable int revisionNo) {
+        return ResponseEntity.ok(new HttpMessageBody<>(
+                ResponseMessages.SUCCESS, publishedRevisionService.setLive(agentId, revisionNo)));
+    }
+
     @PostMapping("/{revisionNo}/restore")
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "Restore：把已发布修订快照写回工作副本（不切 live、不删修订）")

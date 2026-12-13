@@ -354,7 +354,17 @@ export default {
       restoreSuccess: 'Working copy restored from r{{revisionNo}}. Live is unchanged.',
       restoreSkippedKb: '{{count}} knowledge space(s) from the snapshot no longer exist and were skipped.',
       restoreFailed: 'Restore failed',
-      note: 'Top row is the working copy; below are published revisions. Restore only rewrites the working copy and never switches live. Entity version only guards concurrent writes.',
+      setLive: 'Set live',
+      setLiveHint: 'Point live at this revision. The working copy is unchanged and you can switch back any time.',
+      setLiveConfirmTitle: 'Set r{{revisionNo}} live?',
+      setLiveConfirmBody:
+        'Once confirmed, Portal users get r{{revisionNo}} from their next turn. The working copy is unchanged and no revision is added or deleted; the current live r{{currentRevisionNo}} can be switched back to later.',
+      setLiveConfirmAction: 'Set live',
+      setLiveSuccess: 'Switched to r{{revisionNo}}',
+      setLiveAlready: 'This revision is already live',
+      setLiveNotFound: 'Revision not found',
+      setLiveFailed: 'Failed to switch live revision',
+      note: 'Top row is the working copy; below are published revisions. Restore only rewrites the working copy and never switches live. Set live only moves the live pointer — it never touches the working copy or adds/deletes revisions. Entity version only guards concurrent writes.',
     },
   },
   workspace: {

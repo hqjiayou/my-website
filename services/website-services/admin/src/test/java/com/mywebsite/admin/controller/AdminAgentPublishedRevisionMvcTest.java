@@ -310,6 +310,178 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void setLiveSwitchesPointerOnlyAndKeepsWorkingCopyAndRevisions() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_setlive");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "second prompt", "0.70", "skill-b");
+        publishRevision(token, agentId);
+        assertThat(liveRevisionNo(agentId)).isEqualTo(2);
+
+        Long r1Id = jdbcTemplate.queryForObject(
+                "SELECT id FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 1",
+                Long.class,
+                agentId);
+        String r2HashBefore = jdbcTemplate.queryForObject(
+                "SELECT content_hash FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 2",
+                String.class,
+                agentId);
+        var workingBefore = workingCopyRows(agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revisionNo").value(1))
+                .andExpect(jsonPath("$.data.live").value(true))
+                .andExpect(jsonPath("$.data.snapshot.systemPrompt").value("published prompt"));
+
+        assertThat(liveRevisionNo(agentId)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT live_revision_id FROM agent WHERE id = ?", Long.class, agentId))
+                .isEqualTo(r1Id);
+        // 修订行一条不少、r2 内容不变
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM agent_ai_published_revision WHERE agent_id = ?", Integer.class, agentId))
+                .isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT content_hash FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 2",
+                        String.class,
+                        agentId))
+                .isEqualTo(r2HashBefore);
+        // 工作副本（agent 行各列 / MCP selection / 知识订阅）逐位保持
+        assertThat(workingCopyRows(agentId)).isEqualTo(workingBefore);
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].revisionNo").value(2))
+                .andExpect(jsonPath("$.data[0].live").value(false))
+                .andExpect(jsonPath("$.data[1].revisionNo").value(1))
+                .andExpect(jsonPath("$.data[1].live").value(true));
+    }
+
+    @Test
+    void setLiveOnCurrentLiveConflicts() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_setlive_409");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isConflict());
+        assertThat(liveRevisionNo(agentId)).isEqualTo(1);
+    }
+
+    @Test
+    void setLiveMissingRevisionIsNotFound() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_setlive_404");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/9/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNotFound());
+        assertThat(liveRevisionNo(agentId)).isEqualTo(1);
+    }
+
+    @Test
+    void setLiveForbiddenWithoutUpdatePermission() throws Exception {
+        String adminToken = tokenFor(500L);
+        long agentId = createAgent(adminToken, "pub_setlive_403");
+        seedWorkingCopy(agentId);
+        publishRevision(adminToken, agentId);
+        updatePrompt(adminToken, agentId, "second prompt", "0.70", "skill-b");
+        publishRevision(adminToken, agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(100L)))
+                .andExpect(status().isForbidden());
+        assertThat(liveRevisionNo(agentId)).isEqualTo(2);
+    }
+
+    @Test
+    void publishAfterSetLiveCreatesNextRevisionWhenWorkingCopyDiffersFromLive() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_setlive_r3");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "second prompt", "0.70", "skill-b");
+        publishRevision(token, agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+
+        // 工作副本仍是 r2 内容、与新 live（r1）不同 → Publish 成功并生成 r3（revision_no 不复用）
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revisionNo").value(3))
+                .andExpect(jsonPath("$.data.live").value(true));
+        assertThat(liveRevisionNo(agentId)).isEqualTo(3);
+    }
+
+    @Test
+    void publishAfterSetLiveConflictsWhenWorkingCopyEqualsNewLive() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_setlive_same");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "second prompt", "0.70", "skill-b");
+        publishRevision(token, agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+
+        // 工作副本已与新 live（r1）逐位一致 → 同 hash 空转 409，不新增修订
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM agent_ai_published_revision WHERE agent_id = ?", Integer.class, agentId))
+                .isEqualTo(2);
+    }
+
+    private Integer liveRevisionNo(long agentId) {
+        return jdbcTemplate.queryForObject("SELECT live_revision_no FROM agent WHERE id = ?", Integer.class, agentId);
+    }
+
+    /** 工作副本的全部落点：agent 行 Prompt/链列 + MCP selection + 知识订阅。 */
+    private List<Object> workingCopyRows(long agentId) {
+        return List.of(
+                jdbcTemplate.queryForMap(
+                        "SELECT prompt_system_prompt, prompt_temperature, prompt_template_id, default_skill_ids,"
+                                + " chain_key_entry_ids, chain_cli_entry_ids FROM agent WHERE id = ?",
+                        agentId),
+                jdbcTemplate.queryForList(
+                        "SELECT mode, server_names, deleted FROM agent_ai_mcp_selection WHERE agent_id = ?", agentId),
+                jdbcTemplate.queryForList(
+                        "SELECT base_id FROM agent_ai_knowledge_base_subscription WHERE agent_id = ? ORDER BY base_id",
+                        agentId));
+    }
+
+    private void updatePrompt(String token, long agentId, String prompt, String temperature, String skillId)
+            throws Exception {
+        mockMvc.perform(put("/api/admin/agents/" + agentId + "/ai/prompt")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content(MAPPER.writeValueAsString(new AdminAgentPromptConfigUpdateRequest(
+                                prompt, new BigDecimal(temperature), List.of(skillId)))))
+                .andExpect(status().isOk());
+    }
+
     private void publishRevision(String token, long agentId) throws Exception {
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
