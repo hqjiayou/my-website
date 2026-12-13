@@ -670,6 +670,99 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.locator('.cm-content').first()).toContainText('set-live-r2-marker')
   })
 
+  test('Versions: expand revision detail with diff vs live / previous; error state with retry', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
+
+    // r1：初始 Prompt、无技能
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+
+    // 加一个默认技能并保存（配置页），再回 Build 改 Prompt、Save、Publish r2
+    await page.goto('/agent/42/agent/config/tools')
+    await expect(page.getByRole('heading', { name: 'Skills / MCP' })).toBeVisible({ timeout: 20_000 })
+    await page.getByRole('button', { name: 'Choose from catalog' }).click()
+    const skillDrawer = page.getByRole('dialog').filter({ hasText: 'Select agent default skills' })
+    await skillDrawer.getByRole('checkbox', { name: 'orchestration' }).check()
+    await skillDrawer.getByRole('button', { name: 'Apply to draft' }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Default skills saved')).toBeVisible()
+
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const editor = page.locator('.cm-content').first()
+    await editor.click()
+    await page.keyboard.type(' diff-r2-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 2|已发布为修订 2|リビジョン 2/)).toBeVisible()
+
+    await nav.getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    await expect(page.getByTestId('studio-version-published-2')).toHaveAttribute('data-live', 'true')
+
+    // 没展开过：不请求详情，「设为线上」确认框里没有变化摘要
+    await page.getByTestId('studio-version-setlive-1').click()
+    await expect(page.getByTestId('studio-setlive-confirm-body')).toBeVisible()
+    await expect(page.getByTestId('studio-setlive-confirm-diff')).toHaveCount(0)
+    await page.getByRole('dialog').getByRole('button', { name: /^(Cancel|取消|キャンセル)$/ }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    // 请求失败：对比对象（live = r2）详情返回 500 → 错误态 + 重试
+    let failR2 = true
+    await page.route(/\/ai\/published-revisions\/2$/, async (route) => {
+      if (failR2 && route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 50001, message: 'mock: revision detail failed', data: null }),
+        })
+        return
+      }
+      await route.fallback()
+    })
+    await page.getByTestId('studio-version-view-1').click()
+    await expect(page.getByTestId('studio-version-detail-error')).toBeVisible({ timeout: 15_000 })
+    failR2 = false
+    await page.getByTestId('studio-version-detail-retry').click()
+    await expect(page.getByTestId('studio-version-detail-error')).toHaveCount(0)
+
+    // r1：默认「对比 live」，「对比上一条」禁用
+    await expect(page.getByTestId('studio-version-compare-live-1')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('studio-version-compare-live-1')).toBeEnabled()
+    await expect(page.getByTestId('studio-version-compare-prev-1')).toBeDisabled()
+    await expect(page.getByTestId('studio-version-summary-1')).toContainText('You are a helpful assistant.')
+    // live r2 → r1：Prompt 行级变化（r2 的行被删、r1 的行被加）；技能 orchestration 被移除
+    const promptDiff = page.getByTestId('studio-diff-systemPrompt')
+    await expect(promptDiff).toHaveAttribute('data-changed', 'true')
+    await expect(promptDiff.locator('[data-diff-op="del"]')).toContainText('diff-r2-marker')
+    await expect(promptDiff.locator('[data-diff-op="add"]')).not.toContainText('diff-r2-marker')
+    await expect(page.getByTestId('studio-diff-defaultSkillIds').locator('[data-diff-op="del"]')).toContainText('orchestration')
+    await expect(page.getByTestId('studio-diff-temperature')).toHaveAttribute('data-changed', 'false')
+    await expect(page.getByTestId('studio-diff-temperature')).toContainText('No changes')
+
+    // 已加载 r1 与 live：确认框带一行变化摘要，且不依赖新请求
+    await page.getByTestId('studio-version-setlive-1').click()
+    await expect(page.getByTestId('studio-setlive-confirm-diff')).toContainText('Prompt changed')
+    await expect(page.getByTestId('studio-setlive-confirm-diff')).toContainText('Skills −1')
+    await page.getByRole('dialog').getByRole('button', { name: /^(Cancel|取消|キャンセル)$/ }).click()
+
+    // 收起 r1，展开 r2（live）：「对比 live」禁用，默认落到「对比上一条」
+    await page.getByTestId('studio-version-view-1').click()
+    await expect(page.getByTestId('studio-version-detail-1')).toHaveCount(0)
+    await page.getByTestId('studio-version-view-2').click()
+    await expect(page.getByTestId('studio-version-compare-live-2')).toBeDisabled()
+    await expect(page.getByTestId('studio-version-compare-prev-2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('studio-diff-header')).toContainText('r1 → r2')
+    await expect(page.getByTestId('studio-diff-systemPrompt').locator('[data-diff-op="add"]')).toContainText('diff-r2-marker')
+    await expect(page.getByTestId('studio-diff-defaultSkillIds').locator('[data-diff-op="add"]')).toContainText('orchestration')
+    await expect(page.getByTestId('studio-diff-knowledgeBaseIds')).toHaveAttribute('data-changed', 'false')
+  })
+
   test('Build: dirty Instructions must not silently vanish when opening Tools or Models', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent')

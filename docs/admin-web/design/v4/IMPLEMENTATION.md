@@ -586,6 +586,37 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 
 ### 仍差
 
-- 修订 diff 详情 UI；「恢复并 Publish」不做
+- 修订 diff 详情 UI（已在 §23 刀 14 落地）；「恢复并 Publish」不做
 - dirty 下按钮「仍可点」只有代码保证，无 e2e 断言：Versions 页面本身到达不了 dirty 态（dirty 来源都在 Build 面板内，离开时被未保存守卫拦截，放弃后即清 dirty）
 - 无并发保护：两个管理员同时设为线上，后写者生效（同 Publish，靠 `updateById` 命中行数兜底，不新增版本字段）
+
+## 23. 刀 14 记录（修订详情展开 + 差异）
+
+目标：Versions 里每条已发布修订可行内展开，看快照摘要，并在「对比 live」「对比上一条」二选一下按字段看差异。纯前端，只读，不改 Publish / Restore / 设为线上行为。
+
+### 落地
+
+- 入口：`AgentStudioVersionsPane` 每行加「查看 / 收起」（`aria-expanded`），与既有「恢复」「设为线上」并排；一次只展开一条。无 `admin:agent:update` 也能查看，但看不到「恢复」「设为线上」。
+- 请求：详情组件只在展开时挂载，才请求 `aiApi.getPublishedRevision`。queryKey 复用 `queryKeys.sites.ai.publishedRevision(agentId, revisionNo)`（`sites.ai.publishedRevisions` 前缀 + revisionNo），`staleTime: Infinity`（快照不可变；live 指针变化由 publishedRevisions 前缀失效驱动）。目标与对比对象（live 取列表里的 live 修订号，上一条取 `revisionNo-1`）是两个独立 `useQuery`，同帧并行，无瀑布；同一修订号在缓存里只请求一次。
+- 对比切换：两段切换「对比 live / 对比上一条」。目标本身是 live → 禁用「对比 live」；目标是 r1 → 禁用「对比上一条」；默认「对比 live」，不可用时回落到「上一条」；两者都不可用（唯一一条且是 live）→ 只显示快照摘要 + 空态提示。
+- 差异：`diffSnapshots(base, target)` 纯函数，写在 `AgentStudioVersionsPane.tsx` 内（同目录没有合适的现成文件，且仅此文件使用；未新建 Helper/Manager），按字段分 8 组：Prompt、Temperature、模板、技能、链（KEY）、链（CLI）、MCP、知识库。标量：相同 / 旧 → 新；集合（技能、两条链、MCP serverNames、知识库）：逐项新增 / 移除，集合相同但顺序不同单独标「顺序变化」（链的顺序有语义）；systemPrompt：手写行级 LCS（先裁公共头尾；中段超过 25 万格退化为整段删/增），未变行折叠为「N 行未变」，行数多时 `<details>` 默认折叠，只在有变化时展开。无变化的字段只占一行「无变化」。约定 base = 旧、target = 新（对 live：live → 目标；对上一条：上一条 → 目标）。
+- 展示：仅用 design-system token；新增用 success、删除用 danger、变化用中性强调，增删另有 `+` / `−` 符号，不只靠颜色。加载态（Spinner）、错误态（诚实文案 + 重试，不吞错）、空态都有。
+- 「设为线上」确认框：若目标与当前 live 的详情都已在缓存（用户看过差异），多一行变化摘要（如「Prompt 变更、技能 +2」，用 `getQueryData` 只读缓存）；没有就不显示，不为此发请求。
+- i18n zh/en/ja：`studio.versions.view*` / `studio.versions.diff*` / `setLiveConfirmDiff`。mockApi 未改：既有 publish/detail 处理本就按工作副本生成各自快照，多条修订天然可区分。
+- e2e `04` 新增一例（英文断言）：Publish r1 → 加技能 orchestration 并保存 → 改 Prompt 保存 → Publish r2；未展开时「设为线上」确认框无摘要；把 r2 详情 mock 成 500 → 展开 r1 出现错误态，恢复后点重试成功；r1 默认对比 live：Prompt 行级删/增、技能 orchestration 被移除、Temperature 无变化，「对比上一条」禁用；确认框出现「Prompt changed」「Skills −1」；展开 r2（live）：「对比 live」禁用，「对比上一条」显示 Prompt 新增行与技能新增。
+
+### 验收
+
+- [x] 展开才请求；目标与对比对象并行；同对象复用缓存
+- [x] 二选一切换的禁用 / 默认规则（r1、live 两种边界）
+- [x] 8 组字段按规则出差异；无变化一行带过；systemPrompt 行级
+- [x] 加载 / 错误 + 重试 / 空态
+- [x] 设为线上确认框摘要只读缓存
+- [x] e2e `04` / `08` / `10` mock 绿；未改后端、DTO、契约、Publish/Restore/设为线上、Trace、Python、CI、header/sidebar/theme/agentsPage
+
+### 仍差
+
+- 与工作副本对比：需要新接口（当前没有读工作副本快照的 API；本刀不为此加后端）
+- 差异导出、修订备注编辑不做
+- 一次只展开一条；不做两条任意修订互相对比（只有目标对 live / 对上一条）
+- 知识库、链条目、模板只显示 id（`#12`），不解析名称；解析名称要再调模型/知识库列表接口
