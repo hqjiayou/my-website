@@ -454,6 +454,128 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
                 .isEqualTo(2);
     }
 
+    @Test
+    void workingCopySnapshotWithoutLiveIsUnpublished() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "wc_nolive");
+        seedWorkingCopy(agentId);
+
+        mockMvc.perform(get(workingCopySnapshotUrl(agentId)).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unpublishedChanges").value(true))
+                .andExpect(jsonPath("$.data.liveContentHash").doesNotExist())
+                .andExpect(jsonPath("$.data.liveRevisionNo").doesNotExist())
+                .andExpect(jsonPath("$.data.contentHash").isNotEmpty())
+                .andExpect(jsonPath("$.data.snapshot.systemPrompt").value("published prompt"));
+    }
+
+    @Test
+    void workingCopySnapshotMatchesLiveRightAfterPublish() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "wc_publish");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        String liveHash = jdbcTemplate.queryForObject(
+                "SELECT content_hash FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 1",
+                String.class,
+                agentId);
+
+        JsonNode data = workingCopySnapshot(token, agentId);
+        assertThat(data.path("unpublishedChanges").asBoolean()).isFalse();
+        assertThat(data.path("contentHash").asText()).isEqualTo(liveHash);
+        assertThat(data.path("liveContentHash").asText()).isEqualTo(liveHash);
+        assertThat(data.path("liveRevisionNo").asInt()).isEqualTo(1);
+        Set<String> keys = new LinkedHashSet<>();
+        data.path("snapshot").fieldNames().forEachRemaining(keys::add);
+        assertThat(keys).isEqualTo(SNAPSHOT_KEYS);
+    }
+
+    @Test
+    void workingCopySnapshotReflectsPromptEditAndPublishSucceeds() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "wc_edit");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "edited prompt", "0.40", "skill-a");
+
+        JsonNode data = workingCopySnapshot(token, agentId);
+        assertThat(data.path("unpublishedChanges").asBoolean()).isTrue();
+        assertThat(data.path("snapshot").path("systemPrompt").asText()).isEqualTo("edited prompt");
+        assertThat(data.path("contentHash").asText()).isNotEqualTo(data.path("liveContentHash").asText());
+
+        // true ⇒ Publish 必成功
+        publishRevision(token, agentId);
+        assertThat(workingCopySnapshot(token, agentId).path("unpublishedChanges").asBoolean()).isFalse();
+    }
+
+    @Test
+    void workingCopySnapshotUnchangedMeansPublishConflicts() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "wc_conflict");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        assertThat(workingCopySnapshot(token, agentId).path("unpublishedChanges").asBoolean()).isFalse();
+
+        // false ⇒ Publish 必 409
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void workingCopySnapshotAfterRestoreEqualsRevisionHash() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "wc_restore");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "second prompt", "0.70", "skill-b");
+        publishRevision(token, agentId);
+        String r1Hash = jdbcTemplate.queryForObject(
+                "SELECT content_hash FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 1",
+                String.class,
+                agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+
+        JsonNode data = workingCopySnapshot(token, agentId);
+        assertThat(data.path("contentHash").asText()).isEqualTo(r1Hash);
+        // live 仍是 r2，工作副本已回到 r1 内容 → 有未发布改动，且 Publish 会成功（r3）
+        assertThat(data.path("liveRevisionNo").asInt()).isEqualTo(2);
+        assertThat(data.path("unpublishedChanges").asBoolean()).isTrue();
+    }
+
+    @Test
+    void workingCopySnapshotMissingAgentIsNotFound() throws Exception {
+        mockMvc.perform(get(workingCopySnapshotUrl(999999L))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(500L)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void workingCopySnapshotForbiddenWithoutListPermission() throws Exception {
+        long agentId = createAgent(tokenFor(500L), "wc_403");
+
+        mockMvc.perform(get(workingCopySnapshotUrl(agentId))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(100L)))
+                .andExpect(status().isForbidden());
+    }
+
+    private String workingCopySnapshotUrl(long agentId) {
+        return "/api/admin/agents/" + agentId + "/ai/working-copy-snapshot";
+    }
+
+    private JsonNode workingCopySnapshot(String token, long agentId) throws Exception {
+        MvcResult result = mockMvc.perform(
+                        get(workingCopySnapshotUrl(agentId)).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        return MAPPER.readTree(result.getResponse().getContentAsString()).path("data");
+    }
+
     private Integer liveRevisionNo(long agentId) {
         return jdbcTemplate.queryForObject("SELECT live_revision_no FROM agent WHERE id = ?", Integer.class, agentId);
     }

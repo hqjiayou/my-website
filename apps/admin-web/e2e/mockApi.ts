@@ -737,6 +737,24 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(promptByAgent.get(agentId) ?? emptyPrompt(agentId)))
       return
     }
+    if (/\/ai\/working-copy-snapshot$/.test(path) && method === 'GET') {
+      const agentId = Number(path.split('/')[3])
+      const snapshot = buildWorkingSnapshot(agentId)
+      const contentHash = mockContentHash(snapshot)
+      const live = (revisionsByAgent.get(agentId) ?? []).find((item) => item.live)
+      // 与后端同口径：有 live 时 hash 不同才算有改动；从未发布过恒为 true。
+      await json(
+        route,
+        ok({
+          contentHash,
+          liveContentHash: live?.contentHash ?? null,
+          liveRevisionNo: live?.revisionNo ?? null,
+          unpublishedChanges: !live || live.contentHash !== contentHash,
+          snapshot,
+        }),
+      )
+      return
+    }
     if (/\/ai\/published-revisions\/\d+$/.test(path) && method === 'GET') {
       const parts = path.split('/')
       const agentId = Number(parts[3])

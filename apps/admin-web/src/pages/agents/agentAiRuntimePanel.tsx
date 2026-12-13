@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { PermissionGate } from '@/router/permission'
 import type { AiMcpSelectionMode, AiPreviewSkill, AiRuntimeLimits } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
-
+import { queryKeys } from '@/utils/http/queryKeys'
 import { modelIdFromSpec } from '@/utils/modelSpec'
 
 import { SkillCatalogItem } from './agentAiSkillCatalog'
@@ -348,6 +348,8 @@ function McpSelectionSection({
       setDraft(null)
       toast.success(t('aiWorkspace.runtime.mcpSelection.saved'))
       void queryClient.invalidateQueries({ queryKey: ['sites', agentId, 'ai', 'mcp-selection'] })
+      // MCP 选择属于工作副本；Versions / Publish 提示读的快照要随之失效。
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(agentId) })
       queryClient.removeQueries({ queryKey: ['sites', agentId, 'ai', 'mcp-ready'] })
     },
     onError: (saveError: Error) => toast.error(saveError.message),

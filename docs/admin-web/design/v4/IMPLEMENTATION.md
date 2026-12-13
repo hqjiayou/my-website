@@ -616,7 +616,41 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 
 ### 仍差
 
-- 与工作副本对比：需要新接口（当前没有读工作副本快照的 API；本刀不为此加后端）
+- 与工作副本对比：需要新接口（已在 §24 刀 15 落地）
 - 差异导出、修订备注编辑不做
 - 一次只展开一条；不做两条任意修订互相对比（只有目标对 live / 对上一条）
 - 知识库、链条目、模板只显示 id（`#12`），不解析名称；解析名称要再调模型/知识库列表接口
+
+## 24. 刀 15 记录（工作副本快照 + 「未发布改动」对比）
+
+目标：补上两个对比——「工作副本 vs live（现在 Publish 会发布什么）」「修订 vs 工作副本（Restore 会覆盖什么）」，并让 Versions 的工作副本行显示「与 live 一致 / 有未发布改动」。后端只加一个只读接口；不改 Publish / Restore / 设为线上。
+
+### 落地
+
+- Java：`GET /api/admin/agents/{agentId}/ai/working-copy-snapshot`（`admin:agent:list`，与 published-revisions 的 list/get 一致；agent 缺失 404、缺权限 403）。`AdminAgentPublishedRevisionServiceImpl.getWorkingCopySnapshot`（只读事务）= `requireAgent` → `assembleWorkingCopyBundle`（与 Publish 同一装配，不复制）→ `AgentRuntimeBundleCodec.contentHash` → 读 live 修订行 → `toSnapshotDto`。响应新 record `AdminAgentWorkingCopySnapshotDto{contentHash, liveContentHash, liveRevisionNo, unpublishedChanges, snapshot}`，放在已有 `AdminAgentPublishedRevisionDtos`。`unpublishedChanges` 与 Publish 的 409 判定同口径：live 行存在且 hash 相同 → false，其余（含从未发布）→ true。
+- Controller 小改：类级 `@RequestMapping` 由 `.../ai/published-revisions` 上提为 `.../ai`，各既有方法补 `/published-revisions` 前缀（对外路径与行为不变），新接口挂 `/working-copy-snapshot`。
+- 测试：`AdminAgentPublishedRevisionMvcTest` 新增 7 例——无 live（true、`liveContentHash`/`liveRevisionNo` 缺省）；Publish 后立刻查（false、`contentHash`=live hash、快照键集闭合）；改 prompt 后（true、快照里是新 prompt，且 true ⇒ Publish 成功转 false）；false ⇒ Publish 409；Restore r1 后 `contentHash` = r1 hash（live 仍 r2 时为 true）；404；403（用户 100 无 list 权限）。
+- 前端：`aiApi.getWorkingCopySnapshot`、类型 `AiAgentWorkingCopySnapshot`、`queryKeys.sites.ai.workingCopySnapshot`。不设 `staleTime: Infinity`；Versions 用 `refetchOnMount: 'always'`。**失效核对**：Restore 已失效 `sites.ai.root`（覆盖）；Publish（`agentWorkspaceLayout`）只失效 `publishedRevisions`，已补；设为线上（Versions）只失效 `publishedRevisions`/`detail`，已补（live 变了判定会变，含 409/404 刷新分支）；保存——Prompt/技能/链/知识订阅已有 `['sites']` 或 `['sites', id, 'ai']` 级失效，覆盖；MCP 选择保存只失效 `mcp-selection`，已补。
+- Versions 工作副本行：状态「与 live 一致 / 相对 r{n} 有未发布改动 / 尚未发布」（`data-state`: synced/unpublished/never/loading/error）+「查看改动」展开；展开为 base=live、target=工作副本；无 live 只给快照摘要并写明「尚未发布过，没有可对比的 live」；全无差异时一句「无变化」；加载 / 错误 + 重试齐全。
+- 修订展开：对比切换由两段改三段（对比 live / 对比上一条 / 对比工作副本）。默认优先级不变（live → 上一条），工作副本只在用户主动选择时出现；工作副本加载中或失败时该项禁用，失败另有可见提示（不吞错）。**方向**：该修订作 base、工作副本作 target（`diffSnapshots(revision, workingCopy)`，沿用刀 14「base=旧、target=新」），UI 头写 `r{n} → 工作副本`，并明示：「+」只在工作副本里（恢复该修订会覆盖它）、「−」只在该修订里（恢复会找回）。
+- 「设为线上」「恢复」确认框：差异已在缓存才附一行摘要，不为此发请求。恢复确认框为新增摘要，沿用 `describeChanges`，方向同上（修订 → 工作副本）。
+- Publish 按钮：`unpublishedChanges=false` 时不禁用，仅 `title` 提示「与 live 一致，发布会被拒绝」（`aria-label` 保持原样）；dirty / 无权限 / 发布中的提示优先级不变。布局层为此多一个 `getWorkingCopySnapshot` 请求（与 Versions 共用 queryKey）。
+- 重构（只搬不改行为）：`diffSnapshots` / `diffLines` / `describeChanges` / `collapseSameLines` 等纯函数与类型从 `AgentStudioVersionsPane.tsx` 抽到同目录 `AgentStudioVersionDiff.ts`。`DiffGroupView` 加 `testIdPrefix`（默认 `studio-diff`，刀 14 用例不变），工作副本行用 `studio-workingcopy-diff`，避免两处同时展开时 testid 冲突。
+- i18n zh/en/ja：`studio.versions.workingCopy*` / `studio.versions.diff*`（含 `diffRestoreSummary`）、`studio.publish.unchangedTitle`。mockApi 新增 `working-copy-snapshot`，与 mock 的 publish / restore / 保存 / 设为线上状态联动（同一 `buildWorkingSnapshot` + `mockContentHash`）。
+- e2e `04` 新增两例（英文断言）：①未发布 →「Not published yet」+ 「no live to compare with」→ Publish r1 →「Matches live」+ 无变化 + Publish 按钮可点只有 title → 改 Prompt 保存 →「Unpublished changes vs r1」+ 行级新增 → r1 切「对比工作副本」方向文案与差异 → Restore 确认框摘要 → Restore 后回到「Matches live」；②快照 500 → 展开错误态、「对比工作副本」禁用且有提示 → 恢复后重试成功。
+
+### 验收
+
+- [x] `unpublishedChanges` 与 Publish 409 同口径（Java 测试双向断言）
+- [x] 只读、不写库；未改 Publish / Restore / 设为线上后端行为
+- [x] Publish / 设为线上 / Restore / MCP 保存后判定失效；Versions 挂载必重取
+- [x] 工作副本取不到时不吞错：行内错误 + 重试，「对比工作副本」禁用并提示
+- [x] e2e `04` / `08` / `10` mock 绿，刀 14 用例断言未改
+- [x] 未改 Trace、Python、CI、header / sidebar / theme / agentsPage
+
+### 仍差
+
+- 不做任意两条修订互相对比；仍不解析名称（知识库 / 链条目 / 模板只显示 id）
+- 工作副本快照读的是**已保存**的工作副本；未保存的 Build 编辑不在内（dirty 时 Versions 本身到达不了，见 §22）
+- Publish 的「与 live 一致」只是 title 提示，不禁用；若要禁用需另议（口径以后端 409 为准）
+- 布局层为 Publish 提示多一次 `working-copy-snapshot` 请求；若嫌多可改为只在 Versions 读缓存，代价是 Build 页不显示该提示

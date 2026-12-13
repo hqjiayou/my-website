@@ -4,6 +4,7 @@ import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublish
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionDetailDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionListItemDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreResultDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
 import com.mywebsite.admin.service.AdminAgentPublishedRevisionService;
 import com.mywebsite.common.api.HttpMessageBody;
 import com.mywebsite.common.api.ResponseMessages;
@@ -26,10 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
  * Save（各 PUT）与 Publish 分离；无 PUT/PATCH（修订 append-only）。
  */
 @RestController
-@RequestMapping("/api/admin/agents/{agentId}/ai/published-revisions")
+@RequestMapping("/api/admin/agents/{agentId}/ai")
 @Tag(name = "Admin · Agent AI Published Revisions")
 @SecurityRequirement(name = "adminBearer")
 public class AdminAgentPublishedRevisionController {
+
+    private static final String PUBLISHED_REVISIONS = "/published-revisions";
 
     private final AdminAgentPublishedRevisionService publishedRevisionService;
 
@@ -37,7 +40,7 @@ public class AdminAgentPublishedRevisionController {
         this.publishedRevisionService = publishedRevisionService;
     }
 
-    @PostMapping
+    @PostMapping(PUBLISHED_REVISIONS)
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "Publish：冻结当前工作副本为不可变修订并切 live（同 hash 空转 409）")
     public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> publish(
@@ -47,7 +50,7 @@ public class AdminAgentPublishedRevisionController {
                 ResponseMessages.SUCCESS, publishedRevisionService.publish(agentId, note)));
     }
 
-    @GetMapping
+    @GetMapping(PUBLISHED_REVISIONS)
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
     @Operation(summary = "已发布修订列表（不含大正文）")
     public ResponseEntity<HttpMessageBody<List<AdminAgentPublishedRevisionListItemDto>>> list(
@@ -56,7 +59,7 @@ public class AdminAgentPublishedRevisionController {
                 new HttpMessageBody<>(ResponseMessages.SUCCESS, publishedRevisionService.list(agentId)));
     }
 
-    @GetMapping("/{revisionNo}")
+    @GetMapping(PUBLISHED_REVISIONS + "/{revisionNo}")
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
     @Operation(summary = "已发布修订详情（只读完整 snapshot）")
     public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> get(
@@ -65,7 +68,7 @@ public class AdminAgentPublishedRevisionController {
                 ResponseMessages.SUCCESS, publishedRevisionService.get(agentId, revisionNo)));
     }
 
-    @PostMapping("/{revisionNo}/set-live")
+    @PostMapping(PUBLISHED_REVISIONS + "/{revisionNo}/set-live")
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "设为线上：只把 live 指针切到已有修订（不新增修订、不改工作副本；已是 live 返回 409）")
     public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> setLive(
@@ -74,12 +77,21 @@ public class AdminAgentPublishedRevisionController {
                 ResponseMessages.SUCCESS, publishedRevisionService.setLive(agentId, revisionNo)));
     }
 
-    @PostMapping("/{revisionNo}/restore")
+    @PostMapping(PUBLISHED_REVISIONS + "/{revisionNo}/restore")
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "Restore：把已发布修订快照写回工作副本（不切 live、不删修订）")
     public ResponseEntity<HttpMessageBody<AdminAgentRestoreResultDto>> restore(
             @PathVariable long agentId, @PathVariable int revisionNo) {
         return ResponseEntity.ok(new HttpMessageBody<>(
                 ResponseMessages.SUCCESS, publishedRevisionService.restore(agentId, revisionNo)));
+    }
+
+    @GetMapping("/working-copy-snapshot")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
+    @Operation(summary = "工作副本运行时快照（只读）：contentHash 与 Publish 同算法，unpublishedChanges 与 Publish 409 同口径")
+    public ResponseEntity<HttpMessageBody<AdminAgentWorkingCopySnapshotDto>> workingCopySnapshot(
+            @PathVariable long agentId) {
+        return ResponseEntity.ok(new HttpMessageBody<>(
+                ResponseMessages.SUCCESS, publishedRevisionService.getWorkingCopySnapshot(agentId)));
     }
 }

@@ -763,6 +763,122 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByTestId('studio-diff-knowledgeBaseIds')).toHaveAttribute('data-changed', 'false')
   })
 
+  test('Versions: working copy row vs live; compare revision with working copy; Restore summary', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
+    const publish = page.getByTestId('studio-publish')
+    const status = page.getByTestId('studio-workingcopy-status')
+
+    // 没发布过：状态「尚未发布」，展开后明说没有可对比的 live
+    await nav.getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    await expect(status).toHaveText('Not published yet')
+    await expect(status).toHaveAttribute('data-state', 'never')
+    await page.getByTestId('studio-workingcopy-view').click()
+    await expect(page.getByTestId('studio-workingcopy-nolive')).toContainText('no live to compare with')
+
+    // 在 Versions 页直接 Publish r1：Publish 成功后失效 → 行状态变「与 live 一致」，展开处显示无变化；
+    // Publish 按钮不禁用，只加 title 提示
+    await publish.click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+    await expect(status).toHaveText('Matches live')
+    await expect(status).toHaveAttribute('data-state', 'synced')
+    await expect(page.getByTestId('studio-workingcopy-diff-none')).toContainText('No changes')
+    await expect(publish).toBeEnabled()
+    await expect(publish).toHaveAttribute('title', /Matches live/)
+
+    // 改 Prompt 并保存：状态变「有未发布改动」，展开看到 Prompt 行级新增
+    await nav.getByRole('link', { name: 'Build' }).click()
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    const editor = page.locator('.cm-content').first()
+    await editor.click()
+    await page.keyboard.type(' wc-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await expect(publish).toHaveAttribute('title', 'Publish')
+
+    await nav.getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    await expect(status).toHaveText('Unpublished changes vs r1')
+    await expect(status).toHaveAttribute('data-state', 'unpublished')
+    await page.getByTestId('studio-workingcopy-view').click()
+    await expect(page.getByTestId('studio-workingcopy-diff-header')).toContainText('Live r1 → Working copy')
+    await expect(
+      page.getByTestId('studio-workingcopy-diff-systemPrompt').locator('[data-diff-op="add"]'),
+    ).toContainText('wc-marker')
+    await expect(page.getByTestId('studio-workingcopy-diff-temperature')).toHaveAttribute('data-changed', 'false')
+
+    // r1 展开：「对比工作副本」可选，方向为 r1（base）→ 工作副本（target）
+    await page.getByTestId('studio-version-view-1').click()
+    await expect(page.getByTestId('studio-version-compare-live-1')).toBeDisabled()
+    await expect(page.getByTestId('studio-version-compare-prev-1')).toBeDisabled()
+    const compareWorking = page.getByTestId('studio-version-compare-working-1')
+    await expect(compareWorking).toBeEnabled()
+    await compareWorking.click()
+    await expect(compareWorking).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('studio-diff-header')).toContainText('r1 → Working copy')
+    await expect(page.getByTestId('studio-diff-direction')).toContainText('exists only in the working copy')
+    const promptDiff = page.getByTestId('studio-diff-systemPrompt')
+    await expect(promptDiff.locator('[data-diff-op="add"]')).toContainText('wc-marker')
+    await expect(promptDiff.locator('[data-diff-op="del"]')).not.toContainText('wc-marker')
+
+    // Restore 确认框：修订详情与工作副本都在缓存里 → 带一行摘要
+    await page.getByTestId('studio-version-restore-1').click()
+    await expect(page.getByTestId('studio-restore-confirm-diff')).toContainText('Prompt changed')
+    await page.getByTestId('studio-restore-confirm').click()
+    await expect(page.getByText(/Working copy restored from r1|已从 r1 恢复工作副本|r1 から作業コピーを復元/)).toBeVisible()
+
+    // Restore 成功后失效：工作副本回到与 live 一致
+    await expect(status).toHaveText('Matches live')
+    await expect(status).toHaveAttribute('data-state', 'synced')
+  })
+
+  test('Versions: working copy snapshot failure shows retryable error and disables compare with working copy', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
+
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+
+    let failSnapshot = true
+    await page.route(/\/ai\/working-copy-snapshot$/, async (route) => {
+      if (failSnapshot) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 50001, message: 'mock: working copy snapshot failed', data: null }),
+        })
+        return
+      }
+      await route.fallback()
+    })
+
+    await nav.getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    await page.getByTestId('studio-workingcopy-view').click()
+    await expect(page.getByTestId('studio-workingcopy-error')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('studio-workingcopy-status')).toHaveAttribute('data-state', 'error')
+
+    // 取不到工作副本：「对比工作副本」禁用并给出提示，不吞错
+    await page.getByTestId('studio-version-view-1').click()
+    await expect(page.getByTestId('studio-version-compare-working-1')).toBeDisabled()
+    await expect(page.getByTestId('studio-version-compare-working-hint-1')).toBeVisible()
+
+    failSnapshot = false
+    await page.getByTestId('studio-workingcopy-retry').click()
+    await expect(page.getByTestId('studio-workingcopy-error')).toHaveCount(0)
+    await expect(page.getByTestId('studio-workingcopy-status')).toHaveText('Matches live')
+    await expect(page.getByTestId('studio-version-compare-working-1')).toBeEnabled()
+  })
+
   test('Build: dirty Instructions must not silently vanish when opening Tools or Models', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent')

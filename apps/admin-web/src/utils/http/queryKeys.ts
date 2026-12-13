@@ -39,6 +39,8 @@ export const queryKeys = {
         ['sites', agentId, 'ai', 'published-revisions'] as const,
       publishedRevision: (agentId: number, revisionNo: number) =>
         ['sites', agentId, 'ai', 'published-revisions', revisionNo] as const,
+      workingCopySnapshot: (agentId: number) =>
+        ['sites', agentId, 'ai', 'working-copy-snapshot'] as const,
       previewModel: (agentId: number, mode: string) =>
         ['sites', agentId, 'ai', 'preview', 'model', mode] as const,
       previewSkills: (agentId: number) => ['sites', agentId, 'ai', 'preview', 'skills'] as const,

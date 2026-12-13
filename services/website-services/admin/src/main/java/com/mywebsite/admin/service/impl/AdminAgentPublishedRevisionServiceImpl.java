@@ -9,6 +9,7 @@ import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublish
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionListItemDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreResultDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRuntimeSnapshotDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
 import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.entity.AdminAiKnowledgeBaseEntity;
 import com.mywebsite.admin.entity.AdminAiKnowledgeBaseSubscriptionEntity;
@@ -174,6 +175,24 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                 restored.getLiveRevisionNo(),
                 toSnapshotDto(assembleWorkingCopyBundle(restored)),
                 skippedBaseIds);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminAgentWorkingCopySnapshotDto getWorkingCopySnapshot(long agentId) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        AgentRuntimeBundle bundle = assembleWorkingCopyBundle(agent);
+        String contentHash = AgentRuntimeBundleCodec.contentHash(bundle);
+        AgentAiPublishedRevisionEntity live =
+                agent.getLiveRevisionId() == null ? null : revisionMapper.selectById(agent.getLiveRevisionId());
+        // 与 publish 的 409 判定同口径：仅「live 行存在且 hash 相同」才算无未发布改动。
+        boolean unchanged = live != null && contentHash.equals(live.getContentHash());
+        return new AdminAgentWorkingCopySnapshotDto(
+                contentHash,
+                live == null ? null : live.getContentHash(),
+                live == null ? null : live.getRevisionNo(),
+                !unchanged,
+                toSnapshotDto(bundle));
     }
 
     /**

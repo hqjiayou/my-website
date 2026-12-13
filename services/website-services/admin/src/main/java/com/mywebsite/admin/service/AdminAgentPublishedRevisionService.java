@@ -3,6 +3,7 @@ package com.mywebsite.admin.service;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionDetailDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionListItemDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreResultDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
 import java.util.List;
 
 public interface AdminAgentPublishedRevisionService {
@@ -18,4 +19,7 @@ public interface AdminAgentPublishedRevisionService {
 
     /** 把已发布修订快照写回工作副本；不改 live_revision_*、不删修订。 */
     AdminAgentRestoreResultDto restore(long agentId, int revisionNo);
+
+    /** 当前工作副本的运行时快照与相对 live 的未发布改动判定；只读，不写任何库。 */
+    AdminAgentWorkingCopySnapshotDto getWorkingCopySnapshot(long agentId);
 }

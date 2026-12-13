@@ -649,6 +649,18 @@ export interface AiAgentRestoreResult {
   skippedKnowledgeBaseIds: number[]
 }
 
+/**
+ * 工作副本运行时快照（只读，与后端 AdminAgentWorkingCopySnapshotDto 对齐）。
+ * `unpublishedChanges` 与 Publish 的 409 同口径：有 live 时看 hash 是否不同，从未发布过恒为 true。
+ */
+export interface AiAgentWorkingCopySnapshot {
+  contentHash: string
+  liveContentHash: string | null
+  liveRevisionNo: number | null
+  unpublishedChanges: boolean
+  snapshot: AiAgentRuntimeSnapshot
+}
+
 /** set-live 结果：复用修订详情 DTO（`live` 已为 true）；不新增响应形状。 */
 export type AiAgentSetLiveResult = AiAgentPublishedRevisionDetail
 

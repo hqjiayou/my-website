@@ -46,6 +46,17 @@ public final class AdminAgentPublishedRevisionDtos {
     public record AdminAgentMcpSnapshotDto(String mode, List<String> serverNames) {}
 
     /**
+     * 工作副本运行时快照（只读）：{@code contentHash} 与 Publish 同一算法；
+     * {@code unpublishedChanges} 与 Publish 的 409 判定同口径（有 live 时 hash 不同；无 live 恒为 true）。
+     */
+    public record AdminAgentWorkingCopySnapshotDto(
+            String contentHash,
+            String liveContentHash,
+            Integer liveRevisionNo,
+            boolean unpublishedChanges,
+            AdminAgentRuntimeSnapshotDto snapshot) {}
+
+    /**
      * Restore 结果：{@code workingCopy} 为写回后重新组装的工作副本（闭集同 snapshot）；
      * {@code skippedKnowledgeBaseIds} 为快照里已不存在、无法订阅的空间。{@code liveRevisionNo} 不变。
      */

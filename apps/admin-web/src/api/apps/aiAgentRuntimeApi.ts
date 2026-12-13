@@ -12,6 +12,7 @@ import type {
   AiAgentPublishedRevisionListItem,
   AiAgentRestoreResult,
   AiAgentSetLiveResult,
+  AiAgentWorkingCopySnapshot,
   AiChainMode,
   AiChainPreset,
   AiConversationListItem,
@@ -146,6 +147,13 @@ export const aiAgentRuntimeApi = {
       .get<HttpMessageBody<AiAgentPublishedRevisionDetail>>(
         `${aiBase(agentId)}/published-revisions/${revisionNo}`,
       )
+      .then(unwrapData)
+  },
+
+  /** 工作副本当前的运行时快照与相对 live 的未发布改动判定（只读）。 */
+  getWorkingCopySnapshot(agentId: number): Promise<AiAgentWorkingCopySnapshot> {
+    return httpClient
+      .get<HttpMessageBody<AiAgentWorkingCopySnapshot>>(`${aiBase(agentId)}/working-copy-snapshot`)
       .then(unwrapData)
   },
 

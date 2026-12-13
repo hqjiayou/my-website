@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { TFunction } from 'i18next'
-import { Fragment, useMemo, useState, useSyncExternalStore } from 'react'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -16,12 +15,28 @@ import {
 import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
-import type { AiAgentPublishedRevisionDetail, AiAgentRuntimeSnapshot } from '@/types/ai'
+import type {
+  AiAgentPublishedRevisionDetail,
+  AiAgentRuntimeSnapshot,
+  AiAgentWorkingCopySnapshot,
+} from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
+import {
+  collapseSameLines,
+  describeChanges,
+  DIFF_FIELD_LABEL_KEYS,
+  diffSnapshots,
+  EMPTY_VALUE,
+  showScalar,
+  splitLines,
+  type DiffFieldKey,
+  type DiffGroup,
+  type DiffLine,
+} from './AgentStudioVersionDiff'
 
 function formatPublishedAt(value: string) {
   const date = new Date(value)
@@ -34,180 +49,7 @@ function formatPublishedAt(value: string) {
   })
 }
 
-const DIFF_FIELD_LABEL_KEYS = {
-  systemPrompt: 'studio.versions.diffFieldPrompt',
-  temperature: 'studio.versions.diffFieldTemperature',
-  promptTemplateId: 'studio.versions.diffFieldTemplate',
-  defaultSkillIds: 'studio.versions.diffFieldSkills',
-  chainKeyEntryIds: 'studio.versions.diffFieldChainKey',
-  chainCliEntryIds: 'studio.versions.diffFieldChainCli',
-  mcp: 'studio.versions.diffFieldMcp',
-  knowledgeBaseIds: 'studio.versions.diffFieldKnowledge',
-} as const
-
-type DiffFieldKey = keyof typeof DIFF_FIELD_LABEL_KEYS
-
-interface DiffLine {
-  op: 'add' | 'del' | 'same'
-  text: string
-}
-
-/** 只有真有变化的部分才会出现；三者都缺省 = 该字段无变化。 */
-interface DiffGroup {
-  key: DiffFieldKey
-  changed: boolean
-  scalar?: { from: string; to: string }
-  set?: { added: string[]; removed: string[]; reordered: boolean }
-  lines?: DiffLine[]
-}
-
-const EMPTY_VALUE = '—'
-// 超过该规模的 LCS 表不再构建，退化为整段删除 + 整段新增，避免超长 Prompt 卡住渲染。
-const MAX_LCS_CELLS = 250_000
 const MAX_OPEN_DIFF_ROWS = 40
-
-function showScalar(value: string | number | null) {
-  return value === null ? EMPTY_VALUE : String(value)
-}
-
-function splitLines(text: string | null) {
-  return text ? text.split(/\r?\n/) : []
-}
-
-/** 行级差异：先裁掉公共头尾，中间段做 LCS。 */
-function diffLines(base: string[], target: string[]): DiffLine[] {
-  let head = 0
-  while (head < base.length && head < target.length && base[head] === target[head]) head++
-  let tail = 0
-  while (
-    tail < base.length - head &&
-    tail < target.length - head &&
-    base[base.length - 1 - tail] === target[target.length - 1 - tail]
-  ) {
-    tail++
-  }
-  const a = base.slice(head, base.length - tail)
-  const b = target.slice(head, target.length - tail)
-
-  const middle: DiffLine[] = []
-  if (a.length * b.length > MAX_LCS_CELLS) {
-    middle.push(...a.map((text): DiffLine => ({ op: 'del', text })), ...b.map((text): DiffLine => ({ op: 'add', text })))
-  } else {
-    const lcs = Array.from({ length: a.length + 1 }, () => new Int32Array(b.length + 1))
-    for (let i = a.length - 1; i >= 0; i--) {
-      for (let j = b.length - 1; j >= 0; j--) {
-        lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
-      }
-    }
-    let i = 0
-    let j = 0
-    while (i < a.length && j < b.length) {
-      if (a[i] === b[j]) {
-        middle.push({ op: 'same', text: a[i] })
-        i++
-        j++
-      } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-        middle.push({ op: 'del', text: a[i++] })
-      } else {
-        middle.push({ op: 'add', text: b[j++] })
-      }
-    }
-    while (i < a.length) middle.push({ op: 'del', text: a[i++] })
-    while (j < b.length) middle.push({ op: 'add', text: b[j++] })
-  }
-
-  return [
-    ...base.slice(0, head).map((text): DiffLine => ({ op: 'same', text })),
-    ...middle,
-    ...base.slice(base.length - tail).map((text): DiffLine => ({ op: 'same', text })),
-  ]
-}
-
-function diffSet(base: readonly (string | number)[], target: readonly (string | number)[], format: (v: string) => string) {
-  const baseSet = new Set(base.map(String))
-  const targetSet = new Set(target.map(String))
-  const added = [...targetSet].filter((v) => !baseSet.has(v)).map(format)
-  const removed = [...baseSet].filter((v) => !targetSet.has(v)).map(format)
-  // 集合相同但顺序不同（链的顺序有语义）：单独标出，不能当作「无变化」。
-  const reordered = added.length === 0 && removed.length === 0 && base.join(',') !== target.join(',')
-  return added.length > 0 || removed.length > 0 || reordered ? { added, removed, reordered } : undefined
-}
-
-function diffScalar(from: string, to: string) {
-  return from === to ? undefined : { from, to }
-}
-
-function diffGroup(key: DiffFieldKey, parts: Pick<DiffGroup, 'scalar' | 'set' | 'lines'>): DiffGroup {
-  return { key, changed: Boolean(parts.scalar || parts.set || parts.lines), ...parts }
-}
-
-/** 两份修订快照的按字段分组差异；约定 base 为「旧」、target 为「新」。 */
-function diffSnapshots(base: AiAgentRuntimeSnapshot, target: AiAgentRuntimeSnapshot): DiffGroup[] {
-  const promptLines = diffLines(splitLines(base.systemPrompt), splitLines(target.systemPrompt))
-  const asId = (v: string) => `#${v}`
-  return [
-    diffGroup('systemPrompt', { lines: promptLines.some((line) => line.op !== 'same') ? promptLines : undefined }),
-    diffGroup('temperature', { scalar: diffScalar(showScalar(base.temperature), showScalar(target.temperature)) }),
-    diffGroup('promptTemplateId', {
-      scalar: diffScalar(showScalar(base.promptTemplateId), showScalar(target.promptTemplateId)),
-    }),
-    diffGroup('defaultSkillIds', { set: diffSet(base.defaultSkillIds, target.defaultSkillIds, String) }),
-    diffGroup('chainKeyEntryIds', { set: diffSet(base.chainKeyEntryIds, target.chainKeyEntryIds, asId) }),
-    diffGroup('chainCliEntryIds', { set: diffSet(base.chainCliEntryIds, target.chainCliEntryIds, asId) }),
-    diffGroup('mcp', {
-      scalar: diffScalar(base.mcp.mode, target.mcp.mode),
-      set: diffSet(base.mcp.serverNames, target.mcp.serverNames, String),
-    }),
-    diffGroup('knowledgeBaseIds', { set: diffSet(base.knowledgeBaseIds, target.knowledgeBaseIds, asId) }),
-  ]
-}
-
-/** 「Prompt 变更、技能 +2」式一行摘要；供「设为线上」确认框使用。 */
-function describeChanges(groups: DiffGroup[], t: TFunction) {
-  const parts = groups
-    .filter((group) => group.changed)
-    .map((group) => {
-      const field = t(DIFF_FIELD_LABEL_KEYS[group.key])
-      const set = group.set
-      if (set && !group.scalar && !group.lines && set.added.length + set.removed.length > 0) {
-        const counts = [
-          set.added.length > 0 ? `+${set.added.length}` : '',
-          set.removed.length > 0 ? `−${set.removed.length}` : '',
-        ]
-          .filter(Boolean)
-          .join(' ')
-        return t('studio.versions.diffSummaryCounts', { field, counts })
-      }
-      return t('studio.versions.diffSummaryChanged', { field })
-    })
-  return parts.length === 0
-    ? t('studio.versions.diffSummaryNone')
-    : parts.join(t('studio.versions.diffSummarySeparator'))
-}
-
-type DiffRow = DiffLine | { op: 'skip'; count: number }
-
-/** 长段无变化行折叠成一行「N 行未变」，变化行上下各留 1 行上下文。 */
-function collapseSameLines(lines: DiffLine[], context = 1): DiffRow[] {
-  const keep = lines.map(
-    (line, i) =>
-      line.op !== 'same' ||
-      lines.slice(Math.max(0, i - context), i + context + 1).some((near) => near.op !== 'same'),
-  )
-  const rows: DiffRow[] = []
-  let skipped = 0
-  lines.forEach((line, i) => {
-    if (keep[i]) {
-      if (skipped > 0) rows.push({ op: 'skip', count: skipped })
-      skipped = 0
-      rows.push(line)
-    } else {
-      skipped++
-    }
-  })
-  if (skipped > 0) rows.push({ op: 'skip', count: skipped })
-  return rows
-}
 
 // 修订快照写入后不可变；live 指针变化由列表失效驱动，所以详情可长期复用缓存。
 function revisionDetailQuery(agentId: number, revisionNo: number) {
@@ -265,13 +107,14 @@ function DiffLinesView({ lines, label }: { lines: DiffLine[]; label: string }) {
   )
 }
 
-function DiffGroupView({ group }: { group: DiffGroup }) {
+/** testIdPrefix：修订详情与工作副本行可同时展开，两处的字段 testid 不能撞。 */
+function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGroup; testIdPrefix?: string }) {
   const { t } = useTranslation('sites')
   const label = t(DIFF_FIELD_LABEL_KEYS[group.key])
   if (!group.changed) {
     return (
       <div
-        data-testid={`studio-diff-${group.key}`}
+        data-testid={`${testIdPrefix}-${group.key}`}
         data-changed="false"
         className="flex items-center justify-between gap-3 py-0.5 text-xs text-admin-muted"
       >
@@ -282,7 +125,7 @@ function DiffGroupView({ group }: { group: DiffGroup }) {
   }
   return (
     <div
-      data-testid={`studio-diff-${group.key}`}
+      data-testid={`${testIdPrefix}-${group.key}`}
       data-changed="true"
       className="rounded-md border border-admin bg-admin-surface px-2.5 py-2"
     >
@@ -367,63 +210,83 @@ function SnapshotSummary({ snapshot }: { snapshot: AiAgentRuntimeSnapshot }) {
   )
 }
 
-type CompareMode = 'live' | 'prev'
+type CompareMode = 'live' | 'prev' | 'working'
 
 const compareButtonClass =
   'admin-focus-ring h-7 rounded-[var(--admin-radius-sm)] px-2.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40'
 
 /**
- * 行内详情：快照摘要 + 与 live / 上一条的差异。仅在展开时挂载，因此请求也只在展开后发出；
+ * 行内详情：快照摘要 + 与 live / 上一条 / 工作副本的差异。仅在展开时挂载，因此请求也只在展开后发出；
  * 目标与对比对象的详情用同一组 queryKey，彼此并行、已缓存的不再重复请求。
+ * 方向：live / 上一条为 base → 本修订（本修订相对对方多了什么）；工作副本为 本修订（base）→ 工作副本（target）。
  */
 function RevisionDetailPanel({
   agentId,
   revisionNo,
   isLive,
   liveRevisionNo,
+  workingCopy,
 }: {
   agentId: number
   revisionNo: number
   isLive: boolean
   liveRevisionNo: number | undefined
+  workingCopy: UseQueryResult<AiAgentWorkingCopySnapshot>
 }) {
   const { t } = useTranslation('sites')
   const liveAvailable = !isLive && liveRevisionNo !== undefined
   const prevAvailable = revisionNo > 1
+  // 工作副本取不到（加载中 / 请求失败）时禁用，不拿旧数据凑数。
+  const workingAvailable = workingCopy.isSuccess
   const [picked, setPicked] = useState<CompareMode | null>(null)
-  // 默认优先「对比 live」；用户选择不可用（如目标已是 live）时回落到另一个。
+  // 默认优先「对比 live」其次「上一条」，「对比工作副本」只在用户主动选择时出现；选择不可用时回落。
   const mode: CompareMode | null =
     picked === 'live' && liveAvailable
       ? 'live'
       : picked === 'prev' && prevAvailable
         ? 'prev'
-        : liveAvailable
-          ? 'live'
-          : prevAvailable
-            ? 'prev'
-            : null
+        : picked === 'working' && workingAvailable
+          ? 'working'
+          : liveAvailable
+            ? 'live'
+            : prevAvailable
+              ? 'prev'
+              : null
   const baseNo = mode === 'live' ? liveRevisionNo : mode === 'prev' ? revisionNo - 1 : undefined
 
-  const targetQuery = useQuery(revisionDetailQuery(agentId, revisionNo))
+  const revisionQuery = useQuery(revisionDetailQuery(agentId, revisionNo))
   const baseQuery = useQuery({ ...revisionDetailQuery(agentId, baseNo ?? 0), enabled: baseNo !== undefined })
 
-  const target = targetQuery.data
+  const revision = revisionQuery.data
   const base = baseQuery.data
-  const groups = useMemo(
-    () => (target && base ? diffSnapshots(base.snapshot, target.snapshot) : null),
-    [target, base],
-  )
+  const workingSnapshot = workingCopy.data?.snapshot
+  const groups = useMemo(() => {
+    if (!revision) return null
+    if (mode === 'working') return workingSnapshot ? diffSnapshots(revision.snapshot, workingSnapshot) : null
+    return base ? diffSnapshots(base.snapshot, revision.snapshot) : null
+  }, [revision, base, mode, workingSnapshot])
 
-  const loading = targetQuery.isPending || (baseNo !== undefined && baseQuery.isPending)
-  const failed = targetQuery.isError || (baseNo !== undefined && baseQuery.isError)
+  const loading = revisionQuery.isPending || (baseNo !== undefined && baseQuery.isPending)
+  const failed = revisionQuery.isError || (baseNo !== undefined && baseQuery.isError)
   const retry = () => {
-    if (targetQuery.isError) void targetQuery.refetch()
+    if (revisionQuery.isError) void revisionQuery.refetch()
     if (baseNo !== undefined && baseQuery.isError) void baseQuery.refetch()
   }
 
-  const compareOptions: { mode: CompareMode; available: boolean; label: string }[] = [
+  const workingUnavailableHint = workingCopy.isError
+    ? t('studio.versions.diffCompareWorkingUnavailable')
+    : workingCopy.isPending
+      ? t('studio.versions.diffCompareWorkingLoading')
+      : undefined
+  const compareOptions: { mode: CompareMode; available: boolean; label: string; title?: string }[] = [
     { mode: 'live', available: liveAvailable, label: t('studio.versions.diffCompareLive') },
     { mode: 'prev', available: prevAvailable, label: t('studio.versions.diffComparePrev') },
+    {
+      mode: 'working',
+      available: workingAvailable,
+      label: t('studio.versions.diffCompareWorking'),
+      title: workingAvailable ? undefined : workingUnavailableHint,
+    },
   ]
 
   return (
@@ -440,6 +303,7 @@ function RevisionDetailPanel({
             data-testid={`studio-version-compare-${option.mode}-${revisionNo}`}
             aria-pressed={mode === option.mode}
             disabled={!option.available}
+            title={option.title}
             className={cn(
               compareButtonClass,
               mode === option.mode
@@ -452,6 +316,11 @@ function RevisionDetailPanel({
           </button>
         ))}
       </div>
+      {workingCopy.isError ? (
+        <p className="text-xs text-danger-emphasis" role="status" data-testid={`studio-version-compare-working-hint-${revisionNo}`}>
+          {t('studio.versions.diffCompareWorkingUnavailable')}
+        </p>
+      ) : null}
 
       {loading ? (
         <p className="flex items-center gap-2 text-xs text-admin-muted" role="status" data-testid="studio-version-detail-loading">
@@ -470,25 +339,32 @@ function RevisionDetailPanel({
             {t('studio.versions.viewRetry')}
           </button>
         </div>
-      ) : target ? (
+      ) : revision ? (
         <>
           <section aria-label={t('studio.versions.viewSummaryTitle')} data-testid={`studio-version-summary-${revisionNo}`}>
             <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
-            <SnapshotSummary snapshot={target.snapshot} />
+            <SnapshotSummary snapshot={revision.snapshot} />
           </section>
           <section aria-label={t('studio.versions.diffTitle')}>
             <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
-            {groups && baseNo !== undefined ? (
+            {groups && mode !== null ? (
               <>
                 <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-diff-header">
-                  {t(mode === 'live' ? 'studio.versions.diffHeaderLive' : 'studio.versions.diffHeaderPrev', {
-                    base: baseNo,
-                    target: revisionNo,
-                  })}
+                  {mode === 'working'
+                    ? t('studio.versions.diffHeaderWorking', { revision: revisionNo })
+                    : t(mode === 'live' ? 'studio.versions.diffHeaderLive' : 'studio.versions.diffHeaderPrev', {
+                        base: baseNo,
+                        target: revisionNo,
+                      })}
                 </p>
+                {mode === 'working' ? (
+                  <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-diff-direction">
+                    {t('studio.versions.diffDirectionWorking', { revision: revisionNo })}
+                  </p>
+                ) : null}
                 <div className="space-y-1.5">
                   {groups.map((group) => (
-                    <DiffGroupView key={`${baseNo}-${group.key}`} group={group} />
+                    <DiffGroupView key={`${mode}-${baseNo ?? 'wc'}-${group.key}`} group={group} />
                   ))}
                 </div>
               </>
@@ -505,7 +381,109 @@ function RevisionDetailPanel({
 }
 
 /**
- * Studio · Versions：当前工作态一行 + GET published-revisions。
+ * 工作副本行展开：base = live、target = 工作副本（即「现在 Publish 会发布什么」）。
+ * 从未发布过时没有可对比的 live，只给快照摘要并明说。
+ */
+function WorkingCopyDiffPanel({
+  agentId,
+  query,
+}: {
+  agentId: number
+  query: UseQueryResult<AiAgentWorkingCopySnapshot>
+}) {
+  const { t } = useTranslation('sites')
+  const workingCopy = query.isSuccess ? query.data : undefined
+  const liveNo = workingCopy?.liveRevisionNo ?? undefined
+  // live 修订详情与 RevisionDetailPanel 共用 queryKey / 缓存。
+  const liveQuery = useQuery({ ...revisionDetailQuery(agentId, liveNo ?? 0), enabled: liveNo !== undefined })
+  const liveSnapshot = liveQuery.data?.snapshot
+  const workingSnapshot = workingCopy?.snapshot
+  const groups = useMemo(
+    () => (liveSnapshot && workingSnapshot ? diffSnapshots(liveSnapshot, workingSnapshot) : null),
+    [liveSnapshot, workingSnapshot],
+  )
+
+  const failed = query.isError || (liveNo !== undefined && liveQuery.isError)
+  const retry = () => {
+    if (query.isError) void query.refetch()
+    if (liveNo !== undefined && liveQuery.isError) void liveQuery.refetch()
+  }
+
+  let body: ReactNode
+  if (failed) {
+    body = (
+      <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="studio-workingcopy-error">
+        <p className="text-xs text-danger-emphasis">{t('studio.versions.workingCopyLoadFailed')}</p>
+        <button
+          type="button"
+          data-testid="studio-workingcopy-retry"
+          className={adminSecondaryButtonSmClass}
+          onClick={retry}
+        >
+          {t('studio.versions.viewRetry')}
+        </button>
+      </div>
+    )
+  } else if (!workingCopy || (liveNo !== undefined && !groups)) {
+    body = (
+      <p className="flex items-center gap-2 text-xs text-admin-muted" role="status" data-testid="studio-workingcopy-loading">
+        <Spinner />
+        {t('studio.versions.viewLoading')}
+      </p>
+    )
+  } else if (liveNo === undefined) {
+    body = (
+      <>
+        <p className="text-xs text-admin-muted" role="status" data-testid="studio-workingcopy-nolive">
+          {t('studio.versions.workingCopyNoLive')}
+        </p>
+        <section aria-label={t('studio.versions.viewSummaryTitle')} data-testid="studio-workingcopy-summary">
+          <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
+          <SnapshotSummary snapshot={workingCopy.snapshot} />
+        </section>
+      </>
+    )
+  } else if (groups) {
+    const changed = groups.some((group) => group.changed)
+    body = (
+      <section aria-label={t('studio.versions.diffTitle')}>
+        <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
+        <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-workingcopy-diff-header">
+          {t('studio.versions.diffHeaderPublish', { base: liveNo })}
+        </p>
+        {changed ? (
+          <>
+            <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-workingcopy-diff-direction">
+              {t('studio.versions.diffDirectionPublish', { base: liveNo })}
+            </p>
+            <div className="space-y-1.5">
+              {groups.map((group) => (
+                <DiffGroupView key={group.key} group={group} testIdPrefix="studio-workingcopy-diff" />
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-admin" role="status" data-testid="studio-workingcopy-diff-none">
+            {t('studio.versions.workingCopyNoChanges', { base: liveNo })}
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  return (
+    <div
+      id="studio-workingcopy-detail"
+      data-testid="studio-workingcopy-detail"
+      className="space-y-3 border-t border-admin px-3.5 py-3"
+    >
+      {body}
+    </div>
+  )
+}
+
+/**
+ * Studio · Versions：当前工作态一行（含相对 live 的未发布改动）+ GET published-revisions。
  * 无假 v11 历史；Restore 只改写工作副本，不切 live；「设为线上」只切 live 指针，不动工作副本。
  */
 export function AgentStudioVersionsPane() {
@@ -522,11 +500,29 @@ export function AgentStudioVersionsPane() {
     enabled: canList,
   })
 
+  // 工作副本会随保存 / Restore / Publish / 设为线上变化：不设长缓存，每次挂载都重新取；变更处负责失效。
+  const workingCopyQuery = useQuery({
+    queryKey: queryKeys.sites.ai.workingCopySnapshot(site.id),
+    queryFn: () => aiApi.getWorkingCopySnapshot(site.id),
+    enabled: canList,
+    refetchOnMount: 'always',
+  })
+  const [workingCopyExpanded, setWorkingCopyExpanded] = useState(false)
+  const workingCopyState = workingCopyQuery.isError
+    ? 'error'
+    : !workingCopyQuery.isSuccess
+      ? 'loading'
+      : workingCopyQuery.data.liveRevisionNo === null
+        ? 'never'
+        : workingCopyQuery.data.unpublishedChanges
+          ? 'unpublished'
+          : 'synced'
+
   const revisions = revisionsQuery.data ?? []
   // Restore 覆盖已保存工作副本且不可撤销：点「恢复」只记目标修订并开确认框，确认后才 mutate。
   const [restoreTarget, setRestoreTarget] = useState<number | null>(null)
 
-  // 写回的是已持久化工作副本；Prompt/链/MCP/知识订阅都可能变，整棵 agent AI 子树 + 详情（version）一并失效。
+  // 写回的是已持久化工作副本；Prompt/链/MCP/知识订阅都可能变，整棵 agent AI 子树（含工作副本快照）+ 详情（version）一并失效。
   const restoreMutation = useMutation({
     mutationFn: (revisionNo: number) => aiApi.restorePublishedRevision(site.id, revisionNo),
     meta: { skipGlobalErrorToast: true },
@@ -552,7 +548,7 @@ export function AgentStudioVersionsPane() {
   const liveRevisionNo = revisions.find((item) => item.live)?.revisionNo
   // 一次只展开一条；详情组件在展开时才挂载，请求随之发出。
   const [expandedNo, setExpandedNo] = useState<number | null>(null)
-  // 确认框里的变化摘要只读缓存：用户看过详情（目标与 live 都已加载）才有，不为此额外发请求。
+  // 确认框里的变化摘要只读缓存：用户看过详情（目标与对比对象都已加载）才有，不为此额外发请求。
   const setLiveDiffSummary = (() => {
     if (setLiveTarget === null || liveRevisionNo === undefined) return null
     const target = queryClient.getQueryData<AiAgentPublishedRevisionDetail>(
@@ -563,6 +559,14 @@ export function AgentStudioVersionsPane() {
     )
     return target && live ? describeChanges(diffSnapshots(live.snapshot, target.snapshot), t) : null
   })()
+  // 恢复确认框同理，沿用同一套 describeChanges；方向与「对比工作副本」一致：base = 该修订、target = 工作副本。
+  const restoreDiffSummary = (() => {
+    if (restoreTarget === null || !workingCopyQuery.isSuccess) return null
+    const revision = queryClient.getQueryData<AiAgentPublishedRevisionDetail>(
+      queryKeys.sites.ai.publishedRevision(site.id, restoreTarget),
+    )
+    return revision ? describeChanges(diffSnapshots(revision.snapshot, workingCopyQuery.data.snapshot), t) : null
+  })()
   const setLiveMutation = useMutation({
     mutationFn: (revisionNo: number) => aiApi.setLiveRevision(site.id, revisionNo),
     meta: { skipGlobalErrorToast: true },
@@ -570,12 +574,15 @@ export function AgentStudioVersionsPane() {
     onSuccess: (detail) => {
       toast.success(t('studio.versions.setLiveSuccess', { revisionNo: detail.revisionNo }))
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })
+      // live 变了：工作副本相对 live 的判定也要重算。
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(site.id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.detail(site.id) })
     },
     onError: (error: unknown) => {
       if (isApiError(error) && (error.status === 409 || error.status === 404)) {
         // 列表可能已过期（别处已切换 / 修订已不在）：先刷新再如实提示。
         void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(site.id) })
         toast.error(t(error.status === 409 ? 'studio.versions.setLiveAlready' : 'studio.versions.setLiveNotFound'))
         return
       }
@@ -593,20 +600,64 @@ export function AgentStudioVersionsPane() {
         <div
           role="listitem"
           data-testid="studio-version-current"
-          className="flex items-center gap-3 border-b border-admin bg-admin-surface-muted px-3.5 py-[11px] last:border-b-0"
+          className="border-b border-admin bg-admin-surface-muted last:border-b-0"
         >
-          <span className="font-mono text-xs text-admin">v{site.version}</span>
-          <span className="text-sm text-admin">
-            {hasUnsaved ? t('studio.versions.draftLabel') : t('studio.versions.savedLabel')}
-          </span>
-          <span
-            className={cn(
-              'rounded border px-1.5 py-px text-[10.5px] leading-4',
-              hasUnsaved ? 'border-admin text-admin-muted' : 'border-foreground/35 text-admin',
-            )}
-          >
-            {hasUnsaved ? t('studio.versions.badgeEditing') : t('studio.versions.badgeCurrent')}
-          </span>
+          <div className="flex items-center gap-3 px-3.5 py-[11px]">
+            <span className="font-mono text-xs text-admin">v{site.version}</span>
+            <span className="text-sm text-admin">
+              {hasUnsaved ? t('studio.versions.draftLabel') : t('studio.versions.savedLabel')}
+            </span>
+            <span
+              className={cn(
+                'rounded border px-1.5 py-px text-[10.5px] leading-4',
+                hasUnsaved ? 'border-admin text-admin-muted' : 'border-foreground/35 text-admin',
+              )}
+            >
+              {hasUnsaved ? t('studio.versions.badgeEditing') : t('studio.versions.badgeCurrent')}
+            </span>
+            {canList ? (
+              <>
+                <span
+                  role="status"
+                  data-testid="studio-workingcopy-status"
+                  data-state={workingCopyState}
+                  className={cn(
+                    'ml-auto text-xs',
+                    workingCopyState === 'error' ? 'text-danger-emphasis' : null,
+                    workingCopyState === 'unpublished' ? 'font-medium text-admin' : null,
+                    workingCopyState === 'loading' || workingCopyState === 'synced' || workingCopyState === 'never'
+                      ? 'text-admin-muted'
+                      : null,
+                  )}
+                >
+                  {workingCopyState === 'error'
+                    ? t('studio.versions.workingCopyStatusFailed')
+                    : workingCopyState === 'loading'
+                      ? t('studio.versions.workingCopyChecking')
+                      : workingCopyState === 'never'
+                        ? t('studio.versions.workingCopyNeverPublished')
+                        : workingCopyState === 'synced'
+                          ? t('studio.versions.workingCopySynced')
+                          : t('studio.versions.workingCopyUnpublished', {
+                              revisionNo: workingCopyQuery.data?.liveRevisionNo,
+                            })}
+                </span>
+                <button
+                  type="button"
+                  data-testid="studio-workingcopy-view"
+                  aria-expanded={workingCopyExpanded}
+                  aria-controls="studio-workingcopy-detail"
+                  className={adminSecondaryButtonSmClass}
+                  onClick={() => setWorkingCopyExpanded((value) => !value)}
+                >
+                  {workingCopyExpanded ? t('studio.versions.workingCopyHide') : t('studio.versions.workingCopyView')}
+                </button>
+              </>
+            ) : null}
+          </div>
+          {canList && workingCopyExpanded ? (
+            <WorkingCopyDiffPanel agentId={site.id} query={workingCopyQuery} />
+          ) : null}
         </div>
 
         {revisionsQuery.isPending && canList ? (
@@ -696,6 +747,7 @@ export function AgentStudioVersionsPane() {
                   revisionNo={item.revisionNo}
                   isLive={item.live}
                   liveRevisionNo={liveRevisionNo}
+                  workingCopy={workingCopyQuery}
                 />
               ) : null}
             </div>
@@ -723,6 +775,11 @@ export function AgentStudioVersionsPane() {
           <p className="text-sm text-admin" data-testid="studio-restore-confirm-body">
             {t('studio.versions.restoreConfirmBody', { revisionNo: restoreTarget })}
           </p>
+          {restoreDiffSummary !== null ? (
+            <p className="text-xs text-admin-muted" data-testid="studio-restore-confirm-diff">
+              {t('studio.versions.diffRestoreSummary', { revisionNo: restoreTarget, summary: restoreDiffSummary })}
+            </p>
+          ) : null}
           <div className={adminFormActionsClass}>
             <button
               type="button"

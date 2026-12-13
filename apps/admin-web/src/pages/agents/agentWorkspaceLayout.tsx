@@ -121,6 +121,8 @@ export function AgentWorkspaceLayout() {
     onSuccess: (detail) => {
       toast.success(t('studio.publish.success', { revisionNo: detail.revisionNo }))
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(parsedId) })
+      // Publish 改变 live：工作副本相对 live 的判定随之失效。
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(parsedId) })
     },
     onError: (error: unknown) => {
       if (isApiError(error) && error.status === 409) {
@@ -129,6 +131,13 @@ export function AgentWorkspaceLayout() {
       }
       toast.error(error instanceof Error ? error.message : t('studio.publish.failed'))
     },
+  })
+
+  // 只用来给 Publish 按钮加「与 live 一致」提示；取不到就不提示，不影响 Publish 行为。
+  const workingCopyQuery = useQuery({
+    queryKey: queryKeys.sites.ai.workingCopySnapshot(parsedId),
+    queryFn: () => aiApi.getWorkingCopySnapshot(parsedId),
+    enabled: canList && Number.isFinite(parsedId),
   })
 
   const { data: site, isPending, isError, error } = useQuery({
@@ -188,6 +197,9 @@ export function AgentWorkspaceLayout() {
       : publishMutation.isPending
         ? t('studio.publish.publishing')
         : t('studio.publish.label')
+  // 与后端 409 同口径；仅作 title 提示，不禁用（口径割裂时以后端为准）。
+  const publishUnchanged = workingCopyQuery.data?.unpublishedChanges === false
+  const publishTooltip = !publishDisabled && publishUnchanged ? t('studio.publish.unchangedTitle') : publishTitle
 
   return (
     <>
@@ -244,7 +256,7 @@ export function AgentWorkspaceLayout() {
               type="button"
               disabled={publishDisabled}
               aria-disabled={publishDisabled}
-              title={publishTitle}
+              title={publishTooltip}
               aria-label={publishTitle}
               data-testid="studio-publish"
               className={cn(
