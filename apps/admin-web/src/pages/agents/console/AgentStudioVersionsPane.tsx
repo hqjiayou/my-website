@@ -262,7 +262,8 @@ function RevisionDetailPanel({
   const workingSnapshot = workingCopy.data?.snapshot
   const groups = useMemo(() => {
     if (!revision) return null
-    if (mode === 'working') return workingSnapshot ? diffSnapshots(revision.snapshot, workingSnapshot) : null
+    // 「恢复该修订会发生什么」：base = 工作副本（现状）、target = 该修订（恢复后），与 Restore 确认框摘要同向。
+    if (mode === 'working') return workingSnapshot ? diffSnapshots(workingSnapshot, revision.snapshot) : null
     return base ? diffSnapshots(base.snapshot, revision.snapshot) : null
   }, [revision, base, mode, workingSnapshot])
 
@@ -559,13 +560,13 @@ export function AgentStudioVersionsPane() {
     )
     return target && live ? describeChanges(diffSnapshots(live.snapshot, target.snapshot), t) : null
   })()
-  // 恢复确认框同理，沿用同一套 describeChanges；方向与「对比工作副本」一致：base = 该修订、target = 工作副本。
+  // 恢复确认框同理，沿用同一套 describeChanges；方向与「对比工作副本」一致：base = 工作副本、target = 该修订（恢复后）。
   const restoreDiffSummary = (() => {
     if (restoreTarget === null || !workingCopyQuery.isSuccess) return null
     const revision = queryClient.getQueryData<AiAgentPublishedRevisionDetail>(
       queryKeys.sites.ai.publishedRevision(site.id, restoreTarget),
     )
-    return revision ? describeChanges(diffSnapshots(revision.snapshot, workingCopyQuery.data.snapshot), t) : null
+    return revision ? describeChanges(diffSnapshots(workingCopyQuery.data.snapshot, revision.snapshot), t) : null
   })()
   const setLiveMutation = useMutation({
     mutationFn: (revisionNo: number) => aiApi.setLiveRevision(site.id, revisionNo),

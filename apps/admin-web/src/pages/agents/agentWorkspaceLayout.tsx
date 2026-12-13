@@ -20,6 +20,7 @@ import { StatusTag } from '@/components/admin'
 import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { RouteFallback } from '@/components/page'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
+import { UserMenu } from '@/layouts/components/header'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
@@ -204,13 +205,18 @@ export function AgentWorkspaceLayout() {
   return (
     <>
       <div className="admin-page-fill h-full bg-admin-workspace">
-        {/* 顶栏：品牌 · 面包屑 · Draft 态 · Playground 开关 · Publish（dirty / 无权限时禁用） */}
+        {/* 顶栏：品牌 · 面包屑 · Draft 态 · Playground 开关 · Publish（dirty / 无权限时禁用）· 账户菜单 */}
         <header className="flex h-11 shrink-0 items-center gap-3 border-b border-admin bg-admin-surface px-3.5">
-          <Link to={ROUTES.apps.sites} className="admin-focus-ring flex shrink-0 items-center gap-2 rounded-sm text-sm font-semibold text-admin">
+          {/* <sm 只留图标：顶栏右侧多了账户菜单，dirty 时「Draft · unsaved」+ 三个控件放不下，品牌字样让位（aria-label 保名）。 */}
+          <Link
+            to={ROUTES.apps.sites}
+            aria-label={t('studio.brand')}
+            className="admin-focus-ring flex shrink-0 items-center gap-2 rounded-sm text-sm font-semibold text-admin"
+          >
             <span className="inline-grid h-[18px] w-[18px] place-items-center rounded bg-primary text-primary-foreground">
               <Bot className="h-3 w-3" aria-hidden />
             </span>
-            {t('studio.brand')}
+            <span className="hidden sm:inline">{t('studio.brand')}</span>
           </Link>
           <nav aria-label={t('studio.brand')} className="hidden min-w-0 items-center gap-1.5 text-xs text-admin-muted sm:flex">
             <span>{t('studio.crumb.workspace')}</span>
@@ -272,6 +278,8 @@ export function AgentWorkspaceLayout() {
             >
               {publishMutation.isPending ? t('studio.publish.publishing') : t('studio.publish.label')}
             </button>
+            {/* 账户菜单（外观 / 退出）：与全局 Header 同一组件；dirty 时退出走「未保存」确认。 */}
+            <UserMenu compact unsavedDirty={hasUnsaved} />
           </div>
         </header>
 

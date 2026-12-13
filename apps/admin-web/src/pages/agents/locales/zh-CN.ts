@@ -397,13 +397,12 @@ export default {
       diffCompareWorking: '对比工作副本',
       diffCompareWorkingLoading: '正在加载工作副本…',
       diffCompareWorkingUnavailable: '工作副本加载失败，暂无法对比。',
-      diffHeaderWorking: 'r{{revision}} → 工作副本',
-      diffDirectionWorking:
-        '“+”仅存在于工作副本（恢复 r{{revision}} 会将其覆盖）；“−”仅存在于 r{{revision}}（恢复会找回）。',
+      diffHeaderWorking: '工作副本 → r{{revision}}',
+      diffDirectionWorking: '“+”表示恢复 r{{revision}} 后会出现；“−”表示恢复 r{{revision}} 后会消失。',
       diffHeaderPublish: '线上 r{{base}} → 工作副本',
       diffDirectionPublish:
         '“+”仅存在于工作副本（Publish 会新增）；“−”仅存在于线上 r{{base}}（Publish 会去掉）。',
-      diffRestoreSummary: '工作副本与 r{{revisionNo}} 相比：{{summary}}。仅存在于工作副本的内容会被覆盖。',
+      diffRestoreSummary: '恢复 r{{revisionNo}} 后工作副本的变化：{{summary}}。仅存在于工作副本的内容会消失。',
       workingCopyChecking: '正在与线上比对…',
       workingCopyStatusFailed: '无法与线上比对',
       workingCopySynced: '与 live 一致',

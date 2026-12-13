@@ -178,7 +178,7 @@
 - **路由**：index → Build；`debug/preview/overview` → Build；新增 `versions`（`AgentStudioVersionsPane` 未来态）；`config/*`、`runs`、`settings` 保持。
 - **i18n**：`sites` 命名空间新增 `studio.*`（zh-CN / en-US / ja-JP）。
 - **验收**：A1–A3、B1–B4 已勾选；C1–C3 按降级口径满足。
-- **未做 / 残留**：Publish 无后端契约保持禁用；Versions/Memory/完整 Trace 为未来态；Studio 内暂无全局顶栏（主题/外观/用户菜单）；`agentOverviewPage.tsx` 留盘未挂路由；视觉 SoT 仍为 V3 token，未做 Gate3 换肤。
+- **未做 / 残留**：Publish 无后端契约保持禁用；Versions/Memory/完整 Trace 为未来态；Studio 内暂无全局顶栏（主题/外观/用户菜单）〔已于 §25 刀 16 在 Studio 顶栏补账户菜单〕；`agentOverviewPage.tsx` 留盘未挂路由；视觉 SoT 仍为 V3 token，未做 Gate3 换肤。
 
 ---
 
@@ -632,12 +632,12 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 - 测试：`AdminAgentPublishedRevisionMvcTest` 新增 7 例——无 live（true、`liveContentHash`/`liveRevisionNo` 缺省）；Publish 后立刻查（false、`contentHash`=live hash、快照键集闭合）；改 prompt 后（true、快照里是新 prompt，且 true ⇒ Publish 成功转 false）；false ⇒ Publish 409；Restore r1 后 `contentHash` = r1 hash（live 仍 r2 时为 true）；404；403（用户 100 无 list 权限）。
 - 前端：`aiApi.getWorkingCopySnapshot`、类型 `AiAgentWorkingCopySnapshot`、`queryKeys.sites.ai.workingCopySnapshot`。不设 `staleTime: Infinity`；Versions 用 `refetchOnMount: 'always'`。**失效核对**：Restore 已失效 `sites.ai.root`（覆盖）；Publish（`agentWorkspaceLayout`）只失效 `publishedRevisions`，已补；设为线上（Versions）只失效 `publishedRevisions`/`detail`，已补（live 变了判定会变，含 409/404 刷新分支）；保存——Prompt/技能/链/知识订阅已有 `['sites']` 或 `['sites', id, 'ai']` 级失效，覆盖；MCP 选择保存只失效 `mcp-selection`，已补。
 - Versions 工作副本行：状态「与 live 一致 / 相对 r{n} 有未发布改动 / 尚未发布」（`data-state`: synced/unpublished/never/loading/error）+「查看改动」展开；展开为 base=live、target=工作副本；无 live 只给快照摘要并写明「尚未发布过，没有可对比的 live」；全无差异时一句「无变化」；加载 / 错误 + 重试齐全。
-- 修订展开：对比切换由两段改三段（对比 live / 对比上一条 / 对比工作副本）。默认优先级不变（live → 上一条），工作副本只在用户主动选择时出现；工作副本加载中或失败时该项禁用，失败另有可见提示（不吞错）。**方向**：该修订作 base、工作副本作 target（`diffSnapshots(revision, workingCopy)`，沿用刀 14「base=旧、target=新」），UI 头写 `r{n} → 工作副本`，并明示：「+」只在工作副本里（恢复该修订会覆盖它）、「−」只在该修订里（恢复会找回）。
-- 「设为线上」「恢复」确认框：差异已在缓存才附一行摘要，不为此发请求。恢复确认框为新增摘要，沿用 `describeChanges`，方向同上（修订 → 工作副本）。
+- 修订展开：对比切换由两段改三段（对比 live / 对比上一条 / 对比工作副本）。默认优先级不变（live → 上一条），工作副本只在用户主动选择时出现；工作副本加载中或失败时该项禁用，失败另有可见提示（不吞错）。**方向（刀 15.1 修正）**：工作副本作 base、该修订作 target（`diffSnapshots(workingCopy, revision)`），UI 头写 `工作副本 → r{n}`，并明示：「+」表示恢复后会出现、「−」表示恢复后会消失。理由：这个对比的用途是回答「恢复该修订会发生什么」，base=现状、target=恢复后，与刀 14「base=旧、target=新」同一约定；刀 15 初版把修订当 base，「+」反而成了「恢复会覆盖掉的内容」，与 Restore 的实际效果相反，容易读反。工作副本行自己的对比（live → 工作副本）不受影响。
+- 「设为线上」「恢复」确认框：差异已在缓存才附一行摘要，不为此发请求。恢复确认框为新增摘要，沿用 `describeChanges`，方向同上（工作副本 → 修订，刀 15.1 修正；文案「恢复 r{n} 后工作副本的变化」）。
 - Publish 按钮：`unpublishedChanges=false` 时不禁用，仅 `title` 提示「与 live 一致，发布会被拒绝」（`aria-label` 保持原样）；dirty / 无权限 / 发布中的提示优先级不变。布局层为此多一个 `getWorkingCopySnapshot` 请求（与 Versions 共用 queryKey）。
 - 重构（只搬不改行为）：`diffSnapshots` / `diffLines` / `describeChanges` / `collapseSameLines` 等纯函数与类型从 `AgentStudioVersionsPane.tsx` 抽到同目录 `AgentStudioVersionDiff.ts`。`DiffGroupView` 加 `testIdPrefix`（默认 `studio-diff`，刀 14 用例不变），工作副本行用 `studio-workingcopy-diff`，避免两处同时展开时 testid 冲突。
 - i18n zh/en/ja：`studio.versions.workingCopy*` / `studio.versions.diff*`（含 `diffRestoreSummary`）、`studio.publish.unchangedTitle`。mockApi 新增 `working-copy-snapshot`，与 mock 的 publish / restore / 保存 / 设为线上状态联动（同一 `buildWorkingSnapshot` + `mockContentHash`）。
-- e2e `04` 新增两例（英文断言）：①未发布 →「Not published yet」+ 「no live to compare with」→ Publish r1 →「Matches live」+ 无变化 + Publish 按钮可点只有 title → 改 Prompt 保存 →「Unpublished changes vs r1」+ 行级新增 → r1 切「对比工作副本」方向文案与差异 → Restore 确认框摘要 → Restore 后回到「Matches live」；②快照 500 → 展开错误态、「对比工作副本」禁用且有提示 → 恢复后重试成功。
+- e2e `04` 新增两例（英文断言）：①未发布 →「Not published yet」+ 「no live to compare with」→ Publish r1 →「Matches live」+ 无变化 + Publish 按钮可点只有 title → 改 Prompt 保存 →「Unpublished changes vs r1」+ 行级新增 → r1 切「对比工作副本」方向文案与差异（15.1 后：头 `Working copy → r1`，wc-marker 为「−」）→ Restore 确认框摘要 → Restore 后回到「Matches live」；②快照 500 → 展开错误态、「对比工作副本」禁用且有提示 → 恢复后重试成功。
 
 ### 验收
 
@@ -654,3 +654,30 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 - 工作副本快照读的是**已保存**的工作副本；未保存的 Build 编辑不在内（dirty 时 Versions 本身到达不了，见 §22）
 - Publish 的「与 live 一致」只是 title 提示，不禁用；若要禁用需另议（口径以后端 409 为准）
 - 布局层为 Publish 提示多一次 `working-copy-snapshot` 请求；若嫌多可改为只在 Versions 读缓存，代价是 Build 页不显示该提示
+
+## 25. 刀 16 记录（Studio 顶栏账户菜单与外观入口）
+
+目标：补上 §7 一直记着的缺口——进入 `/agent/:id/**` 后，Studio 顶栏既没有退出登录，也不能切主题 / 语言。纯前端，不涉及接口，契约不改。
+
+### 落地
+
+- 复用而非复制：把全局 `Header` 里内联的「头像菜单 + 退出确认 + 外观抽屉」收成同文件 `layouts/components/header.tsx` 的导出组件 `UserMenu`，`Header` 与 Studio 顶栏共用。`AppearanceDrawer`、`PreferenceOptionGroup` 仍是该文件私有（引用方只有 `UserMenu` / `AppearanceDrawer`），没有拆文件。`UserMenu` 的 props：`compact`（只显示头像 + 菜单内多一行当前用户）、`unsavedDirty`（见下）。
+- Studio 顶栏：`agentWorkspaceLayout.tsx` 在 Publish 之后放 `<UserMenu compact unsavedDirty={hasUnsaved} />`。菜单项：当前用户（只读一行）、外观设置（打开 `AppearanceDrawer`，语言切换在抽屉里，随之复用）、退出登录；不新增别的项。
+- 弹层：退出确认与外观抽屉 `createPortal` 到 `document.body`。原因：`Header` 是 `sticky z-20` 的层叠上下文，弹层若留在里面会被 `z-50` 的侧栏压住（原先它们本就是 Header 的兄弟节点，不在该上下文内）；Studio 里同样走 portal，行为一致。Esc / 滚动锁 / 焦点还原仍走 `registerModalLayer`，与 Header 一致；下拉菜单本身与 Header 一样不响应 Esc（点外部关闭）。compact 下拉 `z-50`，压过 <xl 的 Playground 叠层（`z-40`）；全局 Header 保持 `z-30`。
+- 退出与未保存守卫：`useUnsavedChangesGuard` 的 blocker 对 `nextLocation.pathname === ROUTES.login` **一律放行**（为了 401 / 主动登出不被草稿卡死），所以原有退出逻辑（`logout()` + `navigate(login)`）**绕过**守卫，dirty 时会静默丢草稿。本刀不改守卫：Studio 传入 `unsavedDirty`（来自 Studio 已有的 `useUnsavedChangesGuard().when`），`UserMenu` 在 dirty 时把退出确认换成「未保存」文案（`common:unsavedChanges.*`：继续编辑 / 放弃并离开）；选「继续编辑」留在原页，草稿不丢。全局 Header（列表页等）不传该参数，行为不变，**仍是绕过**——这些页面若有 dirty，退出同样会静默丢，另议。
+- 窄屏：<sm 品牌文字隐藏、只留图标（`aria-label` 保名）。原因：新增头像后，dirty 的「Draft · unsaved」+ Playground + Publish + 头像在 390 宽放不下，量得溢出 27px；其余项（Draft、Playground、Publish）都未动。
+- e2e `04` 新增 4 例（英文断言）：账户菜单显示当前用户 / 外观 / 退出；外观抽屉改主题，`html` 的 `dark` 类与 `data-theme-mode` 随之变化，Esc 关闭后 Publish 节点与 Playground 输入未重挂载；dirty 点退出出现未保存拦截，继续编辑后草稿与 URL 保持，无 dirty 时退出走普通确认；390 宽顶栏高度 44 / 无横向溢出（含 dirty 态），菜单可点；Agents 列表的 Header 菜单与外观入口行为不变（无多余用户行）。
+- i18n：未新增 key，复用 `layout.userMenu.*` 与 `common.unsavedChanges.*`（zh/en/ja 已有）。
+
+### 验收
+
+- [x] Studio 顶栏有账户菜单；外观 / 语言可用；Esc、焦点与 Header 同一弹层栈
+- [x] dirty 点退出被拦；继续编辑草稿保留
+- [x] 390 宽不换行、无溢出，菜单可点
+- [x] 全局 Header 行为不变；mock e2e 全绿
+
+### 仍差
+
+- 全局 Header 的退出仍绕过未保存守卫（见上）；守卫对 login 放行是有意设计，要不要改需另议
+- 没有 Esc 关闭下拉菜单、没有方向键菜单导航（Header 原本也没有）
+- 不做视觉 SoT（V3 → v4）换肤、Studio 内全局搜索 / 通知

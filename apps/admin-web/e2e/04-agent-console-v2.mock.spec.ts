@@ -811,7 +811,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     ).toContainText('wc-marker')
     await expect(page.getByTestId('studio-workingcopy-diff-temperature')).toHaveAttribute('data-changed', 'false')
 
-    // r1 展开：「对比工作副本」可选，方向为 r1（base）→ 工作副本（target）
+    // r1 展开：「对比工作副本」可选，方向为 工作副本（base）→ r1（target），即「恢复 r1 会发生什么」
     await page.getByTestId('studio-version-view-1').click()
     await expect(page.getByTestId('studio-version-compare-live-1')).toBeDisabled()
     await expect(page.getByTestId('studio-version-compare-prev-1')).toBeDisabled()
@@ -819,11 +819,11 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(compareWorking).toBeEnabled()
     await compareWorking.click()
     await expect(compareWorking).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('studio-diff-header')).toContainText('r1 → Working copy')
-    await expect(page.getByTestId('studio-diff-direction')).toContainText('exists only in the working copy')
+    await expect(page.getByTestId('studio-diff-header')).toContainText('Working copy → r1')
+    await expect(page.getByTestId('studio-diff-direction')).toContainText('would disappear after restoring r1')
     const promptDiff = page.getByTestId('studio-diff-systemPrompt')
-    await expect(promptDiff.locator('[data-diff-op="add"]')).toContainText('wc-marker')
-    await expect(promptDiff.locator('[data-diff-op="del"]')).not.toContainText('wc-marker')
+    await expect(promptDiff.locator('[data-diff-op="del"]')).toContainText('wc-marker')
+    await expect(promptDiff.locator('[data-diff-op="add"]')).not.toContainText('wc-marker')
 
     // Restore 确认框：修订详情与工作副本都在缓存里 → 带一行摘要
     await page.getByTestId('studio-version-restore-1').click()
@@ -918,5 +918,127 @@ test.describe('Agent Console V2 (mock API)', () => {
     await closeStudioCapDrawer(page)
     await expect(promptBox).toContainText('Draft must survive cap panels')
     await expect(page.getByText('Draft · unsaved')).toBeVisible()
+  })
+
+  test('Studio top bar: account menu shows user, Appearance drawer changes theme without remounting Studio', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    // 菜单：当前用户 + 外观 + 退出登录（语言在外观抽屉里）
+    await page.getByTestId('account-menu-trigger').click()
+    await expect(page.getByTestId('account-menu-user')).toHaveText('Mock Admin')
+    await expect(page.getByTestId('account-menu-appearance')).toBeVisible()
+    await expect(page.getByTestId('account-menu-logout')).toBeVisible()
+
+    // Playground 里先填一条，作为「关抽屉后不丢状态」的证据；再给 Publish 按钮打 DOM 标记，证明 Studio 没重挂载。
+    await page.getByTestId('account-menu-trigger').click()
+    await expect(page.getByTestId('account-menu')).toHaveCount(0)
+    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await playground.getByPlaceholder('Preview message…').fill('keep me')
+    await page.getByTestId('studio-publish').evaluate((node) => {
+      ;(node as HTMLElement & { __mounted?: boolean }).__mounted = true
+    })
+
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-appearance').click()
+    const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
+    await expect(drawer).toBeVisible()
+    await drawer.getByRole('button', { name: 'Dark', exact: true }).click()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark')
+    await drawer.getByRole('button', { name: 'Light', exact: true }).click()
+    await expect(page.locator('html')).not.toHaveClass(/dark/)
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'light')
+
+    // Esc 关闭抽屉（与全局 Header 同一个弹层栈）
+    await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
+    await expect(page.getByTestId('studio-publish')).toHaveJSProperty('__mounted', true)
+    await expect(playground.getByPlaceholder('Preview message…')).toHaveValue('keep me')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+  })
+
+  test('Studio top bar: sign out with an unsaved draft is intercepted and Keep editing preserves it', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const promptBox = page.locator('.cm-content').first()
+    await promptBox.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('Draft must survive sign out')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-logout').click()
+    const guard = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
+    await expect(guard).toBeVisible()
+    await expect(guard.getByRole('button', { name: 'Discard and leave' })).toBeVisible()
+    await guard.getByRole('button', { name: 'Keep editing' }).click()
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/agent\/42\/agent$/)
+    await expect(promptBox).toContainText('Draft must survive sign out')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+
+    // 没有草稿时仍是普通的退出确认（不是未保存拦截）
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-logout').click()
+    await expect(page.getByRole('dialog')).toContainText('Are you sure you want to sign out?')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).filter({ hasText: 'Cancel' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('Studio top bar: stays one line at 390px and the account menu remains clickable', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const bar = page.locator('header').first()
+    const metrics = () => bar.evaluate((el) => ({ height: el.getBoundingClientRect().height, overflow: el.scrollWidth - el.clientWidth }))
+    expect(await metrics()).toEqual({ height: 44, overflow: 0 })
+
+    // 最长的状态（dirty）下也不换行、不横向溢出
+    const promptBox = page.locator('.cm-content').first()
+    await promptBox.click()
+    await page.keyboard.type(' x')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+    expect(await metrics()).toEqual({ height: 44, overflow: 0 })
+
+    const triggerBox = await page.getByTestId('account-menu-trigger').boundingBox()
+    expect(triggerBox && triggerBox.x + triggerBox.width <= 390).toBeTruthy()
+
+    await page.getByTestId('account-menu-trigger').click()
+    const menu = page.getByTestId('account-menu')
+    await expect(menu).toBeVisible()
+    const box = await menu.boundingBox()
+    expect(box && box.x >= 0 && box.x + box.width <= 390).toBeTruthy()
+    await page.getByTestId('account-menu-appearance').click()
+    await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
+  })
+
+  test('Global header (Agents list): account menu and Appearance entry are unchanged', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent')
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('account-menu-trigger')).toContainText('Mock Admin')
+    await page.getByTestId('account-menu-trigger').click()
+    // 全局 Header 的菜单里没有额外的用户行，只有外观与退出
+    await expect(page.getByTestId('account-menu-user')).toHaveCount(0)
+    await expect(page.getByTestId('account-menu-appearance')).toBeVisible()
+    await expect(page.getByTestId('account-menu-logout')).toBeVisible()
+    await page.getByTestId('account-menu-appearance').click()
+    await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 })

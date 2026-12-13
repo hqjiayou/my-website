@@ -400,14 +400,14 @@ export default {
       diffCompareWorking: 'Compare with working copy',
       diffCompareWorkingLoading: 'Loading the working copy…',
       diffCompareWorkingUnavailable: 'The working copy could not be loaded, so this comparison is unavailable.',
-      diffHeaderWorking: 'r{{revision}} → Working copy',
+      diffHeaderWorking: 'Working copy → r{{revision}}',
       diffDirectionWorking:
-        '“+” exists only in the working copy (Restore r{{revision}} would overwrite it); “−” exists only in r{{revision}} (Restore would bring it back).',
+        '“+” means it would appear after restoring r{{revision}}; “−” means it would disappear after restoring r{{revision}}.',
       diffHeaderPublish: 'Live r{{base}} → Working copy',
       diffDirectionPublish:
         '“+” exists only in the working copy (Publish would add it); “−” exists only in live r{{base}} (Publish would drop it).',
       diffRestoreSummary:
-        'Working copy vs r{{revisionNo}}: {{summary}}. Anything that exists only in the working copy would be overwritten.',
+        'Restoring r{{revisionNo}} would change the working copy: {{summary}}. Anything that exists only in the working copy would disappear.',
       workingCopyChecking: 'Checking against live…',
       workingCopyStatusFailed: 'Could not check against live',
       workingCopySynced: 'Matches live',

@@ -1,5 +1,6 @@
 import { ChevronDown, LogOut, Menu, Settings2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -25,12 +26,58 @@ import { resolveMenuTitle } from '@/utils/menu'
 /** 顶栏壳：面包屑/标题、密度、用户操作与外观设置（无全局假搜索）。 */
 export function Header() {
   const location = useLocation()
-  const navigate = useNavigate()
   const { t: tNav } = useTranslation('nav')
   const { t: tLayout } = useTranslation('layout')
   const { toggleSidebar } = useLayoutStore()
-  const user = useAuthStore((state) => state.user)
   const menus = useAuthStore((state) => state.menus)
+
+  // 静态 nav（工作区子页等）优先；其余能从后端菜单派生的标题不再双维护
+  const titleKey = resolveNavTitleKey(location.pathname)
+  const menuTitle = resolveMenuTitle(menus, location.pathname)
+  const pageTitle = titleKey ? tNav(titleKey) : menuTitle ?? tLayout('fallbackPageTitle')
+
+  return (
+    <header
+      className="sticky top-0 z-20 shrink-0 border-b border-admin-subtle"
+      style={{ background: 'var(--header-background)' }}
+    >
+      <div className="flex h-[var(--admin-header-height)] items-center gap-3 px-[22px]">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="admin-icon-button admin-focus-ring inline-flex lg:hidden"
+          aria-label={tLayout('sidebar.title')}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        {/* 面包屑：Workspace + 当前页标题（列表页也显示，避免顶栏信息空） */}
+        <nav
+          className="mr-auto flex min-w-0 items-center gap-2.5 text-xs text-admin-muted"
+          aria-label={tLayout('header.subtitle')}
+        >
+          <span className="shrink-0">Workspace</span>
+          <span aria-hidden>/</span>
+          <b className="truncate font-semibold text-admin">{pageTitle}</b>
+        </nav>
+
+        <UserMenu />
+      </div>
+    </header>
+  )
+}
+
+/**
+ * 用户菜单（外观 / 退出登录）+ 外观抽屉 + 退出确认：全局 Header 与 Agent Studio 顶栏共用。
+ * - compact：只显示头像，菜单内多一行当前用户（Studio 顶栏只有 44px 高，放不下姓名）。
+ * - unsavedDirty：调用方有未保存草稿时，退出确认改用「未保存」文案（继续编辑 / 放弃并离开）。
+ *   useUnsavedChangesGuard 对跳转 login 一律放行，退出不会被 blocker 拦下，所以由调用方传入 dirty 自行把关。
+ */
+export function UserMenu({ compact = false, unsavedDirty = false }: { compact?: boolean; unsavedDirty?: boolean }) {
+  const navigate = useNavigate()
+  const { t: tLayout } = useTranslation('layout')
+  const { t: tCommon } = useTranslation('common')
+  const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
 
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -38,10 +85,6 @@ export function Header() {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
 
-  // 静态 nav（工作区子页等）优先；其余能从后端菜单派生的标题不再双维护
-  const titleKey = resolveNavTitleKey(location.pathname)
-  const menuTitle = resolveMenuTitle(menus, location.pathname)
-  const pageTitle = titleKey ? tNav(titleKey) : menuTitle ?? tLayout('fallbackPageTitle')
   const displayName = user?.displayName || user?.username || tLayout('header.anonymous')
   const avatarLabel = displayName.trim().slice(0, 1).toUpperCase()
 
@@ -61,103 +104,114 @@ export function Header() {
     navigate(ROUTES.login, { replace: true })
   }
 
-  return (
+  const cancelLabel = unsavedDirty ? tCommon('unsavedChanges.stay') : tLayout('dialog.cancel')
+
+  const overlays = (
     <>
-      <header
-        className="sticky top-0 z-20 shrink-0 border-b border-admin-subtle"
-        style={{ background: 'var(--header-background)' }}
-      >
-        <div className="flex h-[var(--admin-header-height)] items-center gap-3 px-[22px]">
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            className="admin-icon-button admin-focus-ring inline-flex lg:hidden"
-            aria-label={tLayout('sidebar.title')}
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-
-          {/* 面包屑：Workspace + 当前页标题（列表页也显示，避免顶栏信息空） */}
-          <nav
-            className="mr-auto flex min-w-0 items-center gap-2.5 text-xs text-admin-muted"
-            aria-label={tLayout('header.subtitle')}
-          >
-            <span className="shrink-0">Workspace</span>
-            <span aria-hidden>/</span>
-            <b className="truncate font-semibold text-admin">{pageTitle}</b>
-          </nav>
-
-          <div ref={userMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setUserMenuOpen((open) => !open)}
-              className="admin-focus-ring inline-flex max-w-[12rem] items-center gap-2 rounded-md px-1.5 py-1 text-sm text-admin transition hover:bg-admin-surface-muted"
-            >
-              <span className="admin-avatar" aria-hidden>
-                {avatarLabel}
-              </span>
-              <span className="truncate">{displayName}</span>
-              <ChevronDown className={cn('h-4 w-4 shrink-0 text-admin-muted transition', userMenuOpen && 'rotate-180')} />
-            </button>
-
-            {userMenuOpen ? (
-              <div className="shadow-admin-pop absolute right-0 z-30 mt-2 w-[200px] overflow-hidden rounded-lg border border-admin bg-admin-surface py-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserMenuOpen(false)
-                    setAppearanceOpen(true)
-                  }}
-                  className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-admin transition hover:bg-admin-surface-muted"
-                >
-                  <Settings2 className="h-4 w-4 text-admin-muted" />
-                  {tLayout('userMenu.appearance')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserMenuOpen(false)
-                    setLogoutConfirmOpen(true)
-                  }}
-                  className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-admin-danger transition hover:bg-admin-danger-muted"
-                >
-                  <LogOut className="h-4 w-4" />
-                  {tLayout('userMenu.logout')}
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </header>
-
       {logoutConfirmOpen ? (
         <FormDialog
-          title={tLayout('userMenu.logout')}
-          closeLabel={tLayout('dialog.cancel')}
+          title={unsavedDirty ? tCommon('unsavedChanges.title') : tLayout('userMenu.logout')}
+          closeLabel={cancelLabel}
           onClose={() => setLogoutConfirmOpen(false)}
           size="s"
+          danger={unsavedDirty}
         >
-          <p className="text-sm text-admin">{tLayout('userMenu.logoutConfirm')}</p>
+          <p className="text-sm text-admin">
+            {unsavedDirty ? tCommon('unsavedChanges.body') : tLayout('userMenu.logoutConfirm')}
+          </p>
           <div className={adminFormActionsClass}>
             <button
               type="button"
               className={adminSecondaryButtonClass}
               onClick={() => setLogoutConfirmOpen(false)}
             >
-              {tLayout('dialog.cancel')}
+              {cancelLabel}
             </button>
             <button
               type="button"
+              data-testid="account-logout-confirm"
               className={adminPrimaryButtonClass}
               onClick={() => void confirmLogout()}
             >
-              {tLayout('userMenu.logout')}
+              {unsavedDirty ? tCommon('unsavedChanges.leave') : tLayout('userMenu.logout')}
             </button>
           </div>
         </FormDialog>
       ) : null}
 
       <AppearanceDrawer open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
+    </>
+  )
+
+  return (
+    <>
+      <div ref={userMenuRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setUserMenuOpen((open) => !open)}
+          aria-expanded={userMenuOpen}
+          aria-label={compact ? displayName : undefined}
+          title={compact ? displayName : undefined}
+          data-testid="account-menu-trigger"
+          className={cn(
+            'admin-focus-ring inline-flex items-center rounded-md text-sm text-admin transition hover:bg-admin-surface-muted',
+            compact ? 'shrink-0 gap-1 p-0.5' : 'max-w-[12rem] gap-2 px-1.5 py-1',
+          )}
+        >
+          <span className="admin-avatar" aria-hidden>
+            {avatarLabel}
+          </span>
+          {compact ? null : <span className="truncate">{displayName}</span>}
+          <ChevronDown className={cn('h-4 w-4 shrink-0 text-admin-muted transition', userMenuOpen && 'rotate-180')} />
+        </button>
+
+        {userMenuOpen ? (
+          <div
+            data-testid="account-menu"
+            // Studio 的 Playground 窄屏叠层是 z-40；compact 菜单要压过它，全局 Header 保持原 z-30。
+            className={cn(
+              'shadow-admin-pop absolute right-0 mt-2 w-[200px] overflow-hidden rounded-lg border border-admin bg-admin-surface py-1',
+              compact ? 'z-50' : 'z-30',
+            )}
+          >
+            {compact ? (
+              <p
+                className="truncate border-b border-admin-subtle px-3 py-2 text-sm font-medium text-admin"
+                data-testid="account-menu-user"
+              >
+                {displayName}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              data-testid="account-menu-appearance"
+              onClick={() => {
+                setUserMenuOpen(false)
+                setAppearanceOpen(true)
+              }}
+              className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-admin transition hover:bg-admin-surface-muted"
+            >
+              <Settings2 className="h-4 w-4 text-admin-muted" />
+              {tLayout('userMenu.appearance')}
+            </button>
+            <button
+              type="button"
+              data-testid="account-menu-logout"
+              onClick={() => {
+                setUserMenuOpen(false)
+                setLogoutConfirmOpen(true)
+              }}
+              className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-admin-danger transition hover:bg-admin-danger-muted"
+            >
+              <LogOut className="h-4 w-4" />
+              {tLayout('userMenu.logout')}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* 弹层 portal 到 body：Header 是 sticky z-20 的层叠上下文，留在里面会被 z-50 的侧栏压住。 */}
+      {createPortal(overlays, document.body)}
     </>
   )
 }

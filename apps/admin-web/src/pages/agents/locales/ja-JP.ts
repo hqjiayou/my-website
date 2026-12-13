@@ -399,14 +399,14 @@ export default {
       diffCompareWorking: '作業コピーと比較',
       diffCompareWorkingLoading: '作業コピーを読み込み中…',
       diffCompareWorkingUnavailable: '作業コピーを読み込めないため、比較できません。',
-      diffHeaderWorking: 'r{{revision}} → 作業コピー',
+      diffHeaderWorking: '作業コピー → r{{revision}}',
       diffDirectionWorking:
-        '「+」は作業コピーにのみあります（r{{revision}} を復元すると上書きされます）。「−」は r{{revision}} にのみあります（復元すると戻ります）。',
+        '「+」は r{{revision}} を復元した後に現れる内容、「−」は r{{revision}} を復元した後に消える内容です。',
       diffHeaderPublish: 'live r{{base}} → 作業コピー',
       diffDirectionPublish:
         '「+」は作業コピーにのみあります（Publish で追加されます）。「−」は live r{{base}} にのみあります（Publish で外れます）。',
       diffRestoreSummary:
-        '作業コピーと r{{revisionNo}} の差分：{{summary}}。作業コピーにのみある内容は上書きされます。',
+        'r{{revisionNo}} を復元すると作業コピーはこう変わります：{{summary}}。作業コピーにのみある内容は消えます。',
       workingCopyChecking: 'live と比較中…',
       workingCopyStatusFailed: 'live との比較に失敗しました',
       workingCopySynced: 'live と一致',
