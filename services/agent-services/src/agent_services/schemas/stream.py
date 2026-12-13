@@ -1,6 +1,10 @@
 """应用层 SSE 事件契约（AgentStreamEvent）。
 
 禁止透传 Pydantic AI 原始 stream event；Java/前端只认识本模块定义的事件类型。
+
+DONE.data 可含 `trace`（schemaVersion=1）：单轮 AGENT 根 + 真实 TOOL spans；
+无 SPAN_* 流式事件。ERROR 失败终态可带 `status=error` 的同形 trace（ADR-0004）。
+形状见 `schemas.trace`。Java 持久化待下一刀。
 """
 
 from enum import StrEnum

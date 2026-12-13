@@ -57,7 +57,7 @@ alwaysApply: false
 ## 契约
 
 - 以 Java `HttpAgentClient` / `AgentChatRequest` 为准；错误体顶层扁平 `errorCode` / `providerStatus`。
-- SSE：`AgentStreamEvent`；`TEXT_DELTA` 同时含 `text` 与 `delta`；`DONE` 可带 `todos` 快照、`usage`、`tools`（只含工具名 + 成败）。
+- SSE：`AgentStreamEvent`；`TEXT_DELTA` 同时含 `text` 与 `delta`；`DONE` 可带 `todos` 快照、`usage`、`tools`（只含工具名 + 成败）、`trace`（schemaVersion=1：AGENT 根 + 真实 TOOL；见 `docs/contracts/AGENT_TRACE_CONTRACT.md`）。
 - 运行轨迹 / `ERROR.message` 只供后台观测：site SSE 由 Java 白名单重写后下发终端用户；新增事件或字段默认不会到达前台。
 
 ## 验收

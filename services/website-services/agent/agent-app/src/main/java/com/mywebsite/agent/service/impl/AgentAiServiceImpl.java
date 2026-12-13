@@ -50,6 +50,8 @@ import com.mywebsite.agent.service.AgentAiRateLimitService;
 import com.mywebsite.agent.service.AgentAiService;
 import com.mywebsite.agent.service.AgentEmbeddingClassService;
 import com.mywebsite.agent.service.AgentExperienceLessonService;
+import com.mywebsite.agent.dto.AgentRuntimeBundle;
+import com.mywebsite.agent.service.AgentLiveRuntimeBundleService;
 import com.mywebsite.agent.service.AgentMcpSelectionService;
 import com.mywebsite.agent.service.AgentUsageService;
 import com.mywebsite.agent.service.AgentUserMemoryService;
@@ -207,6 +209,7 @@ public class AgentAiServiceImpl implements AgentAiService {
     private final AgentMcpSelectionService mcpSelectionService;
     private final AgentMapper agentMapper;
     private final KnowledgeSpaceResolver knowledgeSpaceResolver;
+    private final AgentLiveRuntimeBundleService liveRuntimeBundleService;
 
     public AgentAiServiceImpl(
             AgentClient agentClient,
@@ -225,7 +228,8 @@ public class AgentAiServiceImpl implements AgentAiService {
             AgentExperienceLessonService experienceLessonService,
             AgentMcpSelectionService mcpSelectionService,
             AgentMapper agentMapper,
-            KnowledgeSpaceResolver knowledgeSpaceResolver) {
+            KnowledgeSpaceResolver knowledgeSpaceResolver,
+            AgentLiveRuntimeBundleService liveRuntimeBundleService) {
         this.agentClient = agentClient;
         this.agentProperties = agentProperties;
         this.modelEntryCipher = modelEntryCipher;
@@ -243,6 +247,7 @@ public class AgentAiServiceImpl implements AgentAiService {
         this.mcpSelectionService = mcpSelectionService;
         this.agentMapper = agentMapper;
         this.knowledgeSpaceResolver = knowledgeSpaceResolver;
+        this.liveRuntimeBundleService = liveRuntimeBundleService;
     }
 
     @Override
@@ -557,7 +562,10 @@ public class AgentAiServiceImpl implements AgentAiService {
      * 检索请求的按空间组装（UoW-3）与聊天类集并集都用这份展开。
      */
     private List<Long> knowledgeBaseIdValues(long agentId) {
-        return knowledgeSpaceResolver.reachableBaseIds(agentId);
+        return liveRuntimeBundleService
+                .findLiveBundle(agentId)
+                .map(AgentRuntimeBundle::knowledgeBaseIds)
+                .orElseGet(() -> knowledgeSpaceResolver.reachableBaseIds(agentId));
     }
 
     /**
@@ -582,7 +590,10 @@ public class AgentAiServiceImpl implements AgentAiService {
      */
     private List<String> mcpWireNames(long agentId) {
         try {
-            return mcpSelectionService.resolveWireNames(agentId);
+            return liveRuntimeBundleService
+                    .findLiveBundle(agentId)
+                    .map(bundle -> bundle.mcp().wireNames())
+                    .orElseGet(() -> mcpSelectionService.resolveWireNames(agentId));
         } catch (RuntimeException ex) {
             log.warn("mcp selection lookup failed; continuing with INHERIT", ex);
             return null;
@@ -871,6 +882,13 @@ public class AgentAiServiceImpl implements AgentAiService {
      * {@code mode} 由调用方保证为 KEY / CLI（聊天路径先经 normalizeChatMode 收口）。
      */
     private List<Long> ownChainEntryIds(long agentId, String mode) {
+        java.util.Optional<AgentRuntimeBundle> live = liveRuntimeBundleService.findLiveBundle(agentId);
+        if (live.isPresent()) {
+            AgentRuntimeBundle bundle = live.get();
+            List<Long> entryIds =
+                    "CLI".equals(mode) ? bundle.chainCliEntryIds() : bundle.chainKeyEntryIds();
+            return entryIds == null || entryIds.isEmpty() ? List.of() : List.copyOf(entryIds);
+        }
         AgentEntity agent = agentMapper.selectById(agentId);
         if (agent == null) {
             return List.of();
@@ -1190,7 +1208,7 @@ public class AgentAiServiceImpl implements AgentAiService {
     /**
      * 终端用户可见：回复文本、citations、错误码，以及过程事件（THINKING 思考增量、
      * TOOL_START / TOOL_RESULT 的工具名与状态、知识搜索的安全摘要）。仍不下发：
-     * 工具返回正文、用量、skills、todos 与原始错误信息（仅后台观测，admin 预览原样透传）。
+     * 工具返回正文、用量、skills、todos、{@code trace} 与原始错误信息（仅后台观测，admin 预览原样透传）。
      * 白名单逐字段重写，返回 null = 不下发；未知事件默认不下发，防 Python 新增字段自动外泄。
      * DONE 在这里重写，不是透传 Python payload。
      */

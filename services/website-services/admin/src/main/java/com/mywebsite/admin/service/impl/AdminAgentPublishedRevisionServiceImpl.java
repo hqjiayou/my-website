@@ -1,0 +1,337 @@
+package com.mywebsite.admin.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentMcpSnapshotDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionDetailDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionListItemDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreResultDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRuntimeSnapshotDto;
+import com.mywebsite.admin.entity.AdminAgentEntity;
+import com.mywebsite.admin.entity.AdminAiKnowledgeBaseEntity;
+import com.mywebsite.admin.entity.AdminAiKnowledgeBaseSubscriptionEntity;
+import com.mywebsite.admin.mapper.AdminAgentMapper;
+import com.mywebsite.admin.mapper.AdminAiKnowledgeBaseMapper;
+import com.mywebsite.admin.mapper.AdminAiKnowledgeBaseSubscriptionMapper;
+import com.mywebsite.admin.security.AdminCurrentUserIdSupplier;
+import com.mywebsite.admin.service.AdminAgentPublishedRevisionService;
+import com.mywebsite.agent.dto.AgentMcpSelection;
+import com.mywebsite.agent.dto.AgentRuntimeBundle;
+import com.mywebsite.agent.dto.AgentRuntimeBundleCodec;
+import com.mywebsite.agent.entity.AgentAiPublishedRevisionEntity;
+import com.mywebsite.agent.mapper.AgentAiPublishedRevisionMapper;
+import com.mywebsite.agent.service.AgentMcpSelectionService;
+import com.mywebsite.common.enums.ErrorCode;
+import com.mywebsite.common.exception.BusinessException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+@Service
+public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublishedRevisionService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminAgentPublishedRevisionServiceImpl.class);
+
+    private final AdminAgentMapper agentMapper;
+    private final AgentAiPublishedRevisionMapper revisionMapper;
+    private final AgentMcpSelectionService mcpSelectionService;
+    private final AdminAiKnowledgeBaseSubscriptionMapper subscriptionMapper;
+    private final AdminAiKnowledgeBaseMapper baseMapper;
+    private final AdminCurrentUserIdSupplier currentUserIdSupplier;
+    private final ObjectMapper objectMapper;
+
+    public AdminAgentPublishedRevisionServiceImpl(
+            AdminAgentMapper agentMapper,
+            AgentAiPublishedRevisionMapper revisionMapper,
+            AgentMcpSelectionService mcpSelectionService,
+            AdminAiKnowledgeBaseSubscriptionMapper subscriptionMapper,
+            AdminAiKnowledgeBaseMapper baseMapper,
+            AdminCurrentUserIdSupplier currentUserIdSupplier,
+            ObjectMapper objectMapper) {
+        this.baseMapper = baseMapper;
+        this.agentMapper = agentMapper;
+        this.revisionMapper = revisionMapper;
+        this.mcpSelectionService = mcpSelectionService;
+        this.subscriptionMapper = subscriptionMapper;
+        this.currentUserIdSupplier = currentUserIdSupplier;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    @Transactional
+    public AdminAgentPublishedRevisionDetailDto publish(long agentId, String note) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        AgentRuntimeBundle bundle = assembleWorkingCopyBundle(agent);
+        String contentHash = AgentRuntimeBundleCodec.contentHash(bundle);
+        if (agent.getLiveRevisionId() != null) {
+            AgentAiPublishedRevisionEntity live = revisionMapper.selectById(agent.getLiveRevisionId());
+            if (live != null && contentHash.equals(live.getContentHash())) {
+                throw new BusinessException(ErrorCode.CONFLICT);
+            }
+        }
+        int nextNo = nextRevisionNo(agentId);
+        AgentAiPublishedRevisionEntity row = new AgentAiPublishedRevisionEntity();
+        row.setAgentId(agentId);
+        row.setRevisionNo(nextNo);
+        row.setSnapshotJson(AgentRuntimeBundleCodec.toCanonicalJson(bundle));
+        row.setSnapshotSchemaVersion(AgentRuntimeBundle.SCHEMA_VERSION);
+        row.setContentHash(contentHash);
+        row.setNote(normalizeNote(note));
+        row.setPublishedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        row.setPublishedBy(currentUserIdSupplier.currentUserId());
+        revisionMapper.insert(row);
+
+        agent.setLiveRevisionId(row.getId());
+        agent.setLiveRevisionNo(nextNo);
+        int updated = agentMapper.updateById(agent);
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.CONFLICT);
+        }
+        log.info("published agent {} revision {} hash={}", agentId, nextNo, contentHash);
+        return toDetail(requireAgent(agentId), requireRevision(agentId, nextNo));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminAgentPublishedRevisionListItemDto> list(long agentId) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        Integer liveNo = agent.getLiveRevisionNo();
+        return revisionMapper
+                .selectList(new LambdaQueryWrapper<AgentAiPublishedRevisionEntity>()
+                        .eq(AgentAiPublishedRevisionEntity::getAgentId, agentId)
+                        .orderByDesc(AgentAiPublishedRevisionEntity::getRevisionNo))
+                .stream()
+                .map(row -> new AdminAgentPublishedRevisionListItemDto(
+                        row.getRevisionNo(),
+                        row.getContentHash(),
+                        row.getNote(),
+                        row.getPublishedAt(),
+                        row.getPublishedBy(),
+                        liveNo != null && liveNo.equals(row.getRevisionNo())))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminAgentPublishedRevisionDetailDto get(long agentId, int revisionNo) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        return toDetail(agent, requireRevision(agentId, revisionNo));
+    }
+
+    @Override
+    @Transactional
+    public AdminAgentRestoreResultDto restore(long agentId, int revisionNo) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        AgentRuntimeBundle snapshot = AgentRuntimeBundleCodec.parse(requireRevision(agentId, revisionNo).getSnapshotJson());
+
+        // 只写工作副本列；live_revision_* 保持原值（updateById 带回的是刚读出的同值），修订行不动。
+        // 空集合落 NULL，与各 PUT 保存口径一致（组装工作副本时 NULL 与 [] 等价，hash 不抖动）。
+        agent.setPromptSystemPrompt(snapshot.systemPrompt());
+        agent.setPromptTemperature(snapshot.temperature());
+        agent.setPromptTemplateId(snapshot.promptTemplateId());
+        agent.setDefaultSkillIds(writeJsonOrNull(snapshot.defaultSkillIds()));
+        agent.setChainKeyEntryIds(writeJsonOrNull(snapshot.chainKeyEntryIds()));
+        agent.setChainCliEntryIds(writeJsonOrNull(snapshot.chainCliEntryIds()));
+        if (agentMapper.updateById(agent) == 0) {
+            throw new BusinessException(ErrorCode.CONFLICT);
+        }
+        mcpSelectionService.saveSelection(agentId, snapshot.mcp().mode(), snapshot.mcp().serverNames());
+        List<Long> skippedBaseIds = alignSubscriptions(agentId, snapshot.knowledgeBaseIds());
+
+        AdminAgentEntity restored = requireAgent(agentId);
+        log.info("restored agent {} working copy from revision {}", agentId, revisionNo);
+        return new AdminAgentRestoreResultDto(
+                revisionNo,
+                restored.getLiveRevisionNo(),
+                toSnapshotDto(assembleWorkingCopyBundle(restored)),
+                skippedBaseIds);
+    }
+
+    /**
+     * 订阅对齐快照：补齐缺的、删多的。快照里已不存在的空间跳过并返回；
+     * 本 agent 自建空间的创建者行是归属锚点（见 unlinkBase 守卫），即使快照没有也保留。
+     */
+    private List<Long> alignSubscriptions(long agentId, List<Long> targetBaseIds) {
+        LinkedHashSet<Long> target = new LinkedHashSet<>(targetBaseIds);
+        List<AdminAiKnowledgeBaseSubscriptionEntity> current = subscriptionMapper.selectList(
+                new LambdaQueryWrapper<AdminAiKnowledgeBaseSubscriptionEntity>()
+                        .eq(AdminAiKnowledgeBaseSubscriptionEntity::getAgentId, agentId));
+        LinkedHashSet<Long> subscribed = new LinkedHashSet<>();
+        for (AdminAiKnowledgeBaseSubscriptionEntity row : current) {
+            subscribed.add(row.getBaseId());
+            if (target.contains(row.getBaseId())) {
+                continue;
+            }
+            AdminAiKnowledgeBaseEntity base = baseMapper.selectById(row.getBaseId());
+            if (base == null || !Long.valueOf(agentId).equals(base.getCreatedByAgentId())) {
+                subscriptionMapper.deleteById(row.getId());
+            }
+        }
+        List<Long> skipped = new ArrayList<>();
+        for (Long baseId : target) {
+            if (subscribed.contains(baseId)) {
+                continue;
+            }
+            if (baseMapper.selectById(baseId) == null) {
+                skipped.add(baseId);
+                continue;
+            }
+            AdminAiKnowledgeBaseSubscriptionEntity row = new AdminAiKnowledgeBaseSubscriptionEntity();
+            row.setBaseId(baseId);
+            row.setAgentId(agentId);
+            subscriptionMapper.insert(row);
+        }
+        return skipped;
+    }
+
+    private String writeJsonOrNull(List<?> values) {
+        if (values.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(values);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
+        }
+    }
+
+    private AgentRuntimeBundle assembleWorkingCopyBundle(AdminAgentEntity agent) {
+        AgentMcpSelection mcp = mcpSelectionService.getSelection(agent.getId());
+        return new AgentRuntimeBundle(
+                agent.getPromptSystemPrompt(),
+                agent.getPromptTemperature(),
+                agent.getPromptTemplateId(),
+                parseSkillIds(agent.getDefaultSkillIds()),
+                parseEntryIds(agent.getChainKeyEntryIds()),
+                parseEntryIds(agent.getChainCliEntryIds()),
+                mcp,
+                subscribedBaseIds(agent.getId()));
+    }
+
+    private List<Long> subscribedBaseIds(long agentId) {
+        LinkedHashSet<Long> baseIds = new LinkedHashSet<>();
+        subscriptionMapper
+                .selectList(new LambdaQueryWrapper<AdminAiKnowledgeBaseSubscriptionEntity>()
+                        .eq(AdminAiKnowledgeBaseSubscriptionEntity::getAgentId, agentId)
+                        .orderByAsc(AdminAiKnowledgeBaseSubscriptionEntity::getId))
+                .forEach(subscription -> baseIds.add(subscription.getBaseId()));
+        return List.copyOf(baseIds);
+    }
+
+    private List<String> parseSkillIds(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return List.of();
+        }
+        try {
+            List<String> parsed = objectMapper.readValue(raw, new TypeReference<List<String>>() {});
+            if (parsed == null) {
+                return List.of();
+            }
+            LinkedHashSet<String> unique = new LinkedHashSet<>();
+            for (String skillId : parsed) {
+                if (skillId != null) {
+                    unique.add(skillId);
+                }
+            }
+            return List.copyOf(unique);
+        } catch (JsonProcessingException ex) {
+            log.warn("malformed default_skill_ids when publishing; treating as empty", ex);
+            return List.of();
+        }
+    }
+
+    private List<Long> parseEntryIds(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return List.of();
+        }
+        try {
+            List<Long> parsed = objectMapper.readValue(raw, new TypeReference<List<Long>>() {});
+            if (parsed == null) {
+                return List.of();
+            }
+            LinkedHashSet<Long> unique = new LinkedHashSet<>();
+            for (Long entryId : parsed) {
+                if (entryId != null) {
+                    unique.add(entryId);
+                }
+            }
+            return new ArrayList<>(unique);
+        } catch (JsonProcessingException ex) {
+            log.warn("malformed chain entry_ids when publishing; treating as empty", ex);
+            return List.of();
+        }
+    }
+
+    private int nextRevisionNo(long agentId) {
+        AgentAiPublishedRevisionEntity latest = revisionMapper.selectOne(
+                new LambdaQueryWrapper<AgentAiPublishedRevisionEntity>()
+                        .eq(AgentAiPublishedRevisionEntity::getAgentId, agentId)
+                        .orderByDesc(AgentAiPublishedRevisionEntity::getRevisionNo)
+                        .last("LIMIT 1"));
+        return latest == null || latest.getRevisionNo() == null ? 1 : latest.getRevisionNo() + 1;
+    }
+
+    private AdminAgentEntity requireAgent(long agentId) {
+        AdminAgentEntity agent = agentMapper.selectById(agentId);
+        if (agent == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return agent;
+    }
+
+    private AgentAiPublishedRevisionEntity requireRevision(long agentId, int revisionNo) {
+        AgentAiPublishedRevisionEntity row = revisionMapper.selectOne(
+                new LambdaQueryWrapper<AgentAiPublishedRevisionEntity>()
+                        .eq(AgentAiPublishedRevisionEntity::getAgentId, agentId)
+                        .eq(AgentAiPublishedRevisionEntity::getRevisionNo, revisionNo));
+        if (row == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return row;
+    }
+
+    private AdminAgentPublishedRevisionDetailDto toDetail(
+            AdminAgentEntity agent, AgentAiPublishedRevisionEntity row) {
+        AgentRuntimeBundle bundle = AgentRuntimeBundleCodec.parse(row.getSnapshotJson());
+        boolean live =
+                agent.getLiveRevisionNo() != null && agent.getLiveRevisionNo().equals(row.getRevisionNo());
+        return new AdminAgentPublishedRevisionDetailDto(
+                row.getRevisionNo(),
+                row.getSnapshotSchemaVersion(),
+                row.getContentHash(),
+                row.getNote(),
+                row.getPublishedAt(),
+                row.getPublishedBy(),
+                live,
+                toSnapshotDto(bundle));
+    }
+
+    private static AdminAgentRuntimeSnapshotDto toSnapshotDto(AgentRuntimeBundle bundle) {
+        return new AdminAgentRuntimeSnapshotDto(
+                bundle.systemPrompt(),
+                bundle.temperature(),
+                bundle.promptTemplateId(),
+                bundle.defaultSkillIds(),
+                bundle.chainKeyEntryIds(),
+                bundle.chainCliEntryIds(),
+                new AdminAgentMcpSnapshotDto(bundle.mcp().mode(), bundle.mcp().serverNames()),
+                bundle.knowledgeBaseIds());
+    }
+
+    private static String normalizeNote(String note) {
+        if (!StringUtils.hasText(note)) {
+            return null;
+        }
+        String trimmed = note.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+}

@@ -107,7 +107,8 @@ class AgentAiDefaultSkillsInjectionTest {
                 Mockito.mock(AgentExperienceLessonService.class),
                 Mockito.mock(AgentMcpSelectionService.class),
                 agentMapper,
-                Mockito.mock(KnowledgeSpaceResolver.class));
+                Mockito.mock(KnowledgeSpaceResolver.class),
+                Mockito.mock(com.mywebsite.agent.service.AgentLiveRuntimeBundleService.class));
         String subject = SubjectCodes.formatAgentUserSubject(200L);
         AuthContext.set(new AuthenticatedUser(TokenAudience.AGENT, subject, "u", 10L, Set.of()));
         when(rateLimitService.tryAcquire(10L, subject)).thenReturn(true);

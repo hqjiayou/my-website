@@ -106,6 +106,7 @@ from agent_services.schemas.runtime_config import (
     RuntimeConfigPushResponse,
 )
 from agent_services.schemas.skills import SkillCatalogItem, SkillCatalogResponse
+from agent_services.schemas.trace import TraceSource
 
 logger = logging.getLogger(__name__)
 
@@ -865,6 +866,10 @@ async def internal_chat_stream(request: Request, body: ChatRequest) -> Streaming
             skills_self_select_enabled=skill_collector is not None,
             skill_catalog_exclude_ids=tuple(skill_resolution.applied_ids),
             skill_load_collector=skill_collector,
+            trace_source=(
+                TraceSource.ADMIN_PREVIEW if body.preview else TraceSource.PORTAL
+            ),
+            conversation_id=body.conversation_id,
         ):
             yield event.to_sse()
 

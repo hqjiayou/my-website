@@ -11,7 +11,8 @@ import java.util.List;
  * {@code model} 是执行层回报的**实际作答模型**名（Provider model_name），只给后台看；
  * {@code requestedModel} 是本轮请求的主用入口 spec，{@code mode} 是本轮模式（CLI/KEY）。
  * 三者分开记：发生备援切换时 model 与 requestedModel 不同，不得互相覆盖（Issue #145 F2）。
- * 旧数据没有这些字段。
+ * {@code trace} 为 schemaVersion=1 单轮观测树（见 {@link AgentTrace}）；仅 ADMIN_PREVIEW 落库，
+ * Portal 写路径剥掉；旧消息无该字段时为 null，读侧不得合成。
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AgentRunMeta(
@@ -22,7 +23,8 @@ public record AgentRunMeta(
         String model,
         String requestedModel,
         String mode,
-        List<AgentCitation> citations) {
+        List<AgentCitation> citations,
+        AgentTrace trace) {
 
     public AgentRunMeta {
         usage = usage == null ? Usage.EMPTY : usage;
@@ -38,7 +40,7 @@ public record AgentRunMeta(
     /** 兼容旧构造点与旧 JSON（无 model 时缺省为 null）。 */
     public AgentRunMeta(
             Usage usage, List<ToolCall> tools, List<String> skillsApplied, List<SearchSummary> searches) {
-        this(usage, tools, skillsApplied, searches, null, null, null, null);
+        this(usage, tools, skillsApplied, searches, null, null, null, null, null);
     }
 
     /** 兼容只有实际模型、无归属字段的构造点（执行层回报走这条）。 */
@@ -48,15 +50,15 @@ public record AgentRunMeta(
             List<String> skillsApplied,
             List<SearchSummary> searches,
             String model) {
-        this(usage, tools, skillsApplied, searches, model, null, null, null);
+        this(usage, tools, skillsApplied, searches, model, null, null, null, null);
     }
 
     /** 兼容旧构造点与旧 JSON（无 searches 字段时反序列化走规范构造、缺省为空）。 */
     public AgentRunMeta(Usage usage, List<ToolCall> tools, List<String> skillsApplied) {
-        this(usage, tools, skillsApplied, List.of(), null, null, null, null);
+        this(usage, tools, skillsApplied, List.of(), null, null, null, null, null);
     }
 
-    /** 兼容尚无 citations 字段的构造点。 */
+    /** 兼容尚无 citations / trace 字段的构造点。 */
     public AgentRunMeta(
             Usage usage,
             List<ToolCall> tools,
@@ -65,10 +67,31 @@ public record AgentRunMeta(
             String model,
             String requestedModel,
             String mode) {
-        this(usage, tools, skillsApplied, searches, model, requestedModel, mode, null);
+        this(usage, tools, skillsApplied, searches, model, requestedModel, mode, null, null);
+    }
+
+    /** 兼容尚无 trace 字段的构造点。 */
+    public AgentRunMeta(
+            Usage usage,
+            List<ToolCall> tools,
+            List<String> skillsApplied,
+            List<SearchSummary> searches,
+            String model,
+            String requestedModel,
+            String mode,
+            List<AgentCitation> citations) {
+        this(usage, tools, skillsApplied, searches, model, requestedModel, mode, citations, null);
     }
 
     public static final AgentRunMeta EMPTY = new AgentRunMeta(null, null, null, null);
+
+    /** Portal 落库剥掉 trace（控体积；站点 SSE 白名单也不下发）。 */
+    public AgentRunMeta withoutTrace() {
+        return trace == null
+                ? this
+                : new AgentRunMeta(
+                        usage, tools, skillsApplied, searches, model, requestedModel, mode, citations, null);
+    }
 
     public record Usage(int requests, int toolCalls, int inputTokens, int outputTokens) {
         public static final Usage EMPTY = new Usage(0, 0, 0, 0);

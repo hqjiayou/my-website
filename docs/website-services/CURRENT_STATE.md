@@ -22,7 +22,7 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 
 ## Flyway 现状
 
-当前最新 **V73**（`infra/src/main/resources/db/migration`）。V44 起的关键脉络：
+当前最新 **V78**（`infra/src/main/resources/db/migration`）。V44 起的关键脉络：
 
 | 版本 | 内容 |
 |------|------|
@@ -32,12 +32,14 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 | V57–V64 | 知识库解耦（#209 系列）：V57 空间化第一步、V58 同步问题表换 `base_id` 键、V59 媒体平台化（#212）、V60 配置预设（#211）、V61 嵌入类作用域改知识空间、V62 模型入口平台化（#210）、V63 对话链预设、V64 删文档 `agent_id` 列 |
 | V65/V66 | `agent_kind` 类型维度（#213 UoW-A）；平台区菜单种子（#213 UoW-C） |
 | V67–V73 | 平台区重构（#214/#215）：V67 菜单四组重组、V68 入口 CLI 派生标记 `derived_source`、V69 agent 自有双链、V70 Prompt 模板与 agent 本地副本、V71 Skills 货架菜单、V72 删退役引用列、V73 退役「API 管理」菜单 |
-| V75 | 模型通道 `agent_model_channel`（凭据真相）＋`agent_model_entry.channel_id`；存量 KEY 条目按 spec 前缀 1:1 迁成 API 通道，CLI 行留空待同步认领 |
+| V74–V77 | AI Harness 菜单；模型通道 V75；Console IA V76；菜单文案 V77 |
+| V78 | Agent Studio Publish：`agent_ai_published_revision`（append-only）＋`agent.live_revision_id`/`live_revision_no` |
 
 ## Agent / Prompt 写权限（细粒度）
 
 - Agent：`AdminAgentController` 读 `admin:agent:list`；写分别为 `create`／`update`／`delete`／`status`（kind 走 update）。种子 V5→V34 已有对应码并绑 `admin` 角色；`super_admin` 走 Checker 短路。
 - Prompt 模板与 Agent Prompt 副本：读 `admin:ai-prompt:read`；写 `admin:ai-prompt:update`（V17）。Per-agent MCP 选择 PUT 同为 `ai-prompt:update`；平台 MCP 注册表仍为 `ai-model:update`。
+- **Publish（V78）**：`POST/GET /api/admin/agents/{id}/ai/published-revisions`（写 `admin:agent:update`、读 `admin:agent:list`）。Save（各 PUT）只改工作副本；Publish 冻结 Runtime Bundle 并切 `live_revision_*`。同 hash 空转 409。不复用 `agent.version`。**Restore**：`POST .../published-revisions/{revisionNo}/restore`（`admin:agent:update`，修订缺失 404）单事务把快照写回工作副本（agent 行 + MCP selection + 知识订阅对齐；订阅里已不存在的空间跳过并回 `skippedKnowledgeBaseIds`，自建空间创建者行保留），**不改 `live_revision_*`、不增删修订**，需再 Publish 才对 Portal 生效。切 live 的 Rollback／假历史未做；**admin-web 已接线**（顶栏 Publish + Versions 真列表 + 已发布行「恢复」）。
 
 ## 平台区与模型管理（#214/#215）
 
@@ -70,13 +72,14 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 
 ## 对话、试聊与用量（要点）
 
-- Portal 双模式：chat/stream 请求 `mode` 必填（KEY/CLI），按模式组链、备援封闭在模式内；所选模式无可用入口时 Java 直接 BLOCKED、不发执行层。后台试聊只注入该模式主用入口、不带备援；预览可传 `mode`/`skills`/`todos`，显式 `skills`（含空数组）以请求为准、缺省读 agent 自有技能集。
+- Portal 双模式：chat/stream 请求 `mode` 必填（KEY/CLI），按模式组链、备援封闭在模式内；所选模式无可用入口时 Java 直接 BLOCKED、不发执行层。**正式对话配置源（拍板 B）**：有 `live_revision_*` 时读已发布快照（Prompt／技能／双链／MCP／知识订阅 baseId[]）；无 live 时兼容读工作副本。后台试聊（Admin Preview）仍只读工作副本；只注入该模式主用入口、不带备援；预览可传 `mode`/`skills`/`todos`，显式 `skills`（含空数组）以请求为准、缺省读 agent 自有技能集。
 - 对外 API 网关 `/v1/**`：`GET /v1/models` 列 enabled 且有 alias 的入口；`POST /v1/chat/completions` 按 alias 精确匹配（第一期只支持 OpenAI 兼容入口），429/5xx/连接失败顺链重试，流式已写出字节后不再切换。
 - 用量记账（#140）：`agent_ai_usage` 一表覆盖 Portal 聊天／后台试聊／对外网关／经验提炼四来源，每请求一行、写入失败只 log；`GET /api/admin/ai/usage` 按日/agent/模型聚合＋明细（用量页在统计组）。
 - 经验沉淀（#184）：提炼管线、人审界面（`/api/admin/ai/experience-lessons`，AI 设置页「经验沉淀」节）、请求注入均已落地（已批准条目随 `AgentChatRequest.experienceLessons` 下发，Python 侧组装为独立提示段，开关默认开）；剩 UoW-5 全链实走度量收官（本机验收挂账）。
 
 ## agent-services（Python）现状
 
+- **DONE.trace（schemaVersion=1）**：流式成功终态携带单轮 Trace（AGENT 根 + 真实 TOOL spans，`toolCallId` 对齐 SSE）；无工具不编造 TOOL；无 Provider 仍 503、中途失败 ERROR 可带 `status=error` 根 span（ADR-0004）。Python **不落库**。Java **ADMIN_PREVIEW** 在有非空 `DONE.reply` 时把 `trace` 写入 ASSISTANT `agent_meta.trace`（回填 `conversationId`/`assistantMessageId`）；`GET .../ai/conversations/{id}/messages` 读回；旧消息无 trace → null。Portal SSE 白名单与落库均不下发/不写 `trace`。admin-web Playground「本轮执行」有真实 spans 才画轻量树（仅 AGENT+TOOL）；无 spans 不合成 PREPARE/MODEL。契约见 [`docs/contracts/AGENT_TRACE_CONTRACT.md`](../contracts/AGENT_TRACE_CONTRACT.md)。
 - **harness 四文件分层**（`services/agent-services/harness/`，共约 10.5KB）：`background.md`（665B）、`guardrails.md`（2965B）、`tool_guidance.md`（3409B）、`EXPERIENCE.md`（3500B，L1–L5 存档；现役经验走 #184 条目注入）。每轮对话由 `assemble_harness` 现读磁盘组装，运行时零 Harness² 递归代码。
 - **skills 本体**是 `services/agent-services/skills/` 下的文件定义（12 个技能目录）；Java 侧只经货架页与自有技能集引用 id。
 - **后台任务工具**（#188 v1）：`agent/background_tasks.py` 提供 spawn/get/list/cancel 四工具，默认注册；注册表仅进程内内存（TTL 1 小时），无 UI 入口、无完成通知，落库/列表页/通知的 v2 未立项。

@@ -140,7 +140,19 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
             conversationMapper.updateById(conversation);
         }
         insertMessage(conversation, AdminAiMessageEntity.ROLE_USER, userMessage, null);
-        insertMessage(conversation, AdminAiMessageEntity.ROLE_ASSISTANT, reply, writeRunMeta(runMeta));
+        // 先落 ASSISTANT 再回填 trace.conversationId / assistantMessageId（契约预留字段）。
+        AdminAiMessageEntity assistant = insertMessage(
+                conversation,
+                AdminAiMessageEntity.ROLE_ASSISTANT,
+                reply,
+                writeRunMeta(withTraceRefs(runMeta, conversation.getId(), null)));
+        if (runMeta != null && runMeta.trace() != null && assistant.getId() != null) {
+            String withIds = writeRunMeta(withTraceRefs(runMeta, conversation.getId(), assistant.getId()));
+            if (withIds != null) {
+                assistant.setAgentMeta(withIds);
+                messageMapper.updateById(assistant);
+            }
+        }
         return conversation.getId();
     }
 
@@ -154,7 +166,8 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
         return conversation;
     }
 
-    private void insertMessage(AdminAiConversationEntity conversation, String role, String content, String agentMeta) {
+    private AdminAiMessageEntity insertMessage(
+            AdminAiConversationEntity conversation, String role, String content, String agentMeta) {
         AdminAiMessageEntity message = new AdminAiMessageEntity();
         message.setConversationId(conversation.getId());
         message.setAgentId(conversation.getAgentId());
@@ -162,6 +175,27 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
         message.setContent(content);
         message.setAgentMeta(agentMeta);
         messageMapper.insert(message);
+        return message;
+    }
+
+    /** Preview 落库：把会话 / 助手消息 id 写进 trace（Python 常缺省）。无 trace 时原样返回。 */
+    private static AgentRunMeta withTraceRefs(AgentRunMeta runMeta, Long conversationId, Long assistantMessageId) {
+        if (runMeta == null || runMeta.trace() == null) {
+            return runMeta;
+        }
+        String cid = conversationId == null ? runMeta.trace().conversationId() : String.valueOf(conversationId);
+        String mid =
+                assistantMessageId == null ? runMeta.trace().assistantMessageId() : String.valueOf(assistantMessageId);
+        return new AgentRunMeta(
+                runMeta.usage(),
+                runMeta.tools(),
+                runMeta.skillsApplied(),
+                runMeta.searches(),
+                runMeta.model(),
+                runMeta.requestedModel(),
+                runMeta.mode(),
+                runMeta.citations(),
+                runMeta.trace().withRefs(cid, mid));
     }
 
     /** 观测数据序列化失败不得让已成功的一轮回滚：记日志后存 NULL（与 agent-app 同口径）。 */

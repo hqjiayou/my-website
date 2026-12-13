@@ -50,6 +50,12 @@ public class AdminAgentEntity extends AbstractAuditableEntity {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String chainCliEntryIds;
 
+    /** V78：当前对 Portal 正式对话生效的已发布修订 id；NULL＝从未 Publish。 */
+    private Long liveRevisionId;
+
+    /** V78：live 修订号（与 liveRevisionId 同步；不复用 version 乐观锁）。 */
+    private Integer liveRevisionNo;
+
     public String getAgentCode() {
         return agentCode;
     }
@@ -160,5 +166,21 @@ public class AdminAgentEntity extends AbstractAuditableEntity {
 
     public void setDefaultSkillIds(String defaultSkillIds) {
         this.defaultSkillIds = defaultSkillIds;
+    }
+
+    public Long getLiveRevisionId() {
+        return liveRevisionId;
+    }
+
+    public void setLiveRevisionId(Long liveRevisionId) {
+        this.liveRevisionId = liveRevisionId;
+    }
+
+    public Integer getLiveRevisionNo() {
+        return liveRevisionNo;
+    }
+
+    public void setLiveRevisionNo(Integer liveRevisionNo) {
+        this.liveRevisionNo = liveRevisionNo;
     }
 }

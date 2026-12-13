@@ -25,6 +25,7 @@ from agent_services.agent.knowledge_tools import (
     KnowledgeSearchCollector,
 )
 from agent_services.agent.memory import extract_memories
+from agent_services.agent.run_trace import RunTraceRecorder, build_done_summary
 from agent_services.agent.runtime import (
     BUDGET_EXCEEDED,
     MAX_TOOL_TRACE,
@@ -61,6 +62,7 @@ from agent_services.schemas.chat import (
 )
 from agent_services.schemas.stream import AgentStreamEvent, AgentStreamEventType
 from agent_services.schemas.todo import TodoItem
+from agent_services.schemas.trace import TraceSource, TraceStatus
 
 logger = logging.getLogger(__name__)
 
@@ -116,11 +118,25 @@ class StreamTextWindow:
         self._buf = ""
 
 
-def _error_event(error_code: str, message: str) -> AgentStreamEvent:
-    return AgentStreamEvent(
-        type=AgentStreamEventType.ERROR,
-        data={"errorCode": error_code, "message": message},
-    )
+def _error_event(
+    error_code: str,
+    message: str,
+    *,
+    trace: dict[str, object] | None = None,
+) -> AgentStreamEvent:
+    data: dict[str, object] = {"errorCode": error_code, "message": message}
+    if trace is not None:
+        data["trace"] = trace
+    return AgentStreamEvent(type=AgentStreamEventType.ERROR, data=data)
+
+
+def _finish_error_trace(
+    recorder: RunTraceRecorder | None,
+    status: TraceStatus = TraceStatus.ERROR,
+) -> dict[str, object] | None:
+    if recorder is None:
+        return None
+    return recorder.finish(status).to_api()
 
 
 async def stream_chat_events(
@@ -161,9 +177,15 @@ async def stream_chat_events(
     skills_self_select_enabled: bool = False,
     skill_catalog_exclude_ids: tuple[str, ...] = (),
     skill_load_collector: SkillLoadCollector | None = None,
+    trace_source: TraceSource = TraceSource.PORTAL,
+    conversation_id: str | None = None,
 ) -> AsyncIterator[AgentStreamEvent]:
     resolved_budget = budget or RunBudget()
     window_chars = resolved_stream_window_chars(resolved_budget)
+    recorder = RunTraceRecorder(
+        source=trace_source,
+        conversation_id=conversation_id,
+    )
     # 摘要与主 run 共用 RunUsage，计入同一 AGENT_MAX_* 总账（Issue #198）。
     run_usage = RunUsage()
     history_summary = await prepare_history_summary(
@@ -233,6 +255,7 @@ async def stream_chat_events(
                         knowledge_collector,
                         visualization_collector,
                         window_chars=window_chars,
+                        recorder=recorder,
                     ):
                         if isinstance(event, AgentStreamEvent):
                             yield event
@@ -242,12 +265,17 @@ async def stream_chat_events(
                 raise
             except Exception as exc:  # noqa: BLE001
                 if not entered:
-                    yield _error_event("MCP_UNAVAILABLE", mcp_unavailable_message(exc))
+                    yield _error_event(
+                        "MCP_UNAVAILABLE",
+                        mcp_unavailable_message(exc),
+                        trace=_finish_error_trace(recorder),
+                    )
                     return
                 logger.warning("AI provider call failed after MCP connect", exc_info=exc)
                 yield _error_event(
                     "EXTERNAL_DEPENDENCY_BLOCKED",
                     external_failure_message("AI provider call failed", exc),
+                    trace=_finish_error_trace(recorder),
                 )
                 return
         else:
@@ -258,6 +286,7 @@ async def stream_chat_events(
                 knowledge_collector,
                 visualization_collector,
                 window_chars=window_chars,
+                recorder=recorder,
             ):
                 if isinstance(event, AgentStreamEvent):
                     yield event
@@ -265,18 +294,27 @@ async def stream_chat_events(
                     output = event
     except UsageLimitExceeded as exc:
         # 已流出的部分文本不作为成功回复：没有 DONE，Java 不落库
-        yield _error_event(BUDGET_EXCEEDED, budget_exceeded_message(exc))
+        yield _error_event(
+            BUDGET_EXCEEDED,
+            budget_exceeded_message(exc),
+            trace=_finish_error_trace(recorder, TraceStatus.INTERRUPTED),
+        )
         return
     except Exception as exc:  # noqa: BLE001
         logger.warning("AI provider call failed", exc_info=exc)
         yield _error_event(
             "EXTERNAL_DEPENDENCY_BLOCKED",
             external_failure_message("AI provider call failed", exc),
+            trace=_finish_error_trace(recorder),
         )
         return
 
     if output is None or not output.reply:
-        yield _error_event("EXTERNAL_DEPENDENCY_BLOCKED", "AI provider returned an empty response.")
+        yield _error_event(
+            "EXTERNAL_DEPENDENCY_BLOCKED",
+            "AI provider returned an empty response.",
+            trace=_finish_error_trace(recorder),
+        )
         return
 
     identity = model_identity_line(model)
@@ -366,6 +404,15 @@ async def stream_chat_events(
         )
         if extracted:
             done_data["extractedMemories"] = extracted
+    done_data["trace"] = recorder.finish(
+        TraceStatus.COMPLETED,
+        summary=build_done_summary(
+            usage=grounded_usage,
+            tools=grounded_tools,
+            model=output.model,
+            skills_applied=final_skills_applied,
+        ),
+    ).to_api()
     yield AgentStreamEvent(type=AgentStreamEventType.DONE, data=done_data)
 
 
@@ -377,6 +424,7 @@ async def _emit_agent_stream(
     visualization_collector: VisualizationCollector | None = None,
     *,
     window_chars: int = 0,
+    recorder: RunTraceRecorder | None = None,
 ) -> AsyncIterator[AgentStreamEvent | _StreamOutput]:
     """把 Pydantic AI 的 run 事件流映射为应用层事件（单一通道、真实时序）。
 
@@ -420,6 +468,11 @@ async def _emit_agent_stream(
                         data={"delta": delta.content_delta},
                     )
             elif isinstance(event, FunctionToolCallEvent):
+                if recorder is not None:
+                    recorder.on_tool_start(
+                        tool_call_id=event.tool_call_id,
+                        tool_name=event.part.tool_name,
+                    )
                 yield AgentStreamEvent(
                     type=AgentStreamEventType.TOOL_START,
                     data={
@@ -431,6 +484,12 @@ async def _emit_agent_stream(
                 ok = tool_succeeded(event.part)
                 if len(tool_trace) < MAX_TOOL_TRACE:
                     tool_trace.append({"name": event.part.tool_name, "ok": ok})
+                if recorder is not None:
+                    recorder.on_tool_result(
+                        tool_call_id=event.tool_call_id,
+                        tool_name=event.part.tool_name,
+                        ok=ok,
+                    )
                 # 返回正文只收进 grounding 语料，不进事件流（§21.4 不变）。
                 content_text = tool_content_text(event.part.content)
                 if content_text:

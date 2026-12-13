@@ -25,11 +25,13 @@ import com.mywebsite.agent.entity.AgentAiConversationEntity;
 import com.mywebsite.agent.entity.AgentAiConversationShareEntity;
 import com.mywebsite.agent.entity.AgentAiMessageEntity;
 import com.mywebsite.agent.entity.AgentEntity;
+import com.mywebsite.agent.dto.AgentRuntimeBundle;
 import com.mywebsite.agent.mapper.AgentAiConversationMapper;
 import com.mywebsite.agent.mapper.AgentAiConversationShareMapper;
 import com.mywebsite.agent.mapper.AgentAiMessageMapper;
 import com.mywebsite.agent.mapper.AgentMapper;
 import com.mywebsite.agent.service.AgentAiConversationService;
+import com.mywebsite.agent.service.AgentLiveRuntimeBundleService;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -76,6 +78,7 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
     private final AgentAiMessageMapper messageMapper;
     private final AgentMapper agentMapper;
     private final AgentAiConversationShareMapper shareMapper;
+    private final AgentLiveRuntimeBundleService liveRuntimeBundleService;
     private final ObjectMapper objectMapper;
 
     public AgentAiConversationServiceImpl(
@@ -83,11 +86,13 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
             AgentAiMessageMapper messageMapper,
             AgentMapper agentMapper,
             AgentAiConversationShareMapper shareMapper,
+            AgentLiveRuntimeBundleService liveRuntimeBundleService,
             ObjectMapper objectMapper) {
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
         this.agentMapper = agentMapper;
         this.shareMapper = shareMapper;
+        this.liveRuntimeBundleService = liveRuntimeBundleService;
         this.objectMapper = objectMapper;
     }
 
@@ -103,6 +108,17 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
             conversation.setAgentId(agentId);
             conversation.setAgentUserId(agentUserId);
             history = List.of();
+        }
+        // 拍板 B：有 live 修订则正式对话读冻结快照；无 live 兼容读工作副本。
+        java.util.Optional<AgentRuntimeBundle> live = liveRuntimeBundleService.findLiveBundle(agentId);
+        if (live.isPresent()) {
+            AgentRuntimeBundle bundle = live.get();
+            return new ChatPreparation(
+                    conversation,
+                    history,
+                    toPromptProfile(bundle),
+                    readTodos(conversation),
+                    ownSkillIds(bundle.defaultSkillIds()));
         }
         AgentEntity agent = agentMapper.selectById(agentId);
         return new ChatPreparation(
@@ -580,6 +596,16 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
         return new AgentPromptProfile(agent.getPromptSystemPrompt(), temperature);
     }
 
+    private static AgentPromptProfile toPromptProfile(AgentRuntimeBundle bundle) {
+        if (bundle.promptTemplateId() == null
+                && !StringUtils.hasText(bundle.systemPrompt())
+                && bundle.temperature() == null) {
+            return null;
+        }
+        Double temperature = bundle.temperature() == null ? null : bundle.temperature().doubleValue();
+        return new AgentPromptProfile(bundle.systemPrompt(), temperature);
+    }
+
     /**
      * agent 自有默认 skill 集（Issue #211 UoW-9 引入、#214 UoW-4 改读自有字段）：
      * {@code default_skill_ids} 是有序 JSON 数组文本，解析后原序透传——未知 id
@@ -610,6 +636,15 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                     ex);
             return null;
         }
+    }
+
+    private static List<String> ownSkillIds(List<String> skillIds) {
+        if (skillIds == null || skillIds.isEmpty()) {
+            return null;
+        }
+        List<String> skills =
+                new ArrayList<>(new LinkedHashSet<>(skillIds.stream().filter(Objects::nonNull).toList()));
+        return skills.isEmpty() ? null : List.copyOf(skills);
     }
 
     private List<AgentTodoItem> readTodos(AgentAiConversationEntity conversation) {
@@ -793,16 +828,25 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                 runMeta.searches(),
                 runMeta.model(),
                 requested != null ? requested : runMeta.requestedModel(),
-                resolvedMode != null ? resolvedMode : runMeta.mode());
+                resolvedMode != null ? resolvedMode : runMeta.mode(),
+                runMeta.citations(),
+                runMeta.trace());
     }
 
-    /** 观测数据序列化失败不得让已成功的一轮回滚：记日志后存 NULL。 */
+    /**
+     * 观测数据序列化失败不得让已成功的一轮回滚：记日志后存 NULL。
+     * Portal 站点侧剥掉 {@code trace}（仅 ADMIN_PREVIEW 落库；SSE 白名单也不下发）。
+     */
     private String writeRunMeta(AgentRunMeta runMeta) {
-        if (runMeta == null || runMeta.equals(AgentRunMeta.EMPTY)) {
+        if (runMeta == null) {
+            return null;
+        }
+        AgentRunMeta portalMeta = runMeta.withoutTrace();
+        if (portalMeta.equals(AgentRunMeta.EMPTY)) {
             return null;
         }
         try {
-            return objectMapper.writeValueAsString(runMeta);
+            return objectMapper.writeValueAsString(portalMeta);
         } catch (JsonProcessingException ex) {
             log.warn("Failed to serialize agent run meta, stored as null", ex);
             return null;

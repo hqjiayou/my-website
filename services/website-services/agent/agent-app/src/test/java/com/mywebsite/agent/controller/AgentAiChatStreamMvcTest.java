@@ -92,7 +92,11 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
                             "DONE",
                             "{\"reply\":\"hi\",\"providerStatus\":\"LIVE\",\"skillsApplied\":[\"orchestration\"],"
                                     + "\"usage\":{\"requests\":1},\"tools\":[{\"name\":\"search_site_knowledge\",\"ok\":true}],"
-                                    + "\"todos\":[]}");
+                                    + "\"todos\":[],\"trace\":{\"traceId\":\"portal-secret-trace\",\"schemaVersion\":1,"
+                                    + "\"source\":\"PORTAL\",\"status\":\"completed\",\"startedAt\":\"2026-12-10T12:00:00.000Z\","
+                                    + "\"rootSpanId\":\"r1\",\"spans\":[{\"spanId\":\"r1\",\"parentSpanId\":null,"
+                                    + "\"kind\":\"AGENT\",\"name\":\"Agent execution\",\"status\":\"ok\","
+                                    + "\"startedAt\":\"2026-12-10T12:00:00.000Z\",\"attributes\":{},\"input\":null,\"output\":null}]}}");
                     return null;
                 })
                 .when(agentClient)
@@ -113,8 +117,16 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
                         "event:DONE",
                         "\"reply\":\"hi\"",
                         "event:CONVERSATION");
-        // 工具返回正文、DONE 的用量/轨迹、未知事件与 START 的 skills 仍不下发。
-        assertThat(body).doesNotContain("SECRET-CONTENT", "orchestration", "usage", "FUTURE_EVENT", "\"tools\"");
+        // 工具返回正文、DONE 的用量/轨迹/trace、未知事件与 START 的 skills 仍不下发。
+        assertThat(body)
+                .doesNotContain(
+                        "SECRET-CONTENT",
+                        "orchestration",
+                        "usage",
+                        "FUTURE_EVENT",
+                        "\"tools\"",
+                        "portal-secret-trace",
+                        "schemaVersion");
     }
 
     @Test
@@ -232,7 +244,14 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
                             "{\"reply\":\"hi\",\"providerStatus\":\"LIVE\",\"todos\":[],"
                                     + "\"tools\":[{\"name\":\"search_site_knowledge\",\"ok\":true}],"
                                     + "\"searches\":[{\"query\":\"hours\",\"hitCount\":2,"
-                                    + "\"sources\":[{\"sourceId\":\"kb:4\",\"chunkIndex\":1,\"score\":0.25}]}]}");
+                                    + "\"sources\":[{\"sourceId\":\"kb:4\",\"chunkIndex\":1,\"score\":0.25}]}],"
+                                    + "\"trace\":{\"traceId\":\"must-not-persist\",\"schemaVersion\":1,"
+                                    + "\"source\":\"PORTAL\",\"status\":\"completed\","
+                                    + "\"startedAt\":\"2026-12-10T12:00:00.000Z\",\"rootSpanId\":\"r1\","
+                                    + "\"spans\":[{\"spanId\":\"r1\",\"parentSpanId\":null,\"kind\":\"AGENT\","
+                                    + "\"name\":\"Agent execution\",\"status\":\"ok\","
+                                    + "\"startedAt\":\"2026-12-10T12:00:00.000Z\",\"attributes\":{},"
+                                    + "\"input\":null,\"output\":null}]}}");
                     return null;
                 })
                 .when(agentClient)
@@ -250,6 +269,13 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
         assertThat(process).isNotNull();
         assertThat(process.tools()).containsExactly(new AgentAiMessageDto.Process.Tool("search_site_knowledge", true));
         assertThat(process.searches()).containsExactly(new AgentAiMessageDto.Process.Search("hours", 2));
+
+        // Portal 只落过程摘要白名单字段；DONE.trace 不进 agent_meta。
+        String agentMeta = jdbcTemplate.queryForObject(
+                "SELECT agent_meta FROM agent_ai_message WHERE conversation_id = ? AND role = 'ASSISTANT'",
+                String.class,
+                conversationId);
+        assertThat(agentMeta).doesNotContain("must-not-persist").doesNotContain("\"trace\"");
     }
 
     @Test

@@ -1,0 +1,81 @@
+# AGENT_TRACE_CONTRACT
+
+```yaml
+artifact_type: CONTRACT
+status: CURRENT
+last_verified: 2026-12-11
+```
+
+单轮 Agent run 的执行观测 Trace（schemaVersion=1）。**生产方**：`agent-services`（DONE / 失败终态 ERROR）。**持久化**：Java 将 `DONE.trace` 写入 ASSISTANT `agent_ai_message.agent_meta.trace`（嵌 JSON，不建独立 Trace 表）；**仅 ADMIN_PREVIEW** 有非空 `DONE.reply` 时落库，并回填 `conversationId` / `assistantMessageId`。Portal 站点 SSE 白名单不下发 `trace`，Portal 落库剥掉 `trace`。旧消息无 `trace` → null，读侧不得合成树。ERROR 事件可带 `status=error` 同形 trace（形状兼容）；无 DONE 的失败轮仍不落消息。
+
+## 粒度与事件
+
+| 项 | 约定 |
+|----|------|
+| 粒度 | 单轮 run（ADMIN_PREVIEW 为首要；`source` 亦可为 `PORTAL`） |
+| 流式 | **不**加 `SPAN_*` 事件；整棵树挂在最终 `DONE.data.trace` |
+| 失败 | 无 Provider → HTTP 503 `EXTERNAL_DEPENDENCY_BLOCKED`（无 SSE DONE）；中途失败 → `ERROR`，可带 `status=error` 的同形 `trace`（仅真实根 / 已发生 TOOL），**不得** `completed` + 假满树（ADR-0004） |
+| 生产节点 | 仅 `AGENT` 根 + 真实发生的 `TOOL`；禁止 `PREPARE` / `MODEL` 等半真实 kind |
+| I/O | `input` / `output` 默认 `null`（形状预留） |
+| 对齐 | TOOL span 的 `attributes.toolCallId` 必须对上本轮 `TOOL_START` / `TOOL_RESULT` |
+
+## DONE.trace 形状（schemaVersion=1）
+
+```json
+{
+  "traceId": "<uuidv7>",
+  "schemaVersion": 1,
+  "source": "ADMIN_PREVIEW",
+  "status": "completed",
+  "startedAt": "2026-12-10T12:00:00.000Z",
+  "endedAt": "2026-12-10T12:00:01.200Z",
+  "durationMs": 1200,
+  "rootSpanId": "<uuid>",
+  "spans": [
+    {
+      "spanId": "<uuid>",
+      "parentSpanId": null,
+      "kind": "AGENT",
+      "name": "Agent execution",
+      "status": "ok",
+      "startedAt": "...",
+      "endedAt": "...",
+      "durationMs": 1200,
+      "attributes": {},
+      "input": null,
+      "output": null
+    },
+    {
+      "spanId": "<uuid>",
+      "parentSpanId": "<rootSpanId>",
+      "kind": "TOOL",
+      "name": "search_site_knowledge",
+      "status": "ok",
+      "startedAt": "...",
+      "endedAt": "...",
+      "durationMs": 80,
+      "attributes": { "toolCallId": "<same as SSE>", "ok": true },
+      "input": null,
+      "output": null
+    }
+  ],
+  "summary": {
+    "usage": { "requests": 2, "toolCalls": 1, "inputTokens": 0, "outputTokens": 0 },
+    "tools": [{ "name": "search_site_knowledge", "ok": true }],
+    "model": "optional-served-name",
+    "skillsApplied": ["optional"]
+  }
+}
+```
+
+可选预留（本刀 Python 常缺省、不写 null 噪音）：`conversationId`、`assistantMessageId`（落库后由 Java 回填）。无工具轮：`spans` 仅 AGENT 根，不编造 TOOL。时钟 / `durationMs` 仅有证据才写。
+
+## 下一刀（明确未做）
+
+- Portal 用户侧完整 Trace；节点 I/O 正文
+- ERROR 轮（无 DONE）落库
+- 跨轮 Trace / Conversations 冒充 Trace / Rollback
+
+已落地：Python 生产 DONE.trace；Java Preview `agent_meta.trace` 落库／读回；admin-web 有真实 spans 才画轻量树（禁止假 PREPARE/MODEL）。
+
+实现与测：Python `schemas/trace.py` / `run_trace.py` / `tests/test_trace_contract.py`；Java `AgentTrace` + Preview `agent_meta.trace` 落库／`GET .../messages` 读回（`AdminAiManagementMvcTest`、`AgentTraceWireTest`）；admin-web Inspector / e2e `04`。

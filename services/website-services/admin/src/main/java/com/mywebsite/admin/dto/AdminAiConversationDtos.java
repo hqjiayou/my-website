@@ -17,7 +17,10 @@ public final class AdminAiConversationDtos {
             OffsetDateTime lastMessageAt,
             OffsetDateTime createdAt) {}
 
-    /** {@code agentMeta}：ASSISTANT 消息的运行元数据（用量/工具轨迹/skills），无或格式异常时为 null。 */
+    /**
+     * {@code agentMeta}：ASSISTANT 运行元数据（用量/工具轨迹/skills，以及 Preview 落库的 {@code trace}）；
+     * 无 / 历史数据 / 损坏 → null。旧消息无 {@code trace} 时该字段为 null，不得合成树。
+     */
     public record AdminAiMessageDto(
             Long id, String role, String content, OffsetDateTime createdAt, AgentRunMeta agentMeta) {}
 

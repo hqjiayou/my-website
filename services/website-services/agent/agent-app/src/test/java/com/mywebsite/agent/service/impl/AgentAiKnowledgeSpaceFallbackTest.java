@@ -138,7 +138,8 @@ class AgentAiKnowledgeSpaceFallbackTest {
                 mock(AgentExperienceLessonService.class),
                 mock(AgentMcpSelectionService.class),
                 agentMapper,
-                knowledgeSpaceResolver);
+                knowledgeSpaceResolver,
+                mock(com.mywebsite.agent.service.AgentLiveRuntimeBundleService.class));
         String subject = SubjectCodes.formatAgentUserSubject(200L);
         AuthContext.set(new AuthenticatedUser(TokenAudience.AGENT, subject, "u", 10L, Set.of()));
     }

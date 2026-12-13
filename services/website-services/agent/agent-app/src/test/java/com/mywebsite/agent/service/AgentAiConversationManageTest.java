@@ -56,7 +56,12 @@ class AgentAiConversationManageTest {
     @BeforeEach
     void setUp() {
         service = new AgentAiConversationServiceImpl(
-                conversationMapper, messageMapper, agentMapper, shareMapper, new ObjectMapper());
+                conversationMapper,
+                messageMapper,
+                agentMapper,
+                shareMapper,
+                org.mockito.Mockito.mock(com.mywebsite.agent.service.AgentLiveRuntimeBundleService.class),
+                new ObjectMapper());
     }
 
     @Test

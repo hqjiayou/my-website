@@ -106,7 +106,8 @@ class AgentAiMemoryInjectionTest {
                 org.mockito.Mockito.mock(AgentExperienceLessonService.class),
                 org.mockito.Mockito.mock(AgentMcpSelectionService.class),
                 agentMapper,
-                org.mockito.Mockito.mock(KnowledgeSpaceResolver.class));
+                org.mockito.Mockito.mock(KnowledgeSpaceResolver.class),
+                org.mockito.Mockito.mock(com.mywebsite.agent.service.AgentLiveRuntimeBundleService.class));
     }
 
     @AfterEach

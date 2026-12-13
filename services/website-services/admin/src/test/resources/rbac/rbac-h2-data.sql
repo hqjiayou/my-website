@@ -8,6 +8,7 @@ DELETE FROM site_content;
 DELETE FROM media_reference;
 DELETE FROM media_file;
 DELETE FROM site_appearance;
+DELETE FROM agent_ai_published_revision;
 DELETE FROM agent;
 
 INSERT INTO admin_user (id, username, display_name, status, deleted, created_at, updated_at, version)

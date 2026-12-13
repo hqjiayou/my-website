@@ -337,7 +337,9 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data[0].agentMeta").doesNotExist())
                 .andExpect(jsonPath("$.data[1].agentMeta.usage.toolCalls").value(1))
                 .andExpect(jsonPath("$.data[1].agentMeta.tools[0].name").value("list_todos"))
-                .andExpect(jsonPath("$.data[1].agentMeta.skillsApplied[0]").value("orchestration"));
+                .andExpect(jsonPath("$.data[1].agentMeta.skillsApplied[0]").value("orchestration"))
+                // 旧 fixture 无 trace：读侧为 null，不得合成树。
+                .andExpect(jsonPath("$.data[1].agentMeta.trace").doesNotExist());
     }
 
     @Test
@@ -977,6 +979,93 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     }
 
     @Test
+    void previewDoneWithToolTracePersistsToolSpanAndToolCallId() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        clearConversationRows(agentId);
+        createPreviewEntry(token, agentId, "preview-trace-tool", "openai:muse-wonder-1.0", true);
+        stubPreviewDoneWithTrace(
+                "with tools",
+                """
+                {
+                  "traceId":"019a0000-0000-7000-8000-0000000000aa",
+                  "schemaVersion":1,
+                  "source":"ADMIN_PREVIEW",
+                  "status":"completed",
+                  "startedAt":"2026-12-10T12:00:00.000Z",
+                  "endedAt":"2026-12-10T12:00:01.000Z",
+                  "durationMs":1000,
+                  "rootSpanId":"root-aa",
+                  "spans":[
+                    {
+                      "spanId":"root-aa","parentSpanId":null,"kind":"AGENT","name":"Agent execution",
+                      "status":"ok","startedAt":"2026-12-10T12:00:00.000Z","endedAt":"2026-12-10T12:00:01.000Z",
+                      "durationMs":1000,"attributes":{},"input":null,"output":null
+                    },
+                    {
+                      "spanId":"tool-aa","parentSpanId":"root-aa","kind":"TOOL","name":"search_site_knowledge",
+                      "status":"ok","startedAt":"2026-12-10T12:00:00.100Z","endedAt":"2026-12-10T12:00:00.180Z",
+                      "durationMs":80,"attributes":{"toolCallId":"call-42","ok":true},"input":null,"output":null
+                    }
+                  ]
+                }
+                """);
+
+        String sse = streamPreview(token, agentId, "{\"message\":\"search hours\"}");
+        long conversationId = conversationIdFrom(sse);
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.schemaVersion").value(1))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.source").value("ADMIN_PREVIEW"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.status").value("completed"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.conversationId").value(String.valueOf(conversationId)))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.assistantMessageId").isNotEmpty())
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[0].kind").value("AGENT"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].kind").value("TOOL"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].name").value("search_site_knowledge"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].attributes.toolCallId").value("call-42"));
+    }
+
+    @Test
+    void previewDoneWithoutToolsPersistsAgentRootOnly() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        clearConversationRows(agentId);
+        createPreviewEntry(token, agentId, "preview-trace-plain", "openai:muse-wonder-1.0", true);
+        stubPreviewDoneWithTrace(
+                "plain",
+                """
+                {
+                  "traceId":"019a0000-0000-7000-8000-0000000000bb",
+                  "schemaVersion":1,
+                  "source":"ADMIN_PREVIEW",
+                  "status":"completed",
+                  "startedAt":"2026-12-10T12:00:00.000Z",
+                  "rootSpanId":"root-bb",
+                  "spans":[
+                    {
+                      "spanId":"root-bb","parentSpanId":null,"kind":"AGENT","name":"Agent execution",
+                      "status":"ok","startedAt":"2026-12-10T12:00:00.000Z",
+                      "attributes":{},"input":null,"output":null
+                    }
+                  ]
+                }
+                """);
+
+        String sse = streamPreview(token, agentId, "{\"message\":\"hi\"}");
+        long conversationId = conversationIdFrom(sse);
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans.length()").value(1))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[0].kind").value("AGENT"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1]").doesNotExist());
+    }
+
+    @Test
     void previewDonePersistsAdminPreviewConversationWithoutMemory() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);
@@ -1094,6 +1183,26 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                     AgentStreamListener listener = invocation.getArgument(1);
                     listener.onEvent("START", "{}");
                     listener.onEvent("DONE", "{\"reply\":\"" + reply + "\"}");
+                    return null;
+                })
+                .when(agentClient)
+                .chatStream(any(), any());
+    }
+
+    private void stubPreviewDoneWithTrace(String reply, String traceJson) {
+        doAnswer(invocation -> {
+                    awaitPreviewGate();
+                    AgentStreamListener listener = invocation.getArgument(1);
+                    listener.onEvent("START", "{}");
+                    listener.onEvent(
+                            "DONE",
+                            "{\"reply\":\""
+                                    + reply
+                                    + "\",\"providerStatus\":\"LIVE\","
+                                    + "\"usage\":{\"requests\":1,\"toolCalls\":0,\"inputTokens\":0,\"outputTokens\":0},"
+                                    + "\"tools\":[],\"skillsApplied\":[],\"trace\":"
+                                    + traceJson
+                                    + "}");
                     return null;
                 })
                 .when(agentClient)

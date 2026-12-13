@@ -31,7 +31,7 @@ supersedes:
 | **Admin Web** | PARTIAL（主域 + 运营聚合 + 站点 AI 管理 FORCE REAL；工作台以 Agent 为中心、发布检查由 REAL API 推导；占位页） | 见 [`../admin-web/CURRENT_STATE.md`](../admin-web/CURRENT_STATE.md) |
 | **Site Web** | REMOVED（2026-10-28，PR #108） | `apps/site-web` 与公开内容 API 已移除（见上方架构变更）；站点用户登录在 `apps/agent-portal` |
 | **Backend (website-services)** | PARTIAL（主业务 COMPLETE_V1；安全门（Auth XFF）RESOLVED） | 见 [`../website-services/CURRENT_STATE.md`](../website-services/CURRENT_STATE.md) |
-| **Database** | COMPLETE_V1（Flyway 以 `infra/.../db/migration` 为准，当前至 **V73**） | 以代码为准 |
+| **Database** | COMPLETE_V1（Flyway 以 `infra/.../db/migration` 为准，当前至 **V78**） | 以代码为准 |
 | **Auth Admin** | PARTIAL | 登录/刷新/登出/注册门控 REAL；XFF：`trusted-proxies` 为 `(?!)`，`ClientIpGatewayFilter` 写下 TCP 对端（`SpoofedForwardedForGatewayTest`） |
 | **Auth Agent（原 Auth Site）** | BACKEND_COMPLETE | login/refresh/logout/me + aud 隔离；前端登录在 `apps/agent-portal`（#3 已结案） |
 | **RBAC** | COMPLETE_V1 | roles/permissions/me/menus 读；Method Security |
