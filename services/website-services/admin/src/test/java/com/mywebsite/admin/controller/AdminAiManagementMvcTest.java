@@ -123,6 +123,24 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
         modelChannelMapper.delete(new LambdaQueryWrapper<AdminAiModelChannelEntity>());
     }
 
+    /**
+     * 同一问题的 agent 维度版本：@Sql 把 agent 自增 id 重置为 1，但会话/消息、知识空间/文档/订阅、
+     * MCP 选择等 AI 表不在 rbac-h2-data.sql 清理范围，而这些行按 agentId 取数。本类前序方法、
+     * 以及同一 H2 内先跑的其他测试类（如 AdminAgentPublishedRevisionMvcTest 留下多条 agentId=1 的
+     * 默认知识空间与 mode=OFF 的 MCP 选择、AdminAgentManagementMvcTest 留下 agentId=1 的会话）
+     * 会让复用 agentId=1 的新 agent 读到别人的行（selectOne 命中多行 500、total 偏大、
+     * mcp 选择 OFF 使探测走未 stub 的带参重载）。子表先于父表删除。
+     */
+    @BeforeEach
+    void clearAgentScopedAiRows() {
+        jdbcTemplate.update("DELETE FROM agent_ai_message");
+        jdbcTemplate.update("DELETE FROM agent_ai_conversation");
+        jdbcTemplate.update("DELETE FROM agent_ai_knowledge_document");
+        jdbcTemplate.update("DELETE FROM agent_ai_knowledge_base_subscription");
+        jdbcTemplate.update("DELETE FROM agent_ai_knowledge_base");
+        jdbcTemplate.update("DELETE FROM agent_ai_mcp_selection");
+    }
+
     /** 建一个 API_KEY 通道（凭据真相），返回 channelId。 */
     private long createKeyChannel(String token, String channelType, String apiKey, String baseUrl) throws Exception {
         ObjectNode body = MAPPER.createObjectNode();
