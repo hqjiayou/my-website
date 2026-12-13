@@ -62,6 +62,53 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 **桥接**：`@theme inline` + `.bg-admin-*`；页面**禁止任意值色与 hex**（图表 SVG 引 chart 变量除外）。**例外**：登录页 `loginPage.tsx` 装饰层可用字面 hex，仅限该文件装饰，表单与全站其余维持 hex 归零。
 
+### 2.1 Studio 亮色皮肤（v4 token）
+
+范围：**仅** Agent Studio（`/agent/:id/**`）、**仅亮色**。其余页面与全部暗色仍是上文 V3。实现是 `theme.css` 里的作用域块 `:root:not(.dark) .studio-skin-v4`，类由 `agentWorkspaceLayout.tsx` 挂在 Studio 根；`UserMenu`（退出确认、外观抽屉 portal 到 `document.body`）经 `skinClassName` 在 portal 容器上补挂同一类（`display: contents`，不影响定位）。全局 Header 不传该参数，DOM 结构不变。依据与取舍见 `design/v4/IMPLEMENTATION.md` §26/§27。
+
+**行为**
+
+- 暗色（`html.dark`）下选择器不匹配，该类不产生任何覆盖：Studio 暗色逐像素等同 V3。
+- 主色预设（蓝/紫/绿/橙）在 Studio 亮色内**不生效**：作用域元素上直接声明的 `--primary` 压过 `html[data-primary-color]` 的继承值。外观抽屉在 Studio 内于「主色」下多一行说明；全局 Header 的抽屉不显示。预设在 Studio 暗色与所有非 Studio 页面照常生效。
+- 不覆盖：`--background`、`--card`、`--card-muted`、`--workspace-*`、状态色 `--success/--warning/--danger` 及其 `-muted`/`-emphasis`（V3 当文字都过 AA，v4 的 `--ok`/`--warn` 不过）、`--info`、`--chart-1..4`、`--popover*`、`--secondary*`、`--header-background`、阴影（均为中性或语义色，沿用 V3 不会混入紫色）。
+- 不改字体、圆角档、字号档；`theme.css` 里的字面色（工作面外框、表格行线/hover 等）不随作用域变化。
+- 不在作用域内：`sonner` Toaster、`DataTableRowActions` 行菜单，仍是 V3 皮肤。
+
+**覆盖的 token（形态与 `:root` 一致：`--ring` 为完整颜色，其余 RGB 三元组）**
+
+| token | V3 | Studio 亮色 | 来源 |
+|---|---|---|---|
+| `--primary` / `--primary-foreground` | 93 80 199 / 255 255 255 | 24 24 27 / 255 255 255 | v4 `--ink` |
+| `--foreground` | 36 37 43 | 24 24 27 | v4 `--ink` |
+| `--sidebar-foreground` | 85 87 98 | 63 63 70 | v4 `--ink-2` |
+| `--muted-foreground` | 105 107 118 | 82 82 91（zinc-600） | v4 `#71717a` 压在 hover/active 上不过 AA，取 zinc 上一档 |
+| `--border` / `--input` | 224 225 230 / 222 223 229 | 212 212 216 / 212 212 216 | v4 `--line-strong` |
+| `--border-subtle` | 233 233 237 | 228 228 231 | v4 `--line` |
+| `--navigation-active` / `--sidebar-accent` | 232 231 237（偏紫） | 228 228 231（中性） | v4 `--active` |
+| `--accent` / `--accent-muted` | 240 238 249（紫） | 244 244 245 | v4 `--hover`；Playground 头像用 `accent-muted` |
+| `--accent-foreground` | 93 80 199 | 24 24 27 | 中性化 |
+| `--ring` | `rgb(105 89 219 / 0.45)` | `rgb(82 82 91)` | v4 `--focus` |
+
+**对比度（WCAG 2.x，Studio 亮色实测值，e2e 04 对其中关键组合断言）**
+
+| 前景 / 背景 | 比值 | 门槛 |
+|---|---|---|
+| `--muted-foreground` 82 82 91 on `--background` 247 247 248 | 7.22 | ≥4.5 |
+| 同上 on `--card` 255 255 255 | 7.73 | ≥4.5 |
+| 同上 on `--card-muted` 250 250 251 | 7.41 | ≥4.5 |
+| 同上 on hover（`sidebar-accent` 55% 叠在 card-muted 上，238 238 240） | 6.67 | ≥4.5 |
+| 同上 on active（228 228 231） | 6.09 | ≥4.5 |
+| `--sidebar-foreground` 63 63 70 on card-muted / hover / active | 10.01 / 9.01 / 8.23 | ≥4.5 |
+| `--foreground` 24 24 27 on 白 / on active | 17.72 / 13.96 | ≥4.5 |
+| `--primary-foreground` 白 on `--primary` 24 24 27 | 17.72 | ≥4.5 |
+| `--ring` 82 82 91 on 白 / background / active | 7.73 / 7.22 / 6.09 | ≥3（非文本） |
+| `--border`/`--input` 212 212 216 on 白（V3 224 225 230 为 1.31） | 1.48 | 装饰线/控件边，**不要求 3:1**，只要不低于 V3 |
+| `--border-subtle` 228 228 231 on 白（V3 为 1.21） | 1.27 | 同上 |
+
+对照：v4 原值 `#71717a` 在 background / hover / active（均按 v4 值）上为 4.51 / 4.17 / 3.81；V3 的 105 107 118 在 V3 的 hover / active（232 231 237）上为 4.64 / 4.31（active 本就不过）。
+
+**已知不由 token 管的项**：Playground composer 的占位文字用浏览器默认色（随 `text-admin` 取约 54%），Studio 亮色下约 3.4:1，V3 约 3.5:1，与本皮肤无关；`Save` 禁用态靠 `opacity` 变灰，不是 token。
+
 ## 3. 间距阶梯
 
 4px 基准，只许用阶梯值（Tailwind 默认刻度同源，成文约束用法）：

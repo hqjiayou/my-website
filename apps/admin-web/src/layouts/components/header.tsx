@@ -72,8 +72,18 @@ export function Header() {
  * - compact：只显示头像，菜单内多一行当前用户（Studio 顶栏只有 44px 高，放不下姓名）。
  * - unsavedDirty：调用方有未保存草稿时，退出确认改用「未保存」文案（继续编辑 / 放弃并离开）。
  *   useUnsavedChangesGuard 对跳转 login 一律放行，退出不会被 blocker 拦下，所以由调用方传入 dirty 自行把关。
+ * - skinClassName：调用方的皮肤作用域类（Studio 的 studio-skin-v4）。弹层 portal 到 body，盖不到调用方的作用域，
+ *   所以给 portal 容器补挂同一个类；外观抽屉也据此在「主色」下提示该选项在 Studio 亮色内不生效。不传则不多包一层 DOM。
  */
-export function UserMenu({ compact = false, unsavedDirty = false }: { compact?: boolean; unsavedDirty?: boolean }) {
+export function UserMenu({
+  compact = false,
+  unsavedDirty = false,
+  skinClassName,
+}: {
+  compact?: boolean
+  unsavedDirty?: boolean
+  skinClassName?: string
+}) {
   const navigate = useNavigate()
   const { t: tLayout } = useTranslation('layout')
   const { t: tCommon } = useTranslation('common')
@@ -139,7 +149,11 @@ export function UserMenu({ compact = false, unsavedDirty = false }: { compact?: 
         </FormDialog>
       ) : null}
 
-      <AppearanceDrawer open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
+      <AppearanceDrawer
+        open={appearanceOpen}
+        onClose={() => setAppearanceOpen(false)}
+        studioSkin={skinClassName !== undefined}
+      />
     </>
   )
 
@@ -211,12 +225,23 @@ export function UserMenu({ compact = false, unsavedDirty = false }: { compact?: 
       </div>
 
       {/* 弹层 portal 到 body：Header 是 sticky z-20 的层叠上下文，留在里面会被 z-50 的侧栏压住。 */}
-      {createPortal(overlays, document.body)}
+      {createPortal(
+        skinClassName ? <div className={cn('contents', skinClassName)}>{overlays}</div> : overlays,
+        document.body,
+      )}
     </>
   )
 }
 
-function AppearanceDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AppearanceDrawer({
+  open,
+  onClose,
+  studioSkin,
+}: {
+  open: boolean
+  onClose: () => void
+  studioSkin: boolean
+}) {
   const { t } = useTranslation('layout')
   const preferences = useAdminPreferencesStore((state) => state.preferences)
   const {
@@ -342,6 +367,7 @@ function AppearanceDrawer({ open, onClose }: { open: boolean; onClose: () => voi
             options={primaryColors}
             onChange={setPrimaryColor}
             formatLabel={(color) => t(`preferences.primaryColor.${color}`)}
+            hint={studioSkin ? t('preferences.primaryColor.studioNote') : undefined}
           />
 
           <div className="space-y-2">
@@ -422,12 +448,14 @@ function PreferenceOptionGroup<T extends string>({
   options,
   onChange,
   formatLabel,
+  hint,
 }: {
   label: string
   value: T
   options: readonly T[]
   onChange: (value: T) => void
   formatLabel: (value: T) => string
+  hint?: string
 }) {
   return (
     <div className="space-y-2">
@@ -449,6 +477,11 @@ function PreferenceOptionGroup<T extends string>({
           </button>
         ))}
       </div>
+      {hint ? (
+        <p className="text-xs text-admin-muted" data-testid="appearance-primary-studio-note">
+          {hint}
+        </p>
+      ) : null}
     </div>
   )
 }

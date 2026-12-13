@@ -58,6 +58,8 @@ export default {
       purple: 'パープル',
       green: 'グリーン',
       orange: 'オレンジ',
+      studioNote:
+        'Agent Studio のライトモードでは中立的なインク色のアクセントが使われるため、この設定は反映されません。ダークモードおよび他のページでは引き続き有効です。',
     },
     sidebar: {
       label: 'サイドバー',

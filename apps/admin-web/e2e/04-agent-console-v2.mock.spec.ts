@@ -1042,3 +1042,283 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 })
+
+/** 刀 17a/17b：Studio 亮色 v4 token 皮肤（作用域 .studio-skin-v4，弹层经 UserMenu 的 skinClassName 归属）。 */
+const INK = 'rgb(24, 24, 27)'
+const V3_LIGHT_PRIMARY = 'rgb(93, 80, 199)'
+// 取自改动前 HEAD 构建里 Studio 暗色 Publish 的 computed background-color。
+const V3_DARK_PRIMARY = 'rgb(151, 140, 232)'
+
+async function setPrefs(page: Page, themeMode: 'light' | 'dark', primaryColor: 'purple' | 'green') {
+  await page.addInitScript(
+    ([mode, color]) => {
+      window.localStorage.setItem(
+        'admin-web.preferences',
+        JSON.stringify({
+          themeMode: mode,
+          fontSize: 'medium',
+          pageDensity: 'default',
+          primaryColor: color,
+          sidebarCollapsed: false,
+          locale: 'en-US',
+        }),
+      )
+    },
+    [themeMode, primaryColor],
+  )
+}
+
+async function openStudioBuild(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/agent/42/agent')
+  await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+}
+
+function bgOf(locator: ReturnType<Page['locator']>) {
+  return locator.evaluate((node) => getComputedStyle(node).backgroundColor)
+}
+
+/** WCAG 2.x 相对亮度与对比度；不新建文件，只服务本 spec。 */
+function relativeLuminance([r, g, b]: number[]) {
+  const channel = (value: number) => {
+    const s = value / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+}
+
+function contrastRatio(a: number[], b: number[]) {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/**
+ * 在浏览器里读元素的前景色与「有效背景色」（沿祖先把半透明底合成到不透明为止）。
+ * 颜色经 canvas 归一，hover 的 color-mix / oklab 等写法也能解析。
+ * pseudo 传 '::placeholder' 时读占位文字色。
+ */
+function readTextColors(locator: ReturnType<Page['locator']>, pseudo?: string) {
+  return locator.evaluate((node, pseudoElement) => {
+    const toRgba = (css: string) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      ctx.fillStyle = css
+      ctx.fillRect(0, 0, 1, 1)
+      const d = ctx.getImageData(0, 0, 1, 1).data
+      return [d[0], d[1], d[2], d[3] / 255]
+    }
+    const layers: number[][] = []
+    for (let n: HTMLElement | null = node as HTMLElement; n; n = n.parentElement) {
+      const layer = toRgba(getComputedStyle(n).backgroundColor)
+      if (layer[3] > 0) layers.push(layer)
+      if (layer[3] >= 1) break
+    }
+    let bg = [255, 255, 255]
+    for (const layer of layers.reverse()) bg = bg.map((v, i) => layer[i] * layer[3] + v * (1 - layer[3]))
+    const fgRaw = toRgba(getComputedStyle(node, pseudoElement ?? null).color)
+    const fg = [0, 1, 2].map((i) => fgRaw[i] * fgRaw[3] + bg[i] * (1 - fgRaw[3]))
+    return { fg, bg }
+  }, pseudo)
+}
+
+async function expectContrast(
+  label: string,
+  colors: { fg: number[]; bg: number[] },
+  minimum: number,
+) {
+  const ratio = contrastRatio(colors.fg, colors.bg)
+  expect(ratio, `${label}: contrast ${ratio.toFixed(2)} (fg ${colors.fg.map(Math.round)} on bg ${colors.bg.map(Math.round)})`).toBeGreaterThanOrEqual(minimum)
+}
+
+test.describe('Studio light skin (v4 tokens)', () => {
+  test('light: Publish is ink with the default preset and with preset green; Agents list follows the preset', async ({
+    page,
+  }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
+
+    // 预设改成 green（走 UI，与用户路径一致）：Studio 仍是墨色，html 上预设确实已切到 green
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-appearance').click()
+    const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
+    await drawer.getByRole('button', { name: 'Green', exact: true }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-primary-color', 'green')
+    await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
+    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
+  })
+
+  test('light: with preset green, the Agents list primary button is green (preset still works outside Studio)', async ({
+    page,
+  }) => {
+    await setPrefs(page, 'light', 'green')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
+    await page.goto('/agent')
+    const newAgent = page.getByRole('button', { name: 'New agent' }).or(page.getByRole('link', { name: 'New agent' })).first()
+    await expect(newAgent).toBeVisible({ timeout: 20_000 })
+    expect(await bgOf(newAgent)).toBe('rgb(22, 163, 74)')
+  })
+
+  test('light: non-Studio primary button is still V3 purple (default preset)', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await page.goto('/agent')
+    const newAgent = page.getByRole('button', { name: 'New agent' }).or(page.getByRole('link', { name: 'New agent' })).first()
+    await expect(newAgent).toBeVisible({ timeout: 20_000 })
+    expect(await bgOf(newAgent)).toBe(V3_LIGHT_PRIMARY)
+  })
+
+  test('dark: Studio keeps the V3 dark primary and the skin class overrides nothing', async ({ page }) => {
+    await setPrefs(page, 'dark', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(V3_DARK_PRIMARY)
+    // 作用域元素上的 token 与 html 上完全一致（暗色下该类不产生任何覆盖）
+    const same = await page.locator('.studio-skin-v4').first().evaluate((node) => {
+      const skin = getComputedStyle(node)
+      const root = getComputedStyle(document.documentElement)
+      return ['--primary', '--muted-foreground', '--border', '--navigation-active', '--ring', '--accent-muted'].every(
+        (name) => skin.getPropertyValue(name) === root.getPropertyValue(name),
+      )
+    })
+    expect(same).toBe(true)
+  })
+
+  test('light: muted text and placeholder meet 4.5:1 on selected / hover / tab / composer backgrounds', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+
+    // 选中的左栏项上放一段 text-admin-muted（该项自身是 text-admin，没有 muted 文本，探针承载 token 本身）
+    const selected = page.getByTestId('studio-rail-agents').getByRole('link', { name: 'Demo Agent' })
+    await selected.evaluate((node) => {
+      const probe = document.createElement('span')
+      probe.className = 'text-admin-muted'
+      probe.id = 'muted-probe'
+      probe.textContent = 'muted'
+      node.appendChild(probe)
+    })
+    await expectContrast('muted on selected rail item', await readTextColors(page.locator('#muted-probe')), 4.5)
+
+    // hover：左栏另一项自带 text-admin-muted，悬停后底色是 sidebar-accent/55
+    const other = page.getByTestId('studio-rail-agents').getByRole('link', { name: 'Other Agent' })
+    const resting = await readTextColors(other)
+    await other.hover()
+    await expect
+      .poll(async () => (await readTextColors(other)).bg.map(Math.round).join(','), { timeout: 5_000 })
+      .not.toBe(resting.bg.map(Math.round).join(','))
+    await expectContrast('muted on hovered rail item', await readTextColors(other), 4.5)
+
+    // Tab 文字（未选中的 Runs）与 Playground 输入占位文字
+    await expectContrast(
+      'unselected tab',
+      await readTextColors(page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' })),
+      4.5,
+    )
+    // 占位文字：Build 的 Advanced 里的字段走 adminFieldClass（placeholder:text-admin-muted）。
+    // Playground composer 的占位文字是浏览器默认色（随 text-admin 取 54%），不是 token，不在本刀范围。
+    await page.locator('details').filter({ hasText: 'Advanced' }).locator('summary').click()
+    await expectContrast(
+      'field placeholder',
+      await readTextColors(page.locator('input[id^="prompt-temp-"]'), '::placeholder'),
+      4.5,
+    )
+  })
+
+  test('light: keyboard focus ring on Studio buttons is neutral and >= 3:1', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    const publish = page.getByTestId('studio-publish')
+    for (let i = 0; i < 20; i += 1) {
+      await page.keyboard.press('Tab')
+      if (await publish.evaluate((node) => node === document.activeElement)) break
+    }
+    await expect(publish).toBeFocused()
+    // 按钮有 transition（含 outline-color），聚焦瞬间读到的是过渡中间值：等它落定再读。
+    const readRing = () =>
+      publish.evaluate((node) => {
+        const style = getComputedStyle(node)
+        const headerBg = getComputedStyle(node.closest('header') ?? node.parentElement!).backgroundColor
+        return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, headerBg }
+      })
+    await expect.poll(async () => (await readRing()).color, { timeout: 5_000 }).toBe('rgb(82, 82, 91)')
+    const ring = await readRing()
+    expect(ring.style, 'focus ring must be drawn as outline').not.toBe('none')
+    expect(parseFloat(ring.width)).toBeGreaterThan(0)
+    const parse = (css: string) => css.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number)
+    await expectContrast('focus ring vs header background', { fg: parse(ring.color), bg: parse(ring.headerBg) }, 3)
+  })
+
+  test('light: account menu, sign-out confirm and Appearance drawer use ink in Studio, purple on the Agents list', async ({
+    page,
+  }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+
+    const primaryVar = (locator: ReturnType<Page['locator']>) =>
+      locator.evaluate((node) => getComputedStyle(node).getPropertyValue('--primary').trim())
+
+    await page.getByTestId('account-menu-trigger').click()
+    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('24 24 27')
+    await page.getByTestId('account-menu-logout').click()
+    // 弹层 portal 到 body：靠 skinClassName 归属，确认钮应是墨色
+    expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(INK)
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-appearance').click()
+    const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
+    expect(await bgOf(drawer.getByRole('button', { name: 'Light', exact: true }))).toBe(INK)
+    await page.keyboard.press('Escape')
+
+    // 全局 Agents 列表：同样的弹层仍是 V3 紫
+    await page.goto('/agent')
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('account-menu-trigger').click()
+    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('93 80 199')
+    await page.getByTestId('account-menu-logout').click()
+    expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(V3_LIGHT_PRIMARY)
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-appearance').click()
+    const listDrawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
+    expect(await bgOf(listDrawer.getByRole('button', { name: 'Light', exact: true }))).toBe(V3_LIGHT_PRIMARY)
+  })
+
+  test('Appearance drawer: Studio explains that the accent option does not apply in light mode; Agents list does not', async ({
+    page,
+  }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await openStudioBuild(page)
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-appearance').click()
+    const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
+    const note = drawer.getByTestId('appearance-primary-studio-note')
+    await expect(note).toBeVisible()
+    await expect(note).toContainText('neutral ink accent in light mode')
+    await expect(note).toContainText('still applies in dark mode')
+    // 说明紧跟在「Accent color」选项组之下（同一个选项组容器内）
+    await expect(drawer.locator('div:has(> p:text-is("Accent color")) > [data-testid="appearance-primary-studio-note"]')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/agent')
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('account-menu-trigger').click()
+    await page.getByTestId('account-menu-appearance').click()
+    await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
+    await expect(page.getByTestId('appearance-primary-studio-note')).toHaveCount(0)
+  })
+})

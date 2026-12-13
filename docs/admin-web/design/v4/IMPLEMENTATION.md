@@ -178,7 +178,7 @@
 - **路由**：index → Build；`debug/preview/overview` → Build；新增 `versions`（`AgentStudioVersionsPane` 未来态）；`config/*`、`runs`、`settings` 保持。
 - **i18n**：`sites` 命名空间新增 `studio.*`（zh-CN / en-US / ja-JP）。
 - **验收**：A1–A3、B1–B4 已勾选；C1–C3 按降级口径满足。
-- **未做 / 残留**：Publish 无后端契约保持禁用；Versions/Memory/完整 Trace 为未来态；Studio 内暂无全局顶栏（主题/外观/用户菜单）〔已于 §25 刀 16 在 Studio 顶栏补账户菜单〕；`agentOverviewPage.tsx` 留盘未挂路由；视觉 SoT 仍为 V3 token，未做 Gate3 换肤。
+- **未做 / 残留**：Publish 无后端契约保持禁用；Versions/Memory/完整 Trace 为未来态；Studio 内暂无全局顶栏（主题/外观/用户菜单）〔已于 §25 刀 16 在 Studio 顶栏补账户菜单〕；`agentOverviewPage.tsx` 留盘未挂路由；视觉 SoT 仍为 V3 token，未做 Gate3 换肤〔Studio 亮色 token 级换肤已于 §27 刀 17a/17b 落地；暗色、字体、圆角/字号档仍为 V3〕。
 
 ---
 
@@ -684,6 +684,8 @@ pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots
 
 ## 26. 刀 17 调研记录（v4 视觉换肤，只读）
 
+> 决策与落地：B（仅 Studio）+ 只做亮色 + 预设保留但 Studio 亮色内忽略 + 不引入 IBM Plex，已按 §27（刀 17a/17b）实施；§26 里「17 个未定义 token」「portal 外泄」等问题以 §27 为准。
+
 范围：只读调研，未改任何源码、样式、i18n、测试、契约、CI。截图与脚本在 `%TEMP%\v4-research\`（不在仓库）。v4 仍是方向稿，不是 SoT（`v4/README.md`）；下文所有「换肤」都以用户切换 SoT 为前提。
 
 ### 结论摘要
@@ -898,3 +900,46 @@ V3 对照（`theme.css` 浅色）：`foreground` on card 15.28；`muted-foregrou
 - 字体宽度用 Google Fonts 版 Plex/Inter 的 canvas 测量，Segoe UI / Consolas 取本机（Windows）系统字体；macOS / Linux 的基线不同。
 - 开工时 `git status` 就有 11 张 `e2e/artifacts/*.png` 为 modified（非本任务所改，未恢复，也未触碰）；本任务新增的写入只有本节。
 - 顺带发现但**未修**：`markdownPromptEditor.tsx:188` 的无效 `rgb(var(--warning-muted))`；`agentAiPreviewChart.tsx` 兜底色与 `theme.css` 漂移；`CURRENT_STATE` 里 Playground「约 340」与代码 368 不一致；暗色 `oneDark` 固定色板。
+
+## 27. 刀 17a/17b 记录（Studio 亮色 token 级换肤 + 弹层归属）
+
+决策（用户拍板，执行中未改）：范围 B（仅 Studio `/agent/:id/**`）；主色预设保留、Studio 亮色内忽略并在外观抽屉里加说明；不引入 IBM Plex（不动 `font.css`、`markdownPromptEditor.tsx`）；只做亮色，Studio 暗色保持 V3；截图 PNG 不提交；弹层归属在 `header.tsx` 的 portal 容器加 scope class，Toaster 与行菜单不处理。取值依据 §26 Q1/Q2/Q3/Q5。
+
+### 落地
+
+- `theme.css`：新增 `:root:not(.dark) .studio-skin-v4`（暗色确认为 `html.dark`，见 `preferences.ts` `applyPreferencesToDocument`）。覆盖 `--primary`（24 24 27）/`--primary-foreground`、`--foreground`、`--sidebar-foreground`（63 63 70）、`--muted-foreground`（82 82 91，zinc-600）、`--border`/`--input`（212 212 216）、`--border-subtle`（228 228 231）、`--navigation-active`/`--sidebar-accent`（228 228 231）、`--accent`/`--accent-muted`（244 244 245）、`--accent-foreground`（24 24 27）、`--ring`（`rgb(82 82 91)`，完整颜色）。完整取值与对比度表见 `DESIGN_SYSTEM.md` §2.1。不覆盖：状态色及其 muted、info、chart、popover*、secondary*、header-background、阴影、背景/卡片面。`theme.css` 已有的 10 处字面色未动。
+- `agentWorkspaceLayout.tsx`：文件内常量 `STUDIO_SKIN_CLASS = 'studio-skin-v4'`（不导出，避免 `only-export-components`），挂在 Studio 根 div，并作为 `skinClassName` 传给 `UserMenu`。`unsavedDialog`（`useUnsavedChangesGuard` 的离开确认）原本在根 div 外，现挪进根 div 内（`FormDialog` 是 `fixed`，不影响布局），否则「放弃并离开」仍是紫。
+- `header.tsx`：`UserMenu` 增可选 `skinClassName`；有值时 portal 内容包一层 `<div class="contents {skinClassName}">`，没有时不多包 DOM（全局 Header 渲染结构不变）。同一个值派生 `studioSkin` 传给 `AppearanceDrawer`，经 `PreferenceOptionGroup` 新增的可选 `hint` 在「主色」组下显示一行说明（`data-testid="appearance-primary-studio-note"`）；全局 Header 不显示。
+- i18n：`layout.preferences.primaryColor.studioNote`（zh-CN / en-US / ja-JP）。
+- e2e `04` 新增 8 例（英文断言，`getComputedStyle`；WCAG 比值函数写在 spec 内）：亮色 Publish 墨色且预设设为 green 后仍是墨色；green 预设下 Agents 列表主按钮是绿（预设在 Studio 外照常）；默认预设下 Agents 列表主按钮仍是 V3 紫 `rgb(93, 80, 199)`；暗色 Studio Publish 等于改动前 HEAD 的值 `rgb(151, 140, 232)`，且作用域元素上的 token 与 `html` 完全一致；4 个文字对比组合（选中左栏项上、hover 左栏项上、未选中 Tab、字段占位文字）≥4.5；Tab 聚焦 Publish 的 outline 色 `rgb(82, 82, 91)` 对顶栏底 ≥3；Studio 的账户菜单 / 退出确认 / 外观抽屉为墨色，Agents 列表同样弹层仍为紫；外观抽屉在 Studio 内可见说明、在 Agents 列表里没有。原有 46 例断言未改。
+
+### 验收
+
+- [x] Studio 亮色主按钮、Tab 下划线、发送钮、用户气泡、弹层确认钮均为墨色；预设（green）在 Studio 亮色内不改变这些
+- [x] Studio 暗色逐像素等同改动前（见下，含噪声说明）；非 Studio 页面等同改动前
+- [x] 弹层归属：账户菜单、退出确认、外观抽屉、离开确认在 Studio 亮色内是墨色；Agents 列表同样弹层仍是紫
+- [x] 文字对比度见 `DESIGN_SYSTEM.md` §2.1；焦点环 7.73:1
+- [x] `pnpm run build`、本刀改动文件 eslint、`test:e2e:mock` 全量 54 例（46 原有 + 8 新增）通过
+
+像素比较（一次性脚本与截图在 `%TEMP%\v4-17\`，不入库；1440×900 与 390×844 × 亮/暗，Agents 列表（含账户菜单、外观抽屉）、Prompt 模板、Studio Build / Runs / Versions（含刀 14 修订展开、刀 15 工作副本展开）/ 账户菜单 / 退出确认 / 外观抽屉）：渲染本身有与改动无关的抖动（基线对基线也不为 0：圆角四角几十像素、Agents 列表 390 宽的竖排「Active」文字、Playground 头部几块），所以对「改动前」「改动后」各截多次，取各对之间的最小差异像素数。
+
+- 非 Studio（Agents 列表、Prompt 模板，亮 / 暗 × 1440 / 390）：最小差异 **0**（全部）。
+- Studio 暗色（Build、Runs、Versions、k14、k15、账户菜单、退出确认，各 1440 / 390）：最小差异 **0**，只有 `studio-build-390-dark` 为 9 像素（落在基线对基线同样出现的角落抖动里）。
+- Studio 暗色外观抽屉：**不为 0**（48,926 / 34,705 像素）——这是需求本身：抽屉在 Studio 内要多一行说明（暗色下同样显示，且文案写明暗色仍生效），内容整体下移一行。除这一行及其下移外无其它差异。
+- Studio 亮色：按预期大幅变化（数万～十万像素量级）。
+
+目检结论（逐张看过 1440 / 390 的 Build、Runs、Versions 及展开态）：
+
+- `text-primary` 的链接与强调变成墨色后，与正文**仍能区分但变弱**：只靠字重 / 下划线 / 箭头 / 所处位置，不再有颜色提示。这是代价，不是缺陷。
+- `Save` 禁用态（墨色 + opacity）是灰、dirty 态是黑，可区分；状态徽章与 diff 红 / 绿块沿用 V3 语义色，在中性灰界面里更突出，整体仍协调。
+
+### 仍差 / 取舍
+
+- 边框线：`--border`/`--input` 取 v4 `--line-strong`（212 212 216，对白 1.48）而不是 `--line`（228 228 231，1.27）：后者比 V3 的 1.31 还低，不满足「持平或更好」。代价是分割线比 v4 原型略重；`--border-subtle` 取 `--line`。
+- `--muted-foreground` 取 zinc-600（82 82 91）比 v4 的 `#71717a` 深一档（zinc 色阶里只有这一档过 4.5），次级文字与正文的层次差比 v4 原型小。
+- Playground composer 占位文字是浏览器默认色（随 `text-admin` 取约 54%），Studio 亮色 3.40:1（V3 约 3.5:1），不是 token，改它要动 `agentAiPreviewChat.tsx`（并会改变暗色渲染），不在本刀；e2e 的占位文字断言取的是 `adminFieldClass` 字段（Advanced 里的 Temperature）。
+- 不在作用域内、仍是 V3 皮肤：`sonner` Toaster（Studio 里 Publish / Save / Versions 的 Restore 与 Set live / 配置页保存等一系列 `toast.*`，见 `agentWorkspaceLayout.tsx`、`agentAiPromptPanel.tsx`、`AgentStudioVersionsPane.tsx` 等）；`DataTableRowActions` 行菜单——Studio 内目前没有触发它的位置（仅 Agents 列表与平台「模型通道」页使用）。
+- `theme.css` 的字面色（工作面外框 `rgb(222 223 228)`、表格行线 / hover 等）在 Studio 里仍是 V3 值；本刀没发现视觉上违和的位置，未动。
+- 不改字体、圆角档、字号档；v4 稿的 4px / 5px 圆角、13.5 / 12.5 / 11px 字号没有引入。
+- `chart-1..4` 与 `agentAiPreviewChart.tsx` 兜底色的既有漂移、§26 记的 4 个「顺带发现」问题均未处理。
+- 本机 `vite preview` 有另一个进程（端口 4199）占着该项目的命令锁，`pnpm run test:e2e:mock` 的 `webServer` 起不来；验证时用 `%TEMP%` 下的配置副本（仅加 `--bypass-lock`、绝对 testDir）跑同一套 spec，仓库里的配置未改。

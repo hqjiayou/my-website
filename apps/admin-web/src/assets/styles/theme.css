@@ -187,6 +187,33 @@ html.dark[data-primary-color='orange'] {
   --primary-foreground: 15 23 42;
 }
 
+/*
+ * Studio 亮色皮肤（v4 token，刀 17a/17b）：只在亮色下、只在挂了 .studio-skin-v4 的子树内生效。
+ * 作用域类由 agentWorkspaceLayout 挂在 Studio 根，UserMenu 的 portal 容器经 skinClassName 同样挂上。
+ * 暗色（html.dark）下选择器不匹配 → Studio 暗色保持 V3；元素上直接声明的变量压过 html[data-primary-color] 的继承值，
+ * 所以主色预设在 Studio 亮色内不生效。
+ * 取值依据 docs/admin-web/design/v4/IMPLEMENTATION.md §26/§27；状态色、info、chart、popover、shadow 沿用 V3。
+ * 形态与上面的 :root 一致：--ring 是完整颜色，其余为 RGB 三元组。
+ */
+:root:not(.dark) .studio-skin-v4 {
+  --primary: 24 24 27; /* v4 --ink #18181b */
+  --primary-foreground: 255 255 255;
+  --foreground: 24 24 27;
+  --sidebar-foreground: 63 63 70; /* v4 --ink-2 #3f3f46 */
+  /* zinc-600：v4 的 zinc-500 (#71717a) 压在 hover / active 上只有 4.12 / 3.81，不过 AA */
+  --muted-foreground: 82 82 91;
+  --border: 212 212 216; /* v4 --line-strong #d4d4d8（对白 1.48，V3 为 1.31） */
+  --border-subtle: 228 228 231; /* v4 --line #e4e4e7 */
+  --input: 212 212 216;
+  --navigation-active: 228 228 231; /* 去掉 V3 偏紫色相 */
+  --sidebar-accent: 228 228 231;
+  /* accent 三件套 V3 是紫（Playground 头像用 accent-muted），中性化 */
+  --accent: 244 244 245;
+  --accent-foreground: 24 24 27;
+  --accent-muted: 244 244 245;
+  --ring: rgb(82 82 91); /* v4 --focus #52525b，对白 7.73 */
+}
+
 /* 密度偏好：default 对齐 V3 24px 边距、34px 导航/控件 */
 html[data-density='comfortable'] {
   --admin-page-padding: 1.75rem;

@@ -58,6 +58,7 @@ export default {
       purple: '紫色',
       green: '绿色',
       orange: '橙色',
+      studioNote: 'Agent Studio 在亮色模式下使用中性墨色主色，此选项在 Studio 亮色内不生效；暗色模式下以及其它页面仍然生效。',
     },
     sidebar: {
       label: '侧边栏',

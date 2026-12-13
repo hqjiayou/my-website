@@ -81,6 +81,9 @@ function resolveActiveTab(pathname: string): WorkspaceTabKey {
   return 'build'
 }
 
+/** Studio 亮色 v4 皮肤作用域（token 定义见 theme.css）。不导出：本文件导出非组件会触发 only-export-components。 */
+const STUDIO_SKIN_CLASS = 'studio-skin-v4'
+
 /** Studio 左栏专用：贴 prototype .nav / .agent-item 密度，不走全局侧栏 admin-nav-item 的 density min-height。 */
 const railItemClass =
   'admin-focus-ring flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-[13px] font-medium text-admin-muted transition-colors hover:bg-sidebar-accent/55'
@@ -204,7 +207,7 @@ export function AgentWorkspaceLayout() {
 
   return (
     <>
-      <div className="admin-page-fill h-full bg-admin-workspace">
+      <div className={cn('admin-page-fill h-full bg-admin-workspace', STUDIO_SKIN_CLASS)}>
         {/* 顶栏：品牌 · 面包屑 · Draft 态 · Playground 开关 · Publish（dirty / 无权限时禁用）· 账户菜单 */}
         <header className="flex h-11 shrink-0 items-center gap-3 border-b border-admin bg-admin-surface px-3.5">
           {/* <sm 只留图标：顶栏右侧多了账户菜单，dirty 时「Draft · unsaved」+ 三个控件放不下，品牌字样让位（aria-label 保名）。 */}
@@ -279,7 +282,7 @@ export function AgentWorkspaceLayout() {
               {publishMutation.isPending ? t('studio.publish.publishing') : t('studio.publish.label')}
             </button>
             {/* 账户菜单（外观 / 退出）：与全局 Header 同一组件；dirty 时退出走「未保存」确认。 */}
-            <UserMenu compact unsavedDirty={hasUnsaved} />
+            <UserMenu compact unsavedDirty={hasUnsaved} skinClassName={STUDIO_SKIN_CLASS} />
           </div>
         </header>
 
@@ -426,9 +429,9 @@ export function AgentWorkspaceLayout() {
             </aside>
           ) : null}
         </div>
+        {/* 放在皮肤作用域内（FormDialog 是 fixed，不影响布局），「放弃并离开」按钮与 Studio 同色。 */}
+        {unsavedDialog}
       </div>
-
-      {unsavedDialog}
     </>
   )
 }
