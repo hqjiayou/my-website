@@ -11,6 +11,8 @@ const LOCALE = 'en-US' as const
 const DENSITY = 'default' as const
 const ASSISTANT_REPLY = 'Mock preview reply.'
 const LG_MIN = 1024
+/** Studio 右栏 Playground 在 xl（1280）以下为叠层，默认收起。 */
+const PLAYGROUND_XL_MIN = 1280
 
 type ThemeMode = 'light' | 'dark'
 type ShotSpec = {
@@ -123,7 +125,15 @@ async function pinPrefs(context: BrowserContext, theme: ThemeMode) {
   )
 }
 
-async function assertThemeLocaleViewport(page: Page, spec: ShotSpec) {
+/**
+ * Agent Studio 全屏（无全局侧栏/顶栏）。
+ * studioFullscreen：跳过 #admin-sidebar 可见性；壳几何另用 assertShellGeometry 的同旗。
+ */
+async function assertThemeLocaleViewport(
+  page: Page,
+  spec: ShotSpec,
+  options: { studioFullscreen?: boolean } = {},
+) {
   const viewport = page.viewportSize()
   expect(viewport?.width).toBe(spec.viewport.width)
   expect(viewport?.height).toBe(spec.viewport.height)
@@ -137,6 +147,8 @@ async function assertThemeLocaleViewport(page: Page, spec: ShotSpec) {
   expect(state.dark).toBe(spec.theme === 'dark')
   expect(state.locale).toBe(LOCALE)
 
+  if (options.studioFullscreen) return
+
   // lg+ 侧栏常驻（aria-label 来自 en-US layout）；窄屏抽屉默认关闭，只验 locale
   if (spec.viewport.width >= LG_MIN) {
     await expect(page.locator('#admin-sidebar')).toBeVisible()
@@ -146,10 +158,14 @@ async function assertThemeLocaleViewport(page: Page, spec: ShotSpec) {
 
 /**
  * lg+ 可测壳几何：侧栏 220 / 顶栏 52 / 工作面 margin 8 / radius 9。
- * 窄屏侧栏为抽屉，不做桌面壳断言。
+ * 窄屏侧栏为抽屉，不做桌面壳断言。Studio 全屏不走全局壳，直接跳过。
  */
-async function assertShellGeometry(page: Page, viewportWidth: number) {
-  if (viewportWidth < LG_MIN) return
+async function assertShellGeometry(
+  page: Page,
+  viewportWidth: number,
+  options: { studioFullscreen?: boolean } = {},
+) {
+  if (options.studioFullscreen || viewportWidth < LG_MIN) return
 
   const metrics = await page.evaluate(() => {
     const sidebar = document.getElementById('admin-sidebar')
@@ -175,6 +191,20 @@ async function assertShellGeometry(page: Page, viewportWidth: number) {
   expect(metrics.radius, 'workspace radius').toBe(9)
 }
 
+function playgroundOf(page: Page) {
+  return page.getByRole('complementary', { name: 'Playground' })
+}
+
+/** <xl 默认收起 Playground；用顶栏 Open playground 打开。 */
+async function ensurePlaygroundOpen(page: Page) {
+  const playground = playgroundOf(page)
+  if (await playground.isVisible().catch(() => false)) return playground
+
+  await page.getByRole('button', { name: /Open playground|^Playground$/i }).first().click()
+  await expect(playground).toBeVisible({ timeout: 20_000 })
+  return playground
+}
+
 async function waitAgentsReady(page: Page) {
   await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('link', { name: 'Demo Agent' })).toBeVisible()
@@ -182,91 +212,72 @@ async function waitAgentsReady(page: Page) {
   await expect(page.locator('table tbody tr').first()).toBeVisible()
 }
 
+/** Studio Build：Instructions + System Prompt 编辑器。 */
 async function waitPromptReady(page: Page) {
-  await expect(page.getByRole('heading', { name: /System Prompt|Prompt/i }).first()).toBeVisible({
-    timeout: 20_000,
-  })
+  await expect(
+    page.getByRole('heading', { name: /Instructions|System Prompt|Prompt/i }).first(),
+  ).toBeVisible({ timeout: 20_000 })
   const editor = page.getByRole('textbox', { name: /System Prompt/i })
   await expect(editor).toBeVisible()
   await expect(editor).toContainText(/You are a helpful assistant/)
 }
 
+/**
+ * 旧 /debug → Studio Build；右栏 Playground Chat 就绪。
+ * 不再依赖 Open debug parameters / Debug parameters drawer。
+ */
 async function waitDebugReady(page: Page) {
-  const inspectorToggle = page
-    .getByRole('button', {
-      name: /Close debug parameters|关闭调试|Open debug parameters|打开调试/,
-    })
-    .first()
-  await expect(inspectorToggle).toBeVisible({ timeout: 20_000 })
-  const heading = page.getByRole('heading', { name: /Debug parameters|调试参数/i }).first()
-  if ((await heading.count()) === 0) {
-    await page.getByRole('button', { name: /Open debug parameters|打开调试/ }).first().click()
-  }
-  await expect(heading).toBeVisible()
-  await expect(
-    page.getByText(/Applies only to the current turns|仅作用于本预览|测试已保存配置|saved config/i).first(),
-  ).toBeVisible()
-  await expect(page.getByRole('button', { name: /API key|API Key|KEY/i }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /CLI/i }).first()).toBeVisible()
-  await expect(page.getByText(/Skills applied|已应用技能|已应用 skills/i).first()).toBeVisible()
-  await expect(page.getByText(/This run|本轮执行|Requested model|请求模型/i).first()).toBeVisible()
-}
-
-/** 宽屏 aside 隐式 complementary；窄于 xl 时 Inspector 为 role=dialog。 */
-function debugInspector(page: Page) {
-  return page
-    .getByRole('dialog', { name: /Debug parameters|调试参数/i })
-    .or(page.getByRole('complementary', { name: /Debug parameters|调试参数/i }))
+  await page.waitForURL('**/agent/42/agent', { timeout: 20_000 })
+  const playground = await ensurePlaygroundOpen(page)
+  const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
+  await expect(viewSwitch.getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(playground.getByPlaceholder('Preview message…')).toBeVisible()
+  await expect(playground.getByRole('button', { name: 'Send' })).toBeVisible()
 }
 
 /**
- * 发送预览并等到本轮完成：助手正文 + Completed + tool + citation + usage。
- * 禁止用用户消息 / Mock Admin 等宽松正则冒充就绪。
+ * 发送预览并在 Playground「This run」中等到本轮完成：
+ * 助手正文 + Completed + tool + citation + usage + 诚实非完整 Trace 说明。
  */
 async function seedDebugTurn(page: Page) {
-  // 窄屏 Inspector 默认模态抽屉会 inert 聊天区；先关再发，发完再开验 DONE
-  const modal = page.getByRole('dialog', { name: /Debug parameters|调试参数/i })
-  if (await modal.isVisible().catch(() => false)) {
-    await modal.getByRole('button', { name: /Close debug parameters|关闭调试/ }).first().click()
-    await expect(modal).toHaveCount(0)
-  }
+  const playground = await ensurePlaygroundOpen(page)
+  const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
+  await viewSwitch.getByRole('button', { name: 'Chat', exact: true }).click()
 
-  const composer = page.getByPlaceholder('Preview message…')
+  const composer = playground.getByPlaceholder('Preview message…')
   await expect(composer).toBeVisible({ timeout: 15_000 })
   await expect(composer).toBeEnabled()
   await composer.fill('Gate2 visual seed: cite knowledge briefly.')
-  const send = page.getByRole('button', { name: 'Send' })
+  const send = playground.getByRole('button', { name: 'Send' })
   await expect(send).toBeEnabled()
   await send.click()
 
-  // 助手正文：mockApi 固定 SSE 文本（勿用用户消息 / Mock Admin 冒充就绪）
-  await expect(page.getByText(ASSISTANT_REPLY, { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(playground.getByText(ASSISTANT_REPLY, { exact: true })).toBeVisible({ timeout: 20_000 })
 
-  const inspector = debugInspector(page)
-  if (!(await inspector.first().isVisible().catch(() => false))) {
-    await page.getByRole('button', { name: /Open debug parameters|打开调试/ }).first().click()
-  }
-  await expect(inspector.first()).toBeVisible({ timeout: 10_000 })
+  // 刀 3：Chat「View this run」切到本轮执行（非直接点分段）
+  await playground.getByTestId('studio-view-this-run').click()
+  await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
+  await expect(playground.getByText(/No DONE\.trace spans|无 trace\.spans|PREPARE\/MODEL/i)).toBeVisible()
 
-  // DONE → Inspector「This run」状态 Completed（勿与 Todo 同文案撞 strict）
+  // DONE → This run 内 Status Completed（勿与 Todo 同文案撞 strict）
   await expect(
-    inspector
-      .first()
+    playground
       .locator('p')
       .filter({ hasText: /^Status|^状态/ })
       .getByText('Completed', { exact: true }),
   ).toBeVisible({ timeout: 15_000 })
-  // tool round
-  await expect(inspector.first().getByText('kb_search', { exact: true })).toBeVisible()
-  // citations 渲染为「[1] Mock Doc」整段
-  await expect(inspector.first().getByText(/\[1\]\s*Mock Doc/)).toBeVisible()
-  // usage（AiRunUsageLine）
-  await expect(inspector.first().getByText(/1 model requests · 1 tool calls · tokens in 8 \/ out 12/)).toBeVisible()
-  // Todo 契约：大写 COMPLETED → 已翻译文案
-  await expect(inspector.first().getByText('mock step')).toBeVisible()
-  await expect(
-    inspector.first().locator('span.bg-success-muted').filter({ hasText: 'Completed' }),
-  ).toBeVisible()
+  await expect(playground.getByText('kb_search', { exact: true })).toBeVisible()
+  await expect(playground.getByText(/\[1\]\s*Mock Doc/)).toBeVisible()
+  await expect(playground.getByText(/1 model requests · 1 tool calls · tokens in 8 \/ out 12/)).toBeVisible()
+  await expect(playground.getByText('mock step')).toBeVisible()
+  await expect(playground.locator('span.bg-success-muted').filter({ hasText: 'Completed' })).toBeVisible()
 }
 
 async function waitModelsReady(page: Page) {
@@ -294,28 +305,31 @@ async function captureMatrixCell(page: Page, spec: ShotSpec) {
   })
   await page.screenshot({ path: path.join(OUT, `${prefix}-agents.png`), fullPage: false })
 
-  await page.goto('/agent/42/agent/config/prompt')
+  // Studio Build（Instructions + Prompt 编辑器）；无全局侧栏/顶栏
+  await page.goto('/agent/42/agent')
   await waitPromptReady(page)
-  await assertThemeLocaleViewport(page, spec)
-  await assertShellGeometry(page, spec.viewport.width)
+  await assertThemeLocaleViewport(page, spec, { studioFullscreen: true })
+  await assertShellGeometry(page, spec.viewport.width, { studioFullscreen: true })
   writeShotMeta(`${prefix}-prompt`, {
-    route: '/agent/42/agent/config/prompt',
+    route: '/agent/42/agent',
     theme: spec.theme,
     viewport: spec.viewport,
-    ready: 'prompt-editor-content',
+    ready: 'studio-build-instructions+system-prompt',
   })
   await page.screenshot({ path: path.join(OUT, `${prefix}-prompt.png`), fullPage: false })
 
+  // 旧 debug URL → redirect Build；Playground Chat 发一轮后切 This run
   await page.goto('/agent/42/agent/debug')
   await waitDebugReady(page)
   await seedDebugTurn(page)
-  await assertThemeLocaleViewport(page, spec)
-  await assertShellGeometry(page, spec.viewport.width)
+  await assertThemeLocaleViewport(page, spec, { studioFullscreen: true })
+  await assertShellGeometry(page, spec.viewport.width, { studioFullscreen: true })
   writeShotMeta(`${prefix}-debug`, {
-    route: '/agent/42/agent/debug',
+    route: '/agent/42/agent (redirect from /debug)',
     theme: spec.theme,
     viewport: spec.viewport,
-    ready: 'assistant+DONE+tools+citations+usage',
+    ready: 'playground-this-run+assistant+DONE+tools+citations+usage',
+    playgroundXlDefaultOpen: spec.viewport.width >= PLAYGROUND_XL_MIN,
   })
   await page.screenshot({ path: path.join(OUT, `${prefix}-debug.png`), fullPage: false })
 

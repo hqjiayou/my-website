@@ -31,19 +31,36 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
       })
     })
 
+    // Studio：旧 debug redirect 到 Build，右栏 Playground 的「本轮执行」视图承载原 Inspector 内容。
     await page.goto('/agent/42/agent/debug')
-    // V3：Inspector 默认展开；chathead 切换钮带 aria-expanded，区别于面板内 ×。
-    const inspectorToggle = page.getByRole('button', { name: /Close debug parameters|关闭调试/, expanded: true })
-    await expect(inspectorToggle).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByRole('heading', { name: /Debug parameters|调试参数|Inspector/i }).first()).toBeVisible()
+    await page.waitForURL('**/agent/42/agent')
+    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await expect(playground).toBeVisible({ timeout: 20_000 })
+    const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
+    const traceView = viewSwitch.getByRole('button', { name: 'This run' })
+    const chatView = viewSwitch.getByRole('button', { name: 'Chat', exact: true })
+    await expect(chatView).toHaveAttribute('aria-pressed', 'true')
+    await traceView.click()
+    await expect(traceView).toHaveAttribute('aria-pressed', 'true')
+    // embedded 去掉重复 h3 后，可见标题只剩可折叠 run section 的 h4。
+    await expect(playground.getByRole('heading', { name: 'This run', exact: true })).toBeVisible()
+    // 刀 3：embedded 时调试参数默认收起；展开后再改入口
+    const debugParams = playground.getByRole('button', { name: /Debug parameters|调试参数/ })
+    await expect(debugParams).toBeVisible()
+    if ((await debugParams.getAttribute('aria-expanded')) !== 'true') {
+      await debugParams.click()
+    }
     await expect(
-      page.getByText(/Applies only to the current turns|仅作用于本预览|测试已保存配置|saved config/i).first(),
+      playground.getByText(/Applies only to the current turns|仅作用于本预览|测试已保存配置|saved config/i).filter({ visible: true }).first(),
     ).toBeVisible()
+    // 本轮执行视图须声明非完整 Trace
+    await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
 
-    await page.getByRole('button', { name: 'API Key' }).click()
-    await expect(page.locator('select').first()).toBeVisible()
+    await playground.getByRole('button', { name: 'API key', exact: true }).click()
+    await expect(playground.locator('select').first()).toBeVisible()
 
-    await page.getByRole('button', { name: 'CLI' }).click()
+    await playground.getByRole('button', { name: 'CLI proxy', exact: true }).click()
+    await chatView.click()
 
     // 未开启定位：发送也不会触发 geolocation（mock 流可能失败，只断言未调定位）
     const callsBefore = await page.evaluate(() => (window as unknown as { __geoCalls?: number }).__geoCalls ?? 0)
@@ -61,34 +78,64 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1024.png', fullPage: true })
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await inspectorToggle.click()
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Open debug parameters|打开调试/ })).toBeVisible()
+    await traceView.click()
+    await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ }).first()).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1440.png', fullPage: true })
   })
 
   test('runs list distinguishes sources and shows no-trace hint', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent/runs')
+    await expect(page.getByTestId('studio-run-card').first()).toBeVisible()
     await expect(page.getByText('Preview debug session')).toBeVisible()
     await expect(page.getByText('Portal user chat')).toBeVisible()
     await expect(page.getByText('Preview', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('Portal', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(/conversation list, not a full Trace/i)).toBeVisible()
 
     await page.getByRole('button', { name: /Preview debug session/ }).click()
     await expect(page.getByText('Hello from preview')).toBeVisible()
     await expect(page.getByText(/No run metadata: conversation record only/)).toBeVisible()
+    await expect(
+      page.getByText(/meta\.trace\.spans is present|meta\.trace\.spans 存在|meta\.trace\.spans がある/i),
+    ).toBeVisible()
+    // 刀 6.1：Studio Runs 仍提供「打开试跑」；平台 Conversations 不得硬依赖 outlet。
+    await expect(page.getByRole('button', { name: 'Open playground' })).toBeVisible()
 
     await page.goto('/agent/43/agent/runs')
     await expect(page.getByText('Preview debug session')).toHaveCount(0)
     await expect(page.getByText('Hello from preview')).toHaveCount(0)
   })
 
+  test('platform /ai/conversations renders without Open playground', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/ai/conversations')
+    await expect(page.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByRole('button', { name: /Preview debug session/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open playground' })).toHaveCount(0)
+    await page.getByRole('button', { name: /Preview debug session/ }).click()
+    await expect(page.getByText('Hello from preview')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open playground' })).toHaveCount(0)
+    await expect(
+      page.getByText(/meta\.trace\.spans is present|meta\.trace\.spans 存在|meta\.trace\.spans がある/i),
+    ).toBeVisible()
+  })
+
   test('debug hidden without prompt permission', async ({ page }) => {
     await loginWithMocks(page, {
-      permissions: ['admin:agent:list', 'admin:ai-model:read', 'admin:ai-kb:list'],
+      permissions: ['admin:agent:list', 'admin:ai-model:read', 'admin:ai-kb:list', 'admin:agent:detail'],
     })
+    // 旧 debug 只 redirect → Build；无 prompt 权限则不挂 Playground
     await page.goto('/agent/42/agent/debug')
-    await expect(page.getByRole('button', { name: /Open debug parameters|打开调试/ })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/agent\/42\/agent\/?$/)
+    await expect(page.getByRole('heading', { name: 'Access denied' })).toHaveCount(0)
+    await expect(
+      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }),
+    ).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Playground$/ })).toHaveCount(0)
   })
 })

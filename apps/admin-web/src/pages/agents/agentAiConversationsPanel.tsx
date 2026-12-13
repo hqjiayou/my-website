@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft, Inbox } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Inbox, PanelRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useOutletContext } from 'react-router-dom'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { adminGhostButtonClass } from '@/components/admin'
+import { adminGhostButtonClass, adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
 import type { AiConversationListItem } from '@/types/ai'
 
 import { AiRunMetaSummary } from './agentAiRunMeta'
+import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
 
 const PAGE_SIZE = 20
 
@@ -48,14 +50,24 @@ function SourceBadge({ source }: { source: AiConversationListItem['source'] }) {
 }
 
 /**
- * Runs 面板：真实数据源是 Conversations，非完整 Trace。
- * 宽屏并排；内容窄时（@container 不足 48rem）切列表→详情单页并提供返回，不硬锁 330px 左栏。
+ * Runs / 会话面板：真实数据源是 Conversations，非完整 Trace。
+ * variant=studio：对齐 prototype `.run-card` 密度（仅 Studio Runs）；default 保留平台会话页列表观感。
  */
-export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
+export function AgentAiConversationsPanel({
+  agentId,
+  variant = 'default',
+}: {
+  agentId: number
+  variant?: 'default' | 'studio'
+}) {
   const { t } = useTranslation('sites')
   const { t: tCommon } = useTranslation('common')
+  // 平台 /ai/conversations 无 Studio outlet；不可硬解构 openPlayground。
+  const workspace = useOutletContext<AgentWorkspaceOutletContext | null>()
+  const openPlayground = workspace?.openPlayground
   const [pageNum, setPageNum] = useState(1)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const studio = variant === 'studio'
 
   // 渲染期调整：切换 Agent 时清掉选中会话与页码，避免带着上一个 Agent 的会话 id 去查消息。
   const [scopeAgentId, setScopeAgentId] = useState(agentId)
@@ -88,158 +100,279 @@ export function AgentAiConversationsPanel({ agentId }: { agentId: number }) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const showDetail = selectedId != null
 
+  const listBody = (() => {
+    if (isPending) {
+      if (studio) {
+        return (
+          <div className="grid gap-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="rounded-md border border-admin bg-admin-surface px-3.5 py-3">
+                <div className="admin-skeleton h-3 w-2/3" />
+                <div className="admin-skeleton mt-2 h-3 w-4/5" />
+              </div>
+            ))}
+          </div>
+        )
+      }
+      return (
+        <ul>
+          {Array.from({ length: 4 }, (_, index) => (
+            <li key={index} className="border-b border-admin px-3.5 py-3 last:border-b-0">
+              <div className="admin-skeleton h-3.5 w-3/4" />
+              <div className="admin-skeleton mt-2 h-3 w-1/2" />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    if (isError) {
+      return (
+        <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center" role="alert">
+          <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
+          <p className="text-sm text-admin-danger">
+            {error instanceof Error ? error.message : tCommon('table.error')}
+          </p>
+          <button type="button" onClick={() => void refetch()} className={adminGhostButtonClass}>
+            {tCommon('table.retry')}
+          </button>
+        </div>
+      )
+    }
+    if (records.length === 0) {
+      return (
+        <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center">
+          <Inbox className="h-5 w-5 text-admin-muted" />
+          <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.empty')}</p>
+        </div>
+      )
+    }
+    if (studio) {
+      return (
+        <ul className="grid gap-2">
+          {records.map((item) => {
+            const title = item.title?.trim() || t('aiWorkspace.conversations.untitled')
+            const selectedCard = selectedId === item.id
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  data-testid="studio-run-card"
+                  aria-pressed={selectedCard}
+                  onClick={() => setSelectedId(item.id)}
+                  className={cn(
+                    'admin-focus-ring grid w-full gap-1.5 rounded-md border border-admin bg-admin-surface px-3.5 py-3 text-left transition hover:bg-admin-surface-muted',
+                    selectedCard && 'border-foreground/25 bg-admin-surface-muted',
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 font-mono text-xs text-admin">#{item.id}</span>
+                    <SourceBadge source={item.source} />
+                    <span className="ml-auto shrink-0 text-xs tabular-nums text-admin-muted">
+                      {formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-admin-muted">{title}</p>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )
+    }
+    return (
+      <ul>
+        {records.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              onClick={() => setSelectedId(item.id)}
+              className={cn(
+                'admin-focus-ring w-full border-b border-admin px-3.5 py-3 text-left transition last:border-b-0 hover:bg-admin-surface-muted',
+                selectedId === item.id && 'admin-active-inset bg-primary/10',
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <p className="min-w-0 flex-1 truncate text-sm font-medium text-admin">
+                  {item.title?.trim() || t('aiWorkspace.conversations.untitled')}
+                </p>
+                <SourceBadge source={item.source} />
+              </div>
+              <p className="mt-1 flex items-center gap-2 text-xs tabular-nums text-admin-muted">
+                <span>{formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}</span>
+                <span className="font-mono">#{item.id}</span>
+              </p>
+            </button>
+          </li>
+        ))}
+      </ul>
+    )
+  })()
+
+  const pagination =
+    total > PAGE_SIZE ? (
+      <div
+        className={cn(
+          'flex shrink-0 items-center justify-between gap-2 px-3 py-2',
+          studio ? 'border-t border-admin-subtle' : 'border-t border-admin',
+        )}
+      >
+        <span className="text-xs text-admin-muted">{tCommon('table.paginationTotal', { total })}</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={pageNum <= 1}
+            onClick={() => {
+              setPageNum((page) => page - 1)
+              setSelectedId(null)
+            }}
+            className={cn(adminGhostButtonClass, 'disabled:opacity-40')}
+          >
+            {tCommon('table.prev')}
+          </button>
+          <span className="px-1 text-xs tabular-nums text-admin-muted">
+            {pageNum} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={pageNum >= totalPages}
+            onClick={() => {
+              setPageNum((page) => page + 1)
+              setSelectedId(null)
+            }}
+            className={cn(adminGhostButtonClass, 'disabled:opacity-40')}
+          >
+            {tCommon('table.next')}
+          </button>
+        </div>
+      </div>
+    ) : null
+
   return (
     <div className="@container/runs flex h-full min-h-0 flex-col">
       <div
         className={cn(
-          'grid min-h-0 flex-1 overflow-hidden rounded-xl border border-admin bg-admin-surface',
+          'grid min-h-0 flex-1 overflow-hidden',
           'grid-cols-1',
           '@[48rem]:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]',
+          studio
+            ? 'gap-3'
+            : 'rounded-xl border border-admin bg-admin-surface @[48rem]:gap-0',
         )}
       >
         {/* 左列：会话列表；窄屏选中后隐藏 */}
         <div
           className={cn(
-            'flex h-full min-h-0 flex-col border-admin',
-            '@[48rem]:border-r',
+            'flex h-full min-h-0 flex-col',
+            !studio && 'border-admin @[48rem]:border-r',
             showDetail && 'hidden @[48rem]:flex',
           )}
         >
-          <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-admin px-3.5 py-2.5">
-            <h2 className="text-sm font-semibold text-admin">{t('aiWorkspace.conversations.listTitle')}</h2>
-            <span className="text-xs tabular-nums text-admin-muted">{total}</span>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {isPending ? (
-              <ul>
-                {Array.from({ length: 4 }, (_, index) => (
-                  <li key={index} className="border-b border-admin px-3.5 py-3 last:border-b-0">
-                    <div className="admin-skeleton h-3.5 w-3/4" />
-                    <div className="admin-skeleton mt-2 h-3 w-1/2" />
-                  </li>
-                ))}
-              </ul>
-            ) : isError ? (
-              <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center" role="alert">
-                <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
-                <p className="text-sm text-admin-danger">
-                  {error instanceof Error ? error.message : tCommon('table.error')}
-                </p>
-                <button type="button" onClick={() => void refetch()} className={adminGhostButtonClass}>
-                  {tCommon('table.retry')}
-                </button>
-              </div>
-            ) : records.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center">
-                <Inbox className="h-5 w-5 text-admin-muted" />
-                <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.empty')}</p>
-              </div>
-            ) : (
-              <ul>
-                {records.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(item.id)}
-                      className={cn(
-                        'admin-focus-ring w-full border-b border-admin px-3.5 py-3 text-left transition last:border-b-0 hover:bg-admin-surface-muted',
-                        selectedId === item.id && 'admin-active-inset bg-primary/10',
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <p className="min-w-0 flex-1 truncate text-sm font-medium text-admin">
-                          {item.title?.trim() || t('aiWorkspace.conversations.untitled')}
-                        </p>
-                        <SourceBadge source={item.source} />
-                      </div>
-                      <p className="mt-1 flex items-center gap-2 text-xs tabular-nums text-admin-muted">
-                        <span>{formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}</span>
-                        <span className="font-mono">#{item.id}</span>
-                      </p>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {total > PAGE_SIZE ? (
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-admin px-3 py-2">
-              <span className="text-xs text-admin-muted">{tCommon('table.paginationTotal', { total })}</span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={pageNum <= 1}
-                  onClick={() => {
-                    setPageNum((page) => page - 1)
-                    setSelectedId(null)
-                  }}
-                  className={cn(adminGhostButtonClass, 'disabled:opacity-40')}
-                >
-                  {tCommon('table.prev')}
-                </button>
-                <span className="px-1 text-xs tabular-nums text-admin-muted">
-                  {pageNum} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={pageNum >= totalPages}
-                  onClick={() => {
-                    setPageNum((page) => page + 1)
-                    setSelectedId(null)
-                  }}
-                  className={cn(adminGhostButtonClass, 'disabled:opacity-40')}
-                >
-                  {tCommon('table.next')}
-                </button>
-              </div>
+          {studio ? null : (
+            <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-admin px-3.5 py-2.5">
+              <h2 className="text-sm font-semibold text-admin">{t('aiWorkspace.conversations.listTitle')}</h2>
+              <span className="text-xs tabular-nums text-admin-muted">{total}</span>
             </div>
+          )}
+          <div className={cn('min-h-0 flex-1 overflow-y-auto', studio && 'pr-0.5')}>{listBody}</div>
+          {/* studio：列表下一条诚实说明（对齐 prototype .future）；与 Workspace 顶栏 note 不叠放。 */}
+          {studio ? (
+            <p role="note" className="mt-2 shrink-0 text-xs text-admin-muted">
+              {t('studio.runs.note')}
+            </p>
           ) : null}
+          {pagination}
         </div>
 
         {/* 右列：消息流；窄屏未选中时隐藏 */}
         <div
           className={cn(
-            'flex h-full min-h-0 flex-col bg-card-muted/50',
+            'flex h-full min-h-0 flex-col',
+            studio
+              ? 'rounded-md border border-admin bg-admin-surface'
+              : 'bg-card-muted/50',
             !showDetail && 'hidden @[48rem]:flex',
           )}
         >
           {!showDetail ? (
-            <div className="m-auto flex flex-col items-center gap-1 px-4 text-center">
+            <div className="m-auto flex max-w-sm flex-col items-center gap-2 px-4 text-center">
               <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.selectHint')}</p>
-              <p className="text-xs text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
+              {studio ? null : (
+                <>
+                  <p className="text-xs text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
+                  <p role="note" className="text-xs text-admin-muted">
+                    {t('studio.runs.historicalTraceFuture')}
+                  </p>
+                </>
+              )}
+              {openPlayground ? (
+                <button
+                  type="button"
+                  className={cn(adminSecondaryButtonSmClass, 'mt-1 gap-1.5')}
+                  title={t('studio.runs.openPlaygroundHint')}
+                  onClick={() => openPlayground('trace')}
+                >
+                  <PanelRight className="h-3.5 w-3.5" aria-hidden />
+                  {t('studio.runs.openPlayground')}
+                </button>
+              ) : null}
             </div>
           ) : (
             <>
-              <div className="shrink-0 space-y-2 border-b border-admin px-4 py-3">
-                <button
-                  type="button"
-                  className={cn(adminGhostButtonClass, 'gap-1.5 @[48rem]:hidden')}
-                  onClick={() => setSelectedId(null)}
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                  {t('aiWorkspace.conversations.backToList')}
-                </button>
-                {selected ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-admin-muted">
-                    <SourceBadge source={selected.source} />
-                    <span className="font-mono">#{selected.id}</span>
-                    <span>
-                      {selected.agentUserId != null
-                        ? t('aiWorkspace.conversations.userLabel', { id: selected.agentUserId })
-                        : t('aiWorkspace.conversations.previewNoUser')}
-                    </span>
-                    <span className="tabular-nums">
-                      {t('aiWorkspace.conversations.createdAt', { time: formatFullTime(selected.createdAt) })}
-                    </span>
-                    {selected.lastMessageAt ? (
-                      <span className="tabular-nums">
-                        {t('aiWorkspace.conversations.lastMessageAt', {
-                          time: formatFullTime(selected.lastMessageAt),
-                        })}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
+              <div
+                className={cn(
+                  'shrink-0 border-b border-admin-subtle px-3 py-2',
+                  studio ? 'space-y-1.5' : 'space-y-2 border-admin px-4 py-3',
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className={cn(adminGhostButtonClass, 'gap-1.5 @[48rem]:hidden')}
+                    onClick={() => setSelectedId(null)}
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                    {t('aiWorkspace.conversations.backToList')}
+                  </button>
+                  {selected ? (
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-admin-muted">
+                      <span className="font-mono text-admin">#{selected.id}</span>
+                      <SourceBadge source={selected.source} />
+                      {studio ? null : (
+                        <>
+                          <span>
+                            {selected.agentUserId != null
+                              ? t('aiWorkspace.conversations.userLabel', { id: selected.agentUserId })
+                              : t('aiWorkspace.conversations.previewNoUser')}
+                          </span>
+                          <span className="tabular-nums">
+                            {t('aiWorkspace.conversations.createdAt', { time: formatFullTime(selected.createdAt) })}
+                          </span>
+                          {selected.lastMessageAt ? (
+                            <span className="tabular-nums">
+                              {t('aiWorkspace.conversations.lastMessageAt', {
+                                time: formatFullTime(selected.lastMessageAt),
+                              })}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+                  {openPlayground ? (
+                    <button
+                      type="button"
+                      className={cn(adminSecondaryButtonSmClass, 'ml-auto gap-1.5')}
+                      title={t('studio.runs.openPlaygroundHint')}
+                      onClick={() => openPlayground('trace')}
+                    >
+                      <PanelRight className="h-3.5 w-3.5" aria-hidden />
+                      {t('studio.runs.openPlayground')}
+                    </button>
+                  ) : null}
+                </div>
+                <p role="note" className="text-xs text-admin-muted">
+                  {t('studio.runs.historicalTraceFuture')}
+                </p>
               </div>
               {messagesPending ? (
                 <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>

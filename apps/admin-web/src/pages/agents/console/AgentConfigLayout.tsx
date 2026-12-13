@@ -1,9 +1,11 @@
+import { ArrowLeft } from 'lucide-react'
 import { Suspense, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 
 import { RouteFallback } from '@/components/page'
 import { cn } from '@/lib/cn'
+import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
 
@@ -11,14 +13,17 @@ import { buildAgentConfigNavItems, firstAgentConfigPath } from '../agentConfigNa
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 
 const subNavClass =
-  'admin-nav-item admin-focus-ring flex w-full items-center gap-2.5 px-[9px] py-[7px] text-left text-[13px] text-admin-muted'
+  'admin-focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin'
 
 /**
- * 配置区壳：190px 子导航 + 连续内容面（V3 split），弱分隔无卡片套卡片。
+ * 旧 /config/* 深链壳（仍可用）：顶条「回 Build」+ 紧凑横滑分段。
+ * Build 上 Models/Tools/Knowledge 优先走同屏 `?cap=` 面板；本壳给书签与旧 `config/*` 深链。
+ * Playground 仍由外层 Workspace 常驻。
  */
 export function AgentConfigLayout() {
   const { t } = useTranslation('sites')
-  const { site } = useOutletContext<AgentWorkspaceOutletContext>()
+  const workspace = useOutletContext<AgentWorkspaceOutletContext>()
+  const { site } = workspace
   const { agentId } = useParams()
   const location = useLocation()
   const navRef = useRef<HTMLElement>(null)
@@ -38,33 +43,41 @@ export function AgentConfigLayout() {
   }
 
   return (
-    <div className="@container/agent-config flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 items-stretch gap-0 @[56rem]:grid-cols-[190px_minmax(0,1fr)]">
-        <aside className="border-b border-admin-subtle @[56rem]:border-r @[56rem]:border-b-0">
-          <nav
-            ref={navRef}
-            className="flex gap-1 overflow-x-auto px-2.5 py-4 @[56rem]:flex-col @[56rem]:overflow-visible"
-            aria-label={t('workspace.tabs.config')}
-          >
-            {items.map((item) => (
-              <NavLink
-                key={item.key}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(subNavClass, 'shrink-0 whitespace-nowrap @[56rem]:w-full', isActive && 'text-admin')
-                }
-              >
-                <item.icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
-                {t(item.labelKey)}
-              </NavLink>
-            ))}
-          </nav>
-        </aside>
-        <div className="flex min-h-0 min-w-0 flex-col overflow-auto">
-          <Suspense fallback={<RouteFallback />}>
-            <Outlet context={{ site } satisfies AgentWorkspaceOutletContext} />
-          </Suspense>
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-admin-subtle pb-3">
+        <Link
+          to={ROUTES.apps.agent(id)}
+          className="admin-focus-ring inline-flex items-center gap-1 rounded-sm text-xs font-medium text-admin-muted hover:text-admin"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+          {t('studio.build.capabilities.backToBuild')}
+        </Link>
+        <span className="text-admin-muted" aria-hidden>
+          ·
+        </span>
+        <nav
+          ref={navRef}
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
+          aria-label={t('workspace.tabs.config')}
+        >
+          {items.map((item) => (
+            <NavLink
+              key={item.key}
+              to={item.to}
+              className={({ isActive }) =>
+                cn(subNavClass, isActive && 'bg-admin-surface-muted font-semibold text-admin')
+              }
+            >
+              <item.icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+              {t(item.labelKey)}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      <div className="min-h-0 min-w-0 flex-1">
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet context={workspace} />
+        </Suspense>
       </div>
     </div>
   )

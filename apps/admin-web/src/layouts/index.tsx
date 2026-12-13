@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
+import { matchPath, useLocation } from 'react-router-dom'
 
 import { applyPreferencesToDocument } from '@/config/preferences'
 import { cn } from '@/lib/cn'
+import { ROUTES } from '@/router/config/routePaths'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 
 import { Header } from './components/header'
@@ -13,24 +15,39 @@ import { Sidebar } from './components/sidebar'
  * 壳尺寸对齐 V3 reference：侧栏 220／折叠 64／工作面 margin 8／radius 9。
  * 高度与滚动：外层锁 100dvh + overflow hidden；列表由 main 滚，编辑/调试用 .admin-page-fill。
  */
+/** 进入某个 Agent（/agent/:数字id/**）后由 Agent Studio 接管整屏；列表 /agent 与 /agent/create 不算。 */
+function useIsAgentStudioPath() {
+  const { pathname } = useLocation()
+  const match = matchPath({ path: ROUTES.apps.agentDetailPattern, end: false }, pathname)
+  return match != null && /^\d+$/.test(match.params.agentId ?? '')
+}
+
 export function AdminLayout() {
   const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
+  const studio = useIsAgentStudioPath()
 
   return (
     <div className="h-dvh overflow-hidden bg-admin-page text-admin">
       <SystemThemeSync />
-      <Sidebar />
+      {studio ? null : <Sidebar />}
       <div
         className={cn(
           'h-dvh overflow-hidden transition-[padding] duration-200 ease-out',
-          sidebarCollapsed
-            ? 'lg:pl-[var(--admin-sidebar-collapsed-width)]'
-            : 'lg:pl-[var(--admin-sidebar-width)]',
+          !studio &&
+            (sidebarCollapsed
+              ? 'lg:pl-[var(--admin-sidebar-collapsed-width)]'
+              : 'lg:pl-[var(--admin-sidebar-width)]'),
         )}
       >
-        <div className="admin-workspace-shell m-0 h-full rounded-none border-0 lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border lg:border-admin">
-          <Header />
-          <MainContainer />
+        <div
+          className={cn(
+            'admin-workspace-shell m-0 h-full rounded-none border-0',
+            !studio &&
+              'lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border lg:border-admin',
+          )}
+        >
+          {studio ? null : <Header />}
+          <MainContainer studio={studio} />
         </div>
       </div>
     </div>

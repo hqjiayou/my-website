@@ -488,8 +488,9 @@ html[data-density='compact'] {
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: rgb(var(--accent-muted));
-  color: rgb(var(--accent-foreground));
+  /* 中性灰：紫仅主按钮与焦点环，头像不作主色装饰 */
+  background: rgb(var(--secondary));
+  color: rgb(var(--secondary-foreground));
   font-size: 12px;
 }
 
@@ -522,15 +523,11 @@ html[data-density='compact'] {
 }
 
 .admin-nav-group-title {
-  color: rgb(116 118 128);
-  font-size: 11px;
+  color: rgb(var(--muted-foreground));
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.dark .admin-nav-group-title {
-  color: rgb(var(--muted-foreground));
 }
 
 /*
@@ -562,6 +559,11 @@ html[data-density='compact'] {
   flex-direction: column;
   overflow: auto;
   padding: var(--admin-page-padding);
+}
+
+/* Agent Studio 全屏：由 AdminLayout 隐藏侧栏/顶栏后去掉页 padding，Studio 自管排版 */
+.admin-main.admin-main-studio {
+  padding: 0;
 }
 
 /* Outlet 外包 Suspense，故用后代 :has，不用直接子选择器 */

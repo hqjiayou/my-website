@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryClient } from '@tanstack/react-query'
 
 import { handleApiError } from './handleApiError'
 import { clearQueryClientOnIdentityEnd } from './querySessionIsolation'
@@ -12,12 +12,16 @@ let appQueryClient: QueryClient | null = null
 
 export function createAppQueryClient() {
   const client = new QueryClient({
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        // 调用方已自管 toast（如 Publish 409 诚实文案）时跳过全局提示，避免双弹。
+        if (mutation.options.meta?.skipGlobalErrorToast === true) return
+        handleApiError(error)
+      },
+    }),
     defaultOptions: {
       queries: {
         retry: 1,
-      },
-      mutations: {
-        onError: (error) => handleApiError(error),
       },
     },
   })

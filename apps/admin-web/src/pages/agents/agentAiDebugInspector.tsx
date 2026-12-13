@@ -7,8 +7,10 @@ import { Link } from 'react-router-dom'
 
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
 import { aiApi } from '@/api/apps/aiApi'
+import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import type {
+  AiAgentTrace,
   AiCitation,
   AiPreviewModelEntry,
   AiPreviewTodoItem,
@@ -17,7 +19,7 @@ import type {
   AiSearchSummary,
 } from '@/types/ai'
 import { isSameModel, modelIdFromSpec } from '@/utils/modelSpec'
-import { AiRunUsageLine } from './agentAiRunMeta'
+import { AiRunUsageLine, AiTraceSpanTree, displayableTraceSpans } from './agentAiRunMeta'
 import { skillCatalogDescription } from './agentAiSkillCatalogText'
 
 export interface ToolCallTrace {
@@ -43,6 +45,8 @@ export interface RunTrace {
   model: string | null
   /** 本轮开始时请求的 spec（取自发送时的选择，不随之后的下拉变化）。 */
   requestedModel: string | null
+  /** DONE.trace；有 AGENT/TOOL spans 才画树，否则 null。 */
+  doneTrace: AiAgentTrace | null
 }
 
 /** off=未开启；requesting=等待浏览器授权；on=已授权并缓存；failed=被拒绝/超时/不可用。 */
@@ -213,6 +217,8 @@ export interface AgentAiDebugInspectorProps {
   onClearTodos: () => void
   locationStatus: PreviewLocationStatus
   onToggleLocation: (enable: boolean) => void
+  /** Studio Playground 的「本轮执行」视图：内嵌静态布局，无遮罩/抽屉/关闭钮，开合由宿主控制。 */
+  embedded?: boolean
 }
 
 /**
@@ -240,14 +246,18 @@ export function AgentAiDebugInspector({
   onClearTodos,
   locationStatus,
   onToggleLocation,
+  embedded = false,
 }: AgentAiDebugInspectorProps) {
   const { t } = useTranslation('sites')
+  // embedded（Playground「本轮执行」）：本轮摘要展开；调试参数 / Skills 默认可收起，避免冲淡 Langfuse 心智。
   const [traceOpen, setTraceOpen] = useState(true)
-  const [skillsOpen, setSkillsOpen] = useState(true)
-  /** <xl：遮罩抽屉（模态）；xl+：停靠旁栏（非模态，不锁聊天）。 */
-  const [isModal, setIsModal] = useState(() =>
+  const [skillsOpen, setSkillsOpen] = useState(!embedded)
+  const [paramsOpen, setParamsOpen] = useState(!embedded)
+  /** <xl：遮罩抽屉（模态）；xl+：停靠旁栏（非模态，不锁聊天）。embedded 恒非模态。 */
+  const [viewportModal, setIsModal] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1279px)').matches : true,
   )
+  const isModal = viewportModal && !embedded
   const panelRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
@@ -263,6 +273,8 @@ export function AgentAiDebugInspector({
   const servedLabel = trace.model ? modelIdFromSpec(trace.model) : ''
   const fellBack =
     trace.requestedModel != null && trace.model != null && !isSameModel(trace.requestedModel, trace.model)
+  const spanTreeSpans = displayableTraceSpans(trace.doneTrace)
+  const hasSpanTree = spanTreeSpans.length > 0 && trace.doneTrace != null
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -318,90 +330,52 @@ export function AgentAiDebugInspector({
         ref={panelRef}
         role={open && isModal ? 'dialog' : undefined}
         aria-modal={open && isModal ? true : undefined}
-        aria-labelledby={open ? titleId : undefined}
-        aria-label={open ? t('aiWorkspace.preview.inspector.title') : undefined}
+        aria-labelledby={open && !embedded ? titleId : undefined}
+        aria-label={
+          open
+            ? embedded
+              ? t('studio.playground.thisRunTitle')
+              : t('aiWorkspace.preview.inspector.title')
+            : undefined
+        }
         tabIndex={open && isModal ? -1 : undefined}
         className={
-          open
-            ? // 窄屏抽屉；宽屏由 WorkspaceSplit 托管宽度，本地仅静态旁栏。
-              'fixed inset-x-0 top-0 z-50 flex max-h-[min(70dvh,100%)] w-full flex-col border-b border-admin bg-admin-workspace shadow-admin-overlay outline-none sm:inset-x-auto sm:right-0 sm:left-auto sm:w-[min(20rem,100vw)] sm:border-b-0 sm:border-l xl:static xl:z-auto xl:h-full xl:max-h-none xl:w-full xl:shrink-0 xl:border-0 xl:shadow-none'
-            : 'hidden'
+          !open
+            ? 'hidden'
+            : embedded
+              ? 'flex min-h-0 w-full flex-1 flex-col bg-admin-workspace'
+              : // 窄屏抽屉；宽屏由 WorkspaceSplit 托管宽度，本地仅静态旁栏。
+                'fixed inset-x-0 top-0 z-50 flex max-h-[min(70dvh,100%)] w-full flex-col border-b border-admin bg-admin-workspace shadow-admin-overlay outline-none sm:inset-x-auto sm:right-0 sm:left-auto sm:w-[min(20rem,100vw)] sm:border-b-0 sm:border-l xl:static xl:z-auto xl:h-full xl:max-h-none xl:w-full xl:shrink-0 xl:border-0 xl:shadow-none'
         }
       >
-        <header className="flex h-[52px] items-center justify-between gap-2 border-b border-admin-subtle px-4">
-          <div className="min-w-0">
-            <h3 id={titleId} className="text-sm font-semibold text-admin">
-              {t('aiWorkspace.preview.inspector.title')}
-            </h3>
-            <p className="truncate text-xs text-admin-muted">{t('aiWorkspace.preview.inspector.scopeHint')}</p>
-          </div>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label={t('aiWorkspace.preview.inspector.close')}
-            title={t('aiWorkspace.preview.inspector.close')}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto text-sm">
-          {/* 分区：调试参数 / 本轮执行 / Skills / MCP·Todo·定位 */}
-          <section className="border-b border-admin-subtle p-4">
-            <h4 className="mb-3 text-xs font-semibold text-admin">
-              {t('aiWorkspace.preview.inspector.debugParams')}
-            </h4>
-            <div className="flex flex-wrap items-center gap-2">
-              {(['CLI', 'KEY'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={mode === value}
-                  className={
-                    mode === value
-                      ? 'rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground'
-                      : 'rounded-lg border border-admin bg-admin-surface px-3 py-1.5 text-xs font-medium text-admin'
-                  }
-                  onClick={() => onChooseMode(value)}
-                >
-                  {value === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
-                </button>
-              ))}
+        {embedded ? (
+          <header className="border-b border-admin-subtle px-4 py-2.5">
+            {/* 可见「This run」已由 Playground 分段按钮标明；此处只留 scope 提示。 */}
+            <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.inspector.scopeHint')}</p>
+          </header>
+        ) : (
+          <header className="flex h-[52px] items-center justify-between gap-2 border-b border-admin-subtle px-4">
+            <div className="min-w-0">
+              <h3 id={titleId} className="text-sm font-semibold text-admin">
+                {t('aiWorkspace.preview.inspector.title')}
+              </h3>
+              <p className="truncate text-xs text-admin-muted">{t('aiWorkspace.preview.inspector.scopeHint')}</p>
             </div>
-            {entries.length > 0 ? (
-              <label className="mt-3 flex flex-col gap-1.5 text-xs text-admin-muted">
-                {t('aiWorkspace.preview.nextEntry')}
-                <select
-                  aria-label={t('aiWorkspace.preview.nextEntry')}
-                  value={modelEntryId ?? ''}
-                  onChange={(event) => onChooseEntry(event.target.value)}
-                  className="w-full rounded-lg border border-admin bg-admin-surface px-2 py-1.5 text-xs text-admin"
-                >
-                  <option value="">{t('aiWorkspace.preview.entryDefault')}</option>
-                  {entries.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.displayName}
-                    </option>
-                  ))}
-                  {modelEntryId != null && !entryPicked ? (
-                    <option value={modelEntryId}>{t('aiWorkspace.preview.entryUnavailable')}</option>
-                  ) : null}
-                </select>
-              </label>
-            ) : null}
-            <p className="mt-3 text-xs text-admin-muted">
-              {modelPending
-                ? t('aiWorkspace.loading')
-                : namedMissing
-                  ? t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
-                  : activeModel
-                    ? t('aiWorkspace.preview.using', { model: activeModel })
-                    : t('aiWorkspace.preview.noEntry')}
-            </p>
-          </section>
-
-          <section className="border-b border-admin-subtle p-4">
+            <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label={t('aiWorkspace.preview.inspector.close')}
+              title={t('aiWorkspace.preview.inspector.close')}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin"
+              onClick={onClose}
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </header>
+        )}
+        <div className={cn('min-h-0 flex-1 overflow-y-auto text-sm', embedded && 'text-[13px]')}>
+          {/* 分区：本轮执行优先；调试参数 / Skills / MCP·Todo·定位在 embedded 时更紧凑、默认可收起 */}
+          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
             <button
               type="button"
               aria-expanded={traceOpen}
@@ -466,35 +440,52 @@ export function AgentAiDebugInspector({
                 ) : (
                   <RunThinkingPlaceholder />
                 )}
-                <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.run.tools')}</p>
-                {trace.tools.length === 0 ? (
-                  <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.run.noTools')}</p>
+                {hasSpanTree ? (
+                  <>
+                    <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.run.spanTree')}</p>
+                    <AiTraceSpanTree trace={trace.doneTrace!} />
+                  </>
                 ) : (
-                  <ul className="space-y-1">
-                    {trace.tools.map((tool) => (
-                      <li key={tool.toolCallId || tool.toolName} className="text-xs">
-                        <div className="flex justify-between gap-2">
-                          <span className="flex min-w-0 items-center gap-1.5 truncate font-mono text-admin">
-                            {tool.state === 'running' ? (
-                              <span className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-info" aria-hidden />
+                  <>
+                    <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.run.tools')}</p>
+                    {trace.tools.length === 0 ? (
+                      <p className="text-xs text-admin-muted">{t('aiWorkspace.preview.run.noTools')}</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {trace.tools.map((tool, index) => (
+                          <li key={tool.toolCallId || tool.toolName} className="text-xs">
+                            <div className="flex justify-between gap-2">
+                              <span className="flex min-w-0 items-center gap-1.5 truncate font-mono text-admin">
+                                {embedded ? (
+                                  <span className="shrink-0 text-admin-muted" aria-hidden>
+                                    {index === trace.tools.length - 1 ? '└' : '├'}
+                                  </span>
+                                ) : null}
+                                {tool.state === 'running' ? (
+                                  <span
+                                    className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-info"
+                                    aria-hidden
+                                  />
+                                ) : null}
+                                <span className="truncate">{tool.toolName}</span>
+                              </span>
+                              <span className={TOOL_STATE_CLASS[tool.state]}>
+                                {t(`aiWorkspace.preview.run.toolState.${tool.state}`)}
+                              </span>
+                            </div>
+                            {tool.summary ? (
+                              <p className={cn('mt-0.5 truncate text-admin-muted', embedded && 'pl-4')}>
+                                {t('aiWorkspace.preview.run.searchDetail', {
+                                  query: tool.summary.query,
+                                  count: tool.summary.hitCount,
+                                })}
+                              </p>
                             ) : null}
-                            <span className="truncate">{tool.toolName}</span>
-                          </span>
-                          <span className={TOOL_STATE_CLASS[tool.state]}>
-                            {t(`aiWorkspace.preview.run.toolState.${tool.state}`)}
-                          </span>
-                        </div>
-                        {tool.summary ? (
-                          <p className="mt-0.5 truncate text-admin-muted">
-                            {t('aiWorkspace.preview.run.searchDetail', {
-                              query: tool.summary.query,
-                              count: tool.summary.hitCount,
-                            })}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
                 )}
                 <p className="mt-2 text-xs text-admin-muted">{t('aiWorkspace.preview.run.citations')}</p>
                 {trace.citations.length === 0 ? (
@@ -509,11 +500,88 @@ export function AgentAiDebugInspector({
                     ))}
                   </ul>
                 )}
+                {embedded ? (
+                  <p role="note" className="mt-3 rounded-md border border-dashed border-admin px-2.5 py-2 text-xs text-admin-muted">
+                    {hasSpanTree
+                      ? t('studio.playground.traceTreeNote')
+                      : t('studio.playground.traceFuture')}
+                  </p>
+                ) : null}
               </>
             ) : null}
           </section>
 
-          <section className="border-b border-admin-subtle p-4">
+          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
+            <button
+              type="button"
+              aria-expanded={paramsOpen}
+              className="mb-3 flex w-full items-center justify-between gap-2 text-left"
+              onClick={() => setParamsOpen((value) => !value)}
+            >
+              <h4 className="text-xs font-semibold text-admin">
+                {t('aiWorkspace.preview.inspector.debugParams')}
+              </h4>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-admin-muted transition-transform duration-150 ${
+                  paramsOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden
+              />
+            </button>
+            {paramsOpen ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(['CLI', 'KEY'] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={mode === value}
+                      className={
+                        mode === value
+                          ? 'rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground'
+                          : 'rounded-lg border border-admin bg-admin-surface px-3 py-1.5 text-xs font-medium text-admin'
+                      }
+                      onClick={() => onChooseMode(value)}
+                    >
+                      {value === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
+                    </button>
+                  ))}
+                </div>
+                {entries.length > 0 ? (
+                  <label className="mt-3 flex flex-col gap-1.5 text-xs text-admin-muted">
+                    {t('aiWorkspace.preview.nextEntry')}
+                    <select
+                      aria-label={t('aiWorkspace.preview.nextEntry')}
+                      value={modelEntryId ?? ''}
+                      onChange={(event) => onChooseEntry(event.target.value)}
+                      className="w-full rounded-lg border border-admin bg-admin-surface px-2 py-1.5 text-xs text-admin"
+                    >
+                      <option value="">{t('aiWorkspace.preview.entryDefault')}</option>
+                      {entries.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.displayName}
+                        </option>
+                      ))}
+                      {modelEntryId != null && !entryPicked ? (
+                        <option value={modelEntryId}>{t('aiWorkspace.preview.entryUnavailable')}</option>
+                      ) : null}
+                    </select>
+                  </label>
+                ) : null}
+                <p className="mt-3 text-xs text-admin-muted">
+                  {modelPending
+                    ? t('aiWorkspace.loading')
+                    : namedMissing
+                      ? t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
+                      : activeModel
+                        ? t('aiWorkspace.preview.using', { model: activeModel })
+                        : t('aiWorkspace.preview.noEntry')}
+                </p>
+              </>
+            ) : null}
+          </section>
+
+          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
             <button
               type="button"
               aria-expanded={skillsOpen}

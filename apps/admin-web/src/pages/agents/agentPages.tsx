@@ -8,44 +8,23 @@ import { PERMISSION_CODES } from '@/types/rbac'
 import { AgentAiPromptPanel } from './agentAiPromptPanel'
 import { AgentAiConversationsPanel } from './agentAiConversationsPanel'
 import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
-import { AgentAiPreviewChat } from './agentAiPreviewChat'
 import { AgentAiRuntimePanel } from './agentAiRuntimePanel'
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
-
-/** 调试 / 运行记录：吃满工作台剩余视口高度（父级 grid 1fr + min-h-0）。 */
-const FILL_HEIGHT_PANELS = new Set(['agentPreview', 'agentConversations'])
 
 /**
  * Agent 一级页：原 AgentAiPage 的五个子页签提升为工作台一级路由后的挂载壳。
  * 不再重复侧栏标题；内容贴齐工作台右栏，不套居中限宽。
  */
-function agentPanelPage(
-  navKey: string,
-  permission: string,
-  Panel: ComponentType<{ agentId: number }>,
-) {
+function agentPanelPage(permission: string, Panel: ComponentType<{ agentId: number }>) {
   return function AgentPanelPage() {
     const { t } = useTranslation('sites')
     const { site } = useOutletContext<AgentWorkspaceOutletContext>()
     const allowed = useHasPermission(permission)
-    const fillHeight = FILL_HEIGHT_PANELS.has(navKey)
 
     return (
-      <section
-        className={
-          fillHeight
-            ? 'flex h-full min-h-0 flex-1 flex-col'
-            : 'w-full'
-        }
-      >
+      <section className="w-full">
         {allowed ? (
-          <article
-            className={
-              fillHeight
-                ? 'flex h-full min-h-0 flex-1 flex-col'
-                : 'rounded-xl border border-admin bg-admin-surface p-4 sm:p-5'
-            }
-          >
+          <article className="rounded-xl border border-admin bg-admin-surface p-4 sm:p-5">
             {/* key：切换 Agent 时整体重挂载，面板内的草稿 / 预览 runtime / 调试状态不跨 Agent 泄漏。 */}
             <Panel key={site.id} agentId={site.id} />
           </article>
@@ -59,20 +38,26 @@ function agentPanelPage(
   }
 }
 
-export const AgentPromptPage = agentPanelPage(
-  'agentPrompt',
-  PERMISSION_CODES.aiPromptRead,
-  AgentAiPromptPanel,
-)
-export const AgentKnowledgePage = agentPanelPage(
-  'agentKnowledge',
-  PERMISSION_CODES.aiKbList,
-  AgentAiKnowledgePanel,
-)
-export const AgentConversationsPage = agentPanelPage(
-  'agentConversations',
-  PERMISSION_CODES.aiConversationList,
-  AgentAiConversationsPanel,
-)
-export const AgentPreviewPage = agentPanelPage('agentPreview', PERMISSION_CODES.aiPromptRead, AgentAiPreviewChat)
-export const AgentRuntimePage = agentPanelPage('agentRuntime', PERMISSION_CODES.aiPromptRead, AgentAiRuntimePanel)
+export const AgentPromptPage = agentPanelPage(PERMISSION_CODES.aiPromptRead, AgentAiPromptPanel)
+export const AgentKnowledgePage = agentPanelPage(PERMISSION_CODES.aiKbList, AgentAiKnowledgePanel)
+/** Runs：studio run-card 密度；平台 `/ai/conversations` 仍用 panel 默认列表。 */
+export function AgentConversationsPage() {
+  const { t } = useTranslation('sites')
+  const { site } = useOutletContext<AgentWorkspaceOutletContext>()
+  const allowed = useHasPermission(PERMISSION_CODES.aiConversationList)
+
+  return (
+    <section className="flex h-full min-h-0 flex-1 flex-col">
+      {allowed ? (
+        <article className="flex h-full min-h-0 flex-1 flex-col">
+          <AgentAiConversationsPanel key={site.id} agentId={site.id} variant="studio" />
+        </article>
+      ) : (
+        <p className="rounded-xl border border-admin bg-admin-surface px-4 py-6 text-sm text-admin-muted">
+          {t('aiWorkspace.noPermission')}
+        </p>
+      )}
+    </section>
+  )
+}
+export const AgentRuntimePage = agentPanelPage(PERMISSION_CODES.aiPromptRead, AgentAiRuntimePanel)

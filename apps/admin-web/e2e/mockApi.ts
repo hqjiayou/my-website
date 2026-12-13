@@ -434,6 +434,50 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     { ...KNOWLEDGE_BASE_FAIL, linkedAgentIds: [] as number[] },
   ]
 
+  type MockPublishedRevision = {
+    revisionNo: number
+    contentHash: string
+    note: string | null
+    publishedAt: string
+    publishedBy: number
+    live: boolean
+    snapshotSchemaVersion: number
+    snapshot: {
+      systemPrompt: string | null
+      temperature: number | null
+      promptTemplateId: number | null
+      defaultSkillIds: string[]
+      chainKeyEntryIds: number[]
+      chainCliEntryIds: number[]
+      mcp: { mode: string; serverNames: string[] }
+      knowledgeBaseIds: number[]
+    }
+  }
+  const revisionsByAgent = new Map<number, MockPublishedRevision[]>()
+
+  function buildWorkingSnapshot(agentId: number) {
+    const prompt = promptByAgent.get(agentId) ?? emptyPrompt(agentId)
+    const knowledgeBaseIds = knowledgeBases
+      .filter((base) => base.agentId === agentId || base.linkedAgentIds.includes(agentId))
+      .map((base) => base.id)
+      .sort((a, b) => a - b)
+    const sameChainAgent = chainState.agentId === agentId
+    return {
+      systemPrompt: prompt.systemPrompt,
+      temperature: prompt.temperature,
+      promptTemplateId: prompt.promptTemplateId,
+      defaultSkillIds: [...prompt.defaultSkillIds],
+      chainKeyEntryIds: sameChainAgent ? [...chainState.keyEntryIds] : [],
+      chainCliEntryIds: sameChainAgent ? [...chainState.cliEntryIds] : [],
+      mcp: { mode: mcpSelection.mode, serverNames: [...mcpSelection.serverNames] },
+      knowledgeBaseIds,
+    }
+  }
+
+  function mockContentHash(snapshot: ReturnType<typeof buildWorkingSnapshot>) {
+    return `mock-${JSON.stringify(snapshot)}`
+  }
+
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const method = request.method()
@@ -693,6 +737,100 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(promptByAgent.get(agentId) ?? emptyPrompt(agentId)))
       return
     }
+    if (/\/ai\/published-revisions\/\d+$/.test(path) && method === 'GET') {
+      const parts = path.split('/')
+      const agentId = Number(parts[3])
+      const revisionNo = Number(parts[6])
+      const row = (revisionsByAgent.get(agentId) ?? []).find((item) => item.revisionNo === revisionNo)
+      if (!row) {
+        await json(route, fail('mock: published revision not found', 1004), 404)
+        return
+      }
+      await json(route, ok(row))
+      return
+    }
+    if (/\/ai\/published-revisions$/.test(path) && method === 'GET') {
+      const agentId = Number(path.split('/')[3])
+      const list = (revisionsByAgent.get(agentId) ?? []).map(
+        ({ snapshot: _snapshot, snapshotSchemaVersion: _schema, ...item }) => item,
+      )
+      await json(route, ok(list))
+      return
+    }
+    if (/\/ai\/published-revisions$/.test(path) && method === 'POST') {
+      const agentId = Number(path.split('/')[3])
+      const body = (request.postDataJSON() as { note?: string | null } | null) ?? {}
+      const snapshot = buildWorkingSnapshot(agentId)
+      const contentHash = mockContentHash(snapshot)
+      const existing = revisionsByAgent.get(agentId) ?? []
+      const live = existing.find((item) => item.live)
+      if (live && live.contentHash === contentHash) {
+        await json(route, fail('common.error.conflict', 1005), 409)
+        return
+      }
+      const revisionNo = existing.length === 0 ? 1 : Math.max(...existing.map((item) => item.revisionNo)) + 1
+      const next: MockPublishedRevision = {
+        revisionNo,
+        contentHash,
+        note: body.note ?? null,
+        publishedAt: new Date().toISOString(),
+        publishedBy: 1,
+        live: true,
+        snapshotSchemaVersion: 1,
+        snapshot,
+      }
+      const updated = existing.map((item) => ({ ...item, live: false }))
+      updated.unshift(next)
+      revisionsByAgent.set(agentId, updated)
+      await json(route, ok(next))
+      return
+    }
+    if (/\/ai\/published-revisions\/\d+\/restore$/.test(path) && method === 'POST') {
+      const parts = path.split('/')
+      const agentId = Number(parts[3])
+      const revisionNo = Number(parts[6])
+      const existing = revisionsByAgent.get(agentId) ?? []
+      const row = existing.find((item) => item.revisionNo === revisionNo)
+      if (!row) {
+        await json(route, fail('mock: published revision not found', 1004), 404)
+        return
+      }
+      // 只写工作副本；live 标记与修订列表保持不变。
+      const { snapshot } = row
+      promptByAgent.set(agentId, {
+        ...(promptByAgent.get(agentId) ?? emptyPrompt(agentId)),
+        agentId,
+        systemPrompt: snapshot.systemPrompt,
+        temperature: snapshot.temperature,
+        promptTemplateId: snapshot.promptTemplateId,
+        defaultSkillIds: [...snapshot.defaultSkillIds],
+      })
+      if (chainState.agentId === agentId) {
+        chainState = {
+          ...chainState,
+          keyEntryIds: [...snapshot.chainKeyEntryIds],
+          cliEntryIds: [...snapshot.chainCliEntryIds],
+        }
+      }
+      mcpSelection = { mode: snapshot.mcp.mode, serverNames: [...snapshot.mcp.serverNames] }
+      for (const base of knowledgeBases) {
+        if (base.agentId === agentId) continue
+        const wanted = snapshot.knowledgeBaseIds.includes(base.id)
+        const linked = base.linkedAgentIds.includes(agentId)
+        if (wanted && !linked) base.linkedAgentIds.push(agentId)
+        if (!wanted && linked) base.linkedAgentIds = base.linkedAgentIds.filter((id) => id !== agentId)
+      }
+      await json(
+        route,
+        ok({
+          restoredRevisionNo: revisionNo,
+          liveRevisionNo: existing.find((item) => item.live)?.revisionNo ?? null,
+          workingCopy: buildWorkingSnapshot(agentId),
+          skippedKnowledgeBaseIds: [],
+        }),
+      )
+      return
+    }
     if (/\/knowledge/.test(path) || /\/documents/.test(path)) {
       await json(route, ok({ records: [], total: 0, pageNum: 1, pageSize: 20 }))
       return
@@ -838,6 +976,19 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       status,
     )
   })
+}
+
+/**
+ * vite preview 偶发 `Failed to fetch dynamically imported module`；
+ * 卡在 React Router 错误页时 reload 一次常可恢复，避免等满 test timeout。
+ */
+export async function reloadIfChunkLoadError(page: Page) {
+  const appError = page.getByRole('heading', { name: 'Unexpected Application Error!' })
+  if (!(await appError.isVisible().catch(() => false))) return
+  const detail = ((await page.getByRole('heading', { level: 3 }).textContent().catch(() => '')) ?? '').trim()
+  if (!/Failed to fetch dynamically imported module/i.test(detail)) return
+  await page.reload()
+  await page.waitForLoadState('domcontentloaded')
 }
 
 export async function loginWithMocks(page: Page, options: MockAuthOptions = {}) {

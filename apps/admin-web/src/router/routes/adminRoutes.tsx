@@ -39,25 +39,21 @@ const RedirectToAgentConfigTools = lazyNamed(
   () => import('@/pages/agents/agentRedirect'),
   'RedirectToAgentConfigTools',
 )
-const RedirectToAgentDebug = lazyNamed(
-  () => import('@/pages/agents/agentRedirect'),
-  'RedirectToAgentDebug',
-)
 const RedirectToAgentRuns = lazyNamed(
   () => import('@/pages/agents/agentRedirect'),
   'RedirectToAgentRuns',
 )
-const AgentOverviewPage = lazyNamed(
-  () => import('@/pages/agents/agentOverviewPage'),
-  'AgentOverviewPage',
+const AgentStudioBuildPane = lazyNamed(
+  () => import('@/pages/agents/console/AgentStudioBuildPane'),
+  'AgentStudioBuildPane',
+)
+const AgentStudioVersionsPane = lazyNamed(
+  () => import('@/pages/agents/console/AgentStudioVersionsPane'),
+  'AgentStudioVersionsPane',
 )
 const AgentConversationsPage = lazyNamed(
   () => import('@/pages/agents/agentPages'),
   'AgentConversationsPage',
-)
-const AgentPreviewPage = lazyNamed(
-  () => import('@/pages/agents/agentPages'),
-  'AgentPreviewPage',
 )
 const AgentConfigLayout = lazyNamed(
   () => import('@/pages/agents/console/AgentConfigLayout'),
@@ -183,7 +179,8 @@ export const adminRoutes = (
       <Route path="contents" element={<AgentContentsPage />} />
       <Route path="ai" element={<RedirectToAgent />} />
       <Route path="agent">
-        <Route index element={<AgentOverviewPage />} />
+        {/* Studio：默认 Build；Playground 常驻在 AgentWorkspaceLayout 右栏，故 debug/preview 只需 redirect。 */}
+        <Route index element={<AgentStudioBuildPane />} />
         <Route path="config" element={<AgentConfigLayout />}>
           <Route index element={<RedirectToAgentConfigIndex />} />
           <Route path="models" element={<AgentConfigModelsPage />} />
@@ -191,13 +188,14 @@ export const adminRoutes = (
           <Route path="knowledge" element={<AgentConfigKnowledgePage />} />
           <Route path="tools" element={<AgentConfigToolsPage />} />
         </Route>
-        <Route path="debug" element={<AgentPreviewPage />} />
+        <Route path="debug" element={<RedirectToAgent />} />
+        <Route path="versions" element={<AgentStudioVersionsPane />} />
         <Route path="runs" element={<AgentConversationsPage />} />
         <Route path="settings" element={<AgentSettingsPage />} />
         {/* 旧 Agent 子路径 → V2 等价入口（绝对路径，禁止相对解析漂移）。 */}
         <Route path="prompt" element={<RedirectToAgentConfigPrompt />} />
         <Route path="knowledge" element={<RedirectToAgentConfigKnowledge />} />
-        <Route path="preview" element={<RedirectToAgentDebug />} />
+        <Route path="preview" element={<RedirectToAgent />} />
         <Route path="conversations" element={<RedirectToAgentRuns />} />
         <Route path="runtime" element={<RedirectToAgentConfigTools />} />
       </Route>

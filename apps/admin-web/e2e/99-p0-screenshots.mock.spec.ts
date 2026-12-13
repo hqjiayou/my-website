@@ -25,9 +25,23 @@ async function shot(page: Page, viewport: string, name: string, fullPage = true)
   })
 }
 
+function playgroundOf(page: Page) {
+  return page.getByRole('complementary', { name: 'Playground' })
+}
+
+/** <xl 默认收起；顶栏 Open playground 打开。 */
+async function ensurePlaygroundOpen(page: Page) {
+  const playground = playgroundOf(page)
+  if (await playground.isVisible().catch(() => false)) return playground
+  await page.getByRole('button', { name: /Open playground|^Playground$/i }).first().click()
+  await expect(playground).toBeVisible({ timeout: 20_000 })
+  return playground
+}
+
 test.describe('P0 screenshots', () => {
   test('capture key Agent Console surfaces', async ({ page }) => {
-    test.setTimeout(180_000)
+    // 6 视口 ×（列表 + Studio Build/Playground + config + debug Chat/This run + 全局页）
+    test.setTimeout(360_000)
     await loginWithMocks(page)
 
     for (const vp of VIEWPORTS) {
@@ -39,10 +53,21 @@ test.describe('P0 screenshots', () => {
 
       const lastRow = page.getByRole('row', { name: /Other Agent/ })
       await lastRow.scrollIntoViewIfNeeded()
-      await lastRow.getByRole('button', { name: 'Row actions' }).click()
-      await expect(page.getByRole('menuitem', { name: 'Open' })).toBeVisible()
+      await lastRow.getByRole('button', { name: 'More actions for Other Agent' }).click()
+      // 行菜单现为「设为 kind」；Open/Configure/Debug 已是行内主按钮
+      await expect(page.getByRole('menuitem', { name: /Set kind|设为/i }).first()).toBeVisible()
       await shot(page, vp.name, 'agents-list-last-row-menu', false)
       await page.keyboard.press('Escape')
+
+      // Studio Build + Playground（证明三栏，而非仅 Settings）
+      await page.goto('/agent/42/agent')
+      await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+      const playground = await ensurePlaygroundOpen(page)
+      await expect(playground.getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await shot(page, vp.name, 'studio-build')
 
       await page.goto('/agent/42/agent/config/models')
       await expect(page.getByRole('navigation', { name: 'Capabilities', exact: true })).toBeVisible()
@@ -61,22 +86,36 @@ test.describe('P0 screenshots', () => {
       await shot(page, vp.name, 'resource-picker-drawer', false)
       await page.keyboard.press('Escape')
 
+      // 旧 debug → Build；Playground Chat / This run（保留旧文件名供产物路径兼容）
       await page.goto('/agent/42/agent/debug')
-      await expect(page.getByRole('button', { name: /Open debug parameters|打开调试/ })).toBeVisible({
-        timeout: 20_000,
-      })
+      await page.waitForURL('**/agent/42/agent')
+      const debugPlayground = await ensurePlaygroundOpen(page)
+      const viewSwitch = debugPlayground.getByRole('group', { name: 'Playground view' })
+      await expect(viewSwitch.getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await expect(debugPlayground.getByPlaceholder('Preview message…')).toBeVisible()
       await shot(page, vp.name, 'debug-inspector-closed')
-      await page.getByRole('button', { name: /Open debug parameters|打开调试/ }).click()
-      await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toBeVisible()
+      await viewSwitch.getByRole('button', { name: 'This run' }).click()
+      await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await expect(debugPlayground.getByText(/not a full Trace/i)).toBeVisible()
       await shot(page, vp.name, 'debug-inspector-open', false)
-      await page.keyboard.press('Escape')
 
       await page.goto('/ai/harness-lab')
-      await expect(page.getByText(/read-only|只读/i).first()).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByRole('heading', { name: /Experiments & evals|实验与评测/i })).toBeVisible({
+        timeout: 20_000,
+      })
       await shot(page, vp.name, 'harness-lab')
 
       await page.goto('/ai/model-entries?tab=channels')
-      await expect(page.getByRole('tab', { name: /channel|通道/i }).first()).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByRole('heading', { name: /Model API Management|模型 API/i })).toBeVisible({
+        timeout: 20_000,
+      })
+      await expect(page.getByRole('heading', { name: 'Codex OAuth' })).toBeVisible()
       await shot(page, vp.name, 'model-entries-channels')
     }
   })

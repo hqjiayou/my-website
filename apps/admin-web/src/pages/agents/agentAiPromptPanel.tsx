@@ -53,11 +53,22 @@ function parseTemperature(raw: string): number | null | undefined {
  * 保存竞态：请求期间继续编辑保留草稿 B；模板套用清空撤销历史。
  * 写操作互斥：save / load-template / save-as 不可并行，并用 writeSeq 丢弃过期成功回调。
  */
-export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
+/** hideDebugLink：Studio 右栏已常驻 Playground，不再提供「运行调试」跳转。 */
+/** variant=studio：Build 内嵌——主视觉是编辑器；Temperature/模板收入可折叠「高级」。 */
+export function AgentAiPromptPanel({
+  agentId,
+  hideDebugLink = false,
+  variant = 'default',
+}: {
+  agentId: number
+  hideDebugLink?: boolean
+  variant?: 'default' | 'studio'
+}) {
   const { t } = useTranslation('aiAdmin')
   const { t: tSites } = useTranslation('sites')
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiPromptUpdate)
+  const studio = variant === 'studio'
   const [draft, setDraft] = useState<Draft | null>(null)
   const [templateSelection, setTemplateSelection] = useState('')
   const [templateName, setTemplateName] = useState('')
@@ -224,36 +235,188 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
         ? tSites('aiWorkspace.chainPreset.dirty')
         : t('prompts.savedState')
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">
-            {t('prompts.systemPrompt')}
-          </h2>
-          <p className="mt-0.5 text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
-        </div>
-        {canUpdate ? (
-          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              disabled={templateSelection === '' || writeBusy}
-              onClick={() => (templateSelection && !writeBusy ? setConfirmingLoad(true) : undefined)}
-              title={t('prompts.loadTemplate')}
-            >
-              {t('prompts.loadTemplate')}
-            </button>
-          </PermissionGate>
+  const advancedFields = (
+    <div className={cn('space-y-5', studio ? 'pt-2' : '')}>
+      <div className="grid gap-1.5">
+        <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
+          {t('prompts.temperature')}
+        </label>
+        <input
+          id={`prompt-temp-${agentId}`}
+          className={cn(adminFieldClass)}
+          type="number"
+          min={0}
+          max={2}
+          step={0.1}
+          value={current.temperature}
+          placeholder={t('prompts.temperaturePlaceholder')}
+          title={t('prompts.temperatureHint')}
+          disabled={!canUpdate || loadMutation.isPending}
+          readOnly={!canUpdate || loadMutation.isPending}
+          aria-invalid={temperatureInvalid || undefined}
+          onChange={(event) => {
+            if (!canUpdate || loadMutation.isPending) return
+            const temperature = event.target.value
+            setDraft((prev) => {
+              const base = prev ?? serverDraftRef.current
+              if (base == null) return { systemPrompt: '', temperature }
+              if (base.temperature === temperature) return prev
+              return { ...base, temperature }
+            })
+          }}
+        />
+        <p className="text-xs text-admin-muted">{t('prompts.temperatureHint')}</p>
+        {temperatureInvalid ? (
+          <span className="text-xs text-danger-emphasis" role="alert">
+            {t('prompts.temperatureInvalid')}
+          </span>
         ) : null}
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_248px]">
-        <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden rounded-[9px] border border-admin">
-          <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-admin bg-admin-surface-muted px-3">
-            <b className="text-xs font-semibold text-admin">{t('prompts.systemPrompt')}</b>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-admin-muted">Markdown</span>
+      <div className="grid gap-1.5">
+        <label className="text-[13px] font-semibold text-admin">{t('prompts.sourceLabel')}</label>
+        <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
+        <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
+      </div>
+
+      <div className="grid gap-1.5">
+        <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
+          {t('prompts.templateLabel')}
+        </label>
+        <select
+          id={`prompt-tpl-${agentId}`}
+          className={adminFieldClass}
+          value={templateSelection}
+          disabled={!canUpdate || templatesQuery.isPending || writeBusy}
+          onChange={(event) => setTemplateSelection(event.target.value)}
+        >
+          <option value="">{t('prompts.templateNone')}</option>
+          {templates.map((template) => (
+            <option key={template.id} value={template.id}>
+              {template.name}
+            </option>
+          ))}
+        </select>
+        {canUpdate ? (
+          <>
+            {/* studio：顶栏无 Apply，收入高级区；default：Apply 仍在顶栏，此处不重复。 */}
+            {studio ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+                  <button
+                    type="button"
+                    className={adminSecondaryButtonClass}
+                    disabled={templateSelection === '' || writeBusy}
+                    onClick={() => (templateSelection && !writeBusy ? setConfirmingLoad(true) : undefined)}
+                    title={t('prompts.loadTemplate')}
+                  >
+                    {t('prompts.loadTemplate')}
+                  </button>
+                </PermissionGate>
+              </div>
+            ) : null}
+            <input
+              className={adminFieldClass}
+              value={templateName}
+              onChange={(event) => setTemplateName(event.target.value)}
+              placeholder={t('prompts.templateNamePlaceholder')}
+              aria-label={t('prompts.templateNamePlaceholder')}
+              disabled={writeBusy}
+            />
+            <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+              <button
+                type="button"
+                className={cn(adminSecondaryButtonClass, 'w-fit')}
+                disabled={dirty || templateName.trim() === '' || writeBusy}
+                onClick={submitSaveAsTemplate}
+              >
+                {saveAsMutation.isPending ? <Spinner /> : null}
+                {t('prompts.saveAsTemplate')}
+              </button>
+            </PermissionGate>
+          </>
+        ) : null}
+        <Link
+          to={ROUTES.ai.promptTemplates}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
+          <Settings2 className="h-4 w-4" aria-hidden />
+          {t('prompts.manageTemplates')}
+        </Link>
+      </div>
+
+      <div className="grid gap-1.5">
+        <label className="text-[13px] font-semibold text-admin">{t('prompts.debugBehavior')}</label>
+        <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+        {hideDebugLink ? null : (
+          <Link to={ROUTES.apps.agent(agentId)} className={cn(adminSecondaryButtonClass, 'w-fit')}>
+            {tSites('workspace.actions.debug')} ↗
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+
+  return (
+    <div className={cn('flex flex-col gap-4', studio ? 'min-h-0' : 'min-h-0 flex-1')}>
+      {studio ? null : (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">
+              {t('prompts.systemPrompt')}
+            </h2>
+            <p className="mt-0.5 text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+          </div>
+          {canUpdate ? (
+            <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+              <button
+                type="button"
+                className={adminSecondaryButtonClass}
+                disabled={templateSelection === '' || writeBusy}
+                onClick={() => (templateSelection && !writeBusy ? setConfirmingLoad(true) : undefined)}
+                title={t('prompts.loadTemplate')}
+              >
+                {t('prompts.loadTemplate')}
+              </button>
+            </PermissionGate>
+          ) : null}
+        </div>
+      )}
+
+      <div
+        className={cn(
+          'grid min-h-0 grid-cols-1',
+          studio ? 'gap-3' : 'gap-5 flex-1',
+          !studio && '@[44rem]:grid-cols-[minmax(0,1fr)_248px]',
+        )}
+      >
+        <div
+          className={cn(
+            'flex min-w-0 flex-col overflow-hidden border border-admin',
+            // studio：外壳随「高级」增高；编辑区固定高度且只让 CodeMirror 滚，禁止外层再出一条滚动条。
+            studio ? 'shrink-0 rounded-md' : 'min-h-[320px] rounded-[9px]',
+          )}
+        >
+          <div
+            className={cn(
+              'flex shrink-0 items-center justify-between gap-2 border-b border-admin bg-admin-surface-muted px-2.5',
+              studio ? 'h-8' : 'h-9 px-3',
+            )}
+          >
+            {studio ? (
+              // 已保存由顶栏 Draft 表达；此处只在未保存 / 保存中 / 只读时显示，避免双「已保存」。
+              !canUpdate || dirty || saveMutation.isPending ? (
+                <span className="min-w-0 truncate text-xs text-admin-muted" role="status">
+                  {statusLabel}
+                </span>
+              ) : (
+                <span className="min-w-0" />
+              )
+            ) : (
+              <b className="text-xs font-semibold text-admin">{t('prompts.systemPrompt')}</b>
+            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {studio ? null : <span className="hidden text-xs text-admin-muted sm:inline">Markdown</span>}
               {canUpdate ? (
                 <button
                   type="button"
@@ -265,9 +428,40 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
                   {t('prompts.find')}
                 </button>
               ) : null}
+              {studio && canUpdate ? (
+                <>
+                  {dirty ? (
+                    <button
+                      type="button"
+                      className={adminGhostButtonClass}
+                      disabled={writeBusy}
+                      onClick={discardDraft}
+                    >
+                      {t('prompts.discard')}
+                    </button>
+                  ) : null}
+                  <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+                    <button
+                      type="button"
+                      className={cn(adminPrimaryButtonClass, 'h-8 px-2.5 text-xs')}
+                      disabled={!dirty || writeBusy || temperatureInvalid}
+                      onClick={submitDraft}
+                    >
+                      {saveMutation.isPending ? <Spinner /> : null}
+                      {saveMutation.isPending ? t('prompts.saving') : t('prompts.save')}
+                    </button>
+                  </PermissionGate>
+                </>
+              ) : null}
             </div>
           </div>
-          <div className="admin-pane-scroll min-h-0 flex-1">
+          <div
+            className={cn(
+              'min-h-0',
+              // studio：固定编辑视口；default：外层 pane 滚，编辑器可撑高。
+              studio ? 'h-[16rem] overflow-hidden' : 'admin-pane-scroll flex-1',
+            )}
+          >
             <MarkdownPromptEditor
               ref={editorRef}
               value={current.systemPrompt}
@@ -285,11 +479,17 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               maxLength={PROMPT_MAX_LENGTH}
               documentEpoch={documentEpoch}
               readOnly={!canUpdate || loadMutation.isPending}
-              className="h-full min-h-[320px]"
+              className={studio ? 'h-full' : 'h-full min-h-[320px]'}
+              minHeightClassName={studio ? 'min-h-0' : undefined}
             />
           </div>
-          <div className="flex h-10 shrink-0 items-center justify-between border-t border-admin bg-admin-surface-muted px-3">
-            <span className="text-xs text-admin-muted">{t('prompts.editorHint')}</span>
+          <div
+            className={cn(
+              'flex shrink-0 items-center border-t border-admin bg-admin-surface-muted px-2.5',
+              studio ? 'h-7 justify-end' : 'h-10 justify-between px-3',
+            )}
+          >
+            {studio ? null : <span className="text-xs text-admin-muted">{t('prompts.editorHint')}</span>}
             <span
               className={cn(
                 'text-xs tabular-nums',
@@ -300,141 +500,55 @@ export function AgentAiPromptPanel({ agentId }: { agentId: number }) {
               {t('prompts.charCount', { count: charCount, max: PROMPT_MAX_LENGTH })}
             </span>
           </div>
+          {studio ? (
+            // 收进指令卡底边：不再漂在卡外被底边裁切；展开只加高本卡。
+            <details className="border-t border-admin-subtle bg-admin-surface">
+              <summary className="admin-focus-ring cursor-pointer list-none px-2.5 py-2 text-xs font-medium text-admin-muted marker:content-none hover:text-admin [&::-webkit-details-marker]:hidden">
+                <span className="inline-flex items-center gap-1.5">
+                  <Settings2 className="h-3.5 w-3.5" aria-hidden />
+                  {t('prompts.advanced')}
+                </span>
+              </summary>
+              <div className="max-w-md px-2.5 pb-3">{advancedFields}</div>
+            </details>
+          ) : null}
         </div>
 
-        <aside className="admin-pane-scroll min-w-0 space-y-5">
-          <div className="grid gap-1.5">
-            <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
-              {t('prompts.temperature')}
-            </label>
-            <input
-              id={`prompt-temp-${agentId}`}
-              className={cn(adminFieldClass)}
-              type="number"
-              min={0}
-              max={2}
-              step={0.1}
-              value={current.temperature}
-              placeholder={t('prompts.temperaturePlaceholder')}
-              title={t('prompts.temperatureHint')}
-              disabled={!canUpdate || loadMutation.isPending}
-              readOnly={!canUpdate || loadMutation.isPending}
-              aria-invalid={temperatureInvalid || undefined}
-              onChange={(event) => {
-                if (!canUpdate || loadMutation.isPending) return
-                const temperature = event.target.value
-                setDraft((prev) => {
-                  const base = prev ?? serverDraftRef.current
-                  if (base == null) return { systemPrompt: '', temperature }
-                  if (base.temperature === temperature) return prev
-                  return { ...base, temperature }
-                })
-              }}
-            />
-            <p className="text-xs text-admin-muted">{t('prompts.temperatureHint')}</p>
-            {temperatureInvalid ? (
-              <span className="text-xs text-danger-emphasis" role="alert">
-                {t('prompts.temperatureInvalid')}
-              </span>
-            ) : null}
-          </div>
+        {studio ? null : <aside className="admin-pane-scroll min-w-0">{advancedFields}</aside>}
+      </div>
 
-          <div className="grid gap-1.5">
-            <label className="text-[13px] font-semibold text-admin">{t('prompts.sourceLabel')}</label>
-            <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
-            <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
-          </div>
-
-          <div className="grid gap-1.5">
-            <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
-              {t('prompts.templateLabel')}
-            </label>
-            <select
-              id={`prompt-tpl-${agentId}`}
-              className={adminFieldClass}
-              value={templateSelection}
-              disabled={!canUpdate || templatesQuery.isPending || writeBusy}
-              onChange={(event) => setTemplateSelection(event.target.value)}
-            >
-              <option value="">{t('prompts.templateNone')}</option>
-              {templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
-                </option>
-              ))}
-            </select>
-            {canUpdate ? (
-              <>
-                <input
-                  className={adminFieldClass}
-                  value={templateName}
-                  onChange={(event) => setTemplateName(event.target.value)}
-                  placeholder={t('prompts.templateNamePlaceholder')}
-                  aria-label={t('prompts.templateNamePlaceholder')}
+      {studio ? null : (
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-admin bg-admin-surface py-3">
+          <span className="text-xs text-admin-muted" role="status">
+            {statusLabel}
+          </span>
+          {canUpdate ? (
+            <div className="flex items-center gap-2">
+              {dirty ? (
+                <button
+                  type="button"
+                  className={adminGhostButtonClass}
                   disabled={writeBusy}
-                />
-                <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-                  <button
-                    type="button"
-                    className={adminSecondaryButtonClass}
-                    disabled={dirty || templateName.trim() === '' || writeBusy}
-                    onClick={submitSaveAsTemplate}
-                  >
-                    {saveAsMutation.isPending ? <Spinner /> : null}
-                    {t('prompts.saveAsTemplate')}
-                  </button>
-                </PermissionGate>
-              </>
-            ) : null}
-            <Link
-              to={ROUTES.ai.promptTemplates}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
-            >
-              <Settings2 className="h-4 w-4" aria-hidden />
-              {t('prompts.manageTemplates')}
-            </Link>
-          </div>
-
-          <div className="grid gap-1.5">
-            <label className="text-[13px] font-semibold text-admin">{t('prompts.debugBehavior')}</label>
-            <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
-            <Link to={ROUTES.apps.agentDebug(agentId)} className={cn(adminSecondaryButtonClass, 'w-fit')}>
-              {tSites('workspace.actions.debug')} ↗
-            </Link>
-          </div>
-        </aside>
-      </div>
-
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-admin bg-admin-surface py-3">
-        <span className="text-xs text-admin-muted" role="status">
-          {statusLabel}
-        </span>
-        {canUpdate ? (
-          <div className="flex items-center gap-2">
-            {dirty ? (
-              <button
-                type="button"
-                className={adminGhostButtonClass}
-                disabled={writeBusy}
-                onClick={discardDraft}
-              >
-                {t('prompts.discard')}
-              </button>
-            ) : null}
-            <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-              <button
-                type="button"
-                className={adminPrimaryButtonClass}
-                disabled={!dirty || writeBusy || temperatureInvalid}
-                onClick={submitDraft}
-              >
-                {saveMutation.isPending ? <Spinner /> : null}
-                {saveMutation.isPending ? t('prompts.saving') : t('prompts.save')}
-              </button>
-            </PermissionGate>
-          </div>
-        ) : null}
-      </div>
+                  onClick={discardDraft}
+                >
+                  {t('prompts.discard')}
+                </button>
+              ) : null}
+              <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+                <button
+                  type="button"
+                  className={adminPrimaryButtonClass}
+                  disabled={!dirty || writeBusy || temperatureInvalid}
+                  onClick={submitDraft}
+                >
+                  {saveMutation.isPending ? <Spinner /> : null}
+                  {saveMutation.isPending ? t('prompts.saving') : t('prompts.save')}
+                </button>
+              </PermissionGate>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {confirmingLoad ? (
         <FormDialog

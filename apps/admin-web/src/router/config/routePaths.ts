@@ -27,7 +27,9 @@ export const ROUTES = {
     agentConfigPrompt: (agentId: number | string) => `/agent/${agentId}/agent/config/prompt`,
     agentConfigKnowledge: (agentId: number | string) => `/agent/${agentId}/agent/config/knowledge`,
     agentConfigTools: (agentId: number | string) => `/agent/${agentId}/agent/config/tools`,
+    /** 旧路径：Studio 起 redirect → agent（Build + Playground），保留供兼容链接。 */
     agentDebug: (agentId: number | string) => `/agent/${agentId}/agent/debug`,
+    agentVersions: (agentId: number | string) => `/agent/${agentId}/agent/versions`,
     agentRuns: (agentId: number | string) => `/agent/${agentId}/agent/runs`,
     agentSettings: (agentId: number | string) => `/agent/${agentId}/agent/settings`,
     /** 旧路径：redirect → config/prompt 等（保留函数供兼容链接）。 */

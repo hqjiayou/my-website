@@ -77,18 +77,14 @@ export function Header() {
             <Menu className="h-5 w-5" />
           </button>
 
-          {/* 面包屑式标题；列表页主标题在正文，顶栏只保留 Workspace 上下文 */}
+          {/* 面包屑：Workspace + 当前页标题（列表页也显示，避免顶栏信息空） */}
           <nav
-            className="mr-auto flex min-w-0 items-center gap-2.5 text-[13px] text-admin-muted"
+            className="mr-auto flex min-w-0 items-center gap-2.5 text-xs text-admin-muted"
             aria-label={tLayout('header.subtitle')}
           >
             <span className="shrink-0">Workspace</span>
-            {location.pathname === ROUTES.apps.sites ? null : (
-              <>
-                <span aria-hidden>/</span>
-                <b className="truncate font-semibold text-admin">{pageTitle}</b>
-              </>
-            )}
+            <span aria-hidden>/</span>
+            <b className="truncate font-semibold text-admin">{pageTitle}</b>
           </nav>
 
           <div ref={userMenuRef} className="relative">

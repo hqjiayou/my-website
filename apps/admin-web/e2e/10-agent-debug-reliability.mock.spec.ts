@@ -19,11 +19,36 @@ async function fulfillSse(route: Route, body: string) {
   })
 }
 
+function playgroundOf(page: Page) {
+  return page.getByRole('complementary', { name: 'Playground' })
+}
+
+/** Studio：旧 debug URL redirect 到 Build，右栏 Playground 同屏；默认 Chat 视图。 */
 async function openDebug(page: Page) {
   await page.goto('/agent/42/agent/debug')
-  await expect(
-    page.getByRole('button', { name: /Close debug parameters|关闭调试|デバッグ/, expanded: true }),
-  ).toBeVisible({ timeout: 20_000 })
+  await page.waitForURL('**/agent/42/agent')
+  await expect(playgroundOf(page).getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+    { timeout: 20_000 },
+  )
+}
+
+/** 原 Inspector 内容现为 Playground「本轮执行」视图。 */
+async function showTrace(page: Page) {
+  const playground = playgroundOf(page)
+  await playground.getByRole('button', { name: 'This run', exact: true }).click()
+  // 刀 3：embedded 调试参数默认收起；入口/模式切换前展开。
+  const debugParams = playground.getByRole('button', { name: /Debug parameters|调试参数|デバッグ/ })
+  if (await debugParams.isVisible().catch(() => false)) {
+    if ((await debugParams.getAttribute('aria-expanded')) !== 'true') {
+      await debugParams.click()
+    }
+  }
+}
+
+async function showChat(page: Page) {
+  await playgroundOf(page).getByRole('button', { name: 'Chat', exact: true }).click()
 }
 
 test.describe('Agent Debug reliability (mock API)', () => {
@@ -92,7 +117,10 @@ test.describe('Agent Debug reliability (mock API)', () => {
     await page.getByRole('button', { name: /Send|发送|送信/ }).click()
 
     await expect(page.getByText('Partial without DONE')).toBeVisible()
-    await expect(page.getByRole('alert')).toContainText(/STREAM_INTERRUPTED|ended before DONE|未收到 DONE|DONE 前に終了/)
+    await expect(playgroundOf(page).getByRole('alert')).toContainText(
+      /STREAM_INTERRUPTED|ended before DONE|未收到 DONE|DONE 前に終了/,
+    )
+    await showTrace(page)
     await expect(page.getByText('Interrupted (no DONE)')).toBeVisible()
   })
 
@@ -120,20 +148,24 @@ test.describe('Agent Debug reliability (mock API)', () => {
 
     await openDebug(page)
     // CLI 下选具体入口后发送，流挂起；再切 KEY 选入口。
-    await page.getByRole('button', { name: /CLI/ }).click()
-    const entrySelect = page.locator('select').first()
+    await showTrace(page)
+    await playgroundOf(page).getByRole('button', { name: 'CLI proxy', exact: true }).click()
+    // Build 中栏也有 select（Prompt 模板），入口选择限定在 Playground 内。
+    const entrySelect = playgroundOf(page).locator('select').first()
     await expect(entrySelect).toBeVisible()
     const cliCount = await entrySelect.locator('option').count()
     if (cliCount > 1) {
       await entrySelect.selectOption({ index: 1 })
     }
 
+    await showChat(page)
     await page.getByPlaceholder(/Preview message|预览消息|プレビュー/).fill('cli unavailable')
     await page.getByRole('button', { name: /Send|发送|送信/ }).click()
     await expect(page.getByRole('button', { name: /Stop generating|停止生成|生成を停止/ })).toBeVisible()
 
-    await page.getByRole('button', { name: /API key|API Key|API key 直连/i }).click()
-    const keySelect = page.locator('select').first()
+    await showTrace(page)
+    await playgroundOf(page).getByRole('button', { name: 'API key', exact: true }).click()
+    const keySelect = playgroundOf(page).locator('select').first()
     await expect(keySelect).toBeVisible()
     const keyCount = await keySelect.locator('option').count()
     if (keyCount > 1) {
@@ -143,7 +175,9 @@ test.describe('Agent Debug reliability (mock API)', () => {
 
     streamMode = 'fail'
     releaseStream?.()
+    await showChat(page)
     await expect(page.getByText(/MODEL_ENTRY_UNAVAILABLE|no longer on this mode/i)).toBeVisible()
+    await showTrace(page)
     await expect(keySelect).toHaveValue(keyValueBefore)
   })
 
@@ -190,17 +224,51 @@ test.describe('Agent Debug reliability (mock API)', () => {
     await expect(page.getByText('Fresh session reply')).toBeVisible()
   })
 
-  test('cross-breakpoint: inspector + composer remain usable at 390 and 1440', async ({ page }) => {
+  test('Studio: edit instructions and preview on the same screen; Draft pill follows dirty state', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route('**/preview/chat/stream', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      await fulfillSse(route, buildCompletePreviewSseBody({ text: 'Same screen reply' }))
+    })
+
+    await openDebug(page)
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+    const promptBox = page.locator('.cm-content').first()
+    await expect(promptBox).toBeVisible()
+    await promptBox.click()
+    await page.keyboard.type(' same-screen edit')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+    // dirty 时 Publish 禁用（须先 Save）；不假装发布成功
+    await expect(page.getByTestId('studio-publish')).toBeDisabled()
+
+    await page.getByPlaceholder(/Preview message|预览消息|プレビュー/).fill('hello studio')
+    await page.getByRole('button', { name: /Send|发送|送信/ }).click()
+    await expect(page.getByText('Same screen reply')).toBeVisible()
+    // 全程不离开 Build；未保存的编辑仍在
+    await expect(page).toHaveURL(/\/agent\/42\/agent$/)
+    await expect(promptBox).toContainText('same-screen edit')
+  })
+
+  test('cross-breakpoint: trace view + composer remain usable at 390 and 1440', async ({ page }) => {
     await loginWithMocks(page)
     await openDebug(page)
 
+    // <xl：Playground 为叠层，已打开时仍可发送；本轮执行视图可切换
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.getByPlaceholder(/Preview message|预览消息|プレビュー/)).toBeVisible()
-    await expect(page.getByRole('heading', { level: 3, name: /Debug parameters|调试参数|デバッグ/ })).toBeVisible()
+    await showTrace(page)
+    await expect(page.getByRole('heading', { name: /This run|本轮执行|今回の実行/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Debug parameters|调试参数|デバッグ/ })).toBeVisible()
+    await showChat(page)
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.getByPlaceholder(/Preview message|预览消息|プレビュー/)).toBeVisible()
-    await page.getByRole('button', { name: /Close debug parameters|关闭调试/, expanded: true }).click()
-    await expect(page.getByRole('button', { name: /Open debug parameters|打开调试/ })).toBeVisible()
+    await showTrace(page)
+    await expect(page.getByRole('heading', { name: /This run|本轮执行|今回の実行/ })).toBeVisible()
+    await showChat(page)
+    await expect(page.getByRole('heading', { name: /This run|本轮执行|今回の実行/ })).toHaveCount(0)
   })
 })

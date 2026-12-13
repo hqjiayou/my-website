@@ -105,9 +105,9 @@ export function resolveRoutePermissions(pathname: string): string[] | undefined 
     return [PERMISSION_CODES.agentDetail, PERMISSION_CODES.aiPromptRead]
   }
 
-  // Agent 调试 / 旧 preview → AdminAiPreviewController（admin:ai-prompt:read）
+  // 旧 debug/preview 现只 redirect → Build；闸门与落地页一致（Playground 另由 ai-prompt:read 控制显隐）
   if (/^\/agent\/\d+\/agent\/(?:debug|preview)(?:\/|$)/.test(pathname)) {
-    return [PERMISSION_CODES.agentDetail, PERMISSION_CODES.aiPromptRead]
+    return [PERMISSION_CODES.agentDetail]
   }
 
   // Agent 运行记录 / 旧 conversations → AdminAiConversationController（admin:ai-conversation:list）

@@ -8,7 +8,7 @@ import { AgentAiRuntimePanel } from '../agentAiRuntimePanel'
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 import { AgentConfigSectionShell } from './AgentConfigSectionShell'
 
-export function AgentConfigToolsPage() {
+export function AgentConfigToolsPage({ variant = 'default' }: { variant?: 'default' | 'studio' }) {
   const { t } = useTranslation('sites')
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
   const allowed = useHasPermission(PERMISSION_CODES.aiPromptRead)
@@ -19,6 +19,7 @@ export function AgentConfigToolsPage() {
 
   return (
     <AgentConfigSectionShell
+      variant={variant}
       title={t('workspace.configNav.tools')}
       description={t('workspace.configTools.hint')}
     >

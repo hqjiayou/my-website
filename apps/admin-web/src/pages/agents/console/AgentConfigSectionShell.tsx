@@ -6,6 +6,7 @@ type EditState = 'clean' | 'dirty' | 'saving' | 'saved' | 'error'
 
 /**
  * 配置子页统一壳：连续工作面，弱边框，减少边框套边框。
+ * variant=studio：Build `?cap=` 同屏嵌入——去掉页面级大标题/描述（外层已有返回条），保留 summary/action/编辑态。
  */
 export function AgentConfigSectionShell({
   title,
@@ -17,6 +18,7 @@ export function AgentConfigSectionShell({
   actions,
   children,
   className,
+  variant = 'default',
 }: {
   title: string
   description?: string
@@ -27,15 +29,28 @@ export function AgentConfigSectionShell({
   actions?: ReactNode
   children: ReactNode
   className?: string
+  variant?: 'default' | 'studio'
 }) {
+  const studio = variant === 'studio'
+  const showTitle = !studio && Boolean(title)
+  const showDescription = !studio && Boolean(description)
+  const showHeader = showTitle || showDescription || Boolean(summary) || Boolean(action) || Boolean(editState)
+
   return (
     <section className={cn('flex min-h-0 flex-1 flex-col', className)}>
-      {title || description || summary || action || editState ? (
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {showHeader ? (
+        <header className={cn('flex flex-wrap items-center justify-between gap-3', studio ? 'mb-3' : 'mb-4')}>
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            {title ? <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">{title}</h2> : null}
+            {showTitle ? (
+              <h2
+                data-testid="agent-config-page-title"
+                className="text-[19px] font-semibold tracking-[-0.25px] text-admin"
+              >
+                {title}
+              </h2>
+            ) : null}
             {summary ? <span className="text-xs text-admin-muted">{summary}</span> : null}
-            {description ? <p className="basis-full text-xs text-admin-muted">{description}</p> : null}
+            {showDescription ? <p className="basis-full text-xs text-admin-muted">{description}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {action}

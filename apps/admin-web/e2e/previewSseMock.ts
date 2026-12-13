@@ -13,6 +13,61 @@ export type PreviewSseFrameOptions = {
   skillsMissing?: string[]
   includeThinking?: boolean
   includeToolRound?: boolean
+  /** 为 true 时 DONE 附带 schemaVersion=1 真实 AGENT+TOOL spans（禁止假 PREPARE/MODEL）。 */
+  includeTrace?: boolean
+}
+
+/** 契约对齐的最小 DONE.trace（AGENT 根 + 可选 TOOL）。 */
+export function buildMockDoneTrace(options: {
+  toolName?: string
+  toolCallId?: string
+  includeTool?: boolean
+} = {}) {
+  const includeTool = options.includeTool !== false
+  const rootSpanId = 'span-agent-root'
+  const toolCallId = options.toolCallId ?? 't1'
+  const toolName = options.toolName ?? 'kb_search'
+  const spans = [
+    {
+      spanId: rootSpanId,
+      parentSpanId: null,
+      kind: 'AGENT',
+      name: 'Agent execution',
+      status: 'ok',
+      startedAt: '2026-12-10T12:00:00.000Z',
+      endedAt: '2026-12-10T12:00:01.200Z',
+      durationMs: 1200,
+      attributes: {},
+      input: null,
+      output: null,
+    },
+  ]
+  if (includeTool) {
+    spans.push({
+      spanId: 'span-tool-1',
+      parentSpanId: rootSpanId,
+      kind: 'TOOL',
+      name: toolName,
+      status: 'ok',
+      startedAt: '2026-12-10T12:00:00.100Z',
+      endedAt: '2026-12-10T12:00:00.180Z',
+      durationMs: 80,
+      attributes: { toolCallId, ok: true },
+      input: null,
+      output: null,
+    })
+  }
+  return {
+    traceId: '019a0000-0000-7000-8000-0000000000aa',
+    schemaVersion: 1,
+    source: 'ADMIN_PREVIEW',
+    status: 'completed',
+    startedAt: '2026-12-10T12:00:00.000Z',
+    endedAt: '2026-12-10T12:00:01.200Z',
+    durationMs: 1200,
+    rootSpanId,
+    spans,
+  }
 }
 
 /** 单帧：`event: NAME\\ndata: JSON\\n\\n` */
@@ -73,14 +128,21 @@ export function buildCompletePreviewSseBody(options: PreviewSseFrameOptions = {}
       })
   }
 
-  body +=
-    sseFrame('TEXT_DELTA', { delta: text }) +
-    sseFrame('DONE', {
-      model,
-      todos: [{ id: 't1', title: 'mock step', status: 'COMPLETED' }],
-      usage: { requests: 1, toolCalls: includeToolRound ? 1 : 0, inputTokens: 8, outputTokens: 12 },
-      citations: [{ sourceId: 's1', chunkIndex: 0, score: 0.9, cite: 1, title: 'Mock Doc' }],
+  const donePayload: Record<string, unknown> = {
+    model,
+    todos: [{ id: 't1', title: 'mock step', status: 'COMPLETED' }],
+    usage: { requests: 1, toolCalls: includeToolRound ? 1 : 0, inputTokens: 8, outputTokens: 12 },
+    citations: [{ sourceId: 's1', chunkIndex: 0, score: 0.9, cite: 1, title: 'Mock Doc' }],
+  }
+  if (options.includeTrace) {
+    donePayload.trace = buildMockDoneTrace({
+      includeTool: includeToolRound,
+      toolName: 'kb_search',
+      toolCallId: 't1',
     })
+  }
+
+  body += sseFrame('TEXT_DELTA', { delta: text }) + sseFrame('DONE', donePayload)
 
   return body
 }

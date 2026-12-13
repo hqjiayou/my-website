@@ -39,7 +39,8 @@ test('resolveRoutePermissions encodes agent AI subroutes as agent + domain ACTIO
   assert.match(source, /(?:config\\\/)?prompt[\s\S]*aiPromptRead/)
   assert.match(source, /(?:config\\\/)?knowledge[\s\S]*aiKbList/)
   assert.match(source, /(?:config\\\/tools\|runtime)[\s\S]*aiPromptRead/)
-  assert.match(source, /(?:debug\|preview)[\s\S]*aiPromptRead/)
+  // debug/preview 仅 redirect → Build，闸门与落地页一致（agentDetail）
+  assert.match(source, /(?:debug\|preview)[\s\S]*agentDetail/)
   assert.match(source, /(?:runs\|conversations)[\s\S]*aiConversationList/)
   assert.match(source, /files[\s\S]*mediaList/)
   assert.match(source, /contents[\s\S]*contentList/)

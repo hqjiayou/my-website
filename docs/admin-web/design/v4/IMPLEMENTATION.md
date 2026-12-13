@@ -1,0 +1,543 @@
+# Agent Studio v4 — 实施切片笔记
+
+**地位**：过审方向后的实施规划；**不是**现行视觉 SoT。  
+代码侧 SoT 仍是 [`../v3/reference.html`](../v3/reference.html)，直至用户明确把权威切到 v4。  
+本文件可勾选验收。**第一刀（垂直壳）已实施**；收口见 §8。
+
+关联：[`README.md`](./README.md) · [`prototype.html`](./prototype.html)
+
+---
+
+## 1. 原型「第一刀」区域指认
+
+打开 `prototype.html`，第一刀对齐下列**实线**区域（虚线「未来态」块本刀只保留诚实占位文案，不接假数据）：
+
+| 原型区域 | DOM / 视觉 | 第一刀目标 |
+|----------|------------|------------|
+| 顶栏品牌 + 面包屑 | `.top` · `.brand` · `.crumb` | 进入某 Agent 后可读为 **Agent Studio**，面包屑落到当前 Agent |
+| Draft · Publish 心智 | `#draftPill` · `Publish` | Draft＝未保存守卫；Publish 已接 `published-revisions`（dirty 禁用；409 诚实无变更；无 Rollback） |
+| 左栏 Agent 切换 | `.rail` · `.agent-list` | **可简化**：Agent 列表切换够用；Workspace 资源导航（Models/Tools/…）可收成链到既有平台页或暂藏 |
+| 中栏标题 + Tabs | `.center-head` · `.tabs` | Tabs 改为 **Build \| Runs \| Versions \| Settings**（取代 Overview/Config/Debug 主导） |
+| Build：Model / Instructions / Capabilities | `#pane-build` | 同屏构建面：接现有模型摘要 + Prompt 编辑 + 能力入口行 |
+| 右栏 Playground | `#playground` · Chat | **同屏试跑**：嵌入现有 Preview 聊天；不离开 Build |
+| Playground Trace 段 | `[data-play=trace]` | 有 `DONE.trace.spans` 时画轻量 AGENT+TOOL 树；无 spans 仍用 Inspector/`RunTrace` 摘要 + 诚实说明；不得称跨轮完整 Trace |
+| Runs / Versions 面板 | `#pane-runs` · `#pane-versions` | Runs → 现有 Conversations 列表（标明非 Trace）；Versions → 未来态说明 |
+| 完整 Langfuse 树 | `.trace-layout` + `.future` | **本刀不做** |
+
+排斥自检（做出来算失败）：Agent CRUD 主导、多独立配置表单堆、单独聊天测试页、日志表冒充 Trace、只有「保存」无 Draft/Publish 心智、围绕后台菜单而不是当前 Agent。
+
+---
+
+## 2. 现状 → Studio 差距摘要（只读结论）
+
+| 维度 | 现行 `apps/admin-web` | v4 目标 |
+|------|----------------------|---------|
+| 产品心智 | Agent Console（AC）管理后台 + 工作区 Tabs | Agent Development Environment / Studio |
+| 壳 | 全局侧栏 + 工作面内身份带；`agentWorkspaceLayout` | 左资源/Agent · 中 Build · 右 Playground |
+| 构建 | Config 子导航：Models / Prompt / Knowledge / Tools **分页** | 中栏统一 Build 一屏 |
+| 试跑 | **独立** `/agent/:id/agent/debug`（Preview + Inspector） | 右栏同屏，不离开 Build |
+| Runs | Conversations 列表明示为「运行记录」 | Runs 卡 +（未来）Trace；现状须诚实 |
+| 版本 | 仅实体 `version` 乐观锁 / Prompt 草稿竞态 | Draft · 版本列表 · Publish（契约未就绪） |
+| 概览 | `agentOverviewPage` 卡片摘要跳转 | Studio 不以 Overview CRUD 为入口 |
+
+**可复用资产（第一刀应引用，不重写）：**
+
+- Prompt：`agentAiPromptPanel.tsx` + `promptDraftSave.ts`（保存竞态 / writeSeq）
+- Preview SSE：`agentAiPreviewChat.tsx` · `agentAiPreviewAdapter.ts` · `agentAiPreviewSse.ts` · `agentAiPreviewRunGuards.ts`
+- 本轮执行字段：`agentAiDebugInspector.tsx` 的 `RunTrace` / Inspector（作 Trace 降级源）
+- 模型链：`AgentAiChainPresetSection`（Build Model 区摘要或抽屉，勿复制业务）
+- 能力：`AgentAiRuntimePanel`（Tools/Skills/MCP）、知识订阅页、`AgentAiConversationsPanel`
+- 未保存守卫：`useUnsavedChangesGuard` / `useUnsavedDirtyKey`
+- 路由常量：`ROUTES.apps.agent*`；权限码不新造
+- e2e/mock：现有 preview SSE / prompt reliability 夹具（reliability 已在本地 commit，**勿混进本切片 diff 语义**）
+
+**必须新 API（本刀不做，标依赖）：**
+
+- Agent 配置 **Rollback**（Publish / 版本列表已接线，见 §18）
+- 执行观测 **完整 Trace 树**（跨 turn span / I/O）
+
+**暂不碰：**
+
+- `.github/workflows`、Java / Python / Flyway、契约扩 Trace
+- Gate3 按 V3 token 四试点换皮
+- 平台列表页（知识空间 / Prompt 模板 / MCP 全局）大改
+- 大爆炸重写 Prompt / SSE / Inspector 内核
+
+---
+
+## 3. 建议第一刀：垂直壳（进入 Agent 后的三栏 Studio）
+
+### 3.1 行为目标（一句话）
+
+用户从 Agent 列表进入某个 Agent 后，**3 秒内像 Studio 不是后台**：中间改 Instructions/看 Model/能力入口，**右侧同屏试跑**，不必点到独立「调试」页。
+
+### 3.2 推荐边界
+
+1. **路由**：在现有 `/agent/:agentId/agent/*` 工作区上，把 `AgentWorkspaceLayout` 演进为 Studio 三栏壳（或同路径替换布局），保留旧子路径 **redirect**（`config/prompt` → Build；`debug`/`preview` → 同屏 Playground 展开）。
+2. **左栏简化**：Agent 切换列表（复用现有 aggregation list + 切换导航）；Workspace 资源链可选第二刀。
+3. **中栏 Build**：纵向堆叠  
+   - Model：只读摘要（当前默认入口）+「管理模型链」链到既有能力（抽屉或保留子路由，但**默认同屏不丢 Playground**）  
+   - Instructions：嵌入 `AgentAiPromptPanel`（可收紧辅助栏密度）  
+   - Capabilities：三行入口 Tools / Knowledge / Memory(诚实：无 Memory 契约则标未来态或映射现有 runtime 能力)
+4. **右栏**：嵌入 `AgentAiPreviewChat`；Chat↔「本轮执行」切换；完整 Trace UI 用未来态条。
+5. **Runs / Versions / Settings**：Runs = 现有 Conversations 面板 + 文案「非完整 Trace」；Versions = 未来态；Settings = 现有 `AgentSettingsPage`（可次要）。
+6. **顶栏**：Studio 品牌条（可仍套在全局 AC 壳内——见拍板问题）+ Draft 态 + Publish disabled。
+
+### 3.3 预期改动文件（确认实施后）
+
+| 动作 | 文件（预计） |
+|------|----------------|
+| 改 | `agentWorkspaceLayout.tsx` — 三栏壳、Tabs 重命名/重映射、顶栏 Draft/Publish 占位 |
+| 增 | `console/AgentStudioBuildPane.tsx`（或同级）— 组装 Model/Instructions/Capabilities，**薄编排** |
+| 改 | `agentPages.tsx` / `adminRoutes.tsx` — 默认落地 Build；旧 debug/config redirect |
+| 改 | `agentAiPreviewChat.tsx` — 可嵌入右栏的布局变体（去掉「整页调试」假定；Inspector 可收入 Trace 段） |
+| 改 | locales `sites`/`aiAdmin` — Studio 文案；Runs≠Trace |
+| 改 | 任务范围内 `docs/admin-web/CURRENT_STATE.md` |
+| 测 | 新增或扩展 mock e2e：**同屏**可见 Prompt 区 + Playground；旧 `/debug` redirect |
+| 不动 | Prompt 竞态内核、SSE 守卫逻辑、后端、CI workflow、V3 reference |
+
+样式策略（待拍板）：第一刀允许 **Studio 布局结构**优先，颜色尽量走现有 admin token；**不**借机做 Gate3 全站换肤。原型 IBM Plex / 锌灰是方向参考，SoT 未切换前不强制替换全局字体。
+
+### 3.4 明确不做（本刀）
+
+- [ ] Gate3 V3 分批换皮 / 对齐 V3 四试点修补  
+- [ ] 完整 Trace 假装上线 / Conversations 改文案成 Trace  
+- [x] 真 Publish / Versions 列表（§18）；Rollback 仍未做  
+- [ ] 重写 Prompt 编辑器或 Preview transport  
+- [ ] 去掉全局侧栏的平台入口（除非拍板「Studio 全屏替换 AC 壳」）  
+- [ ] Memory 产品能力（无契约）  
+- [ ] 大爆炸一次改完列表首页 + 全部平台页  
+
+---
+
+## 4. 后续刀（仅索引，本会话不实施）
+
+| 刀 | 内容 | 依赖 |
+|----|------|------|
+| 2 | Capabilities 同屏编辑（Build 内面板）；左栏 Workspace 仅小改/可后续 | 无硬后端 — **已落地见 §9** |
+| 3 | Playground Trace 与 Inspector 信息架构合并、Runs→本轮关联 UX | 仍可无完整 Trace API — **已落地见 §10** |
+| 3.5 | Models 同屏（`?cap=models`，复用 Models 页） | 无硬后端 — **已落地见 §11** |
+| 4 | Draft/Publish 真流程 | **新后端契约** |
+| 5 | 完整 Trace 树 | **执行观测契约** |
+| 6 | 视觉 SoT 切 v4（token/字体/密度） | 用户明确切 SoT |
+
+---
+
+## 5. 验收项（请确认；可证伪）
+
+### 观感（核心）
+
+- [x] **A1** 进入任一有权限的 Agent 后，主工作面为**三栏**（左可窄/简化，中 Build，右 Playground）；3 秒内不像「后台详情 Tabs + 独立调试页」。
+- [x] **A2** 中栏默认 **Build**，可见 Model 摘要、Instructions（Prompt）、Capabilities 入口行；不再以 Overview 卡片墙为默认首页。
+- [x] **A3** 顶栏或工作区头可见 **Draft** 态与 **Publish** 控件；Publish 未接 API 时必须禁用或标注未来态（不得静默假装成功）。
+
+### 行为（核心）
+
+- [x] **B1** 在 Build 修改 Prompt（或至少聚焦 Instructions）时，**同屏**右侧可发送 Preview 消息；无需导航到 `/agent/.../debug`。
+- [x] **B2** 旧 URL `/agent/:id/agent/debug` 与 `/preview` **redirect** 到 Studio 且 Playground 可用（不 404、不丢权限闸）。
+- [x] **B3** Runs 仍展示 Conversations 真实数据；UI 文案**不**声称完整 Trace；Trace 段仅本轮执行摘要或未来态说明。
+- [x] **B4** Prompt 保存竞态与 Preview SSE 既有守卫行为不回退（沿用现有单测/脚本；本刀不删 reliability 覆盖）。
+
+### 非核心 / 可降级
+
+- [x] **C1** Versions Tab 仅未来态说明可过。  
+- [x] **C2** 左栏无完整 Workspace 资源导航可过。  
+- [x] **C3** 窄屏 Playground 抽屉/叠层可接受，但须能打开试跑。
+
+### 验证方式（实施阶段）
+
+- 手工：列表 → 进 Agent → 同屏改 Prompt + 发一条 Preview（mock 或 real 按环境）。  
+- 自动化：mock e2e 断言三栏关键节点 + debug redirect；Gate2/P0 截图闸已对齐 Studio（不把 Gate3 V3 换皮当产品 SoT）。
+
+**需求质量（A 段）自检**：上列动词有对象与成功条件；「像 Studio」用 A1 三栏+默认 Build 操作化；完整 Trace/Publish 已标边界，避免与 B3/A3 冲突。
+
+---
+
+## 6. 拍板结论（已确认）
+
+用户确认「全部执行，按照原型的走」：
+
+1. **全局壳**：（b）进 Agent 后全屏 Studio，隐藏 AC 侧栏/顶栏  
+2. **路由**：（a）原地替换 `AgentWorkspaceLayout`  
+3. **Capabilities**：（a）深链到既有 config 面板（中栏渲染，Playground 常驻）  
+4. **Inspector**：（a）收入右栏「本轮执行」  
+5. **工作树**：基于当前 `dev`  
+6. **验收**：A1–A3、B1–B4 核心必过；C1–C3 可降级  
+
+实施见 §7。
+
+---
+
+## 7. 实施记录（第一刀，已落地）
+
+拍板结论：全屏 Studio 隐藏全局侧栏/顶栏；原地替换 `AgentWorkspaceLayout`（无 `/studio`）；Capabilities 为深链行，面板在中栏渲染、Playground 常驻；Trace 复用 Inspector/RunTrace 作「本轮执行」；基于当前 `dev`。
+
+- **壳**：`layouts/index.tsx` 对 `/agent/:id/**` 隐藏 Sidebar/Header；`agentWorkspaceLayout.tsx` 重写为顶栏 44 / 左栏 220 / 中栏 / Playground 340 三栏。
+- **Build**：新增 `console/AgentStudioBuildPane.tsx`（Model 摘要、复用 `AgentAiPromptPanel` 的 Instructions、Capabilities 深链行；Memory 为禁用未来态）。
+- **Playground**：`AgentAiPreviewChat` 增 `variant='playground'`，`Chat | 本轮执行` 切换；`AgentAiDebugInspector` 增 `embedded`。SSE/保存竞态内核未改。
+- **路由**：index → Build；`debug/preview/overview` → Build；新增 `versions`（`AgentStudioVersionsPane` 未来态）；`config/*`、`runs`、`settings` 保持。
+- **i18n**：`sites` 命名空间新增 `studio.*`（zh-CN / en-US / ja-JP）。
+- **验收**：A1–A3、B1–B4 已勾选；C1–C3 按降级口径满足。
+- **未做 / 残留**：Publish 无后端契约保持禁用；Versions/Memory/完整 Trace 为未来态；Studio 内暂无全局顶栏（主题/外观/用户菜单）；`agentOverviewPage.tsx` 留盘未挂路由；视觉 SoT 仍为 V3 token，未做 Gate3 换肤。
+
+---
+
+## 8. 收口记录（CI + Build 观感）
+
+目标：合入不红 + 默认 Build 更接近 `prototype.html`（编辑器主视觉），不改壳 IA、不接 Publish/完整 Trace。
+
+### P0 — CI / 截图闸（策略 a，未动 workflow）
+
+- `e2e/gate2-v3-shots.mock.spec.ts`：Agents/Models 仍验全局壳几何；Prompt/Debug 走 Studio 全屏（不假定 `#admin-sidebar`）；`/debug` redirect → Build；就绪与种子轮改为 Playground `Chat | This run`（诚实「非完整 Trace」）；截图文件名兼容旧 artifact 路径。
+- `e2e/99-p0-screenshots.mock.spec.ts`：去掉 `Open debug parameters`；Playground 开合截图；新增默认 Build `studio-build.png`。
+- 本地：`pnpm test:e2e:gate2-shots`、`playwright.p0-shots.config.ts` 已通过。**未改** `.github/workflows/**`。
+
+### P1 — Build 观感收紧
+
+- Instructions：`AgentAiPromptPanel` 增 `variant="studio"`（Build 传入）：侧栏参数收入可折叠「高级」；保存竞态 / writeSeq / 未保存守卫未重写。
+- Capabilities：`AgentConfigLayout` 改为「回 Build」+ 紧凑横滑分段，弱化 190 子导航主导；深链仍中栏渲染、Playground 常驻。
+- 右栏「本轮执行」：embedded Inspector 本轮摘要优先、Skills 默认收起、分区更紧；文案仍标明非完整 Trace。
+
+### 相对 prototype 仍差（收口时；第二刀见 §9）
+
+- Capabilities：当时仍深链 config；第二刀已改为 Build 同屏面板。
+- Playground Trace 仍是 Inspector/RunTrace 摘要，不是原型树。
+- 视觉 token / 字体仍 V3，未切 v4 SoT。
+- Publish / Versions / Memory 仍未来态。
+
+---
+
+## 9. 第二刀记录（Capabilities 同屏）
+
+目标：点 Capabilities 行后**不离开 Build**——中栏同屏面板编辑 Tools/Knowledge，右栏 Playground 始终在；旧 `config/*` 不 404。
+
+### 方案（a）
+
+Build 内叠层/同屏面板打开既有 Tools/Knowledge 内容（复用 `AgentConfigToolsPage` / `AgentConfigKnowledgePage`，不复制业务）。
+
+### 落地
+
+- `AgentStudioBuildPane`：Capabilities 行改为按钮；打开后中栏渲染能力面板，URL `?cap=tools|knowledge`（浏览器后退可关）；「返回 Build」清 `cap`，回到 Model + Instructions + Capabilities 主视觉。
+- 顶栏 Tabs 仍停在 Build；Playground 由 Workspace 常驻挂载，不随面板开合卸载。
+- 旧 `/agent/:id/agent/config/*` **保留可用**（`AgentConfigLayout` 深链壳：回 Build + 横滑分段）；Models 同屏见 §11（曾深链 `config/models`）。
+- i18n：`studio.build.capabilities.hint` 改为同屏编辑表述（zh / en / ja）。
+- mock e2e（`04-agent-console-v2`）：Build → Tools 面板 → Playground 仍在 → 回 Build；Knowledge 同理；直达 `config/tools` 不 404。证据：`e2e/artifacts/studio-build-default.png`、`studio-build-capabilities-tools.png`。
+
+### 验收
+
+- [x] Build 上点 Tools/Knowledge，中栏出现配置内容，右栏 Playground 不卸载
+- [x] 关闭/返回后回到 Build 主视觉
+- [x] 旧 `config/*` 仍可用
+- [x] Prompt studio 变体与 Draft/禁用 Publish 未回退（本刀未改 Prompt/SSE/壳）
+- [x] 相关 mock e2e 覆盖同屏路径
+
+### 相对 prototype 仍差（第二刀后）
+
+- Playground Trace 仍是 Inspector/RunTrace 摘要，不是原型树。
+- 视觉 token / 字体仍 V3，未切 v4 SoT。
+- Publish / Versions / Memory 仍未来态。
+- Capabilities 同屏是「整页内容叠在中栏」，尚未做到原型级轻量行内抽屉密度；Models 仍深链 config。
+
+---
+
+## 9.1 丢草稿修复（`?cap=` 打开）
+
+**问题**：`capability != null` 时整树替换中栏会卸载 `AgentAiPromptPanel`；`useUnsavedChangesGuard` 只拦 pathname、不拦 search → dirty Instructions 点 Tools/Knowledge 后草稿静默丢失。
+
+**修法（b）**：打开 capability 时 **隐藏但不卸载** Build 主树（含 Prompt）；返回 Build 草稿仍在。不改全局守卫语义；pathname 级未保存确认仍有效。
+
+**验收**：mock e2e `04`「dirty Instructions must not silently vanish when opening Tools」；无 dirty 时一键同屏路径不回退。
+
+---
+
+## 9.2 布局修复（Build「高级」展开溢出）
+
+**问题**：Instructions 外层 `h-[34rem]` + 默认 `overflow: visible`；展开 Prompt「高级」后「另存为模板」等溢出盖住下方 Capabilities（实测重叠、编辑器 Click intercepted）；grid 列内按钮被拉成近中栏全宽。
+
+**修法**：去掉 Build 外层固定高，改由中栏 `overflow-auto` 随内容滚动；studio 编辑器自带 `h-[28rem]`；「另存为模板」加 `w-fit`。不改 Prompt 竞态 / SSE / 三栏壳。
+
+**验收**：mock e2e `04`「expand Advanced must not overlap Capabilities or block prompt editor」（几何 gap≥8、按钮宽 <480、编辑器可聚焦）。
+
+---
+
+## 10. 第三刀记录（Playground Trace IA + Runs 关联）
+
+目标：对齐原型 Chat「View trace」与 Runs→试跑关联心智；**不接**完整 Trace API；**不**把 Conversations 冒充 Trace；**不做**假 span 树 / 假 I/O。
+
+### 落地
+
+- Chat（playground）：本轮 `RunTrace` 进入终态后，composer 上方出现真实 usage（有则）+ **「查看本轮执行 / View this run」** → 切到「本轮执行」视图。
+- embedded Inspector：标题「本轮执行」；工具列表轻量树形缩进（仅真实 `tools[]`）；调试参数默认收起；底部虚线 **未来态**说明（跨 span / 节点 I/O 待契约）。
+- Runs：会话空态与详情头提供 **「打开试跑」**（`openPlayground('trace')`），打开右栏并切本轮摘要；诚实文案声明历史完整 Trace 未接入。
+- i18n：`studio.playground.viewThisRun` / `thisRunTitle` / `traceFuture`；`studio.runs.openPlayground*` / `historicalTraceFuture`（zh / en / ja）。
+- 测：`04`「View this run + Runs open playground」；`gate2` seed 改走 View this run；`08`/`10` 展开调试参数后再选入口。
+
+### 验收
+
+- [x] 预览一轮完成后可见「View this run」，点击后分段为「本轮执行」，字段 ⊆ `RunTrace`
+- [x] 文案仍标明非完整 Trace；无假 Prepare/Model 树、无假 Input/Output JSON
+- [x] Runs 仍为 Conversations；打开试跑不声称历史完整 Trace
+- [x] 三栏壳 / Draft / 禁用 Publish / Capabilities 同屏不回退
+
+### 相对 prototype 仍差（第三刀后）
+
+- 完整 Langfuse `.trace-layout` 树与节点 I/O（刀 5，需观测契约）
+- Publish / Versions / Memory（刀 4+）
+- 视觉 SoT 仍 V3（刀 6，需明确切 SoT）
+- Models 同屏见 §11；同屏密度收紧见 §13
+
+---
+
+## 11. 刀 3.5 记录（Models 同屏）
+
+目标：Build Model 区「管理模型链」与 Capabilities 同模式——中栏同屏编辑模型链，Playground 常驻；不离开三栏；无新后端。
+
+### 落地
+
+- `AgentStudioBuildPane`：`?cap=models` 并列 `tools|knowledge`；「管理模型链」改为打开同屏面板（复用 `AgentConfigModelsPage`，不复制业务）；Build 主树（含 Prompt）隐藏不卸载。
+- 旧 `/agent/:id/agent/config/models` **保留可用**（config 深链壳）。
+- i18n：`studio.build.model.hint` 改为同屏编辑表述（zh / en / ja）。
+- mock e2e（`04`）：Build → Models 面板 → Playground 仍在 → 回 Build；dirty Prompt → Models → 草稿仍在；直达 `config/models` 不 404。
+
+### 验收
+
+- [x] Build 点「管理模型链」→ 中栏同屏模型配置，右栏 Playground 不卸载
+- [x] 返回 Build 后 Instructions 草稿不丢
+- [x] 旧 `config/models` 仍可用
+- [x] View this run / Runs 诚实文案 / 禁用 Publish 未回退（本刀未改）
+
+### 11.1 回归修复（刀 3.6）
+
+- Model 摘要整行按钮显式 `aria-label=studio.build.model.manage`，避免可访问名拼成 `CLI … KEY …`。
+- embedded Inspector 去掉重复可见「This run」h3；容器 `aria-label=thisRunTitle`；保留可折叠 run section（h4）。
+- e2e：Playground 模式钮收窄到 `CLI proxy` / `API key`；`This run` 分段钮 `exact: true`；heading 严格只命中 1 个。
+
+验证（须先杀占用 4173 的 preview，再 `pnpm run build`）：
+
+```text
+pnpm exec playwright test -c playwright.mock.config.ts e2e/04-agent-console-v2.mock.spec.ts e2e/06-agent-config-pr4.mock.spec.ts e2e/07-agent-config-pr41.mock.spec.ts e2e/08-agent-debug-pr5.mock.spec.ts e2e/10-agent-debug-reliability.mock.spec.ts --reporter=line
+# gate2 / 99 不在 mock testMatch 内，需各自 config：
+pnpm exec playwright test -c playwright.gate2-shots.config.ts e2e/gate2-v3-shots.mock.spec.ts --reporter=line
+pnpm exec playwright test -c playwright.p0-shots.config.ts e2e/99-p0-screenshots.mock.spec.ts --reporter=line
+```
+
+---
+
+## 12. 刀 4 记录（Capabilities trail 真实计数）
+
+目标：Build Capabilities 行右侧 trail 对齐 prototype `.cap-row .trail`——显示与当前 Agent 配置一致的真实摘要；Memory 仍未来态；无新后端。
+
+### 落地
+
+- `AgentStudioBuildPane`：复用 `queryKeys.sites.ai.prompt` / `mcpSelection` / `queryKeys.ai.knowledgeBases`（与 Tools/Knowledge 面板同一 key + 既有 `aiApi` queryFn）；仅 `capability == null` 时 `enabled`。
+- Tools trail：`N skills · MCP inherit|off|N`；Knowledge：`N linked`；加载中用 loading；失败回落静态 hint；无权限不请求。
+- 同屏保存后靠共享 queryKey 刷新（Skills `setQueryData`+invalidate sites；MCP invalidate selection；Knowledge link/unlink 已 invalidate knowledgeBases）——未另抽 helper。
+- i18n：`studio.build.capabilities.toolsTrail*` / `knowledgeTrail`（zh / en / ja）。
+- mock e2e `04`：断言 mock 默认 trail；Knowledge 同屏解绑后回 Build 计数 −1。
+
+### 验收
+
+- [x] Tools / Knowledge 右侧为真实摘要，非静态 hint（有数据时）
+- [x] Memory 无计数、仍禁用未来态
+- [x] 同屏变更后回 Build trail 更新
+- [x] 三栏 / Prompt / SSE / Publish·Trace 诚实口径未回退
+
+### 仍差
+
+- Publish / Versions / Memory / 完整 Trace（后续刀）
+- 视觉 SoT 仍 V3
+
+---
+
+## 13. 刀 5 记录（Capabilities / Models 同屏密度）
+
+目标：`?cap=tools|knowledge|models` 打开时，中栏为轻量同屏编辑面（对齐 prototype 抽屉感），不再像「整页 config 搬进来」；右栏 Playground 常驻；草稿保活与 trail 真实计数不回退；无新后端。
+
+### 落地
+
+- `AgentConfigSectionShell` / Tools·Knowledge·Models 页增加 `variant="studio"`：去掉页面级大标题与描述（`data-testid=agent-config-page-title` 仅 default 壳渲染）；保留 summary / action / 真实编辑控件与保存流。
+- `AgentStudioBuildPane` 同屏面板传 `variant="studio"`；旧 `/agent/:id/agent/config/*` 深链仍用完整壳（默认 variant）。
+- e2e `04`：`studio-capability-panel` 内无 `agent-config-page-title`；Playground 仍在；dirty Prompt → Tools → 草稿仍在。
+
+### 验收
+
+- [x] 同屏 cap 无重复大页标题；编辑/保存控件可用
+- [x] 深链 config 仍完整壳、书签不 404
+- [x] Playground / Build Tabs / Prompt 草稿保活 / trail 不回退
+
+### 仍差
+
+- Publish / Versions / Memory / 完整 Trace（后续刀）
+- 视觉 SoT 仍 V3
+
+---
+
+## 14. 刀 6 记录（Runs run-card 密度）
+
+目标：Runs 中栏对齐 prototype `.run-card` 密度；数据源仍是真实 Conversations；禁止冒充完整 Trace / 假 latency·token·span；无新后端。
+
+### 落地
+
+- `AgentAiConversationsPanel` `variant="studio"`（仅 `AgentConversationsPage` / Runs）：列表为紧凑卡流——`#id` mono + Preview/Portal 来源徽章 + 右侧时间，下一行 title（无则 untitled）；`data-testid=studio-run-card`；选中态轻量边框/背景。
+- 去掉 Workspace 顶栏与卡片区叠放的双份诚实说明；列表下保留一条 `studio.runs.note`；详情头栏保留「打开试跑」+ `historicalTraceFuture`。
+- 「打开试跑」仍 `openPlayground('trace')`；空态 / 加载 / 分页 / 权限不变；平台 `/ai/conversations` 仍用 default 列表壳。
+- e2e `04` / `08`：run-card 可见、来源区分、打开试跑、非完整 Trace 文案仍在。
+
+### 验收
+
+- [x] Runs 为 run-card 密度会话列表，非 Trace / 非 DataTable 感
+- [x] 无假 duration/tokens；打开试跑只开右栏本轮摘要
+- [x] 诚实文案单份承载；草稿 / Prompt / SSE 未改
+
+### 仍差
+
+- Publish / Versions / Memory / 完整 Trace（后续刀）
+- 视觉 SoT 仍 V3
+
+### 14.1 刀 6.1（平台 Conversations 对 openPlayground 硬依赖回归）
+
+- `AgentAiConversationsPanel` 安全读取 `useOutletContext`：无 Studio outlet 时 `openPlayground` 为 `undefined`，页面可渲染。
+- 「打开试跑」仅在 `openPlayground` 可用时显示（Studio Runs）；平台 `/ai/conversations` default 变体不显示该按钮，仍保留 `noTraceHint` / `historicalTraceFuture` 诚实提示。
+- e2e：`08` 补平台 Conversations「无 Open playground」；Studio Runs 仍断言该按钮可用（`04` / `08`）。
+
+## 15. 刀 7 记录（Versions 当前态行，无假发布历史）
+
+目标：Versions 中栏对齐 prototype `.version-row` 心智；只展示真实 Draft/Current + 实体 `version`；禁止假 v11/v10 Published 列表；Publish 顶栏仍禁用。
+
+### 落地
+
+- `AgentStudioVersionsPane`：轻量单行当前态（`data-testid=studio-version-current`）—— mono `v{site.version}` + Draft/Current 标签 + editing/current badge；Draft 读未保存守卫同一 dirty store（不新造 store、不二次挂 blocker）。
+- 下方一条 `studio.versions.future` 诚实说明：Publish / 不可变历史未接入；无 Rollback / Publish 操作；无假时间线多行。
+- Prompt 无独立 version 字段 → 不编造；顶栏 Publish 未改。
+
+### 验收
+
+- [x] Versions 可见当前态行 + future；无 “Published” 假历史
+- [x] e2e `04` 覆盖；Publish 仍 disabled
+- [x] 未改 header/sidebar/theme、Conversations API、Prompt/SSE、后端、CI
+
+### 仍差
+
+- Publish / 不可变版本 API / Memory / 完整 Trace（后续刀）
+- 视觉 SoT 仍 V3
+
+## 16. 刀 8 记录（Studio 左栏 rail 密度）
+
+目标：左栏 Workspace / Your Agents 贴 prototype `.rail` / `.rail-label` / `.nav` / `.agent-item` 密度；当前 Agent 选中更清晰（底 + 字重 + dot）；不做成第二套全局侧栏；链接目标保持平台入口现状。
+
+### 落地
+
+- `agentWorkspaceLayout.tsx` 左栏 aside：去掉 `admin-nav-item`（避免 density min-height），自管 `py-[7px]` / `gap-2` / `text-[10px]` 标签；选中用 `admin-active-inset` + `font-semibold`。
+- `data-testid`：`studio-rail-workspace` / `studio-rail-agents`。
+- `studio.rail.*` 文案缩短（zh/en/ja：Your Agents / Tools / Observability 等）。
+- e2e `04`：lg 视口断言 Workspace + Agent 列表；rail 点 Other Agent 切换再切回。
+
+### 验收
+
+- [x] 左栏密度/选中更贴原型；非全局侧栏克隆
+- [x] Workspace 链接仍为 Agents 列表 / 模型 API / MCP / 知识空间 / Usage（非 config 深链）
+- [x] 未改中栏 Tabs / Playground / Publish / VersionsPane / Conversations / BuildPane / header/sidebar/theme
+- [x] e2e `04` / `08` / `10` 全绿
+
+### 仍差
+
+- Publish / Memory / 完整 Trace；视觉 SoT 仍 V3
+
+---
+
+## 17. Trace 契约刀（Python 生产真实 spans；Java 落库另记）
+
+目标：冻结 schemaVersion=1 的 `DONE.trace`，由 `agent-services` 生产 **真实** AGENT 根 + TOOL spans。本刀 admin-web **不画树**（画树见 §19）。
+
+### 拍板
+
+- 粒度 = 单轮 run；整棵树挂 DONE（无 `SPAN_*` 流式事件）
+- 仅 AGENT + 真实 TOOL（`attributes.toolCallId` 对齐 SSE）；禁止 PREPARE/MODEL 半真实节点；`input`/`output` 默认 null
+- 旧数据 / 无 trace：不合成树；无 Provider 诚实 503/ERROR（ADR-0004）
+- Python 不落库（ADR-0005）
+
+### 落地
+
+- 契约：[`docs/contracts/AGENT_TRACE_CONTRACT.md`](../../../contracts/AGENT_TRACE_CONTRACT.md)
+- 生产：`schemas/trace.py`、`agent/run_trace.py`；`stream_runtime` 在 DONE / ERROR 终态附加
+- 测：`tests/test_trace_contract.py`（T1 带工具 / T2 无工具 / T7 无 Provider）
+- **Java 落库（已完成）**：`AgentTrace` + ADMIN_PREVIEW `agent_meta.trace`；`GET .../messages` 读回；旧消息 null
+- **本刀未做**：admin-web Trace 树 UI（→ §19）；Conversations 冒充 Trace
+
+### 验收
+
+- [x] T1/T2/T7 契约测绿
+- [x] 无假 span / 假 I/O；未改 CI、admin-web 壳、Publish
+
+---
+
+## 18. 刀 9 记录（Publish 前端接线 + Versions 真列表）
+
+目标：启用 Studio 顶栏 Publish 与 Versions 真列表；对接已落地的 `POST/GET .../published-revisions`；无 Rollback、无假历史。
+
+### 落地
+
+- API：`aiAgentRuntimeApi`（经 `aiApi`）`publishAgentRevision` / `listPublishedRevisions` / `getPublishedRevision`；类型在 `types/ai.ts`；queryKey `sites.ai.publishedRevisions`。
+- 顶栏 Publish：`admin:agent:update` 可点；dirty（未保存守卫）禁用并提示先 Save；成功 toast + invalidate Versions；**409** → 诚实「无变更」。
+- Versions：工作态一行 + GET 列表（`r{n}` Published / live）；去掉「无后端契约」过时文案（zh/en/ja）；仍无 Rollback。
+- mockApi + e2e `04`：Publish → Versions 出现 revision；再 Publish → 409 提示；dirty 不能 Publish。`10` 同步 dirty 禁用断言。
+
+### 验收
+
+- [x] Publish / list / detail 客户端与现有 agents AI API 同风格
+- [x] dirty 禁用；409 诚实；Versions 真列表无假 v11
+- [x] e2e `04` / `08` / `10` mock；未改 CI、Trace 树、header/sidebar/theme/agentsPage、Python
+
+### 仍差
+
+- Rollback / 修订 diff 详情 UI
+- Memory / 跨轮完整 Trace；视觉 SoT 仍 V3
+
+---
+
+## 19. 刀 10 记录（Playground 有 spans 才画轻量树）
+
+目标：直播 `DONE.trace` 有真实 spans 时，Playground「本轮执行」渲染轻量树（仅 AGENT+TOOL）；无 spans 保持摘要 + 诚实说明；禁止合成 PREPARE/MODEL。历史 Runs 仅当 `meta.trace.spans` 回读时只读展示。
+
+### 落地
+
+- 类型：`AiAgentTrace` / `AiAgentSpan`；`AiRunMeta.trace`；`AiPreviewAgentEvent` done 携带 `trace`
+- SSE：`toAgentTrace` 解析 DONE.trace → `RunTrace.doneTrace`；坏数据整棵丢弃
+- UI：`AiTraceSpanTree`；Inspector embedded 有 spans 画树，无则旧摘要 + 诚实 note；Runs 消息 `AiRunMetaSummary` 只读树
+- mock + e2e `04`：无 spans 不出现假 Prepare；带 spans 可见 TOOL 节点。`08`/`10` 文案同步
+
+### 验收
+
+- [x] 有 spans 才画树；无 spans 不合成 PREPARE/MODEL
+- [x] Java 落库已就绪（§17）；本刀完成 UI
+- [x] e2e `04` / `08` / `10`；未改 CI、Rollback、header/sidebar/theme/agentsPage、Conversations≠Trace
+
+### 仍差
+
+- 节点 I/O 正文；跨轮 Trace；Portal 用户侧 Trace；ERROR 无 DONE 落库
+
+---
+
+## 20. 刀 11 记录（已发布修订 Restore 到工作副本）
+
+目标：Versions 已发布行「恢复」——把修订快照写回工作副本；**不自动切 live**、不删修订。
+
+### 落地
+
+- Java：`POST /api/admin/agents/{id}/ai/published-revisions/{revisionNo}/restore`（`admin:agent:update`；修订缺失 404）。`AdminAgentPublishedRevisionServiceImpl.restore` 单事务写 agent 行（Prompt/温度/模板留痕/技能集/两条链，空集落 NULL）+ MCP selection + 知识订阅对齐（快照里已不存在的空间跳过并回 `skippedKnowledgeBaseIds`；自建空间创建者行保留）；`live_revision_*` 与修订行不动。
+- 响应 `{restoredRevisionNo, liveRevisionNo, workingCopy, skippedKnowledgeBaseIds}`。
+- 前端：`aiApi.restorePublishedRevision`；Versions 已发布行「恢复」（无 update 权限不显示；dirty 禁用并提示先保存/放弃）；成功 toast（有跳过的空间另提示）+ 失效 `sites.ai.root` 与 `sites.detail`；i18n zh/en/ja `studio.versions.restore*`。
+- Java `AdminAgentPublishedRevisionMvcTest`：restore 后工作副本与快照逐位一致（再 Publish 命中同 hash 409）、live 指针/修订数不变、缺失空间跳过、404、403。
+- mockApi restore 处理 + e2e `04`：Publish r1 → 改 Prompt Save → Restore r1 → Build 回快照；live 仍 r1、无 r2。
+
+- **11.1 二次确认**：点「恢复」先开 `FormDialog`（沿用 AgentSettingsPage 删除确认范式，不新建 Confirm 组件），说明覆盖已保存工作副本、live 不变需再 Publish、未保存修改已被拦截；确认按钮「恢复」，取消复用 `list.actions.cancel`，pending 时禁用；i18n `studio.versions.restoreConfirm{Title,Body,Action}`（zh/en/ja）。e2e `04` Restore 用例：先弹窗 → 取消后工作副本不变 → 再点并确认才恢复。
+
+### 验收
+
+- [x] 不改 `live_revision_*`；不删修订；无「恢复并 Publish」
+- [x] dirty 禁用；成功 toast + 相关 query 失效
+- [x] 未改 CI、Trace、header/sidebar/theme/agentsPage
+
+### 仍差
+
+- 切 live 的 Rollback；修订 diff 详情 UI

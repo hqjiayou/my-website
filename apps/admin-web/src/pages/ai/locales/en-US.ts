@@ -686,6 +686,7 @@ export default {
     templateNamePlaceholder: 'New template name',
     templateSaved: 'Saved as template',
     manageTemplates: 'Manage prompt templates',
+    advanced: 'Advanced',
   },
   knowledgeBases: {
     cancel: 'Cancel',

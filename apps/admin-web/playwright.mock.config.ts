@@ -18,6 +18,8 @@ export default defineConfig({
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },
+  // vite preview 偶发 dynamic import chunk 拉取失败；本地与 CI 各给 1 次重试。
+  retries: 1,
   fullyParallel: false,
   workers: 1,
   reporter: 'list',
@@ -30,7 +32,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4173',
     url: 'http://127.0.0.1:4173',
-    reuseExistingServer: true,
+    // 重建后若仍 reuse 旧 preview，会命中错误 hash 的 chunk（Failed to fetch dynamically imported module）。
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })

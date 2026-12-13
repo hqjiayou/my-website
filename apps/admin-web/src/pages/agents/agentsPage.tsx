@@ -19,7 +19,6 @@ import {
 } from '@/components/admin'
 import {
   adminFilterFieldClass,
-  adminGhostButtonClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
@@ -96,10 +95,10 @@ export function AgentsPage() {
         cell: (row) => (
           <div className="flex min-w-0 items-center gap-2.5 py-0.5">
             <span
-              className="inline-grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg border border-admin bg-[rgb(var(--accent-muted))] text-primary"
+              className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-md border border-admin bg-admin-surface-muted text-admin"
               aria-hidden
             >
-              <Bot className="h-4 w-4" strokeWidth={1.5} />
+              <Bot className="h-4 w-4" strokeWidth={2} />
             </span>
             <div className="min-w-0">
               <Link
@@ -242,7 +241,18 @@ export function AgentsPage() {
         className: 'w-[15%] whitespace-nowrap',
         headerClassName: 'w-[15%] whitespace-nowrap',
         cell: (row) => {
+          const configPath = canConfig
+            ? firstAgentConfigPath(row.id, { canModel, canPrompt, canKnowledge })
+            : null
           const moreActions: Array<TableRowAction<AgentListItem>> = []
+          if (configPath) {
+            const path = configPath
+            moreActions.push({
+              id: 'configure',
+              label: t('list.actions.configure'),
+              onSelect: () => navigate(path),
+            })
+          }
           if (canUpdate) {
             for (const kind of AGENT_KIND_VALUES) {
               if (kind === row.agentKind) continue
@@ -258,32 +268,19 @@ export function AgentsPage() {
               })
             }
           }
-          const configPath = canConfig
-            ? firstAgentConfigPath(row.id, { canModel, canPrompt, canKnowledge })
-            : null
           return (
             <div
               className="inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap"
               onClick={(event) => event.stopPropagation()}
             >
-              {configPath ? (
-                <button
-                  type="button"
-                  className={adminSecondaryButtonSmClass}
-                  onClick={() => navigate(configPath)}
-                >
-                  {t('list.actions.configure')}
-                </button>
-              ) : null}
-              {canPrompt ? (
-                <button
-                  type="button"
-                  className={adminGhostButtonClass}
-                  onClick={() => navigate(ROUTES.apps.agentDebug(row.id))}
-                >
-                  {t('list.actions.debug')}
-                </button>
-              ) : null}
+              {/* 主操作进 Studio；配置等次要动作收入 ⋯，避免行内双 CTA */}
+              <button
+                type="button"
+                className={adminSecondaryButtonSmClass}
+                onClick={() => navigate(ROUTES.apps.agent(row.id))}
+              >
+                {t('list.actions.openWorkspace')}
+              </button>
               {moreActions.length > 0 ? (
                 <DataTableRowActions
                   row={row}
@@ -314,20 +311,20 @@ export function AgentsPage() {
   return (
     <section className="admin-content-data">
       <AdminPageHeader
-        className="mb-[18px]"
+        className="mb-4"
         title={t('list.title')}
         description={t('list.description')}
         action={
           <PermissionGate code={PERMISSION_CODES.agentCreate}>
             <button type="button" onClick={() => setCreateOpen(true)} className={adminPrimaryButtonClass}>
-              <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+              <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
               {t('list.createSite')}
             </button>
           </PermissionGate>
         }
       />
 
-      <div className="admin-table-toolbar">
+      <div className="admin-table-toolbar mb-3">
         <DataTableToolbar
           layout="list"
           value=""

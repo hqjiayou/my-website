@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { loginWithMocks } from './mockApi'
+import { loginWithMocks, reloadIfChunkLoadError } from './mockApi'
 
 /**
  * PR-4.1：未保存离开保护、抽屉会话稳定、知识空间部分失败（Mock API）。
@@ -17,17 +17,20 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
     await page.keyboard.type('Draft prompt — do not lose me')
     await expect(page.getByText('Unsaved changes').or(page.getByRole('button', { name: 'Discard' }))).toBeVisible()
 
-    await page.getByRole('link', { name: 'Knowledge' }).click()
+    // 左栏 Workspace 也有「Knowledge」链接，这里点配置子导航。
+    const configNav = page.getByRole('navigation', { name: 'Capabilities', exact: true })
+    await configNav.getByRole('link', { name: 'Knowledge' }).click()
     const leaveDialog = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
     await expect(leaveDialog).toBeVisible()
     await leaveDialog.getByRole('button', { name: 'Keep editing' }).click()
     await expect(page).toHaveURL(/\/config\/prompt/)
     await expect(promptBox).toContainText('Draft prompt — do not lose me')
 
-    await page.getByRole('link', { name: 'Knowledge' }).click()
+    await configNav.getByRole('link', { name: 'Knowledge' }).click()
     await expect(leaveDialog).toBeVisible()
     await leaveDialog.getByRole('button', { name: 'Discard and leave' }).click()
     await expect(page).toHaveURL(/\/config\/knowledge/)
+    await reloadIfChunkLoadError(page)
     await expect(page.getByRole('heading', { name: 'Knowledge spaces' })).toBeVisible()
   })
 

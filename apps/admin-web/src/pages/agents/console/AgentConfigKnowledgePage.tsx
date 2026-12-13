@@ -14,7 +14,7 @@ import { AgentKnowledgeSubscriptions } from './AgentKnowledgeSubscriptions'
 /**
  * Agent 配置 · 知识：只做关联/解绑。文档与嵌入在平台知识空间页维护。
  */
-export function AgentConfigKnowledgePage() {
+export function AgentConfigKnowledgePage({ variant = 'default' }: { variant?: 'default' | 'studio' }) {
   const { t } = useTranslation('sites')
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
   const allowed = useHasPermission(PERMISSION_CODES.aiKbList)
@@ -25,6 +25,7 @@ export function AgentConfigKnowledgePage() {
 
   return (
     <AgentConfigSectionShell
+      variant={variant}
       title={t('workspace.configNav.knowledge')}
       summary={t('workspace.configKnowledge.subscriptionsHint')}
       action={

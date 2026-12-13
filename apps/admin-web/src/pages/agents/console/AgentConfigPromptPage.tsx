@@ -19,7 +19,7 @@ export function AgentConfigPromptPage() {
 
   return (
     <AgentConfigSectionShell title="" className="min-h-0 p-4 @[56rem]:p-5">
-      <AgentAiPromptPanel key={site.id} agentId={site.id} />
+      <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink />
     </AgentConfigSectionShell>
   )
 }

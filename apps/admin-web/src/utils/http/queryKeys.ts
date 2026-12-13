@@ -35,6 +35,10 @@ export const queryKeys = {
       runtime: (agentId: number) => ['sites', agentId, 'ai', 'runtime'] as const,
       mcpSelection: (agentId: number) => ['sites', agentId, 'ai', 'mcp-selection'] as const,
       mcpReady: (agentId: number) => ['sites', agentId, 'ai', 'mcp-ready'] as const,
+      publishedRevisions: (agentId: number) =>
+        ['sites', agentId, 'ai', 'published-revisions'] as const,
+      publishedRevision: (agentId: number, revisionNo: number) =>
+        ['sites', agentId, 'ai', 'published-revisions', revisionNo] as const,
       previewModel: (agentId: number, mode: string) =>
         ['sites', agentId, 'ai', 'preview', 'model', mode] as const,
       previewSkills: (agentId: number) => ['sites', agentId, 'ai', 'preview', 'skills'] as const,

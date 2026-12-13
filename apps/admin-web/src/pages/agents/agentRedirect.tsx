@@ -7,7 +7,7 @@ function useAgentIdParam() {
   return agentId ?? ''
 }
 
-/** 旧 /overview 与 /ai 路径统一重定向到 Agent 总览（工作台落地页）。 */
+/** 旧 /overview、/ai、/debug、/preview 统一重定向到 Agent Studio 的 Build（右栏 Playground 同屏）。 */
 export function RedirectToAgent() {
   const agentId = useAgentIdParam()
   return <Navigate to={ROUTES.apps.agent(agentId)} replace />
@@ -32,11 +32,6 @@ export function RedirectToAgentConfigKnowledge() {
 export function RedirectToAgentConfigTools() {
   const agentId = useAgentIdParam()
   return <Navigate to={ROUTES.apps.agentConfigTools(agentId)} replace />
-}
-
-export function RedirectToAgentDebug() {
-  const agentId = useAgentIdParam()
-  return <Navigate to={ROUTES.apps.agentDebug(agentId)} replace />
 }
 
 export function RedirectToAgentRuns() {

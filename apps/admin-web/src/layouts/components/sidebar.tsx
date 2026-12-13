@@ -108,7 +108,7 @@ export function Sidebar() {
           compactMode ? 'justify-center px-0' : 'gap-2.5',
         )}
       >
-        <item.icon className="h-4 w-4 shrink-0 opacity-80" strokeWidth={1.5} aria-hidden />
+        <item.icon className="h-4 w-4 shrink-0 opacity-80" strokeWidth={2} aria-hidden />
         {!compactMode ? <span className="truncate">{label}</span> : null}
       </NavLink>
     )
@@ -117,7 +117,7 @@ export function Sidebar() {
   function renderGroup(group: SidebarGroup) {
     if (compact) {
       return (
-        <div key={group.id} className="flex flex-col gap-0.5">
+        <div key={group.id} className="flex flex-col gap-1">
           {group.children.map((child) => renderLeafLink(child, true))}
         </div>
       )
@@ -127,12 +127,12 @@ export function Sidebar() {
     const activeChild = sidebarGroupHasActiveChild(group, location.pathname)
 
     return (
-      <div key={group.id} className="grid gap-[3px] pt-6 first:pt-0">
+      <div key={group.id} className="grid gap-1 pt-2 first:pt-0">
         <button
           type="button"
           onClick={() => toggleGroup(group)}
           className={cn(
-            'admin-nav-group-title admin-focus-ring mb-1 flex h-7 w-full items-center justify-between px-[9px] text-left',
+            'admin-nav-group-title admin-focus-ring flex h-7 w-full items-center justify-between px-[9px] text-left',
             activeChild && 'cursor-default',
           )}
           aria-expanded={expanded}
@@ -144,11 +144,11 @@ export function Sidebar() {
               expanded ? 'rotate-0' : '-rotate-90',
               activeChild && 'opacity-30',
             )}
-            strokeWidth={1.5}
+            strokeWidth={2}
           />
         </button>
         {expanded ? (
-          <div className="grid gap-[3px]">{group.children.map((child) => renderLeafLink(child))}</div>
+          <div className="grid gap-1">{group.children.map((child) => renderLeafLink(child))}</div>
         ) : null}
       </div>
     )
@@ -173,7 +173,8 @@ export function Sidebar() {
         aria-label={tLayout('sidebar.title')}
         className={cn(
           // 展开 220／折叠 64；窄屏抽屉仍 220（token：--admin-sidebar-*）
-          'fixed inset-y-0 left-0 z-50 flex w-[var(--admin-sidebar-width)] flex-col bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:translate-x-0',
+          // lg：顶/底与工作面 margin 对齐，品牌行与 Header 同一水平带（避免 8px 错位）
+          'fixed inset-y-0 left-0 z-50 flex w-[var(--admin-sidebar-width)] flex-col bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:top-[var(--admin-workspace-margin)] lg:bottom-[var(--admin-workspace-margin)] lg:translate-x-0',
           compact && 'lg:w-[var(--admin-sidebar-collapsed-width)]',
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
@@ -192,7 +193,7 @@ export function Sidebar() {
               className="admin-icon-button admin-focus-ring inline-flex"
               aria-label={tLayout('preferences.sidebar.expandAction')}
             >
-              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} />
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={2} />
             </button>
           ) : (
             <>
@@ -211,7 +212,7 @@ export function Sidebar() {
                   className="admin-icon-button admin-focus-ring hidden shrink-0 lg:inline-flex"
                   aria-label={tLayout('preferences.sidebar.collapseAction')}
                 >
-                  <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} />
+                  <PanelLeftClose className="h-4 w-4" strokeWidth={2} />
                 </button>
               ) : null}
             </>
@@ -223,11 +224,11 @@ export function Sidebar() {
             className="admin-icon-button admin-focus-ring absolute top-3 right-2 inline-flex lg:hidden"
             aria-label={tLayout('preferences.close')}
           >
-            <X className="h-4 w-4" strokeWidth={1.5} />
+            <X className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
 
-        <nav className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-sm text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}
@@ -237,7 +238,7 @@ export function Sidebar() {
               entry.type === 'group' ? (
                 renderGroup(entry)
               ) : (
-                <div key={entry.path} className="grid gap-[3px]">
+                <div key={entry.path} className="grid gap-1">
                   {renderLeafLink(entry, compact)}
                 </div>
               ),

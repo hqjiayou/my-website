@@ -15,9 +15,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
+import { cn } from '@/lib/cn'
 import {
   adminGhostButtonClass,
   adminSecondaryButtonClass,
+  adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import {
   WorkspaceSplitGroup,
@@ -32,6 +34,7 @@ import type {
   AiPreviewHistoryMessage,
   AiPreviewModelEntry,
   AiPreviewTodoItem,
+  AiRunUsage,
 } from '@/types/ai'
 
 import { isSameModel, modelIdFromSpec } from '@/utils/modelSpec'
@@ -49,7 +52,13 @@ import {
 } from './agentAiPreviewAdapter'
 import { shouldClearUiModelEntryOnUnavailable } from './agentAiPreviewRunGuards'
 import { PreviewVisualizationPart } from './agentAiPreviewCards'
-import { AiRunMetaSummary } from './agentAiRunMeta'
+import { AiRunMetaSummary, AiRunUsageLine } from './agentAiRunMeta'
+
+type PlaygroundView = 'chat' | 'trace'
+
+/** Studio 右栏：Chat 完成后跳到「本轮执行」；由宿主（Runs→试跑）可 kick 一次。 */
+export type PlaygroundViewKick = { view: PlaygroundView; nonce: number }
+
 
 /** 流式中：停止；空闲：发送。cancelRun 经 abortSignal 中止 SSE。历史未恢复完时禁用发送。 */
 function PreviewComposerActions({ historyReady }: { historyReady: boolean }) {
@@ -274,6 +283,35 @@ const PREVIEW_PART_COMPONENTS = {
   data: { by_name: { visualization: PreviewVisualizationPart } },
 }
 
+/** Playground Chat：提供「查看本轮执行」（对齐原型 View trace）；不依赖 ThreadPrimitive 子树。 */
+function PlaygroundViewThisRunBar({
+  usage,
+  onOpen,
+  visible,
+}: {
+  usage: AiRunUsage | null
+  onOpen: () => void
+  /** 有助手回复且非流式中时由宿主传入，避免在 Thread 外猜 messages 形状。 */
+  visible: boolean
+}) {
+  const { t } = useTranslation('sites')
+  if (!visible) return null
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-admin-subtle px-3 py-2">
+      <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden />
+      {usage ? <AiRunUsageLine usage={usage} /> : null}
+      <button
+        type="button"
+        data-testid="studio-view-this-run"
+        className="ml-auto text-xs font-medium text-primary transition hover:underline"
+        onClick={onOpen}
+      >
+        {t('studio.playground.viewThisRun')}
+      </button>
+    </div>
+  )
+}
+
 /** V3 阅读面：头像 + 角色标签 + 正文，去掉灰底气泡包围。 */
 function PreviewMessage() {
   const { t } = useTranslation('sites')
@@ -322,6 +360,7 @@ const EMPTY_TRACE: RunTrace = {
   citations: [],
   model: null,
   requestedModel: null,
+  doneTrace: null,
 }
 
 type RunError = { errorCode: string; message?: string }
@@ -465,6 +504,7 @@ function applyAgentEvent(trace: RunTrace, event: AiPreviewAgentEvent, requestedS
         model: null,
         // 冻结发送时的请求快照，不随后续模型下拉变化。
         requestedModel: requestedSpec || null,
+        doneTrace: null,
       }
     case 'thinking':
       return { ...trace, thinking: trace.thinking + event.delta }
@@ -475,6 +515,7 @@ function applyAgentEvent(trace: RunTrace, event: AiPreviewAgentEvent, requestedS
         usage: event.usage,
         model: event.model,
         citations: event.citations,
+        doneTrace: event.trace,
       }
     case 'error':
       return { ...trace, status: 'error' }
@@ -505,7 +546,30 @@ function applyAgentEvent(trace: RunTrace, event: AiPreviewAgentEvent, requestedS
   }
 }
 
-export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
+/** page：整页调试（Chat + 右侧 Inspector 分栏）；playground：Studio 右栏窄列，Chat | 本轮执行 分段，无第二列 Inspector。 */
+export type PreviewChatVariant = 'page' | 'playground'
+
+export function AgentAiPreviewChat({
+  agentId,
+  variant = 'page',
+  viewKick = null,
+  onViewKickConsumed,
+  onClosePlayground,
+}: {
+  agentId: number
+  variant?: PreviewChatVariant
+  /** 宿主 kick：Runs「打开试跑」等；消费后须 onViewKickConsumed。 */
+  viewKick?: PlaygroundViewKick | null
+  onViewKickConsumed?: () => void
+  /** 窄屏叠层关闭：收进顶栏，避免绝对定位 X 与「新开预览」抢位。 */
+  onClosePlayground?: () => void
+}) {
+  const [playgroundView, setPlaygroundView] = useState<PlaygroundView>('chat')
+  useEffect(() => {
+    if (variant !== 'playground' || viewKick == null) return
+    setPlaygroundView(viewKick.view)
+    onViewKickConsumed?.()
+  }, [variant, viewKick, onViewKickConsumed])
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   const [todos, setTodos] = useState<AiPreviewTodoItem[]>([])
   const [trace, setTrace] = useState<RunTrace>(EMPTY_TRACE)
@@ -669,9 +733,12 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
   }
 
   return (
-    <div className="admin-page-fill min-h-0 flex-1">
+    <div className={variant === 'playground' ? 'flex min-h-0 flex-1 flex-col' : 'admin-page-fill min-h-0 flex-1'}>
       <PreviewChatThread
         key={threadEpoch}
+        variant={variant}
+        playgroundView={playgroundView}
+        onPlaygroundViewChange={setPlaygroundView}
         agentId={agentId}
         selection={selection}
         mode={mode}
@@ -704,6 +771,7 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
         onClearTodos={() => updateTodos([])}
         locationStatus={locationStatus}
         onToggleLocation={toggleLocation}
+        onClosePlayground={onClosePlayground}
       />
     </div>
   )
@@ -712,6 +780,9 @@ export function AgentAiPreviewChat({ agentId }: { agentId: number }) {
 type PreviewSelection = ReturnType<typeof createPreviewSelection>
 
 function PreviewChatThread({
+  variant,
+  playgroundView,
+  onPlaygroundViewChange,
   agentId,
   selection,
   mode,
@@ -744,7 +815,11 @@ function PreviewChatThread({
   onClearTodos,
   locationStatus,
   onToggleLocation,
+  onClosePlayground,
 }: {
+  variant: PreviewChatVariant
+  playgroundView: PlaygroundView
+  onPlaygroundViewChange: (view: PlaygroundView) => void
   agentId: number
   selection: PreviewSelection
   mode: 'CLI' | 'KEY'
@@ -777,6 +852,7 @@ function PreviewChatThread({
   onClearTodos: () => void
   locationStatus: PreviewLocationStatus
   onToggleLocation: (enable: boolean) => void
+  onClosePlayground?: () => void
 }) {
   const { t } = useTranslation('sites')
   const inspectorPanelRef = usePanelRef()
@@ -881,9 +957,14 @@ function PreviewChatThread({
     }
   }, [runtime, selection])
 
+  const playground = variant === 'playground'
+  // playground 恒为窄列：不走抽屉/分栏，Inspector 作为「本轮执行」视图内嵌。
+  const drawerModal = !playground && inspectorModal
+  const padX = playground ? 'px-3' : 'px-[22px]'
+
   // 宽屏：始终挂载分栏，用 collapse/expand 切换，避免拆树重挂丢失线程与输入草稿。
   useEffect(() => {
-    if (inspectorModal) return
+    if (drawerModal || playground) return
     const panel = inspectorPanelRef.current
     if (!panel) return
     if (inspectorOpen) {
@@ -891,49 +972,61 @@ function PreviewChatThread({
     } else if (!panel.isCollapsed()) {
       panel.collapse()
     }
-  }, [inspectorOpen, inspectorModal, inspectorPanelRef])
+  }, [inspectorOpen, drawerModal, playground, inspectorPanelRef])
+
+  const modelLine = (
+    <p className="min-w-0 flex-1 truncate text-xs text-admin-muted">
+      <span className="mr-1.5 rounded bg-admin-surface-muted px-1.5 py-0.5 font-medium text-admin">
+        {mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
+      </span>
+      {modelPending ? (
+        t('aiWorkspace.loading')
+      ) : namedMissing ? (
+        t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
+      ) : activeModel ? (
+        <span className="font-mono">{activeModel}</span>
+      ) : (
+        t('aiWorkspace.preview.noEntry')
+      )}
+    </p>
+  )
 
   const chatPane = (
     <ThreadPrimitive.Root
-      className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-admin-workspace"
-      inert={inspectorOpen && inspectorModal ? true : undefined}
+      className={cn(
+        'min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-admin-workspace',
+        playground && playgroundView === 'trace' ? 'hidden' : 'flex h-full',
+      )}
+      inert={inspectorOpen && drawerModal ? true : undefined}
     >
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-admin-subtle px-[22px]">
-        <p className="min-w-0 flex-1 truncate text-xs text-admin-muted">
-          <span className="mr-1.5 rounded bg-admin-surface-muted px-1.5 py-0.5 font-medium text-admin">
-            {mode === 'CLI' ? t('aiWorkspace.preview.modeCli') : t('aiWorkspace.preview.modeKey')}
-          </span>
-          {modelPending ? (
-            t('aiWorkspace.loading')
-          ) : namedMissing ? (
-            t('aiWorkspace.preview.errors.MODEL_ENTRY_UNAVAILABLE')
-          ) : activeModel ? (
-            <span className="font-mono">{activeModel}</span>
-          ) : (
-            t('aiWorkspace.preview.noEntry')
-          )}
-        </p>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" className={adminSecondaryButtonClass} onClick={onBeginNewConversation}>
-            {t('aiWorkspace.preview.conversation.new')}
-          </button>
-          <button
-            type="button"
-            aria-expanded={inspectorOpen}
-            aria-label={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
-            title={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
-            className={adminGhostButtonClass}
-            onClick={() => setInspectorOpen((value) => !value)}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">{t('aiWorkspace.preview.inspector.toggle')}</span>
-          </button>
+      {playground ? null : (
+        <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-admin-subtle px-[22px]">
+          {modelLine}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button type="button" className={adminSecondaryButtonClass} onClick={onBeginNewConversation}>
+              {t('aiWorkspace.preview.conversation.new')}
+            </button>
+            <button
+              type="button"
+              aria-expanded={inspectorOpen}
+              aria-label={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
+              title={inspectorOpen ? t('aiWorkspace.preview.inspector.close') : t('aiWorkspace.preview.inspector.open')}
+              className={adminGhostButtonClass}
+              onClick={() => setInspectorOpen((value) => !value)}
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">{t('aiWorkspace.preview.inspector.toggle')}</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       {fallbackServed ? (
         <p
           role="status"
-          className="flex shrink-0 items-start gap-1.5 border-b border-admin bg-warning-muted px-[22px] py-1.5 text-xs text-warning-emphasis"
+          className={cn(
+            'flex shrink-0 items-start gap-1.5 border-b border-admin bg-warning-muted py-1.5 text-xs text-warning-emphasis',
+            padX,
+          )}
         >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           {t('aiWorkspace.preview.run.servedModel', { model: fallbackServed })}
@@ -942,19 +1035,26 @@ function PreviewChatThread({
       {!historyReady ? (
         <div
           role="status"
-          className="flex shrink-0 items-center gap-2 border-b border-admin-subtle px-[22px] py-2 text-xs text-admin-muted"
+          className={cn('flex shrink-0 items-center gap-2 border-b border-admin-subtle py-2 text-xs text-admin-muted', padX)}
         >
           <span className="animate-pulse">{t('aiWorkspace.preview.conversation.restoring')}</span>
         </div>
       ) : conversationId != null ? (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-admin-subtle px-[22px] py-2 text-xs text-admin-muted">
+        <div
+          className={cn(
+            'flex shrink-0 items-center justify-between gap-2 border-b border-admin-subtle py-2 text-xs text-admin-muted',
+            padX,
+          )}
+        >
           <span>{t('aiWorkspace.preview.conversation.resume', { id: conversationId })}</span>
         </div>
       ) : null}
-      <ThreadPrimitive.Viewport className="admin-pane-scroll min-h-0 flex-1 px-6 py-8">
-        <div className="mx-auto grid w-full max-w-[720px] gap-6">
+      <ThreadPrimitive.Viewport
+        className={cn('admin-pane-scroll min-h-0 flex-1', playground ? 'px-2.5 py-3' : 'px-6 py-8')}
+      >
+        <div className={cn('mx-auto grid w-full gap-6', playground ? 'max-w-none gap-4' : 'max-w-[720px]')}>
           {restoredMessages.length > 0 ? (
-            <ul className="space-y-6 border-b border-admin-subtle pb-6">
+            <ul className={cn('border-b border-admin-subtle pb-6', playground ? 'space-y-4 pb-4' : 'space-y-6')}>
               {restoredMessages.map((item) => {
                 const isUser = item.role === 'USER'
                 return (
@@ -991,12 +1091,24 @@ function PreviewChatThread({
           ) : null}
           <ThreadPrimitive.Empty>
             {restoredMessages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin-muted">
-                  <MessageSquare className="h-5 w-5" aria-hidden />
+              <div
+                className={cn(
+                  'flex flex-col items-center justify-center gap-1.5 text-center',
+                  playground ? 'px-2 py-8' : 'gap-2 px-4 py-16',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex items-center justify-center rounded-full border border-admin bg-admin-surface text-admin-muted',
+                    playground ? 'h-9 w-9' : 'h-11 w-11',
+                  )}
+                >
+                  <MessageSquare className={playground ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden />
                 </span>
                 <p className="text-sm font-medium text-admin">{t('aiWorkspace.preview.empty')}</p>
-                <p className="max-w-md text-xs leading-5 text-admin-muted">{t('aiWorkspace.preview.emptyHint')}</p>
+                {playground ? null : (
+                  <p className="max-w-md text-xs leading-5 text-admin-muted">{t('aiWorkspace.preview.emptyHint')}</p>
+                )}
               </div>
             ) : null}
           </ThreadPrimitive.Empty>
@@ -1016,7 +1128,12 @@ function PreviewChatThread({
           {runError.message ? <p className="mt-0.5 break-all text-danger-emphasis">{runError.message}</p> : null}
         </div>
       ) : null}
-      <ComposerPrimitive.Root className="mx-auto mb-[22px] w-[min(720px,calc(100%-48px))] shrink-0 rounded-[9px] border border-admin p-3">
+      <ComposerPrimitive.Root
+        className={cn(
+          'mx-auto shrink-0 rounded-md border border-admin',
+          playground ? 'mb-2.5 w-[calc(100%-16px)] p-2' : 'mb-[22px] w-[min(720px,calc(100%-48px))] rounded-[9px] p-3',
+        )}
+      >
         <ComposerPrimitive.Quote className="mb-2 flex items-start gap-2 rounded-md border border-admin bg-admin-surface-muted px-2.5 py-2">
           <ComposerPrimitive.QuoteText className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs leading-5 text-admin-muted line-clamp-3" />
           <ComposerPrimitive.QuoteDismiss
@@ -1028,7 +1145,10 @@ function PreviewChatThread({
           </ComposerPrimitive.QuoteDismiss>
         </ComposerPrimitive.Quote>
         <ComposerPrimitive.Input
-          className="min-h-[52px] w-full resize-none bg-transparent text-sm text-admin outline-none disabled:opacity-60"
+          className={cn(
+            'w-full resize-none bg-transparent text-sm text-admin outline-none disabled:opacity-60',
+            playground ? 'min-h-10' : 'min-h-[52px]',
+          )}
           placeholder={
             historyReady
               ? t('aiWorkspace.preview.placeholder')
@@ -1036,7 +1156,7 @@ function PreviewChatThread({
           }
           disabled={!historyReady}
         />
-        <div className="mt-2 flex items-center gap-2">
+        <div className={cn('flex items-center gap-2', playground ? 'mt-1.5' : 'mt-2')}>
           <span className="text-xs text-admin-muted">{t('aiWorkspace.preview.savedConfigOnly')}</span>
           <div className="ml-auto">
             <PreviewComposerActions historyReady={historyReady} />
@@ -1049,8 +1169,9 @@ function PreviewChatThread({
   const inspector = (
     <AgentAiDebugInspector
       agentId={agentId}
-      open={inspectorOpen}
-      onClose={() => setInspectorOpen(false)}
+      embedded={playground}
+      open={playground ? playgroundView === 'trace' : inspectorOpen}
+      onClose={() => (playground ? onPlaygroundViewChange('chat') : setInspectorOpen(false))}
       mode={mode}
       onChooseMode={onChooseMode}
       entries={entries}
@@ -1069,6 +1190,72 @@ function PreviewChatThread({
       onToggleLocation={onToggleLocation}
     />
   )
+
+  if (playground) {
+    return (
+      <AssistantRuntimeProvider runtime={runtime}>
+        <div className="flex h-full min-h-0 flex-1 flex-col">
+          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-admin-subtle px-2.5">
+            <div
+              role="group"
+              aria-label={t('studio.playground.view')}
+              className="inline-flex shrink-0 rounded-md border border-admin bg-admin-surface-muted p-0.5"
+            >
+              {(['chat', 'trace'] as const).map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={playgroundView === view}
+                  className={cn(
+                    'admin-focus-ring rounded-sm px-2 py-0.5 text-xs font-medium transition',
+                    playgroundView === view
+                      ? 'bg-admin-surface text-admin shadow-sm'
+                      : 'text-admin-muted hover:text-admin',
+                  )}
+                  onClick={() => onPlaygroundViewChange(view)}
+                >
+                  {t(`studio.playground.${view}`)}
+                </button>
+              ))}
+            </div>
+            {modelLine}
+            <button type="button" className={cn(adminSecondaryButtonSmClass, 'shrink-0')} onClick={onBeginNewConversation}>
+              {t('aiWorkspace.preview.conversation.new')}
+            </button>
+            {onClosePlayground ? (
+              <button
+                type="button"
+                className={cn(adminGhostButtonClass, 'shrink-0 xl:hidden')}
+                aria-label={t('studio.playground.close')}
+                title={t('studio.playground.close')}
+                onClick={onClosePlayground}
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+          {playgroundView === 'trace' ? (
+            <p role="note" className="shrink-0 border-b border-admin-subtle bg-info-muted px-3 py-1.5 text-xs text-info-emphasis">
+              {t('studio.playground.traceNote')}
+            </p>
+          ) : (
+            <PlaygroundViewThisRunBar
+              usage={trace.usage}
+              onOpen={() => onPlaygroundViewChange('trace')}
+              visible={
+                trace.status === 'completed' ||
+                trace.status === 'error' ||
+                trace.status === 'cancelled' ||
+                trace.status === 'interrupted'
+              }
+            />
+          )}
+          {chatPane}
+          {inspector}
+        </div>
+      </AssistantRuntimeProvider>
+    )
+  }
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>

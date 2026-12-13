@@ -9,7 +9,7 @@ import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 import { AgentConfigSectionShell } from './AgentConfigSectionShell'
 
 /** 配置 · 模型链：成员数已在 CLI / KEY 分段上，标题行不再重复摘要。 */
-export function AgentConfigModelsPage() {
+export function AgentConfigModelsPage({ variant = 'default' }: { variant?: 'default' | 'studio' }) {
   const { t } = useTranslation('sites')
   const { site } = useOutletContext<AgentWorkspaceOutletContext>()
   const allowed = useHasPermission(PERMISSION_CODES.aiModelRead)
@@ -20,6 +20,7 @@ export function AgentConfigModelsPage() {
 
   return (
     <AgentConfigSectionShell
+      variant={variant}
       title={t('aiWorkspace.chainPreset.title')}
       description={t('aiWorkspace.chainPreset.orderHint')}
     >

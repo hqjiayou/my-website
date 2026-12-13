@@ -13,7 +13,7 @@ test.describe('Agent Config PR-4 (mock API)', () => {
     await expect(page.getByRole('heading', { name: 'Chat chain' })).toBeVisible()
     // mock 链成员在 KEY；CLI / KEY 分段隔离，先切到 KEY 再断言成员卡。
     await page.getByRole('tab', { name: /^KEY/ }).click()
-    await expect(page.getByText('Mock Model')).toBeVisible()
+    await expect(page.getByText('Mock Model').first()).toBeVisible()
     await expect(page.getByText('Primary', { exact: true })).toBeVisible()
     await expect(page.getByText('Follow-up', { exact: true })).toHaveCount(0)
 

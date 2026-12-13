@@ -686,6 +686,7 @@ export default {
     templateNamePlaceholder: '新しいテンプレート名',
     templateSaved: 'テンプレートとして保存しました',
     manageTemplates: 'Prompt テンプレート管理へ',
+    advanced: '詳細設定',
   },
   knowledgeBases: {
     cancel: 'キャンセル',

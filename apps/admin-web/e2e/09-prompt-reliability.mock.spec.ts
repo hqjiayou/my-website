@@ -121,12 +121,9 @@ test.describe('Prompt reliability (mock API)', () => {
     const promptBox = await openPromptWorkspace(page)
 
     await replacePromptText(page, promptBox, 'Keep me across theme switch')
-    await page.getByText('Mock Admin').click()
-    await page.getByRole('button', { name: 'Appearance' }).click()
-    const drawer = page.getByRole('dialog').filter({ hasText: 'Appearance & preferences' })
-    await expect(drawer).toBeVisible()
-    await drawer.getByRole('button', { name: 'Dark', exact: true }).click()
-    await page.keyboard.press('Escape')
+    // Agent Studio 全屏隐藏全局顶栏（含外观入口）；themeMode 默认 system，用系统配色切换触发同一条 SystemThemeSync 路径。
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveClass(/dark/)
 
     await expect(promptBox).toContainText('Keep me across theme switch')
     await expect(page.getByRole('button', { name: 'Discard changes' })).toBeVisible()

@@ -671,6 +671,7 @@ export default {
     templateNamePlaceholder: '新模板名称',
     templateSaved: '已另存为模板',
     manageTemplates: '去 Prompt 模板页管理',
+    advanced: '高级',
   },
   knowledgeBases: {
     cancel: '取消',

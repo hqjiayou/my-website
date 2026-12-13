@@ -1,6 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { loginWithMocks } from './mockApi'
+import { buildCompletePreviewSseBody } from './previewSseMock'
+
+/** Build 能力抽屉：点标题栏 X（aria-label Close），不必「返回 Build」。 */
+async function closeStudioCapDrawer(page: Page) {
+  const drawer = page.getByRole('dialog').filter({ has: page.getByTestId('studio-capability-panel') })
+  await drawer.locator('button[aria-label="Close"]').click()
+  await expect(page.getByTestId('studio-capability-panel')).toHaveCount(0)
+}
 
 /**
  * Agent Console V2 布局/路由冒烟（Mock API）。
@@ -37,14 +45,48 @@ test.describe('Agent Console V2 (mock API)', () => {
     // exact：避免匹配侧栏/顶栏 "Agent Console"
     const workspaceNav = page.getByRole('navigation', { name: 'Agent', exact: true })
     await expect(workspaceNav).toBeVisible()
-    await expect(workspaceNav.getByRole('link', { name: 'Overview' })).toBeVisible()
-    await expect(workspaceNav.getByRole('link', { name: 'Capabilities' })).toBeVisible()
-    await expect(workspaceNav.getByRole('link', { name: 'Debug' })).toBeVisible()
+    // Studio：Build | Runs | Versions | Settings；右栏 Playground 与 Build 同屏。
+    await expect(workspaceNav.getByRole('link', { name: 'Build' })).toBeVisible()
     await expect(workspaceNav.getByRole('link', { name: 'Runs' })).toBeVisible()
-    await expect(workspaceNav.getByRole('link', { name: 'Agent settings' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Versions' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    // 有 update 权限且未 dirty → Publish 可点（契约已接线）。
+    await expect(page.getByTestId('studio-publish')).toBeEnabled()
 
-    await workspaceNav.getByRole('link', { name: 'Capabilities' }).click()
-    await page.waitForURL('**/agent/42/agent/config/models')
+    // 刀 8：lg 左栏 Workspace + Agent 列表可见；点另一 Agent 切换（默认视口 ≥ lg）。
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const railWorkspace = page.getByTestId('studio-rail-workspace')
+    const railAgents = page.getByTestId('studio-rail-agents')
+    await expect(railWorkspace).toBeVisible()
+    await expect(railWorkspace.getByText('Workspace', { exact: true })).toBeVisible()
+    await expect(railAgents).toBeVisible()
+    await expect(railAgents.getByText('Your Agents', { exact: true })).toBeVisible()
+    await expect(railAgents.getByRole('link', { name: 'Demo Agent' })).toHaveAttribute('aria-current', 'page')
+    await railAgents.getByRole('link', { name: 'Other Agent' }).click()
+    await page.waitForURL('**/agent/43/agent')
+    await expect(page.getByRole('heading', { name: 'Other Agent' })).toBeVisible()
+    await expect(railAgents.getByRole('link', { name: 'Other Agent' })).toHaveAttribute('aria-current', 'page')
+    await railAgents.getByRole('link', { name: 'Demo Agent' }).click()
+    await page.waitForURL('**/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
+
+    // Build「管理模型链」→ 同屏 ?cap=models；旧 config 深链另测。
+    // 顶栏文案按钮与摘要行 aria-label 同名；用 label 唯一定位摘要行入口。
+    await page.getByLabel('Manage model chain', { exact: true }).click()
+    await expect(page).toHaveURL(/[?&]cap=models/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    // studio 轻量壳：面板内无 SectionShell 大页标题（外层返回条已有标题）。
+    await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Save' }).first()).toBeVisible()
+    await closeStudioCapDrawer(page)
+    await expect(page).not.toHaveURL(/[?&]cap=/)
+
+    // 旧 config/* 深链仍可用；进入 config 时 Playground 仍同屏
+    await page.goto('/agent/42/agent/config/models')
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
     const configNav = page.getByRole('navigation', { name: 'Capabilities', exact: true })
     await expect(configNav).toBeVisible()
     await expect(configNav.getByRole('link', { name: 'Model chain' })).toBeVisible()
@@ -62,20 +104,36 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.waitForURL('**/agent/42/agent/config/tools')
     await expect(page.getByText(/Runtime|运行|MCP/i).first()).toBeVisible()
 
-    await workspaceNav.getByRole('link', { name: 'Debug' }).click()
-    await page.waitForURL('**/agent/42/agent/debug')
+    // 旧 debug → Studio Build（Playground 常驻）
+    await page.goto('/agent/42/agent/debug')
+    await page.waitForURL('**/agent/42/agent')
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
 
     await workspaceNav.getByRole('link', { name: 'Runs' }).click()
     await page.waitForURL('**/agent/42/agent/runs')
 
-    await workspaceNav.getByRole('link', { name: 'Agent settings' }).click()
+    await workspaceNav.getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    // 工作态行 + API 列表（初始空）；无假 v11；Publish 可点。
+    const versionCurrent = page.getByTestId('studio-version-current')
+    await expect(versionCurrent).toBeVisible()
+    await expect(versionCurrent).toContainText(/^v\d+/)
+    await expect(versionCurrent.getByText(/^(Draft|Working copy)$/)).toBeVisible()
+    await expect(versionCurrent.getByText(/^(editing|current)$/)).toBeVisible()
+    await expect(page.getByTestId('studio-versions-empty')).toBeVisible()
+    // 不得再出现「无后端契约 / no backend contract」过时文案（Rollback 未接入说明除外）。
+    await expect(page.getByText(/no backend contract|尚无后端契约|バックエンド契約はまだ/)).toHaveCount(0)
+    await expect(page.getByText(/immutable version history are not wired/)).toHaveCount(0)
+    await expect(page.getByTestId('studio-publish')).toBeEnabled()
+
+    await workspaceNav.getByRole('link', { name: 'Settings', exact: true }).click()
     await page.waitForURL('**/agent/42/agent/settings')
     await expect(page.getByText('Basic information')).toBeVisible()
     await expect(page.getByText('Platform entry reference')).toBeVisible()
     await expect(page.getByText('Site appearance & content')).toBeVisible()
 
     await page.goto('/agent/42/agent/preview')
-    await page.waitForURL('**/agent/42/agent/debug')
+    await page.waitForURL('**/agent/42/agent')
 
     await page.goto('/agent/42/agent/prompt')
     await page.waitForURL('**/agent/42/agent/config/prompt')
@@ -107,12 +165,12 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await page.setViewportSize({ width: 1024, height: 768 })
     await expect(
-      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Capabilities' }),
+      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }),
     ).toBeVisible()
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(
-      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Agent settings', exact: true }),
+      page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Settings', exact: true }),
     ).toBeVisible()
     await expect(page.getByText('Basic information')).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-console-v2-desktop.png', fullPage: true })
@@ -163,8 +221,9 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent')
 
     const otherRow = page.getByRole('row', { name: /Other Agent/ })
-    await expect(otherRow.getByRole('button', { name: /Debug|调试/ })).toBeVisible()
+    await expect(otherRow.getByRole('button', { name: /Open|打开|開く/ })).toBeVisible()
     await otherRow.getByRole('button', { name: 'More actions for Other Agent' }).click()
+    await expect(page.getByRole('menuitem', { name: /Configure|配置|設定/ }).first()).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /Set kind|设为/i }).first()).toBeVisible()
     await expect(page).toHaveURL(/\/agent\/?$/)
     await page.keyboard.press('Escape')
@@ -179,27 +238,37 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent/settings')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
     const workspaceNav = page.getByRole('navigation', { name: 'Agent', exact: true })
-    await expect(workspaceNav.getByRole('link', { name: 'Agent settings' })).toBeVisible()
-    await expect(workspaceNav.getByRole('link', { name: 'Capabilities' })).toHaveCount(0)
-    await expect(workspaceNav.getByRole('link', { name: 'Debug' })).toHaveCount(0)
+    await expect(workspaceNav.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Build' })).toHaveCount(0)
+    await expect(workspaceNav.getByRole('link', { name: 'Versions' })).toHaveCount(0)
     await expect(workspaceNav.getByRole('link', { name: 'Runs' })).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Debug' })).toHaveCount(0)
   })
 
-  test('overview model chain opens models; tools no longer hosts chain editor', async ({ page }) => {
+  test('build model summary opens same-pane models; tools no longer hosts chain editor', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Edit model chain' }).click()
-    await page.waitForURL('**/agent/42/agent/config/models')
-    await expect(
-      page.getByRole('navigation', { name: 'Capabilities', exact: true }).getByRole('link', { name: 'Model chain' }),
-    ).toBeVisible()
-    // 配置子页标题用 chainPreset.title（Chat chain）；子导航仍用「Model chain」。
-    await expect(page.getByRole('heading', { name: 'Chat chain' })).toBeVisible()
+    await page.getByLabel('Manage model chain', { exact: true }).click()
+    await expect(page).toHaveURL(/[?&]cap=models/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' })).toBeVisible()
+    // 同屏 studio 壳：无重复大页标题，仍有真实 Save 控件。
+    await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Save' }).first()).toBeVisible()
+    // 同屏面板不是 config 深链壳，不应出现 Capabilities 子导航。
+    await expect(page.getByRole('navigation', { name: 'Capabilities', exact: true })).toHaveCount(0)
 
+    await closeStudioCapDrawer(page)
+    await expect(page).not.toHaveURL(/[?&]cap=/)
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+
+    // 旧 config/models 仍可用；tools 深链不再挂链编辑器。
+    await page.goto('/agent/42/agent/config/models')
+    await expect(page.getByRole('heading', { name: 'Chat chain' })).toBeVisible()
     await page.getByRole('link', { name: 'Skills / MCP' }).click()
     await page.waitForURL('**/agent/42/agent/config/tools')
     await expect(page.getByRole('heading', { name: 'Chat chain' })).toHaveCount(0)
@@ -225,11 +294,362 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(configNav.getByRole('link', { name: 'Knowledge spaces' })).toBeVisible()
     await expect(configNav.getByRole('link', { name: 'Skills / MCP' })).toBeVisible()
 
-    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Capabilities' }).click()
-    await page.waitForURL('**/agent/42/agent/config/prompt')
+    // Build 默认页：无 model 权限时不出现「管理模型链」入口，tools / knowledge 能力行仍可达。
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }).click()
+    await page.waitForURL('**/agent/42/agent')
+    await expect(page.getByLabel('Manage model chain', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Manage model chain', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Tools \/ Skills \/ MCP/ })).toBeVisible()
 
     // models 路由级权限不足 → ForbiddenPage（非整页内联 noPermission 文案）
     await page.goto('/agent/42/agent/config/models')
     await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
+  })
+
+  test('Build capabilities open same-pane panel; playground stays; old config URL works', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await expect(playground).toBeVisible()
+    await page.screenshot({ path: 'e2e/artifacts/studio-build-default.png', fullPage: true })
+
+    // 刀 4：trail 与 mock 一致——0 skills · MCP inherit；Demo KB 属 agent 42 → 1 linked。
+    await expect(page.getByTestId('studio-cap-tools-trail')).toHaveText('0 skills · MCP inherit')
+    await expect(page.getByTestId('studio-cap-knowledge-trail')).toHaveText('1 linked')
+
+    await page.getByLabel('Manage model chain', { exact: true }).click()
+    await expect(page).toHaveURL(/[?&]cap=models/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Save' }).first()).toBeVisible()
+    await expect(playground).toBeVisible()
+    await closeStudioCapDrawer(page)
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+
+    await page.getByRole('button', { name: /Tools \/ Skills \/ MCP/ }).click()
+    await expect(page).toHaveURL(/[?&]cap=tools/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
+    // 抽屉叠在 Build 上：指令主面仍可见，不必离开。
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(page.getByText(/Runtime|MCP/i).first()).toBeVisible()
+    await expect(playground).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' })).toBeVisible()
+    await page.screenshot({ path: 'e2e/artifacts/studio-build-capabilities-tools.png', fullPage: true })
+
+    await closeStudioCapDrawer(page)
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(page.getByTestId('studio-capability-panel')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/[?&]cap=/)
+    await expect(playground).toBeVisible()
+
+    await page.getByRole('button', { name: /^Knowledge/ }).click()
+    await expect(page).toHaveURL(/[?&]cap=knowledge/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
+    await expect(playground).toBeVisible()
+    await expect(page.locator('li').filter({ hasText: 'Demo KB' })).toBeVisible()
+
+    // 自有 Demo KB 无 Unlink；先关联 Shared KB，再解绑，验证 trail 2→1。
+    await page.getByRole('button', { name: 'Link knowledge space' }).click()
+    const kbDrawer = page.getByRole('dialog').filter({ hasText: 'Select knowledge spaces to link' })
+    await expect(kbDrawer.getByText('Shared KB')).toBeVisible()
+    await kbDrawer.getByRole('checkbox', { name: '8' }).check()
+    await kbDrawer.getByRole('button', { name: 'Confirm link' }).click()
+    await expect(page.locator('li').filter({ hasText: 'Shared KB' })).toBeVisible()
+    await closeStudioCapDrawer(page)
+    await expect(page.getByTestId('studio-cap-knowledge-trail')).toHaveText('2 linked')
+
+    await page.getByRole('button', { name: /^Knowledge/ }).click()
+    const sharedKbRow = page.locator('li').filter({ hasText: 'Shared KB' })
+    await sharedKbRow.getByRole('button', { name: 'Unlink' }).click()
+    // 能力抽屉仍开着时，用 dialog name 唯一定位嵌套确认框，避免 hasText 误匹配外层。
+    const unlinkDialog = page.getByRole('dialog', { name: 'Unlink knowledge space' })
+    await expect(unlinkDialog).toBeVisible()
+    await unlinkDialog.getByRole('button', { name: 'Unlink', exact: true }).click()
+    await expect(sharedKbRow).toHaveCount(0)
+    await closeStudioCapDrawer(page)
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(page.getByTestId('studio-cap-knowledge-trail')).toHaveText('1 linked')
+
+    // 旧 config URL 仍可用（不 404）；仍在 Studio 壳内、Playground 常驻。
+    await page.goto('/agent/42/agent/config/models')
+    await expect(page.getByRole('navigation', { name: 'Capabilities', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chat chain' })).toBeVisible()
+    await expect(playground).toBeVisible()
+    await page.goto('/agent/42/agent/config/tools')
+    await expect(page.getByRole('navigation', { name: 'Capabilities', exact: true })).toBeVisible()
+    await expect(page.getByText(/Runtime|MCP/i).first()).toBeVisible()
+    await expect(playground).toBeVisible()
+  })
+
+  test('Build: expand Advanced must not overlap Capabilities or block prompt editor', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const advanced = page.locator('details').filter({ hasText: 'Advanced' })
+    await expect(advanced).toBeVisible()
+    await advanced.locator('summary').click()
+    await expect(advanced).toHaveAttribute('open', '')
+
+    const saveAs = page.getByRole('button', { name: 'Save as template' })
+    const capsHeading = page.getByRole('heading', { name: 'Capabilities' })
+    await expect(saveAs).toBeVisible()
+    await expect(capsHeading).toBeVisible()
+
+    // 几何：另存为模板须整段落在能力区上方，且不得被拉成接近中栏全宽。
+    const geometry = await page.evaluate(() => {
+      const saveBtn = document.evaluate(
+        "//button[normalize-space()='Save as template']",
+        document,
+        null,
+        XPathResult.FIRST_ORDERED_NODE_TYPE,
+        null,
+      ).singleNodeValue as HTMLElement | null
+      const caps = Array.from(document.querySelectorAll('h2')).find((el) => el.textContent?.trim() === 'Capabilities')
+      if (!saveBtn || !caps) return null
+      const saveBox = saveBtn.getBoundingClientRect()
+      const capsBox = caps.getBoundingClientRect()
+      return {
+        saveBottom: saveBox.bottom,
+        capsTop: capsBox.top,
+        saveWidth: saveBox.width,
+        gap: capsBox.top - saveBox.bottom,
+      }
+    })
+    expect(geometry).not.toBeNull()
+    expect(geometry!.gap, 'Save as template must sit above Capabilities without overlap').toBeGreaterThanOrEqual(8)
+    expect(geometry!.saveWidth, 'Save as template must stay content-sized (not full column)').toBeLessThan(480)
+
+    // 交互：高级展开后系统提示词编辑器仍可点击聚焦（无拦截）。
+    const promptBox = page.locator('.cm-content').first()
+    await promptBox.scrollIntoViewIfNeeded()
+    await promptBox.click({ timeout: 5_000 })
+    await expect(promptBox).toBeFocused()
+
+    // 收起后能力区仍完整可达。
+    await advanced.locator('summary').click()
+    await expect(advanced).not.toHaveAttribute('open', '')
+    await capsHeading.scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: /Tools \/ Skills \/ MCP/ })).toBeVisible()
+  })
+
+  test('Playground: View this run + Runs open playground (honest Trace)', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await expect(playground).toBeVisible()
+    const composer = playground.getByPlaceholder('Preview message…')
+    await composer.fill('Knife3: open this-run from chat')
+    await playground.getByRole('button', { name: 'Send' }).click()
+    await expect(playground.getByText('Mock preview reply.', { exact: true })).toBeVisible({ timeout: 20_000 })
+
+    await playground.getByTestId('studio-view-this-run').click()
+    const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
+    await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
+    // 默认 mock DONE 无 spans：诚实说明 + 禁止假 Prepare / 假 Agent execution 树
+    await expect(playground.getByText(/No DONE\.trace spans|无 trace\.spans|PREPARE\/MODEL/i)).toBeVisible()
+    await expect(playground.getByText(/Prepare context/i)).toHaveCount(0)
+    await expect(playground.getByTestId('trace-span-tree')).toHaveCount(0)
+    await expect(playground.getByText('Agent execution', { exact: true })).toHaveCount(0)
+
+    await viewSwitch.getByRole('button', { name: 'Chat', exact: true }).click()
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
+    await expect(page.getByText(/conversation list, not a full Trace/i)).toBeVisible()
+    // 刀 6：紧凑 run-card；点进详情后仍可 Open playground，诚实 Trace 文案仍在。
+    const runCard = page.getByTestId('studio-run-card').first()
+    await expect(runCard).toBeVisible()
+    await runCard.click()
+    await expect(
+      page.getByText(/meta\.trace\.spans is present|meta\.trace\.spans 存在|meta\.trace\.spans がある/i),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Open playground' }).first().click()
+    await expect(playground).toBeVisible()
+    await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('Playground This run: DONE with spans shows TOOL node (no fake Prepare)', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.route('**/preview/chat/stream', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache',
+        },
+        body: buildCompletePreviewSseBody({
+          conversationId: 101,
+          text: 'Mock preview reply with spans.',
+          includeTrace: true,
+        }),
+      })
+    })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await playground.getByPlaceholder('Preview message…').fill('Knife10: spans tree')
+    await playground.getByRole('button', { name: 'Send' }).click()
+    await expect(playground.getByText('Mock preview reply with spans.', { exact: true })).toBeVisible({
+      timeout: 20_000,
+    })
+
+    await playground.getByTestId('studio-view-this-run').click()
+    await expect(playground.getByTestId('trace-span-tree')).toBeVisible()
+    await expect(playground.getByTestId('trace-span-tool')).toHaveText('kb_search')
+    await expect(playground.getByTestId('trace-span-agent')).toHaveText('Agent execution')
+    await expect(playground.getByText(/Prepare context/i)).toHaveCount(0)
+    await expect(playground.getByText(/Input \/ Output|per-node Input/i)).toBeVisible()
+  })
+
+  test('Publish: dirty blocks; publish lists revision; repeat publish shows no-change', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const publish = page.getByTestId('studio-publish')
+    await expect(publish).toBeEnabled()
+
+    // dirty → Publish 禁用并提示先 Save
+    const promptBox = page.locator('.cm-content').first()
+    await promptBox.click()
+    await page.keyboard.type(' unsaved publish guard')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+    await expect(publish).toBeDisabled()
+    await expect(publish).toHaveAttribute('title', /Save before publishing|先に保存|请先保存/)
+
+    // Save 清 dirty 后可 Publish
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await expect(publish).toBeEnabled()
+
+    await publish.click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    const published = page.getByTestId('studio-version-published-1')
+    await expect(published).toBeVisible()
+    await expect(published).toContainText('Published')
+    await expect(published).toContainText('live')
+    await expect(page.getByTestId('studio-versions-empty')).toHaveCount(0)
+    // 无假历史行
+    await expect(page.getByTestId('studio-version-published-11')).toHaveCount(0)
+
+    // 无改动再 Publish → 409 诚实提示
+    await publish.click()
+    await expect(page.getByText(/No changes since the live revision|无新变更可发布|公開できる変更がありません/)).toBeVisible()
+    await expect(page.getByTestId('studio-version-published-1')).toBeVisible()
+    await expect(page.getByTestId('studio-version-published-2')).toHaveCount(0)
+  })
+
+  test('Restore: published revision rewrites working copy; live stays on the original revision', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const editor = page.locator('.cm-content').first()
+    await expect(editor).toContainText('You are a helpful assistant.')
+
+    // Publish r1（快照 = 初始 prompt）
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
+
+    // 改 Prompt 并 Save（只动工作副本，不 Publish）
+    await editor.click()
+    await page.keyboard.type(' restore-me-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await expect(editor).toContainText('restore-me-marker')
+
+    // Versions：Restore r1
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+    const restore = page.getByTestId('studio-version-restore-1')
+    await expect(restore).toBeEnabled()
+
+    // 点「恢复」只开二次确认框；取消后不发请求，工作副本保持 marker
+    await restore.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(page.getByTestId('studio-restore-confirm-body')).toContainText(/r1/)
+    await expect(page.getByText(/Working copy restored from r1|已从 r1 恢复工作副本|r1 から作業コピーを復元/)).toHaveCount(0)
+    await dialog.getByRole('button', { name: /^(Cancel|取消|キャンセル)$/ }).click()
+    await expect(dialog).toHaveCount(0)
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }).click()
+    await expect(page.locator('.cm-content').first()).toContainText('restore-me-marker')
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Versions' }).click()
+    await page.waitForURL('**/agent/42/agent/versions')
+
+    // 再点「恢复」并确认后才真正恢复
+    await page.getByTestId('studio-version-restore-1').click()
+    await page.getByTestId('studio-restore-confirm').click()
+    await expect(page.getByText(/Working copy restored from r1|已从 r1 恢复工作副本|r1 から作業コピーを復元/)).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+
+    // live 仍是 r1，没有新修订
+    await expect(page.getByTestId('studio-version-published-1')).toHaveAttribute('data-live', 'true')
+    await expect(page.getByTestId('studio-version-published-2')).toHaveCount(0)
+
+    // 回 Build：工作副本回到快照
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }).click()
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(page.locator('.cm-content').first()).toContainText('You are a helpful assistant.')
+    await expect(page.locator('.cm-content').first()).not.toContainText('restore-me-marker')
+  })
+
+  test('Build: dirty Instructions must not silently vanish when opening Tools or Models', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    const promptBox = page.locator('.cm-content').first()
+    await expect(promptBox).toBeVisible()
+    await promptBox.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('Draft must survive cap panels')
+    await expect(page.getByText('Draft · unsaved').or(page.getByText('Unsaved changes'))).toBeVisible()
+
+    await page.getByRole('button', { name: /Tools \/ Skills \/ MCP/ }).click()
+
+    // 验收：不得静默丢草稿——要么弹出未保存确认，要么同屏 cap 保活后再回 Build 草稿仍在。
+    const leaveDialog = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
+    const dialogAppeared = await leaveDialog.isVisible().catch(() => false)
+    if (dialogAppeared) {
+      await leaveDialog.getByRole('button', { name: 'Keep editing' }).click()
+      await expect(page).not.toHaveURL(/[?&]cap=/)
+      await expect(promptBox).toContainText('Draft must survive cap panels')
+      return
+    }
+
+    await expect(page).toHaveURL(/[?&]cap=tools/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await closeStudioCapDrawer(page)
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
+    await expect(promptBox).toContainText('Draft must survive cap panels')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+
+    // Models 同屏同样保活 Prompt（隐藏不卸载）。
+    await page.getByLabel('Manage model chain', { exact: true }).click()
+    await expect(page).toHaveURL(/[?&]cap=models/)
+    await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
+    await closeStudioCapDrawer(page)
+    await expect(promptBox).toContainText('Draft must survive cap panels')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
   })
 })

@@ -1,4 +1,10 @@
 import type {
+  AiAgentSpan,
+  AiAgentSpanKind,
+  AiAgentSpanStatus,
+  AiAgentTrace,
+  AiAgentTraceSource,
+  AiAgentTraceStatus,
   AiChartCardPayload,
   AiChartPoint,
   AiChartSeries,
@@ -110,6 +116,76 @@ function toCitations(value: unknown): AiCitation[] {
     })
   }
   return citations
+}
+
+const TRACE_SOURCES = new Set<AiAgentTraceSource>(['ADMIN_PREVIEW', 'PORTAL'])
+const TRACE_STATUSES = new Set<AiAgentTraceStatus>([
+  'running',
+  'completed',
+  'error',
+  'cancelled',
+  'interrupted',
+])
+const SPAN_KINDS = new Set<AiAgentSpanKind>(['AGENT', 'TOOL'])
+const SPAN_STATUSES = new Set<AiAgentSpanStatus>(['running', 'ok', 'error'])
+
+/** DONE.trace：仅接受 schemaVersion=1 且含 AGENT/TOOL spans；坏数据整棵丢弃，禁止合成树。 */
+export function toAgentTrace(value: unknown): AiAgentTrace | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Record<string, unknown>
+  if (raw.schemaVersion !== 1) return null
+  if (typeof raw.traceId !== 'string' || !raw.traceId.trim()) return null
+  if (typeof raw.rootSpanId !== 'string' || !raw.rootSpanId.trim()) return null
+  if (typeof raw.startedAt !== 'string' || !raw.startedAt.trim()) return null
+  if (typeof raw.source !== 'string' || !TRACE_SOURCES.has(raw.source as AiAgentTraceSource)) return null
+  if (typeof raw.status !== 'string' || !TRACE_STATUSES.has(raw.status as AiAgentTraceStatus)) return null
+  if (!Array.isArray(raw.spans)) return null
+
+  const spans: AiAgentSpan[] = []
+  for (const item of raw.spans) {
+    if (!item || typeof item !== 'object') continue
+    const span = item as Record<string, unknown>
+    if (typeof span.spanId !== 'string' || !span.spanId.trim()) continue
+    if (typeof span.kind !== 'string' || !SPAN_KINDS.has(span.kind as AiAgentSpanKind)) continue
+    if (typeof span.name !== 'string' || !span.name.trim()) continue
+    if (typeof span.status !== 'string' || !SPAN_STATUSES.has(span.status as AiAgentSpanStatus)) continue
+    spans.push({
+      spanId: span.spanId.trim(),
+      parentSpanId:
+        typeof span.parentSpanId === 'string' && span.parentSpanId.trim()
+          ? span.parentSpanId.trim()
+          : null,
+      kind: span.kind as AiAgentSpanKind,
+      name: span.name.trim(),
+      status: span.status as AiAgentSpanStatus,
+      startedAt: typeof span.startedAt === 'string' ? span.startedAt : null,
+      endedAt: typeof span.endedAt === 'string' ? span.endedAt : null,
+      durationMs:
+        typeof span.durationMs === 'number' && Number.isFinite(span.durationMs) ? span.durationMs : null,
+      attributes:
+        span.attributes && typeof span.attributes === 'object' && !Array.isArray(span.attributes)
+          ? (span.attributes as Record<string, unknown>)
+          : {},
+      input: null,
+      output: null,
+    })
+  }
+  if (spans.length === 0) return null
+
+  return {
+    traceId: raw.traceId.trim(),
+    schemaVersion: 1,
+    source: raw.source as AiAgentTraceSource,
+    status: raw.status as AiAgentTraceStatus,
+    startedAt: raw.startedAt.trim(),
+    endedAt: typeof raw.endedAt === 'string' ? raw.endedAt : null,
+    durationMs:
+      typeof raw.durationMs === 'number' && Number.isFinite(raw.durationMs) ? raw.durationMs : null,
+    rootSpanId: raw.rootSpanId.trim(),
+    spans,
+    conversationId: typeof raw.conversationId === 'string' ? raw.conversationId : null,
+    assistantMessageId: typeof raw.assistantMessageId === 'string' ? raw.assistantMessageId : null,
+  }
 }
 
 function finiteNumber(value: unknown): number | undefined {
@@ -259,6 +335,7 @@ export function toAgentEvent(event: string, payload: Record<string, unknown>): A
         usage: toUsage(payload.usage),
         model: typeof payload.model === 'string' && payload.model.trim() ? payload.model.trim() : null,
         citations: toCitations(payload.citations),
+        trace: toAgentTrace(payload.trace),
       }
     default:
       return null

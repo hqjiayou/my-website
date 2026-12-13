@@ -608,6 +608,47 @@ export interface AiAgentPromptConfigUpdateInput {
   defaultSkillIds?: string[]
 }
 
+/** Publish 请求体：仅可选 note；不收配置包（防用 Publish 当 Save）。 */
+export interface AiAgentPublishInput {
+  note?: string | null
+}
+
+/** 已发布修订列表项（不含大正文）。 */
+export interface AiAgentPublishedRevisionListItem {
+  revisionNo: number
+  contentHash: string
+  note: string | null
+  publishedAt: string
+  publishedBy: number | null
+  live: boolean
+}
+
+/** Studio Runtime Bundle 闭集快照（与后端 AdminAgentRuntimeSnapshotDto 对齐）。 */
+export interface AiAgentRuntimeSnapshot {
+  systemPrompt: string | null
+  temperature: number | null
+  promptTemplateId: number | null
+  defaultSkillIds: string[]
+  chainKeyEntryIds: number[]
+  chainCliEntryIds: number[]
+  mcp: { mode: string; serverNames: string[] }
+  knowledgeBaseIds: number[]
+}
+
+/** 已发布修订详情（只读完整 snapshot）。 */
+export interface AiAgentPublishedRevisionDetail extends AiAgentPublishedRevisionListItem {
+  snapshotSchemaVersion: number
+  snapshot: AiAgentRuntimeSnapshot
+}
+
+/** Restore 结果：写回后的工作副本（闭集同 snapshot）；live 不变；快照里已不存在的空间在 skipped 中。 */
+export interface AiAgentRestoreResult {
+  restoredRevisionNo: number
+  liveRevisionNo: number | null
+  workingCopy: AiAgentRuntimeSnapshot
+  skippedKnowledgeBaseIds: number[]
+}
+
 /** 经验条目状态（与后端 agent_experience_lesson.status 状态机一致，Issue #184）。 */
 export type AiExperienceLessonStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED'
 
@@ -930,6 +971,45 @@ export interface AiCitation {
   cite?: number | null
 }
 
+/**
+ * schemaVersion=1 单轮 Trace（AGENT 根 + 真实 TOOL）。
+ * 与 `docs/contracts/AGENT_TRACE_CONTRACT.md` / Python `schemas/trace.py` 对齐。
+ * 读侧不得合成 PREPARE/MODEL；无 spans 不画树。
+ */
+export type AiAgentSpanKind = 'AGENT' | 'TOOL'
+export type AiAgentSpanStatus = 'running' | 'ok' | 'error'
+export type AiAgentTraceStatus = 'running' | 'completed' | 'error' | 'cancelled' | 'interrupted'
+export type AiAgentTraceSource = 'ADMIN_PREVIEW' | 'PORTAL'
+
+export interface AiAgentSpan {
+  spanId: string
+  parentSpanId: string | null
+  kind: AiAgentSpanKind
+  name: string
+  status: AiAgentSpanStatus
+  startedAt?: string | null
+  endedAt?: string | null
+  durationMs?: number | null
+  attributes?: Record<string, unknown>
+  /** 形状预留；本刀恒 null，UI 不渲染假 I/O。 */
+  input?: unknown
+  output?: unknown
+}
+
+export interface AiAgentTrace {
+  traceId: string
+  schemaVersion: 1
+  source: AiAgentTraceSource
+  status: AiAgentTraceStatus
+  startedAt: string
+  endedAt?: string | null
+  durationMs?: number | null
+  rootSpanId: string
+  spans: AiAgentSpan[]
+  conversationId?: string | null
+  assistantMessageId?: string | null
+}
+
 export interface AiRunMeta {
   usage: AiRunUsage
   tools: AiToolCallTrace[]
@@ -942,6 +1022,8 @@ export interface AiRunMeta {
   mode?: string | null
   /** 本轮引用。旧消息没有。后台只展示，不打开阅读器。 */
   citations?: AiCitation[] | null
+  /** DONE.trace 落库回读；旧消息无则 null/缺省，读侧不合成树。 */
+  trace?: AiAgentTrace | null
 }
 
 export interface AiMessage {
@@ -1096,6 +1178,8 @@ export type AiPreviewAgentEvent =
       model: string | null
       /** 本轮引用（DONE 才有）：正文 [cN] 标记按 cite 对应，呈现层据此挂角标。 */
       citations: AiCitation[]
+      /** DONE.trace：有真实 spans 才画树；缺省/坏数据为 null。 */
+      trace: AiAgentTrace | null
     }
   /** message：Java 推流前失败时为本地化文案；推流中为 agent-services 原始诊断（仅后台可见） */
   | { type: 'error'; errorCode: string; message?: string }

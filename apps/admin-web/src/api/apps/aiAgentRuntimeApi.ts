@@ -7,6 +7,10 @@ import type {
   AiAgentChain,
   AiAgentPromptConfig,
   AiAgentPromptConfigUpdateInput,
+  AiAgentPublishInput,
+  AiAgentPublishedRevisionDetail,
+  AiAgentPublishedRevisionListItem,
+  AiAgentRestoreResult,
   AiChainMode,
   AiChainPreset,
   AiConversationListItem,
@@ -109,6 +113,45 @@ export const aiAgentRuntimeApi = {
   updateMcpSelection(agentId: number, input: AiMcpSelection): Promise<AiMcpSelection> {
     return httpClient
       .put<HttpMessageBody<AiMcpSelection>, AiMcpSelection>(`${aiBase(agentId)}/mcp-selection`, input)
+      .then(unwrapData)
+  },
+
+  /**
+   * Publish：冻结当前已持久化工作副本为不可变修订并切 live。
+   * 同 live content_hash 空转 → 409（CONFLICT）。
+   */
+  publishAgentRevision(
+    agentId: number,
+    input: AiAgentPublishInput = {},
+  ): Promise<AiAgentPublishedRevisionDetail> {
+    return httpClient
+      .post<HttpMessageBody<AiAgentPublishedRevisionDetail>, AiAgentPublishInput>(
+        `${aiBase(agentId)}/published-revisions`,
+        input,
+      )
+      .then(unwrapData)
+  },
+
+  /** 已发布修订列表（不含大正文）；按 revisionNo 降序。 */
+  listPublishedRevisions(agentId: number): Promise<AiAgentPublishedRevisionListItem[]> {
+    return httpClient
+      .get<HttpMessageBody<AiAgentPublishedRevisionListItem[]>>(`${aiBase(agentId)}/published-revisions`)
+      .then(unwrapData)
+  },
+
+  /** 已发布修订详情（只读完整 snapshot）。 */
+  getPublishedRevision(agentId: number, revisionNo: number): Promise<AiAgentPublishedRevisionDetail> {
+    return httpClient
+      .get<HttpMessageBody<AiAgentPublishedRevisionDetail>>(
+        `${aiBase(agentId)}/published-revisions/${revisionNo}`,
+      )
+      .then(unwrapData)
+  },
+
+  /** Restore：把已发布修订快照写回工作副本；不改 live、不删修订。 */
+  restorePublishedRevision(agentId: number, revisionNo: number): Promise<AiAgentRestoreResult> {
+    return httpClient
+      .post<HttpMessageBody<AiAgentRestoreResult>>(`${aiBase(agentId)}/published-revisions/${revisionNo}/restore`)
       .then(unwrapData)
   },
 
