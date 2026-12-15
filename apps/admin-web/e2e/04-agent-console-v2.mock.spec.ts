@@ -1669,6 +1669,56 @@ test.describe('Studio debt (knife 20)', () => {
     expect(bar.overflow).toBe(0)
   })
 
+  test('UserMenu keyboard: Enter opens and focuses the first item, arrows/Home/End move, Esc returns focus to the trigger (FE-4b)', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    const trigger = page.getByTestId('account-menu-trigger')
+    await expect(trigger).toBeVisible({ timeout: 20_000 })
+    await expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const appearance = page.getByTestId('account-menu-appearance')
+    const logout = page.getByTestId('account-menu-logout')
+    await expect(page.getByRole('menuitem')).toHaveCount(2)
+    await expect(appearance).toBeFocused()
+
+    await page.keyboard.press('ArrowDown')
+    await expect(logout).toBeFocused()
+    await page.keyboard.press('ArrowDown') // 循环回第一项
+    await expect(appearance).toBeFocused()
+    await page.keyboard.press('ArrowUp') // 向上循环到最后一项
+    await expect(logout).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(appearance).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(logout).toBeFocused()
+
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    // 再开，Tab 关闭；Enter 激活菜单项（外观抽屉）
+    await page.keyboard.press('Enter')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(menu).toHaveCount(0)
+
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await expect(appearance).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
+  })
+
   async function clearedPlaceholderColors(page: Page, path: string) {
     await page.goto(path)
     const box = page.locator('.cm-content').first()

@@ -1,5 +1,5 @@
 import { ChevronDown, LogOut, Menu, Settings2, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -14,6 +14,7 @@ import {
 import { FormDialog } from '@/components/admin/formDialog'
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
 import type { FontSize, PageDensity, PrimaryColor, ThemeMode } from '@/config/preferences'
+import { useMenuKeyboard } from '@/hooks/useMenuKeyboard'
 import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
 import { cn } from '@/lib/cn'
@@ -98,6 +99,16 @@ export function UserMenu({
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null)
+  const userMenuPanelRef = useRef<HTMLDivElement>(null)
+  const userMenuId = useId()
+  const closeUserMenu = useCallback(() => setUserMenuOpen(false), [])
+  const onUserMenuKeyDown = useMenuKeyboard({
+    open: userMenuOpen,
+    onClose: closeUserMenu,
+    menuRef: userMenuPanelRef,
+    triggerRef: userMenuTriggerRef,
+  })
 
   const displayName = user?.displayName || user?.username || tLayout('header.anonymous')
   const avatarLabel = displayName.trim().slice(0, 1).toUpperCase()
@@ -163,10 +174,13 @@ export function UserMenu({
 
   return (
     <>
-      <div ref={userMenuRef} className="relative">
+      <div ref={userMenuRef} className="relative" onKeyDown={onUserMenuKeyDown}>
         <button
+          ref={userMenuTriggerRef}
           type="button"
           onClick={() => setUserMenuOpen((open) => !open)}
+          aria-haspopup="menu"
+          aria-controls={userMenuOpen ? userMenuId : undefined}
           aria-expanded={userMenuOpen}
           aria-label={compact ? displayName : undefined}
           title={compact ? displayName : undefined}
@@ -187,6 +201,10 @@ export function UserMenu({
 
         {userMenuOpen ? (
           <div
+            ref={userMenuPanelRef}
+            id={userMenuId}
+            role="menu"
+            aria-label={displayName}
             data-testid="account-menu"
             // Studio 的 Playground 窄屏叠层是 z-40；compact 菜单要压过它，全局 Header 保持原 z-30。
             className={cn(
@@ -196,6 +214,7 @@ export function UserMenu({
           >
             {compact ? (
               <p
+                role="presentation"
                 className="truncate border-b border-admin-subtle px-3 py-2 text-sm font-medium text-admin"
                 data-testid="account-menu-user"
               >
@@ -204,6 +223,7 @@ export function UserMenu({
             ) : null}
             <button
               type="button"
+              role="menuitem"
               data-testid="account-menu-appearance"
               onClick={() => {
                 setUserMenuOpen(false)
@@ -216,6 +236,7 @@ export function UserMenu({
             </button>
             <button
               type="button"
+              role="menuitem"
               data-testid="account-menu-logout"
               onClick={() => {
                 setUserMenuOpen(false)
