@@ -30,6 +30,7 @@ import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import { AgentAiPreviewChat, type PlaygroundViewKick } from './agentAiPreviewChat'
+import { readStaleLiveRevision, toExpectedLiveRevisionNo } from './revisionConflict'
 
 export interface AgentWorkspaceOutletContext {
   site: Site
@@ -129,7 +130,14 @@ export function AgentWorkspaceLayout() {
   const canAi = canPrompt || canKnowledge || canConversations
 
   const publishMutation = useMutation({
-    mutationFn: () => aiApi.publishAgentRevision(parsedId),
+    // 带上当前看到的 live 修订号作前置条件（BE-3b）：别处已发布 / 切换时服务端返回 409 + 当前值，而不是悄悄覆盖。
+    mutationFn: () =>
+      aiApi.publishAgentRevision(parsedId, {
+        expectedLiveRevisionNo: toExpectedLiveRevisionNo(
+          workingCopyQuery.data?.liveRevisionNo,
+          workingCopyQuery.isSuccess,
+        ),
+      }),
     meta: { skipGlobalErrorToast: true },
     onSuccess: (detail) => {
       toast.success(t('studio.publish.success', { revisionNo: detail.revisionNo }))
@@ -138,6 +146,18 @@ export function AgentWorkspaceLayout() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(parsedId) })
     },
     onError: (error: unknown) => {
+      const currentLive = readStaleLiveRevision(error)
+      if (currentLive !== null) {
+        // 线上版本已被别处改动：刷新修订列表与工作副本判定，让用户看清现状后再决定是否发布。
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(parsedId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(parsedId) })
+        toast.error(
+          currentLive === 0
+            ? t('studio.publish.liveChangedNone')
+            : t('studio.publish.liveChanged', { revisionNo: currentLive }),
+        )
+        return
+      }
       if (isApiError(error) && error.status === 409) {
         toast.message(t('studio.publish.noChange'))
         return

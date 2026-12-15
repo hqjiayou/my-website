@@ -25,6 +25,7 @@ import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
+import { readStaleLiveRevision, toExpectedLiveRevisionNo } from '../revisionConflict'
 import {
   collapseSameLines,
   describeChanges,
@@ -635,7 +636,11 @@ export function AgentStudioVersionsPane() {
     return revision ? describeChanges(diffSnapshots(workingCopyQuery.data.snapshot, revision.snapshot), t) : null
   })()
   const setLiveMutation = useMutation({
-    mutationFn: (revisionNo: number) => aiApi.setLiveRevision(site.id, revisionNo),
+    // 前置条件取列表里看到的 live（BE-3b）：别处已切换 / 发布时服务端 409 + 当前值，不会把别人的切换悄悄覆盖。
+    mutationFn: (revisionNo: number) =>
+      aiApi.setLiveRevision(site.id, revisionNo, {
+        expectedLiveRevisionNo: toExpectedLiveRevisionNo(liveRevisionNo, revisionsQuery.isSuccess),
+      }),
     meta: { skipGlobalErrorToast: true },
     onSettled: () => setSetLiveTarget(null),
     onSuccess: (detail) => {
@@ -646,6 +651,18 @@ export function AgentStudioVersionsPane() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.detail(site.id) })
     },
     onError: (error: unknown) => {
+      const currentLive = readStaleLiveRevision(error)
+      if (currentLive !== null) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(site.id) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.detail(site.id) })
+        toast.error(
+          currentLive === 0
+            ? t('studio.versions.setLiveStaleNone')
+            : t('studio.versions.setLiveStale', { revisionNo: currentLive }),
+        )
+        return
+      }
       if (isApiError(error) && (error.status === 409 || error.status === 404)) {
         // 列表可能已过期（别处已切换 / 修订已不在）：先刷新再如实提示。
         void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })

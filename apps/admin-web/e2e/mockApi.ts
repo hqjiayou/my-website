@@ -779,11 +779,17 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     }
     if (/\/ai\/published-revisions$/.test(path) && method === 'POST') {
       const agentId = Number(path.split('/')[3])
-      const body = (request.postDataJSON() as { note?: string | null } | null) ?? {}
+      const body =
+        (request.postDataJSON() as { note?: string | null; expectedLiveRevisionNo?: number | null } | null) ?? {}
       const snapshot = buildWorkingSnapshot(agentId)
       const contentHash = mockContentHash(snapshot)
       const existing = revisionsByAgent.get(agentId) ?? []
       const live = existing.find((item) => item.live)
+      // 与后端同序：先校验前置条件（409 + data.currentLiveRevisionNo），再判「无变更」。
+      if (body.expectedLiveRevisionNo != null && body.expectedLiveRevisionNo !== (live?.revisionNo ?? 0)) {
+        await json(route, { ...fail('common.error.conflict', 1005), data: { currentLiveRevisionNo: live?.revisionNo ?? 0 } }, 409)
+        return
+      }
       if (live && live.contentHash === contentHash) {
         await json(route, fail('common.error.conflict', 1005), 409)
         return
@@ -811,6 +817,12 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       const revisionNo = Number(parts[6])
       const existing = revisionsByAgent.get(agentId) ?? []
       const row = existing.find((item) => item.revisionNo === revisionNo)
+      const setLiveBody = (request.postDataJSON() as { expectedLiveRevisionNo?: number | null } | null) ?? {}
+      const currentLiveNo = existing.find((item) => item.live)?.revisionNo ?? 0
+      if (setLiveBody.expectedLiveRevisionNo != null && setLiveBody.expectedLiveRevisionNo !== currentLiveNo) {
+        await json(route, { ...fail('common.error.conflict', 1005), data: { currentLiveRevisionNo: currentLiveNo } }, 409)
+        return
+      }
       if (!row) {
         await json(route, fail('mock: published revision not found', 1004), 404)
         return

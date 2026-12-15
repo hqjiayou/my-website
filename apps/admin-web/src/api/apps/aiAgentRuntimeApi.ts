@@ -11,6 +11,7 @@ import type {
   AiAgentPublishedRevisionDetail,
   AiAgentPublishedRevisionListItem,
   AiAgentRestoreResult,
+  AiAgentSetLiveInput,
   AiAgentSetLiveResult,
   AiAgentWorkingCopySnapshot,
   AiChainMode,
@@ -168,9 +169,16 @@ export const aiAgentRuntimeApi = {
    * 设为线上：只把 live 指针切到已有修订；不新增修订、不改工作副本。
    * 目标已是 live → 409；修订不存在 → 404。返回目标修订详情（`live` 为 true）。
    */
-  setLiveRevision(agentId: number, revisionNo: number): Promise<AiAgentSetLiveResult> {
+  setLiveRevision(
+    agentId: number,
+    revisionNo: number,
+    input: AiAgentSetLiveInput = {},
+  ): Promise<AiAgentSetLiveResult> {
     return httpClient
-      .post<HttpMessageBody<AiAgentSetLiveResult>>(`${aiBase(agentId)}/published-revisions/${revisionNo}/set-live`)
+      .post<HttpMessageBody<AiAgentSetLiveResult>, AiAgentSetLiveInput>(
+        `${aiBase(agentId)}/published-revisions/${revisionNo}/set-live`,
+        input,
+      )
       .then(unwrapData)
   },
 

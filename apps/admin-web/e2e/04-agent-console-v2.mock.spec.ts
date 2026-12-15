@@ -612,6 +612,103 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.locator('.cm-content').first()).not.toContainText('restore-me-marker')
   })
 
+  /** 绕过 UI 直接打 mock（模拟“别处”的操作）：页面里的请求同样经过 page.route。 */
+  async function postFromElsewhere(page: Page, path: string, body: unknown = {}) {
+    return page.evaluate(
+      async ({ url, payload }) => {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        return res.status
+      },
+      { url: '/api/admin/agents/42/ai' + path, payload: body },
+    )
+  }
+
+  test('BE-3c: Publish sends expectedLiveRevisionNo; a stale live shows "changed elsewhere" and refreshes', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent/versions')
+    const status = page.getByTestId('studio-workingcopy-status')
+    await expect(status).toHaveAttribute('data-state', 'never', { timeout: 20_000 })
+
+    // 第一次 Publish：请求体带 expectedLiveRevisionNo=0（从未发布）
+    const publishBody = page.waitForRequest(
+      (req) => req.method() === 'POST' && /\/ai\/published-revisions$/.test(new URL(req.url()).pathname),
+    )
+    await page.getByTestId('studio-publish').click()
+    expect((await publishBody).postDataJSON()).toMatchObject({ expectedLiveRevisionNo: 0 })
+    await expect(page.getByText(/Published as revision 1/)).toBeVisible()
+    await expect(status).toHaveAttribute('data-state', 'synced')
+
+    // “别处”把 r1 再发布一次不可能（无变更），所以先改工作副本，再由别处发布 r2；本页仍以为 live=r1
+    await page.goto('/agent/42/agent')
+    const editor = page.locator('.cm-content').first()
+    await expect(editor).toBeVisible({ timeout: 20_000 })
+    await editor.click()
+    await page.keyboard.type(' elsewhere-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await expect(page.getByTestId('studio-publish')).not.toHaveAttribute('title', /Matches live/)
+    expect(await postFromElsewhere(page, '/published-revisions', {})).toBe(200)
+
+    // 本页 Publish（期望 r1）→ 409 + currentLiveRevisionNo=2：提示“别处已变更”，并重新拉取修订列表与工作副本判定
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/changed elsewhere \(now r2\)/)).toBeVisible()
+    await expect(page.getByText(/nothing to publish/)).toHaveCount(0)
+    // 自动刷新：标题带的 live 徽标与 Publish 提示都换成 r2（工作副本与别处发布的 r2 一致）
+    // 刷新后再点：此时前置条件对上、内容与 live 一致 → 旧语义的“无变更”
+    await expect(page.getByTestId('studio-publish')).toHaveAttribute('title', /Matches live/)
+    // toast 盖在右上角 Publish 上；鼠标停在 toast 上 sonner 会暂停计时，先移开等它消失
+    await page.mouse.move(400, 500)
+    await expect(page.getByText(/changed elsewhere/)).toHaveCount(0, { timeout: 15_000 })
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/nothing to publish/)).toBeVisible()
+  })
+
+  test('BE-3c: Set live with a stale list shows "changed elsewhere", refreshes, and does not move live', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    const editor = page.locator('.cm-content').first()
+    await expect(editor).toContainText('You are a helpful assistant.', { timeout: 20_000 })
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1/)).toBeVisible()
+    await editor.click()
+    await page.keyboard.type(' stale-setlive-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 2/)).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Versions' }).click()
+    const r1 = page.getByTestId('studio-version-published-1')
+    const r2 = page.getByTestId('studio-version-published-2')
+    await expect(r2).toHaveAttribute('data-live', 'true')
+
+    // 别处把 live 切回 r1；本页列表仍显示 live=r2
+    expect(await postFromElsewhere(page, '/published-revisions/1/set-live', {})).toBe(200)
+    await expect(r2).toHaveAttribute('data-live', 'true')
+
+    const setLiveBody = page.waitForRequest(
+      (req) => req.method() === 'POST' && /\/set-live$/.test(new URL(req.url()).pathname),
+    )
+    await page.getByTestId('studio-version-setlive-1').click()
+    await page.getByTestId('studio-setlive-confirm').click()
+    expect((await setLiveBody).postDataJSON()).toMatchObject({ expectedLiveRevisionNo: 2 })
+    await expect(page.getByText(/changed elsewhere \(now r1\)/)).toBeVisible()
+    // 刷新后列表如实显示 live=r1（不是本页的乐观结果，也没有“已是线上”的误导提示）
+    await expect(r1).toHaveAttribute('data-live', 'true')
+    await expect(r2).toHaveAttribute('data-live', 'false')
+    await expect(page.getByText('This revision is already live')).toHaveCount(0)
+  })
+
   test('Set live: only moves the live pointer; confirm dialog; live row has no button', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 1440, height: 900 })

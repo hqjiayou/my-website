@@ -66,7 +66,7 @@ axiosClient.interceptors.response.use(
 
     if (status !== 401 || !originalConfig || originalConfig._retry || isAuthBypassPath(originalConfig.url)) {
       const payload = error.response?.data as
-        | { message?: string; code?: number | null; conflicts?: ApiErrorConflict[] }
+        | { message?: string; code?: number | null; conflicts?: ApiErrorConflict[]; data?: unknown }
         | undefined
       const message = payload?.message ?? error.message
       if (status === 401 && originalConfig && isAuthBypassPath(originalConfig.url)) {
@@ -77,6 +77,7 @@ axiosClient.interceptors.response.use(
           status,
           code: payload?.code,
           conflicts: payload?.conflicts,
+          data: payload?.data,
         }),
       )
     }

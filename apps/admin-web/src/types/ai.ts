@@ -611,6 +611,16 @@ export interface AiAgentPromptConfigUpdateInput {
 /** Publish 请求体：仅可选 note；不收配置包（防用 Publish 当 Save）。 */
 export interface AiAgentPublishInput {
   note?: string | null
+  /**
+   * 可选前置条件：调用方所基于的 live 修订号（从未发布＝0）。与服务端当前 live 不一致 → 409，
+   * 响应 `data.currentLiveRevisionNo` 给出当前值。缺省＝不校验。
+   */
+  expectedLiveRevisionNo?: number | null
+}
+
+/** Set-live body：可选前置条件，语义同 {@link AiAgentPublishInput.expectedLiveRevisionNo}。 */
+export interface AiAgentSetLiveInput {
+  expectedLiveRevisionNo?: number | null
 }
 
 /** 已发布修订列表项（不含大正文）。 */
