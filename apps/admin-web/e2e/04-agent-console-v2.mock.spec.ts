@@ -1620,6 +1620,55 @@ test.describe('Studio debt (knife 20)', () => {
     await expect(page.getByTestId('account-menu')).toBeVisible()
   })
 
+  /** 以按钮中心为圆心的 44x44 方框，四角 + 中心点是否都命中该按钮（含伪元素扩出的命中区）。 */
+  async function hitBox44(page: Page, testId: string | null, name: RegExp | null) {
+    const button = testId ? page.getByTestId(testId) : page.getByRole('button', { name: name! })
+    await expect(button).toBeVisible({ timeout: 20_000 })
+    const handle = await button.elementHandle()
+    return page.evaluate((el) => {
+      const rect = (el as HTMLElement).getBoundingClientRect()
+      const cx = rect.x + rect.width / 2
+      const cy = rect.y + rect.height / 2
+      const pts = [
+        [cx, cy],
+        [cx - 21, cy - 21],
+        [cx + 21, cy - 21],
+        [cx - 21, cy + 21],
+        [cx + 21, cy + 21],
+      ]
+      const hit = pts.map(([x, y]) => {
+        const top = document.elementFromPoint(x, y)
+        return top === el || (top != null && (el as HTMLElement).contains(top))
+      })
+      return { w: rect.width, h: rect.height, hit, allHit: hit.every(Boolean) }
+    }, handle)
+  }
+
+  test('390: Studio Publish and Playground buttons have a >= 44x44 hit area, visual height unchanged (FE-4a)', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByTestId('studio-publish')).toBeVisible({ timeout: 20_000 })
+
+    const publish = await hitBox44(page, 'studio-publish', null)
+    expect(publish.allHit, 'Publish 44x44 hit box: ' + JSON.stringify(publish.hit)).toBe(true)
+    expect(publish.h, 'visual height stays 32 (h-8)').toBe(32)
+
+    const playground = await hitBox44(page, null, /Open playground|Close playground/i)
+    expect(playground.allHit, 'Playground 44x44 hit box: ' + JSON.stringify(playground.hit)).toBe(true)
+    expect(playground.h).toBe(32)
+
+    // 顶栏仍是一行 44 高，没溢出
+    const bar = await page.evaluate(() => {
+      const header = document.querySelector('header') as HTMLElement
+      return { h: Math.round(header.getBoundingClientRect().height), overflow: header.scrollWidth - header.clientWidth }
+    })
+    expect(bar.h).toBe(44)
+    expect(bar.overflow).toBe(0)
+  })
+
   async function clearedPlaceholderColors(page: Page, path: string) {
     await page.goto(path)
     const box = page.locator('.cm-content').first()

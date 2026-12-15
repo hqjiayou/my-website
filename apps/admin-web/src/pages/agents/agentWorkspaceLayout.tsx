@@ -83,6 +83,15 @@ function resolveActiveTab(pathname: string): WorkspaceTabKey {
 
 /** Studio 亮色 v4 皮肤作用域（token 定义见 theme.css）。不导出：本文件导出非组件会触发 only-export-components。 */
 const STUDIO_SKIN_CLASS = 'studio-skin-v4'
+/**
+ * <sm 触控（FE-4a）：按钮本体（顶栏 44 高被用例钉死）不变，用伪元素把可点区纵向扩到 44。
+ * 与 UserMenu 头像触发钮同一手法；横向已 ≥ 44（含图标按钮的 padding）或由文字撑开。
+ */
+const STUDIO_TOUCH_TARGET_CLASS =
+  'relative max-sm:before:absolute max-sm:before:top-1/2 max-sm:before:h-11 max-sm:before:-translate-y-1/2'
+/** 文字按钮（Publish）宽度已 ≥ 44，横向不扩；图标按钮（Playground，<sm 仅 36 宽）两侧各扩 4px 到 44，不越过 8px 间距。 */
+const STUDIO_TOUCH_TARGET_X_CLASS = 'max-sm:before:inset-x-0'
+const STUDIO_TOUCH_TARGET_ICON_X_CLASS = 'max-sm:before:-inset-x-1'
 
 /** Studio 左栏专用：贴 prototype .nav / .agent-item 密度，不走全局侧栏 admin-nav-item 的 density min-height。 */
 const railItemClass =
@@ -241,7 +250,7 @@ export function AgentWorkspaceLayout() {
                 aria-pressed={playgroundOpen}
                 aria-label={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
                 title={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
-                className={adminSecondaryButtonSmClass}
+                className={cn(adminSecondaryButtonSmClass, STUDIO_TOUCH_TARGET_CLASS, STUDIO_TOUCH_TARGET_ICON_X_CLASS)}
                 onClick={() => setPlaygroundOpen((value) => !value)}
               >
                 <PanelRight className="h-4 w-4" aria-hidden />
@@ -257,6 +266,8 @@ export function AgentWorkspaceLayout() {
               data-testid="studio-publish"
               className={cn(
                 adminSecondaryButtonSmClass,
+                STUDIO_TOUCH_TARGET_CLASS,
+                STUDIO_TOUCH_TARGET_X_CLASS,
                 !publishDisabled &&
                   'border-transparent bg-admin-primary text-admin-on-primary hover:brightness-95 hover:bg-admin-primary',
                 publishDisabled && 'opacity-60',
