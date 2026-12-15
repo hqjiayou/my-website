@@ -5,7 +5,8 @@
 **权威范围（以代码为准，如实标注，不夸大）：**
 
 - **已落地、以 V4 为准**：Agent Studio（`/agent/:数字id/**`）的壳层与结构（全屏三栏、顶栏 44、左栏 220、Playground 23rem=368、Build / Runs / Versions / Settings、标题信息带与密度，见 [`IMPLEMENTATION.md`](./IMPLEMENTATION.md) 刀 1–21）与 Studio **亮色** token 皮肤（[`../../DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) §2.1）。该范围内不要依据 V3 / V2 去「修复」Studio；与 `prototype.html` 的已记录差异（Playground 368 vs 340、取值经对比度修正而非照抄原型色）是有意取舍，见 IMPLEMENTATION §26/§27。
-- **V4 稿已有、代码尚未落地**：Studio 暗色、IBM Plex 字体、圆角 4/5/7 与 13.5/12.5/11/10.5 字号档（IMPLEMENTATION §26/§27 明确未引入）。暂仍按 V3 数值；落地时以 V4 为准。
+- **V4 稿已有、代码尚未落地**：IBM Plex 字体、圆角 4/5/7 与 13.5/12.5/11/10.5 字号档（IMPLEMENTATION §26/§27 明确未引入）。暂仍按 V3 数值；落地时以 V4 为准。
+- **V4 稿没有的**：**暗色**。原型无 `.dark` 也无 `prefers-color-scheme`；Studio 暗色目前沿用 V3 值，需另行设计（见 `docs/v4-tracking.md` FE-2a）。
 - **尚未迁移页面（暂按 V3 数值，迁移时以 V4 为准）**：全局壳（侧栏 220／折叠 64／顶栏 52／工作面 margin 8＋radius 9）、`/agent` 列表、`/agent/create`、平台 / 观测 / 系统各页、登录。V4 稿**只有** Agent Studio，没有这些页面类型的设计：迁移前须先补 V4 稿或由用户拍板，数值不得凭空猜。
 
 | 产物 | 说明 |
