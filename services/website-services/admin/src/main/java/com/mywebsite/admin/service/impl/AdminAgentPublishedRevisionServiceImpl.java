@@ -33,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -70,7 +71,8 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     @Override
     @Transactional
     public AdminAgentPublishedRevisionDetailDto publish(long agentId, String note) {
-        AdminAgentEntity agent = requireAgent(agentId);
+        // 悲观锁住 agent 行：同一 agent 的 Publish / 设为线上 / Restore 串行，第二个请求等第一个提交后再读到最新 live。
+        AdminAgentEntity agent = requireAgentForUpdate(agentId);
         AgentRuntimeBundle bundle = assembleWorkingCopyBundle(agent);
         String contentHash = AgentRuntimeBundleCodec.contentHash(bundle);
         if (agent.getLiveRevisionId() != null) {
@@ -89,7 +91,13 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
         row.setNote(normalizeNote(note));
         row.setPublishedAt(OffsetDateTime.now(ZoneOffset.UTC));
         row.setPublishedBy(currentUserIdSupplier.currentUserId());
-        revisionMapper.insert(row);
+        try {
+            revisionMapper.insert(row);
+        } catch (DuplicateKeyException ex) {
+            // 兜底：锁已串行化同 agent 的发布，正常到不了这里；万一撞 uk_agent_ai_published_revision_agent_no，按冲突返回而不是 500。
+            log.warn("publish agent {} revision {} hit unique constraint", agentId, nextNo, ex);
+            throw new BusinessException(ErrorCode.CONFLICT);
+        }
 
         agent.setLiveRevisionId(row.getId());
         agent.setLiveRevisionNo(nextNo);
@@ -104,7 +112,7 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     @Override
     @Transactional
     public AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo) {
-        AdminAgentEntity agent = requireAgent(agentId);
+        AdminAgentEntity agent = requireAgentForUpdate(agentId);
         AgentAiPublishedRevisionEntity target = requireRevision(agentId, revisionNo);
         // 目标已是 live：与 Publish 的「无变更」同语义，409。
         if (target.getId().equals(agent.getLiveRevisionId())) {
@@ -151,7 +159,7 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     @Override
     @Transactional
     public AdminAgentRestoreResultDto restore(long agentId, int revisionNo) {
-        AdminAgentEntity agent = requireAgent(agentId);
+        AdminAgentEntity agent = requireAgentForUpdate(agentId);
         AgentRuntimeBundle snapshot = AgentRuntimeBundleCodec.parse(requireRevision(agentId, revisionNo).getSnapshotJson());
 
         // 只写工作副本列；live_revision_* 保持原值（updateById 带回的是刚读出的同值），修订行不动。
@@ -317,6 +325,20 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                         .orderByDesc(AgentAiPublishedRevisionEntity::getRevisionNo)
                         .last("LIMIT 1"));
         return latest == null || latest.getRevisionNo() == null ? 1 : latest.getRevisionNo() + 1;
+    }
+
+    /**
+     * 读 agent 行并加行锁（SELECT … FOR UPDATE，随事务提交释放）。仅用于写 live 指针 / 工作副本的三个入口。
+     * MyBatis-Plus 的 {@code @TableLogic} 条件仍会拼进 WHERE，已删除的 agent 照常 NOT_FOUND。
+     */
+    private AdminAgentEntity requireAgentForUpdate(long agentId) {
+        AdminAgentEntity agent = agentMapper.selectOne(new LambdaQueryWrapper<AdminAgentEntity>()
+                .eq(AdminAgentEntity::getId, agentId)
+                .last("FOR UPDATE"));
+        if (agent == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return agent;
     }
 
     private AdminAgentEntity requireAgent(long agentId) {
