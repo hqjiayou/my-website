@@ -2,7 +2,7 @@ export const SUPPORTED_LOCALES = ['zh-CN', 'en-US', 'ja-JP'] as const
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]
 
-export const DEFAULT_LOCALE: SupportedLocale = 'ja-JP'
+export const DEFAULT_LOCALE: SupportedLocale = 'zh-CN'
 
 export const LOCALE_STORAGE_KEY = 'admin-web.locale'
 

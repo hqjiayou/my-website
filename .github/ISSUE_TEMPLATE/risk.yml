@@ -1,46 +1,46 @@
-name: 風險
-description: 尚未成案的風險——先登記觸發條件與影響，成案再轉 bug／feature
+name: 风险
+description: 尚未成案的风险——先登记触发条件与影响，成案再转 bug／feature
 title: "risk: "
 labels: ["risk"]
 body:
   - type: textarea
     id: risk
     attributes:
-      label: 風險描述
-      description: 什麼事可能發生、為什麼
+      label: 风险描述
+      description: 什么事可能发生、为什么
     validations:
       required: true
   - type: textarea
     id: trigger
     attributes:
-      label: 觸發條件
-      description: 什麼情況下它會成案（成案後轉 bug 或 feature 並回鏈本單）
+      label: 触发条件
+      description: 什么情况下它会成案（成案后转 bug 或 feature 并回链本单）
     validations:
       required: true
   - type: textarea
     id: impact
     attributes:
-      label: 影響範圍
-      description: 成案時影響哪些模組／資料／使用者路徑
+      label: 影响范围
+      description: 成案时影响哪些模块／数据／用户路径
     validations:
       required: true
   - type: textarea
     id: revisit
     attributes:
-      label: 回訪條件
-      description: 何時重看本單（日期、事件或指標）；沒有回訪條件的風險單視為未登記完畢
+      label: 回访条件
+      description: 何时重看本单（日期、事件或指标）；没有回访条件的风险单视为未登记完毕
     validations:
       required: true
   - type: dropdown
     id: module
     attributes:
-      label: 相關模組
+      label: 相关模块
       options:
         - admin-web
         - agent-portal
         - website-services
         - agent-services
-        - 全倉／流程
+        - 全仓／流程
         - 其他
     validations:
       required: true

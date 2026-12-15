@@ -1,7 +1,7 @@
 /**
  * 全局入口（globals）：仅负责 Tailwind 入口、分层 import、基础 reset。
  * 业务色/主题见 theme.css；字体见 font.css。不要在本文写页面或模块样式。
- * 视觉权威：docs/admin-web/design/v3/reference.html（V3）；design-preview.html 为历史。
+ * 视觉权威：Agent Studio 范围为 V4（docs/admin-web/design/v4/）；未迁移页面暂按 V3（design/v3/reference.html，历史/暂行）；旧 design-preview.html 已于 2026-12-14 移除（见 git 历史）。
  */
 @import 'tailwindcss';
 @import './theme.css';

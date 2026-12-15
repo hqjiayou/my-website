@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#f4f7f8",
   "theme_color": "#0f3d3e",
-  "lang": "zh-Hant-TW",
+  "lang": "zh-CN",
   "icons": [
     {
       "src": "/icons/icon-192.png",

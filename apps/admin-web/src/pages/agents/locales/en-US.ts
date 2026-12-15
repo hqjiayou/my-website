@@ -477,7 +477,7 @@ export default {
       basicSection: 'Basic information',
       accessSection: 'Platform entry reference',
       accessHint: 'Read-only. Platform defaults are maintained on Model API; this agent’s chains are edited under Config → Models.',
-      advancedSection: 'Site appearance & content',
+      advancedSection: 'Files & media',
       statusSection: 'Status',
       statusActiveHint: 'Enabled; the user portal can chat with it.',
       statusDisabledHint: 'Disabled; the user portal cannot access it.',

@@ -146,7 +146,7 @@ website-services/
 
 基础设施接入模块。
 
-- **国际化（阶段 4B.5）**：`Accept-Language`（BCP 47）解析、默认 **`ja-JP`**、`LocalizedMessageService`、成功响应 `ApiResponse` 写出前本地化；定案见 `后端多语言支持策略设计 V1`。
+- **国际化（阶段 4B.5）**：`Accept-Language`（BCP 47）解析、默认 **`zh-CN`**（无 `Accept-Language` 或语言不受支持时；`messages.properties` 根 bundle 为简体中文）、`LocalizedMessageService`、成功响应 `ApiResponse` 写出前本地化；定案见 `后端多语言支持策略设计 V1`。
 - PostgreSQL：通过 Spring Boot DataSource 自动配置
 - Redis：通过 Spring Data Redis 自动配置
 - MinIO / S3：提供 `MinioClient` Bean

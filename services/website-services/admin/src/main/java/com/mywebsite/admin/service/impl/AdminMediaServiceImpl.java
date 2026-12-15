@@ -9,11 +9,9 @@ import com.mywebsite.admin.dto.AdminMediaDtos.AdminMediaDetailDto;
 import com.mywebsite.admin.dto.AdminMediaDtos.AdminMediaListItemDto;
 import com.mywebsite.admin.dto.AdminMediaDtos.AdminMediaListQuery;
 import com.mywebsite.admin.dto.AdminMediaDtos.AdminMediaPreviewDto;
-import com.mywebsite.admin.entity.AdminContentEntity;
 import com.mywebsite.admin.entity.AdminMediaEntity;
 import com.mywebsite.admin.entity.AdminMediaReferenceEntity;
 import com.mywebsite.admin.entity.AdminAgentEntity;
-import com.mywebsite.admin.mapper.AdminContentMapper;
 import com.mywebsite.admin.mapper.AdminMediaMapper;
 import com.mywebsite.admin.mapper.AdminMediaMapper.AdminMediaListRow;
 import com.mywebsite.admin.mapper.AdminMediaReferenceMapper;
@@ -56,7 +54,6 @@ public class AdminMediaServiceImpl implements AdminMediaService {
     private final AdminMediaMapper adminMediaMapper;
     private final AdminMediaReferenceMapper adminMediaReferenceMapper;
     private final AdminAgentMapper adminAgentMapper;
-    private final AdminContentMapper adminContentMapper;
     private final ObjectStorageService objectStorageService;
     private final StorageProperties storageProperties;
     private final AdminMediaProperties mediaProperties;
@@ -65,14 +62,12 @@ public class AdminMediaServiceImpl implements AdminMediaService {
             AdminMediaMapper adminMediaMapper,
             AdminMediaReferenceMapper adminMediaReferenceMapper,
             AdminAgentMapper adminAgentMapper,
-            AdminContentMapper adminContentMapper,
             ObjectStorageService objectStorageService,
             StorageProperties storageProperties,
             AdminMediaProperties mediaProperties) {
         this.adminMediaMapper = adminMediaMapper;
         this.adminMediaReferenceMapper = adminMediaReferenceMapper;
         this.adminAgentMapper = adminAgentMapper;
-        this.adminContentMapper = adminContentMapper;
         this.objectStorageService = objectStorageService;
         this.storageProperties = storageProperties;
         this.mediaProperties = mediaProperties;
@@ -261,13 +256,6 @@ public class AdminMediaServiceImpl implements AdminMediaService {
     public void deleteMedia(long agentId, long mediaId) {
         requireSite(agentId);
         AdminMediaEntity media = requireMediaInSite(agentId, mediaId);
-        long contentRefs = adminContentMapper.selectCount(
-                new LambdaQueryWrapper<AdminContentEntity>()
-                        .eq(AdminContentEntity::getCoverMediaId, mediaId));
-        if (contentRefs > 0) {
-            throw new BusinessException(
-                    ErrorCode.CONFLICT.getCode(), AdminMediaMessageKeys.MEDIA_REFERENCED_BY_CONTENT);
-        }
         long agentRefs = adminMediaReferenceMapper.selectCount(
                 new LambdaQueryWrapper<AdminMediaReferenceEntity>()
                         .eq(AdminMediaReferenceEntity::getMediaId, mediaId));

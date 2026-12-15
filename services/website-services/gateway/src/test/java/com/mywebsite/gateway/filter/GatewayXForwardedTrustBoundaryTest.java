@@ -21,12 +21,12 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * Gateway→Auth XFF 信任邊界（Issue #1 的末段約定，Issue #136 收成 TCP 對端）。
+ * Gateway→Auth XFF 信任边界（Issue #1 的末段约定，Issue #136 收成 TCP 对端）。
  *
- * <p>{@code trusted-proxies} 必須是 {@code (?!)}。匹配到對端時，Netty 會用轉發頭第一段覆蓋連接地址，
- * 直接調 {@link XForwardedHeadersFilter} 並手寫 remoteAddress 看不到這一步。這裡證明
- * {@link ClientIpGatewayFilter} 把出站 {@code X-Forwarded-For} 改成對端；經真實 Netty 的斷言在
- * {@link SpoofedForwardedForGatewayTest}。Auth {@code ClientIpUtils} 取最後一段，由 auth 限流 MVC 覆蓋。
+ * <p>{@code trusted-proxies} 必须是 {@code (?!)}。匹配到对端时，Netty 会用转发头第一段覆盖连接地址，
+ * 直接调 {@link XForwardedHeadersFilter} 并手写 remoteAddress 看不到这一步。这里证明
+ * {@link ClientIpGatewayFilter} 把出站 {@code X-Forwarded-For} 改成对端；经真实 Netty 的断言在
+ * {@link SpoofedForwardedForGatewayTest}。Auth {@code ClientIpUtils} 取最后一段，由 auth 限流 MVC 覆盖。
  */
 @SpringBootTest(classes = GatewayApplication.class)
 class GatewayXForwardedTrustBoundaryTest {
@@ -35,7 +35,7 @@ class GatewayXForwardedTrustBoundaryTest {
     private static final String SPOOFED = "1.1.1.1";
     private static final String PEER = "203.0.113.7";
 
-    /** 由 application.yml 裝配的 filter 本人（trusted-proxies 未配置時此 bean 不存在，上下文即失敗）。 */
+    /** 由 application.yml 装配的 filter 本人（trusted-proxies 未配置时此 bean 不存在，上下文即失败）。 */
     @Autowired private XForwardedHeadersFilter headerFilter;
 
     @Autowired private GatewayProperties gatewayProperties;
@@ -57,7 +57,7 @@ class GatewayXForwardedTrustBoundaryTest {
 
         String forwardedFor = chained.getRequest().getHeaders().getFirst(XFF);
         assertThat(forwardedFor).isNotNull();
-        // Auth 側 ClientIpUtils 取最後一段作限流鍵：必須是真實對端，不能是偽造前綴。
+        // Auth 侧 ClientIpUtils 取最后一段作限流键：必须是真实对端，不能是伪造前缀。
         assertThat(lastSegment(forwardedFor)).isEqualTo(PEER);
         assertThat(lastSegment(forwardedFor)).isNotEqualTo(SPOOFED);
         assertThat(chained.getRequest().getHeaders().getFirst("Forwarded")).isNull();
@@ -89,8 +89,8 @@ class GatewayXForwardedTrustBoundaryTest {
     }
 
     /**
-     * 庫過濾器在「對端已是真實 LB」時會剝掉偽造 XFF。部署不用這條：對端一旦匹配 trusted-proxies，
-     * Netty 會先把連接地址改成轉發頭第一段，過濾器看到的就不再是 LB。現行配置是 {@code (?!)}。
+     * 库过滤器在「对端已是真实 LB」时会剥掉伪造 XFF。部署不用这条：对端一旦匹配 trusted-proxies，
+     * Netty 会先把连接地址改成转发头第一段，过滤器看到的就不再是 LB。现行配置是 {@code (?!)}。
      */
     @Test
     void narrowedTrustedProxiesStripSpoofedEntries() {
@@ -103,9 +103,9 @@ class GatewayXForwardedTrustBoundaryTest {
     }
 
     /**
-     * 庫過濾器在對端不匹配時原樣放行偽造 XFF、也不追加真實對端。所以不能靠「收窄正則」防偽造：
-     * 不匹配就放行，匹配又會先被 Netty 用第一段覆蓋連接地址。現行配置是 {@code (?!)}，
-     * 出站地址由 {@link ClientIpGatewayFilter} 寫成 TCP 對端。
+     * 库过滤器在对端不匹配时原样放行伪造 XFF、也不追加真实对端。所以不能靠「收窄正则」防伪造：
+     * 不匹配就放行，匹配又会先被 Netty 用第一段覆盖连接地址。现行配置是 {@code (?!)}，
+     * 出站地址由 {@link ClientIpGatewayFilter} 写成 TCP 对端。
      */
     @Test
     void untrustedPeerGetsNoAppendedTrustedEntry() {
@@ -156,7 +156,7 @@ class GatewayXForwardedTrustBoundaryTest {
         return filter.filter(input, exchange);
     }
 
-    /** 與 Auth 側 {@code ClientIpUtils.resolveClientIp} 相同的「取最後一段」規則（該類在 auth 模塊，此處按契約複刻）。 */
+    /** 与 Auth 侧 {@code ClientIpUtils.resolveClientIp} 相同的「取最后一段」规则（该类在 auth 模块，此处按契约复刻）。 */
     private static String lastSegment(String xForwardedFor) {
         String[] entries = xForwardedFor.split(",");
         return entries[entries.length - 1].trim();

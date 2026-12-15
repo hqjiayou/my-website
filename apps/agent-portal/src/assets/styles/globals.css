@@ -1,5 +1,5 @@
 /**
- * 全域入口：Tailwind、主題、基礎重置與字體。
+ * 全局入口：Tailwind、主题、基础重置与字体。
  */
 @import 'tailwindcss';
 @import './theme.css';
@@ -32,7 +32,7 @@ body {
   min-height: 100dvh;
 }
 
-/* GPT 式細節：細滾動條、選區色、鍵盤焦點環、消息進場動畫。 */
+/* GPT 式细节：细滚动条、选区色、键盘焦点环、消息进场动画。 */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--gpt-ink) / 0.22) transparent;

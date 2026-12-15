@@ -81,9 +81,6 @@ export function resolveRoutePermissions(pathname: string): string[] | undefined 
   }
 
   // 站点内容：list；须先于通用 workspace detail 匹配
-  if (/^\/agent\/\d+\/contents(?:\/|$)/.test(pathname)) {
-    return [PERMISSION_CODES.agentDetail, PERMISSION_CODES.contentList]
-  }
 
   // Agent 配置 · 模型链 → AdminAgentChainController（admin:ai-model:read）
   if (/^\/agent\/\d+\/agent\/config\/models(?:\/|$)/.test(pathname)) {

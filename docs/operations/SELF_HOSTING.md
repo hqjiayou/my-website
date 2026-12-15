@@ -37,8 +37,8 @@ cp .env.example .env
 |------|----------|
 | `POSTGRES_PASSWORD`、`REDIS_PASSWORD`、`AGENT_RETRIEVAL_PASSWORD` | `openssl rand -hex 24` |
 | `AGENT_INTERNAL_SERVICE_TOKEN` | `openssl rand -hex 32` |
-| `PROXY_INTERNAL_SERVICE_TOKEN` | `openssl rand -hex 24`（必填：不填 Compose 直接報錯；admin 與 proxy-services 共用此值，容器內為 `MANAGEMENT_PASSWORD`） |
-| `AI_MODEL_ENTRY_SECRET` | `openssl rand -hex 24`（不填會回退到已知默認值 `local-dev-model-entry-secret`；換值後已存的模型入口要重存 api_key） |
+| `PROXY_INTERNAL_SERVICE_TOKEN` | `openssl rand -hex 24`（必填：不填 Compose 直接报错；admin 与 proxy-services 共用此值，容器内为 `MANAGEMENT_PASSWORD`） |
+| `AI_MODEL_ENTRY_SECRET` | `openssl rand -hex 24`（不填会回退到已知默认值 `local-dev-model-entry-secret`；换值后已存的模型入口要重存 api_key） |
 | `AI_PROVIDER_API_KEY` | Google AI Studio 的 Gemini key |
 | `AI_MODEL` | 保持 `google:gemini-3-flash-preview`，除非明确改 provider |
 | `VITE_PORTAL_AGENT_ID` | 先留空。管理后台建好站点后填数字 ID，然后重建 `web` |
@@ -124,7 +124,7 @@ docker compose exec -T postgres \
   < services/website-services/scripts/local/seed-admin-hqjiayou-super.sql
 ```
 
-然后用浏览器打开管理后台（见下一节的第二个地址），用 `hqjiayou` / `123456` 登录，**第一件事就是在使用者管理里把這個預設密碼改掉**（在改密碼之前不要執行後面的 `tailscale serve` 發佈步驟），再建自己的站点。记下站点的数字 ID，写入 `.env` 的 `VITE_PORTAL_AGENT_ID`，再重建 web：
+然后用浏览器打开管理后台（见下一节的第二个地址），用 `hqjiayou` / `123456` 登录，**第一件事就是在用户管理里把这个默认密码改掉**（在改密码之前不要执行后面的 `tailscale serve` 发布步骤），再建自己的站点。记下站点的数字 ID，写入 `.env` 的 `VITE_PORTAL_AGENT_ID`，再重建 web：
 
 ```bash
 docker compose up -d --build web

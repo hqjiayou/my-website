@@ -43,7 +43,6 @@ test('resolveRoutePermissions encodes agent AI subroutes as agent + domain ACTIO
   assert.match(source, /(?:debug\|preview)[\s\S]*agentDetail/)
   assert.match(source, /(?:runs\|conversations)[\s\S]*aiConversationList/)
   assert.match(source, /files[\s\S]*mediaList/)
-  assert.match(source, /contents[\s\S]*contentList/)
   assert.match(source, /agentDetail,\s*PERMISSION_CODES\.mediaList/)
   assert.match(source, /agentDetail,\s*PERMISSION_CODES\.aiKbList/)
 })

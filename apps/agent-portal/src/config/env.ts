@@ -1,4 +1,4 @@
-/** 閘道 origin。留空則請求落在目前來源的 /api，由 Vite 代理到閘道。 */
+/** 网关 origin。留空则请求落在当前来源的 /api，由 Vite 代理到网关。 */
 export function apiUrl(path: string): string {
   const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/$/, '')
   return `${base}${path}`
@@ -8,19 +8,19 @@ const AGENT_ID_PATTERN = /^[1-9]\d*$/
 
 export type PortalAgentId = { ok: true; agentId: string } | { ok: false; message: string }
 
-/** AI 路徑用的數字站點 ID。登入用的 agentCode 不在這裡。 */
+/** AI 路径用的数字站点 ID。登录用的 agentCode 不在这里。 */
 export function readPortalAgentId(): PortalAgentId {
   const raw = import.meta.env.VITE_PORTAL_AGENT_ID?.trim() ?? ''
   if (!AGENT_ID_PATTERN.test(raw)) {
     return {
       ok: false,
-      message: '未設定有效的 VITE_PORTAL_AGENT_ID。它必須是正整數站點 ID，用於 /api/agent/{agentId}/ai/**。',
+      message: '未设置有效的 VITE_PORTAL_AGENT_ID。它必须是正整数站点 ID，用于 /api/agent/{agentId}/ai/**。',
     }
   }
   return { ok: true, agentId: raw }
 }
 
-/** 優先使用會話 agentId（轉成字串），沒有時後備 readPortalAgentId。 */
+/** 优先使用会话 agentId（转成字符串），没有时后备 readPortalAgentId。 */
 export function resolvePortalAgentId(sessionAgentId: number | null | undefined): PortalAgentId {
   if (sessionAgentId != null && Number.isSafeInteger(sessionAgentId) && AGENT_ID_PATTERN.test(String(sessionAgentId))) {
     return { ok: true, agentId: String(sessionAgentId) }
@@ -30,11 +30,11 @@ export function resolvePortalAgentId(sessionAgentId: number | null | undefined):
   return {
     ok: false,
     message:
-      '未取得站點資訊。請重新登入以取得目前站點，或設定正整數環境變數 VITE_PORTAL_AGENT_ID 作為後備，用於 /api/agent/{agentId}/ai/**。',
+      '未获取站点信息。请重新登录以获取当前站点，或设置正整数环境变量 VITE_PORTAL_AGENT_ID 作为后备，用于 /api/agent/{agentId}/ai/**。',
   }
 }
 
-/** 只讀 JWT payload 的 agent_id，不驗簽。存取控制以伺服器端為準。 */
+/** 只读 JWT payload 的 agent_id，不验签。访问控制以服务器端为准。 */
 export function readAccessTokenAgentId(token: string | null): string | null {
   if (!token) return null
   const part = token.split('.')[1]

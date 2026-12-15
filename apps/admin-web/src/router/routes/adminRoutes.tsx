@@ -83,22 +83,8 @@ const AgentSettingsPage = lazyNamed(
   () => import('@/pages/agents/console/AgentSettingsPage'),
   'AgentSettingsPage',
 )
-const AgentThemePage = lazyNamed(() => import('@/pages/agents/agentThemePage'), 'AgentThemePage')
-const AgentContentsPage = lazyNamed(
-  () => import('@/pages/agents/agentContentsPage'),
-  'AgentContentsPage',
-)
 const AgentFilesPage = lazyNamed(() => import('@/pages/agents/agentFilesPage'), 'AgentFilesPage')
 
-const StyleSettingsPage = lazyNamed(
-  () => import('@/pages/apps/styleSettingsPage'),
-  'StyleSettingsPage',
-)
-
-const OperationContentsPage = lazyNamed(
-  () => import('@/pages/operation/contentsPage'),
-  'OperationContentsPage',
-)
 const OperationFilesPage = lazyNamed(
   () => import('@/pages/operation/filesPage'),
   'OperationFilesPage',
@@ -171,12 +157,12 @@ export const adminRoutes = (
     <Route path={ROUTES.apps.agentDetailPattern} element={<AgentWorkspaceLayout />}>
       <Route index element={<Navigate to="agent" replace />} />
       <Route path="overview" element={<RedirectToAgent />} />
-      {/* 旧设置路径：有等价能力的进 settings；主题/内容/文件仍可达。 */}
+      {/* 旧设置路径：主题/内容已下线→settings；文件仍可达。 */}
       <Route path="basic" element={<RedirectToAgentSettings />} />
       <Route path="access" element={<RedirectToAgentSettings />} />
-      <Route path="theme" element={<AgentThemePage />} />
+      <Route path="theme" element={<RedirectToAgentSettings />} />
       <Route path="domain" element={<RedirectToAgentSettings />} />
-      <Route path="contents" element={<AgentContentsPage />} />
+      <Route path="contents" element={<RedirectToAgentSettings />} />
       <Route path="ai" element={<RedirectToAgent />} />
       <Route path="agent">
         {/* Studio：默认 Build；Playground 常驻在 AgentWorkspaceLayout 右栏，故 debug/preview 只需 redirect。 */}
@@ -201,9 +187,6 @@ export const adminRoutes = (
       </Route>
       <Route path="files" element={<AgentFilesPage />} />
     </Route>
-    <Route path={ROUTES.apps.style} element={<StyleSettingsPage />} />
-
-    <Route path={ROUTES.operation.contents} element={<OperationContentsPage />} />
     <Route path={ROUTES.operation.files} element={<OperationFilesPage />} />
 
     <Route path={ROUTES.ai.settings} element={<AiSettingsPage />} />

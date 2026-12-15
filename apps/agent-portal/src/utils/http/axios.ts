@@ -25,9 +25,9 @@ function readErrorMessage(
   status: number | undefined,
 ): string {
   if (typeof payload?.message === 'string' && payload.message) return payload.message
-  if (status == null) return '連不上伺服器'
+  if (status == null) return '连不上服务器'
   if (status === 502 || status === 503 || status === 504) {
-    return '連不上 API 閘道。請先啟動本機 gateway（8080），登入還需要 auth（8083）。'
+    return '连不上 API 网关。请先启动本机 gateway（8080），登录还需要 auth（8083）。'
   }
   return fallback
 }
@@ -55,6 +55,7 @@ axiosClient.interceptors.request.use((config) => {
       config.headers.Authorization = `Bearer ${token}`
     }
   }
+  config.headers['Accept-Language'] = 'zh-CN'
   return config
 })
 
@@ -93,7 +94,7 @@ axiosClient.interceptors.response.use(
   },
 )
 
-/** Refresh 只存在 HttpOnly Cookie 裡，請求主體為空。並行的 401 共用同一次重新取得。 */
+/** Refresh 只存在 HttpOnly Cookie 里，请求体为空。并行的 401 共用同一次重新获取。 */
 export function refreshAccessToken(): Promise<string> {
   if (refreshInFlight) return refreshInFlight
   refreshInFlight = axiosClient
@@ -101,7 +102,7 @@ export function refreshAccessToken(): Promise<string> {
     .then((response) => {
       const token = unwrapData(response.data).accessToken
       if (!token) {
-        throw new ApiError(response.data.message || '重新取得登入失敗')
+        throw new ApiError(response.data.message || '重新获取登录失败')
       }
       setAccessToken(token)
       return token

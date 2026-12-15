@@ -154,7 +154,7 @@ public class AgentAiController {
                 conversationService.searchConversations(agentId, requireAgentUserId(agentId), query));
     }
 
-    /** 公開分享讀：/api/agent/public/** 在 AgentSecurityConfig 已 permitAll（僅 GET），只憑 token，不走站點登入。 */
+    /** 公开分享读：/api/agent/public/** 在 AgentSecurityConfig 已 permitAll（仅 GET），只凭 token，不走站点登录。 */
     @GetMapping("/public/ai/shares/{token}")
     public ApiResponse<AgentAiSharedConversationDto> getSharedConversation(@PathVariable("token") String token) {
         return ApiResponse.success(conversationService.getSharedConversation(token));

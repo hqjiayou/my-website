@@ -44,10 +44,10 @@ export function ChatPage() {
   const routeId = readRouteConversationId(routeConversationId)
   const site = useMemo(() => resolvePortalAgentId(useAuthStore.getState().site?.agentId), [])
 
-  // 雙模式（Key 直連 / CLI 代理池）：記住上次選擇；可用性由服務端 model-modes 決定，
-  // 選中的模式未配置時自動退到另一可用模式（不改使用者的保存偏好）。
-  // 偏好按 agent 分開存（Issue #145 F7）：全域鍵會讓在 A 站切的模式串擾到 B 站；
-  // 舊全域鍵只作遷移回退讀一次。
+  // 双模式（Key 直连 / CLI 代理池）：记住上次选择；可用性由服务端 model-modes 决定，
+  // 选中的模式未配置时自动退到另一可用模式（不改用户的保存偏好）。
+  // 偏好按 agent 分开存（Issue #145 F7）：全局键会让在 A 站切的模式串扰到 B 站；
+  // 旧全局键只作迁移回退读一次。
   const modeStorageKey = site.ok ? `portal-ai-mode:${site.agentId}` : 'portal-ai-mode'
   const [mode, setMode] = useState<string>(() => {
     try {
@@ -62,7 +62,7 @@ export function ChatPage() {
   })
   const [modeNotice, setModeNotice] = useState<string | null>(null)
   const [modeNoticeForId, setModeNoticeForId] = useState<string | null>(null)
-  // 舊全域鍵一次性遷移：讀到後寫進本 agent 的鍵並刪全域鍵，避免存量偏好繼續串擾其他站點
+  // 旧全局键一次性迁移：读到后写进本 agent 的键并删全局键，避免存量偏好继续串扰其他站点
   useEffect(() => {
     try {
       const legacy = window.localStorage.getItem('portal-ai-mode')
@@ -95,19 +95,19 @@ export function ChatPage() {
   const effectiveMode =
     modeOption(mode)?.available === false && modeOption(otherMode)?.available ? otherMode : mode
   const selectMode = (value: string) => {
-    // 對話中途切換要讓使用者看見（Issue #145 F7）：之前的回覆來自原模式的模型，
-    // 之後的由新模式回答，歷史在新模型眼裡是連續的——這一點必須明示，不能靜默翻轉。
+    // 对话中途切换要让用户看见（Issue #145 F7）：之前的回复来自原模式的模型，
+    // 之后的由新模式回答，历史在新模型眼里是连续的——这一点必须明示，不能静默翻转。
     if (value !== effectiveMode && messages.length > 0) {
       const label = modeOption(value)?.label
       setModeNotice(
-        `已切換到 ${value === 'KEY' ? 'Key' : 'CLI'} 模式${label ? `（${label}）` : ''}，後續訊息將由該模式的模型回答；先前回覆來自原模式。`,
+        `已切换到 ${value === 'KEY' ? 'Key' : 'CLI'} 模式${label ? `（${label}）` : ''}，后续消息将由该模式的模型回答；先前回复来自原模式。`,
       )
     }
     setMode(value)
     try {
       window.localStorage.setItem(modeStorageKey, value)
     } catch {
-      // 存儲不可用時僅本次會話生效
+      // 存储不可用时仅本次会话生效
     }
   }
   const [entryByMode, setEntryByMode] = useState<Record<string, string | null>>((): Record<string, string | null> => {
@@ -130,7 +130,7 @@ export function ChatPage() {
       if (next) window.localStorage.setItem(key, next)
       else window.localStorage.removeItem(key)
     } catch {
-      // 存儲不可用時僅本次會話生效
+      // 存储不可用时仅本次会话生效
     }
   }
   const modeEntries = modeOption(effectiveMode)?.entries ?? []
@@ -220,7 +220,7 @@ export function ChatPage() {
     if (!routeId) loadToken.current += 1
   }, [routeId])
 
-  // 切換提示只屬於當前對話：換對話時在 render 期對齊並清掉（避免 effect 內同步 setState）
+  // 切换提示只属于当前对话：换对话时在 render 期对齐并清掉（避免 effect 内同步 setState）
   if (modeNoticeForId !== selectedId) {
     setModeNoticeForId(selectedId)
     if (modeNotice !== null) setModeNotice(null)
@@ -312,7 +312,7 @@ export function ChatPage() {
     }
   }, [])
 
-  // 只有視口貼著底部時才自動跟隨新訊息；用戶上翻看舊內容時不硬拽回去（GPT 行為）。
+  // 只有视口贴着底部时才自动跟随新消息；用户上翻看旧内容时不硬拽回去（GPT 行为）。
   useEffect(() => {
     if (nearBottomRef.current) bottomRef.current?.scrollIntoView({ block: 'end' })
   }, [messages, sending, failure])
@@ -375,16 +375,16 @@ export function ChatPage() {
     setEditDraft('')
   }
 
-  /** 編輯重發：截斷該條及其後的所有訊息，以新文字重新送出（圖片沿用原附件；
-   *  文件只有檔名存檔、原文不回傳，無法重傳，編輯框下有提示）。 */
-  /** 已落庫的輪次先在後端真截斷（從該 USER 輪起刪），成功才本地截斷＋重送；失敗中止並提示。本地輪次直接回 true。 */
+  /** 编辑重发：截断该条及其后的所有消息，以新文字重新发出（图片沿用原附件；
+   *  文件只有文件名存档、原文不返回，无法重传，编辑框下有提示）。 */
+  /** 已落库的轮次先在后端真截断（从该 USER 轮起删），成功才本地截断＋重发；失败中止并提示。本地轮次直接回 true。 */
   async function truncateStoredTurn(userTurn: ChatTurn): Promise<boolean> {
     if (!site.ok || !selectedId || !/^\d+$/.test(userTurn.id)) return true
     try {
       await agentAiApi.truncateConversation(site.agentId, selectedId, userTurn.id)
       return true
     } catch {
-      setAttachError('刪除舊訊息失敗，請重試')
+      setAttachError('删除旧消息失败，请重试')
       return false
     }
   }
@@ -403,7 +403,7 @@ export function ChatPage() {
     void send(text, images, [])
   }
 
-  /** 重新生成：以該回覆前最近的一條用戶訊息重發，視覺上替換這一問一答（同失敗重試機制）。 */
+  /** 重新生成：以该回复前最近的一条用户消息重发，视觉上替换这一问一答（同失败重试机制）。 */
   async function regenerate(assistantTurn: ChatTurn) {
     if (sendingRef.current) return
     const index = messages.findIndex((item) => item.id === assistantTurn.id)
@@ -510,7 +510,7 @@ export function ChatPage() {
     if (!trimmed && images.length === 0 && documents.length === 0) return
     if (trimmed.length > MAX_MESSAGE_CHARS) {
       setFailure({
-        message: `訊息超過 ${MAX_MESSAGE_CHARS} 字`,
+        message: `消息超过 ${MAX_MESSAGE_CHARS} 字`,
         retryText: trimmed,
         retryImages: images,
         retryDocuments: documents,
@@ -689,7 +689,7 @@ export function ChatPage() {
         return
       }
       if (!finished) {
-        markFailed('連線已結束，但沒有收到完成事件')
+        markFailed('连接已结束，但没有收到完成事件')
       } else if (conversationRef.current) {
         await loadStoredMessages(conversationRef.current, {
           silent: true,
@@ -739,7 +739,7 @@ export function ChatPage() {
   async function removeConversation(id: string) {
     if (!site.ok) return
     if (sending && id === selectedId) {
-      throw new Error('正在產生回覆，請稍後再刪除')
+      throw new Error('正在生成回复，请稍后再删除')
     }
     await agentAiApi.deleteConversation(site.agentId, id)
     setConversations((current) => current.filter((item) => String(item.id) !== id))
@@ -759,7 +759,7 @@ export function ChatPage() {
         }
       })
       .catch(() => {
-        // 查詢失敗時不顯示分享狀態，使用者仍可從選單重新建立
+        // 查询失败时不显示分享状态，用户仍可从菜单重新建立
       })
     return () => {
       cancelled = true
@@ -781,9 +781,9 @@ export function ChatPage() {
       setHeaderNotice(
         copied
           ? shareToken
-            ? '分享快照已更新，連結已複製'
-            : '分享連結已複製'
-          : '分享已建立，但複製失敗，請再試一次',
+            ? '分享快照已更新，链接已复制'
+            : '分享链接已复制'
+          : '分享已建立，但复制失败，请再试一次',
       )
     } catch (error) {
       setHeaderNotice(errorMessage(error))
@@ -797,7 +797,7 @@ export function ChatPage() {
     try {
       await agentAiApi.revokeShare(site.agentId, selectedId)
       setShare(null)
-      setHeaderNotice('分享已撤銷')
+      setHeaderNotice('分享已撤销')
     } catch (error) {
       setHeaderNotice(errorMessage(error))
     }
@@ -838,7 +838,7 @@ export function ChatPage() {
     const lines: string[] = [`# ${activeTitle}`, '']
     for (const message of visibleMessages) {
       const attachmentNames = [
-        ...(message.images?.length ? [`圖片 ×${message.images.length}`] : []),
+        ...(message.images?.length ? [`图片 ×${message.images.length}`] : []),
         ...(message.documents?.map((doc) => doc.fileName) ?? []),
       ]
       if (!message.content && attachmentNames.length === 0) continue
@@ -869,7 +869,7 @@ export function ChatPage() {
   }
 
   const activeTitle =
-    conversations.find((item) => String(item.id) === selectedId)?.title?.trim() || (selectedId ? '對話' : '新對話')
+    conversations.find((item) => String(item.id) === selectedId)?.title?.trim() || (selectedId ? '对话' : '新对话')
 
   // 会话列表注入全站侧边栏（唯一的导航）；离开聊天页时清空。
   useEffect(() => {
@@ -906,24 +906,24 @@ export function ChatPage() {
         {attachError ? <p className="mb-2 text-center text-xs text-danger">{attachError}</p> : null}
         {sessionLocation.status === 'requesting' ? (
           <p className="mb-2 text-center text-xs text-gpt-muted" role="status">
-            正在取得定位…傳送不會等待
+            正在获取定位…发送不会等待
           </p>
         ) : null}
         {sessionLocation.status === 'failed' ? (
           <p className="mb-2 text-center text-xs text-danger" role="alert">
-            未能取得定位（拒絕、逾時或不可用），對話仍可繼續
+            未能获取定位（拒绝、超时或不可用），对话仍可继续
           </p>
         ) : null}
         {pending.length > 0 ? (
           <ul className="mb-2 flex flex-wrap gap-2">
             {pending.map((image) => (
               <li key={image.id} className="relative">
-                <button type="button" onClick={() => setLightboxSrc(imageSrc(image))} aria-label="放大圖片" className="cursor-zoom-in">
+                <button type="button" onClick={() => setLightboxSrc(imageSrc(image))} aria-label="放大图片" className="cursor-zoom-in">
                   <img src={imageSrc(image)} alt="" className="h-16 w-16 rounded-xl object-cover" />
                 </button>
                 <button
                   type="button"
-                  aria-label="移除圖片"
+                  aria-label="移除图片"
                   disabled={sending}
                   onClick={() => removePendingImage(image.id)}
                   className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gpt-ink text-gpt-canvas disabled:opacity-30"
@@ -959,7 +959,7 @@ export function ChatPage() {
         ) : null}
       {modelModes && effectiveMode !== mode ? (
         <p className="mb-1 text-right text-xs text-gpt-muted">
-          所選模式尚未配置，已自動使用 {effectiveMode === 'KEY' ? 'Key' : 'CLI'} 模式
+          所选模式尚未配置，已自动使用 {effectiveMode === 'KEY' ? 'Key' : 'CLI'} 模式
         </p>
       ) : null}
       {modeNotice ? (
@@ -990,21 +990,21 @@ export function ChatPage() {
       {modeEntries.length > 0 ? (
         <div className="mb-2 flex justify-end">
           <label className="flex items-center gap-2 text-xs text-gpt-muted">
-            下一則
+            下一条
             <select
-              aria-label="下一則使用的模型"
+              aria-label="下一条使用的模型"
               value={entryId ?? ''}
               disabled={sending}
               onChange={(event) => rememberEntry(event.target.value || null)}
               className="max-w-[14rem] rounded-full border border-gpt-line bg-gpt-canvas px-3 py-1 text-gpt-ink"
             >
-              <option value="">此模式的預設入口</option>
+              <option value="">此模式的默认入口</option>
               {modeEntries.map((item) => (
                 <option key={item.id} value={String(item.id)}>
                   {item.displayName}
                 </option>
               ))}
-              {entryId && !pickedEntry ? <option value={entryId}>已無法使用</option> : null}
+              {entryId && !pickedEntry ? <option value={entryId}>已无法使用</option> : null}
             </select>
           </label>
         </div>
@@ -1040,7 +1040,7 @@ export function ChatPage() {
         <div className="relative z-20 mb-0.5 shrink-0">
           <button
             type="button"
-            aria-label="附加內容"
+            aria-label="附加内容"
             aria-expanded={attachMenuOpen}
             disabled={sending || compressing}
             onClick={() => setAttachMenuOpen((open) => !open)}
@@ -1060,8 +1060,8 @@ export function ChatPage() {
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-gpt-hover disabled:opacity-40"
               >
                 <ImagePlus size={18} className="shrink-0 text-gpt-muted" />
-                附加圖片
-                <span className="ml-auto text-xs text-gpt-muted">最多 3 張</span>
+                附加图片
+                <span className="ml-auto text-xs text-gpt-muted">最多 3 张</span>
               </button>
               <button
                 type="button"
@@ -1080,7 +1080,7 @@ export function ChatPage() {
           ) : null}
         </div>
         <label className="sr-only" htmlFor="chat-draft">
-          訊息
+          消息
         </label>
         <textarea
           id="chat-draft"
@@ -1088,7 +1088,7 @@ export function ChatPage() {
           rows={1}
           value={draft}
           enterKeyHint="send"
-          placeholder="傳訊息給 Agent Portal"
+          placeholder="发消息给 Agent Portal"
           onChange={(event) => setDraft(event.target.value)}
           onPaste={onPasteFiles}
           onKeyDown={(event) => {
@@ -1105,17 +1105,17 @@ export function ChatPage() {
           disabled={sending}
           aria-label={
             sessionLocation.status === 'on' || sessionLocation.status === 'requesting'
-              ? '關閉定位'
-              : '開啟定位'
+              ? '关闭定位'
+              : '开启定位'
           }
           title={
             sessionLocation.status === 'on'
-              ? '定位已開啟，座標隨訊息送出；再點關閉'
+              ? '定位已开启，坐标随消息发出；再点关闭'
               : sessionLocation.status === 'requesting'
-                ? '正在取得定位…再點可取消'
+                ? '正在获取定位…再点可取消'
                 : sessionLocation.status === 'failed'
-                  ? '未能取得定位；可再試或繼續無定位對話'
-                  : '預設關閉。開啟後才請求定位，失敗不影響傳送'
+                  ? '未能获取定位；可再试或继续无定位对话'
+                  : '默认关闭。开启后才请求定位，失败不影响发送'
           }
           aria-pressed={sessionLocation.status === 'on' || sessionLocation.status === 'requesting'}
           className={
@@ -1135,8 +1135,8 @@ export function ChatPage() {
             type="button"
             onClick={toggleVoice}
             disabled={sending}
-            aria-label={speech.listening ? '停止語音輸入' : '語音輸入'}
-            title={speech.listening ? '停止語音輸入' : '語音輸入'}
+            aria-label={speech.listening ? '停止语音输入' : '语音输入'}
+            title={speech.listening ? '停止语音输入' : '语音输入'}
             className={
               speech.listening
                 ? 'mb-0.5 flex h-9 w-9 shrink-0 animate-pulse items-center justify-center rounded-full bg-danger-soft text-danger disabled:opacity-30'
@@ -1153,7 +1153,7 @@ export function ChatPage() {
             (historyLoading && !freshChat) ||
             (!sending && !draft.trim() && pending.length === 0 && pendingDocs.length === 0)
           }
-          aria-label={sending ? '停止生成' : '傳送'}
+          aria-label={sending ? '停止生成' : '发送'}
           className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gpt-ink text-gpt-canvas transition active:scale-95 disabled:opacity-30"
         >
           {sending ? <Square size={12} fill="currentColor" /> : <ArrowUp size={18} strokeWidth={2.4} />}
@@ -1161,7 +1161,7 @@ export function ChatPage() {
       </div>
       </div>
       <p className="mx-auto mt-2 max-w-3xl text-center text-xs text-gpt-muted">
-        回覆成功後寫入這個帳號。內容由 AI 產生，請自行確認。
+        回复成功后写入这个账号。内容由 AI 生成，请自行确认。
       </p>
     </form>
   )
@@ -1192,13 +1192,13 @@ export function ChatPage() {
         {headerNotice ? (
           <span className="shrink-0 text-xs text-danger">{headerNotice}</span>
         ) : selectedId ? (
-          <span className="shrink-0 text-xs text-gpt-muted">已儲存</span>
+          <span className="shrink-0 text-xs text-gpt-muted">已保存</span>
         ) : null}
         <button
           type="button"
           onClick={startNewChat}
-          aria-label="新對話"
-          title="新對話"
+          aria-label="新对话"
+          title="新对话"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gpt-muted transition hover:bg-gpt-hover hover:text-gpt-ink active:scale-95"
         >
           <SquarePen size={17} />
@@ -1207,7 +1207,7 @@ export function ChatPage() {
           <div className="relative shrink-0">
             <button
               type="button"
-              aria-label="對話操作"
+              aria-label="对话操作"
               aria-expanded={headerMenuOpen}
               onClick={() => {
                 setHeaderMenuOpen((open) => !open)
@@ -1229,14 +1229,14 @@ export function ChatPage() {
                 <div className="absolute right-0 top-full z-20 mt-1 w-52 rounded-2xl border border-gpt-line bg-gpt-canvas p-1.5 shadow-xl">
                   {headerConfirm ? (
                     <div className="px-2 py-1.5">
-                      <p className="text-sm">確定刪除此對話？</p>
+                      <p className="text-sm">确定删除此对话？</p>
                       <div className="mt-2 flex gap-2">
                         <button
                           type="button"
                           onClick={() => void deleteFromHeader()}
                           className="h-8 rounded-full bg-danger px-3 text-xs font-medium text-white"
                         >
-                          刪除
+                          删除
                         </button>
                         <button
                           type="button"
@@ -1256,7 +1256,7 @@ export function ChatPage() {
                           className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-gpt-hover"
                         >
                           <Download size={15} />
-                          下載此對話（Markdown）
+                          下载此对话（Markdown）
                         </button>
                       ) : null}
                       {selectedId && messages.length > 0 ? (
@@ -1266,7 +1266,7 @@ export function ChatPage() {
                           className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-gpt-hover"
                         >
                           <Share2 size={15} />
-                          {shareToken ? '更新分享並複製連結' : '分享此對話'}
+                          {shareToken ? '更新分享并复制链接' : '分享此对话'}
                         </button>
                       ) : null}
                       {shareToken ? (
@@ -1276,7 +1276,7 @@ export function ChatPage() {
                           className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-gpt-hover"
                         >
                           <Unlink size={15} />
-                          撤銷分享
+                          撤销分享
                         </button>
                       ) : null}
                       <button
@@ -1285,7 +1285,7 @@ export function ChatPage() {
                         className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm text-danger hover:bg-gpt-hover"
                       >
                         <Trash size={15} />
-                        刪除此對話
+                        删除此对话
                       </button>
                     </>
                   )}
@@ -1299,11 +1299,11 @@ export function ChatPage() {
       <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scrollRef} onScroll={onScrollArea} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-6">
-          {historyLoading && !freshChat ? <p className="text-sm text-gpt-muted">正在載入訊息…</p> : null}
+          {historyLoading && !freshChat ? <p className="text-sm text-gpt-muted">正在加载消息…</p> : null}
           {showEmpty ? (
             <div className="flex flex-1 flex-col items-center justify-center py-10">
               <h1 className="text-center text-[26px] font-semibold leading-snug tracking-tight md:text-[32px]">
-                {displayName ? `${displayName}，有什麼可以幫忙的？` : '有什麼可以幫忙的？'}
+                {displayName ? `${displayName}，有什么可以帮忙的？` : '有什么可以帮忙的？'}
               </h1>
               <div className="mt-9 w-full">{composer}</div>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -1332,7 +1332,7 @@ export function ChatPage() {
                   }}
                   className="mt-3 h-9 rounded-lg border border-gpt-line px-3 text-sm"
                 >
-                  重試
+                  重试
                 </button>
               ) : null}
             </div>
@@ -1367,11 +1367,11 @@ export function ChatPage() {
                         }}
                         rows={Math.min(6, Math.max(1, editDraft.split('\n').length))}
                         className="max-h-40 w-full resize-none bg-transparent px-1 py-1 text-[15px] leading-7 outline-none"
-                        aria-label="編輯訊息"
+                        aria-label="编辑消息"
                       />
                       {(message.documents?.length ?? 0) > 0 ? (
                         <p className="px-1 pb-1 text-xs text-gpt-muted">
-                          原附加文件只有檔名留存，重新傳送時不會帶上。
+                          原附加文件只有文件名留存，重新发送时不会带上。
                         </p>
                       ) : null}
                       <div className="flex justify-end gap-2 pt-1">
@@ -1388,7 +1388,7 @@ export function ChatPage() {
                           onClick={() => void submitEdit(message)}
                           className="h-9 rounded-full bg-gpt-ink px-3.5 text-sm text-gpt-canvas disabled:opacity-40"
                         >
-                          重新傳送
+                          重新发送
                         </button>
                       </div>
                     </div>
@@ -1417,12 +1417,12 @@ export function ChatPage() {
                             key={`${message.id}-${index}`}
                             type="button"
                             onClick={() => setLightboxSrc(imageSrc(image))}
-                            aria-label="放大圖片"
+                            aria-label="放大图片"
                             className="cursor-zoom-in"
                           >
                             <img
                               src={imageSrc(image)}
-                              alt="附件圖片"
+                              alt="附件图片"
                               className="max-h-48 max-w-full rounded-xl"
                             />
                           </button>
@@ -1492,8 +1492,8 @@ export function ChatPage() {
                       <p className="mt-2 text-xs text-danger">
                         {message.providerStatus
                           ? (PROVIDER_STATUS_TEXT[message.providerStatus] ??
-                            `AI 服務狀態：${message.providerStatus}`)
-                          : '尚未回傳 AI 服務狀態'}
+                            `AI 服务状态：${message.providerStatus}`)
+                          : '尚未返回 AI 服务状态'}
                       </p>
                     ) : null}
                   </div>
@@ -1502,8 +1502,8 @@ export function ChatPage() {
                       <button
                         type="button"
                         onClick={() => void copyReply(message.id, message.content)}
-                        aria-label="複製訊息"
-                        title={copyErrorId === message.id ? '無法複製，請再試一次' : '複製'}
+                        aria-label="复制消息"
+                        title={copyErrorId === message.id ? '无法复制，请再试一次' : '复制'}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink"
                       >
                         {copiedId === message.id ? <Check size={16} /> : <Copy size={16} />}
@@ -1512,8 +1512,8 @@ export function ChatPage() {
                         <button
                           type="button"
                           onClick={() => toggleSpeak(message)}
-                          aria-label={speakingId === message.id ? '停止朗讀' : '朗讀回覆'}
-                          title={speakingId === message.id ? '停止朗讀' : '朗讀'}
+                          aria-label={speakingId === message.id ? '停止朗读' : '朗读回复'}
+                          title={speakingId === message.id ? '停止朗读' : '朗读'}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink"
                         >
                           {speakingId === message.id ? <VolumeX size={16} /> : <Volume2 size={16} />}
@@ -1524,8 +1524,8 @@ export function ChatPage() {
                           type="button"
                           onClick={() => startEdit(message)}
                           disabled={sending}
-                          aria-label="編輯訊息"
-                          title="編輯"
+                          aria-label="编辑消息"
+                          title="编辑"
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink disabled:opacity-40"
                         >
                           <Pencil size={16} />
@@ -1536,7 +1536,7 @@ export function ChatPage() {
                           type="button"
                           onClick={() => void regenerate(message)}
                           disabled={sending}
-                          aria-label="重新生成回覆"
+                          aria-label="重新生成回复"
                           title="重新生成"
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink disabled:opacity-40"
                         >
@@ -1566,7 +1566,7 @@ export function ChatPage() {
                 disabled={sending}
                 className="h-9 shrink-0 rounded-full border border-gpt-line px-3 text-sm disabled:opacity-60"
               >
-                重試
+                重试
               </button>
             </div>
           ) : null}
@@ -1591,13 +1591,13 @@ export function ChatPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
           role="dialog"
-          aria-label="圖片預覽"
+          aria-label="图片预览"
           onClick={() => setLightboxSrc(null)}
         >
-          <img src={lightboxSrc} alt="附件圖片大圖" className="max-h-full max-w-full rounded-xl object-contain" />
+          <img src={lightboxSrc} alt="附件图片大图" className="max-h-full max-w-full rounded-xl object-contain" />
           <button
             type="button"
-            aria-label="關閉預覽"
+            aria-label="关闭预览"
             className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
           >
             <X size={19} />

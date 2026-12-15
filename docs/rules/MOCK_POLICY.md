@@ -16,18 +16,18 @@ last_verified: 2026-10-10
 
 | API 模块 | 路径前缀 |
 |----------|----------|
-| `siteApi` Core | `/admin/sites` |
-| `templateApi` | `/admin/templates` |
-| `appearanceApi` | `/admin/sites/{id}/appearance` |
-| `mediaApi` | `/admin/sites/{id}/media` |
-| `contentApi` | `/admin/sites/{id}/contents` |
-| `reservationApi` | `/admin/sites/{id}/reservations` |
-| `aiApi` | `/admin/sites/{id}/ai/**` |
+| `agentApi` Core（原 `siteApi`，文件 `api/apps/agentApi.ts`） | `/admin/agents` |
+| `templateApi` | **已移除**（模板模块 2026-10-27 下架；`src/api` 无此文件，后端无 `/templates` 端点） |
+| `appearanceApi` | `/admin/agents/{id}/appearance` |
+| `mediaApi` | `/admin/agents/{agentId}/media` |
+| `contentApi` | `/admin/agents/{agentId}/contents` |
+| `reservationApi` | **已移除**（预约功能 2026-10-27 下架；`src/api` 无此文件，后端无 `/reservations` 端点） |
+| `aiApi` | `/admin/agents/{agentId}/ai/**`（agent 级：Prompt/链/MCP 选择/知识库/会话/预览/运行探测）＋ `/admin/ai/**`（平台级：模型通道与入口、链模板、Prompt 模板、Skills、运行配置、MCP 配置、网关 Key、用量等）；由 `aiPlatformApi`／`aiKnowledgeApi`／`aiAgentRuntimeApi` 合并导出 |
 | `authApi` / `rbacApi` | `/auth/admin/**`、`/admin/**` RBAC |
 
 ## 无 Mock 域
 
-站点概览指标由 `deriveSiteRuntimeStatus` 用现有 REAL API 推导，不是独立 runtime-status 端点，也不走 mock。访问量与当日 AI 会话无后端时为 `null`。发布清单的 AI 配置以 prompt profile 是否已落库（`id != null`）为准。
+agent 概览指标由 `deriveAgentRuntimeStatus`（`api/apps/agentRuntimeStatus.ts`，原 `deriveSiteRuntimeStatus`）用现有 REAL API 推导，不是独立 runtime-status 端点，也不走 mock。访问量与当日 AI 会话无后端时为 `null`。发布清单的 AI 配置以 agent 已有 Prompt 工作副本为准（`promptTemplateId`、`systemPrompt`、`temperature` 任一非空；读取失败按未配置计）。
 
 旧 `api/ai/aiApi.ts` 与 `mocks/**` 已删除，不得接回页面。
 

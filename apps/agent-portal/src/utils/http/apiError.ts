@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message || '請求失敗'
+  if (error instanceof ApiError) return error.message || '请求失败'
   if (error instanceof Error && error.message) return error.message
-  return '請求失敗'
+  return '请求失败'
 }

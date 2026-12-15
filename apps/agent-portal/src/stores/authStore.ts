@@ -14,7 +14,7 @@ interface AuthState {
   user: AgentAuthUser | null
   site: SessionSite | null
   status: AuthStatus
-  /** 远端登出失败时的一次性提示；本地态已清除，不表示服务器已成功注销 */
+  /** 远端退出登录失败时的一次性提示；本地态已清除，不表示服务器已成功注销 */
   logoutNotice: string | null
   bootstrap: () => Promise<void>
   establishSession: (accessToken: string) => Promise<boolean>
@@ -22,7 +22,7 @@ interface AuthState {
   logout: () => Promise<void>
 }
 
-const REMOTE_LOGOUT_NOTICE = '遠端登出可能失敗，本地登入狀態已清除'
+const REMOTE_LOGOUT_NOTICE = '远端退出登录可能失败，本地登录状态已清除'
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,

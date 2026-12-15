@@ -17,7 +17,6 @@ export const ROUTE_PERMISSIONS: Record<string, string | readonly string[]> = {
   [ROUTES.apps.sites]: PERMISSION_CODES.agentList,
   [ROUTES.apps.agentCreate]: PERMISSION_CODES.agentCreate,
   [ROUTES.apps.style]: PERMISSION_CODES.agentList,
-  [ROUTES.operation.contents]: PERMISSION_CODES.contentList,
   [ROUTES.operation.files]: PERMISSION_CODES.mediaList,
   [ROUTES.ai.settings]: PERMISSION_CODES.aiModelRead,
   [ROUTES.ai.usage]: PERMISSION_CODES.aiModelRead,

@@ -686,7 +686,6 @@ _FIRST_PARTY_TOOLS = frozenset(
         "search_site_knowledge",
         "list_knowledge_documents",
         "get_site_info",
-        "list_site_contents",
         "query_site_table",
         "get_weather",
         "render_chart",

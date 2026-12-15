@@ -472,7 +472,7 @@ export default {
       basicSection: '基本信息',
       accessSection: '平台入口参考',
       accessHint: '只读。平台默认入口在模型 API 维护；本 Agent 链在配置 · 模型编辑。',
-      advancedSection: '站点外观与内容',
+      advancedSection: '文件与媒体',
       statusSection: '运行状态',
       statusActiveHint: '启用中，用户端可正常对话。',
       statusDisabledHint: '已停用，用户端无法访问。',

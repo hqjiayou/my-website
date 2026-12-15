@@ -34,7 +34,7 @@ export function KnowledgePage() {
     requestedDocumentId > 0 &&
     documents.some((document) => document.id === requestedDocumentId)
 
-  // 深鏈 doc 參數在列表就緒後於 render 期展開（避免 effect 內同步 setOpenDocumentId）
+  // 深链 doc 参数在列表就绪后于 render 期展开（避免 effect 内同步 setOpenDocumentId）
   if (deepLinkReady && appliedDocParam !== requestedDocumentId) {
     setAppliedDocParam(requestedDocumentId)
     setOpenDocumentId(requestedDocumentId)
@@ -61,7 +61,7 @@ export function KnowledgePage() {
     if (!site.ok || !deepLinkReady) return
     if (details[requestedDocumentId] !== undefined) return
     let cancelled = false
-    // loading UI 用 details[id] === undefined；勿在 effect 開頭同步 setState
+    // loading UI 用 details[id] === undefined；勿在 effect 开头同步 setState
     agentAiApi
       .getKnowledgeDocument(site.agentId, requestedDocumentId)
       .then((detail) => {
@@ -73,7 +73,7 @@ export function KnowledgePage() {
     return () => {
       cancelled = true
     }
-    // 只在深鏈或文件列表變化時拉取；details 由本次請求寫入。
+    // 只在深链或文件列表变化时拉取；details 由本次请求写入。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documents, requestedDocumentId, site.ok, deepLinkReady])
 
@@ -109,7 +109,7 @@ export function KnowledgePage() {
     return (
       <Screen>
         <main className="safe-x flex flex-1 flex-col overflow-y-auto px-page py-6">
-          <h1 className="text-2xl font-semibold">知識庫</h1>
+          <h1 className="text-2xl font-semibold">知识库</h1>
           <p className="mt-6 text-sm leading-6 text-danger">{site.message}</p>
         </main>
       </Screen>
@@ -123,13 +123,13 @@ export function KnowledgePage() {
   return (
     <Screen>
       <main className="safe-x flex flex-1 flex-col overflow-y-auto px-page py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">知識庫</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">知识库</h1>
         <p className="mt-2 text-sm leading-6 text-gpt-muted">
-          這裡只瀏覽文件。想找內容，
+          这里只浏览文件。想找内容，
           <Link to={ROUTES.chat} className="font-medium text-primary">
-            到 AI 對話裡問
+            到 AI 对话里问
           </Link>
-          ，agent 會在回答時替你檢索。
+          ，agent 会在回答时替你检索。
         </p>
 
         <div className="relative mt-6">
@@ -137,14 +137,14 @@ export function KnowledgePage() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜尋文件標題"
-            aria-label="搜尋文件標題"
+            placeholder="搜索文件标题"
+            aria-label="搜索文件标题"
             className="w-full rounded-full border border-gpt-line bg-gpt-canvas py-2.5 pl-9 pr-9 text-sm outline-none transition placeholder:text-gpt-muted focus:border-gpt-muted"
           />
           {query ? (
             <button
               type="button"
-              aria-label="清除搜尋"
+              aria-label="清除搜索"
               onClick={() => setQuery('')}
               className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink"
             >
@@ -156,7 +156,7 @@ export function KnowledgePage() {
         <Card className="mt-section">
           <CardTitle>全部文件{documents !== null ? `（${documents.length} 篇）` : ''}</CardTitle>
           {documents === null && !documentsError ? (
-            <div className="mt-3 flex flex-col gap-2.5" aria-label="載入中">
+            <div className="mt-3 flex flex-col gap-2.5" aria-label="加载中">
               <span className="h-4 w-2/3 animate-pulse rounded bg-gpt-hover" />
               <span className="h-4 w-1/2 animate-pulse rounded bg-gpt-hover" />
               <span className="h-4 w-3/5 animate-pulse rounded bg-gpt-hover" />
@@ -165,7 +165,7 @@ export function KnowledgePage() {
           {documentsError ? <p className="mt-3 text-sm leading-6 text-danger">{documentsError}</p> : null}
           {documents !== null && documents.length === 0 ? (
             <p className="mt-3 text-sm leading-6 text-gpt-muted">
-              這個站點尚無知識文件，請管理員在後台上傳。
+              这个站点尚无知识文件，请管理员在后台上传。
             </p>
           ) : null}
           {documents !== null && documents.length > 0 && visibleDocuments !== null && visibleDocuments.length === 0 ? (
@@ -197,13 +197,13 @@ export function KnowledgePage() {
                     {open ? (
                       <div className="px-2 pb-4">
                         {detail === 'loading' || detail === undefined ? (
-                          <div className="flex flex-col gap-2 pt-1" aria-label="載入中">
+                          <div className="flex flex-col gap-2 pt-1" aria-label="加载中">
                             <span className="h-4 w-full animate-pulse rounded bg-gpt-hover" />
                             <span className="h-4 w-5/6 animate-pulse rounded bg-gpt-hover" />
                             <span className="h-4 w-2/3 animate-pulse rounded bg-gpt-hover" />
                           </div>
                         ) : detail === 'error' ? (
-                          <p className="text-sm text-danger">文件載入失敗，請稍後重試</p>
+                          <p className="text-sm text-danger">文件加载失败，请稍后重试</p>
                         ) : (
                           <div id={`kb-doc-${document.id}`}>
                             <MarkdownText>{detail.content}</MarkdownText>

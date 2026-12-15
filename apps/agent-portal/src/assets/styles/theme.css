@@ -1,6 +1,6 @@
 /**
- * 門戶設計 tokens。主色 #0f3d3e（深青）及其衍生。
- * 色值以 RGB 通道留在 :root，Tailwind 工具類經 @theme 引用，頁面不再寫散落色值。
+ * 门户设计 tokens。主色 #0f3d3e（深青）及其衍生。
+ * 色值以 RGB 通道留在 :root，Tailwind 工具类经 @theme 引用，页面不再写散落色值。
  */
 :root {
   color-scheme: light;
@@ -13,19 +13,19 @@
   --primary-foreground: 244 251 251;
   --danger: 159 45 45;
 
-  /* GPT 式中性色，Agent Portal 各頁共用。 */
+  /* GPT 式中性色，Agent Portal 各页共用。 */
   --gpt-canvas: 255 255 255;
   --gpt-sidebar: 247 247 248;
   --gpt-ink: 13 13 13;
   --gpt-muted: 110 110 110;
   --gpt-line: 229 229 229;
   --gpt-user: 236 236 236;
-  /* 代碼塊專用：不隨深淺色語義翻轉，兩種模式都保持深底亮字。 */
+  /* 代码块专用：不随深浅色语义翻转，两种模式都保持深底亮字。 */
   --gpt-code-bg: 13 13 13;
   --gpt-code-fg: 255 255 255;
 }
 
-/* 深色模式（GPT 配色）：<html class="dark"> 時整套變量覆寫，工具類不動。 */
+/* 深色模式（GPT 配色）：<html class="dark"> 时整套变量覆写，工具类不动。 */
 .dark {
   color-scheme: dark;
   --background: 33 33 33;

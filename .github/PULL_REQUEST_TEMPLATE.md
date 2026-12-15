@@ -31,6 +31,6 @@ Closes #
 
 ## 提交规范
 
-- [ ] 每笔提交标题为 Conventional Commits（`feat/fix/docs/chore/ci/test/refactor/style(scope): …`），无空洞訊息（如 `no message`、`wip`、`update`）
+- [ ] 每笔提交标题为 Conventional Commits（`feat/fix/docs/chore/ci/test/refactor/style(scope): …`），无空洞信息（如 `no message`、`wip`、`update`）
 - [ ] 单笔提交单一关切；混杂改动已拆笔
-- [ ] 本次发现的範圍外問題已另開 Issue 並在上方回鏈，未混進本次 diff
+- [ ] 本次发现的范围外问题已另开 Issue 并在上方回链，未混进本次 diff

@@ -19,9 +19,9 @@ export type ProcessStep =
     }
 
 const TOOL_LABELS: Record<string, string> = {
-  search_site_knowledge: '檢索知識庫',
-  get_site_info: '查詢站點資訊',
-  list_site_contents: '列出站點內容',
+  search_site_knowledge: '检索知识库',
+  get_site_info: '查询站点信息',
+  list_site_contents: '列出站点内容',
 }
 
 function toolLabel(name: string): string {
@@ -35,15 +35,15 @@ function summarize(steps: ProcessStep[]): string {
   for (const step of steps) {
     if (step.kind !== 'tool') continue
     if (step.name === 'search_site_knowledge' && step.summary) {
-      parts.push(`檢索「${step.summary.query}」命中 ${step.summary.hitCount} 篇`)
+      parts.push(`检索「${step.summary.query}」命中 ${step.summary.hitCount} 篇`)
     } else if (step.name === 'search_site_knowledge') {
-      parts.push('檢索知識庫')
+      parts.push('检索知识库')
     } else {
       otherTools += 1
     }
   }
   if (otherTools > 0) parts.push(`工具 ${otherTools} 次`)
-  return parts.join(' · ') || '處理過程'
+  return parts.join(' · ') || '处理过程'
 }
 
 function ToolDetail({ step }: { step: Extract<ProcessStep, { kind: 'tool' }> }) {
@@ -115,7 +115,7 @@ export function ProcessTimeline({ steps, live }: { steps: ProcessStep[]; live: b
               </span>
               <span className="font-medium">{toolLabel(step.name)}</span>
               <ToolDetail step={step} />
-              {step.status === 'failed' ? <span className="text-danger">失敗</span> : null}
+              {step.status === 'failed' ? <span className="text-danger">失败</span> : null}
             </li>
           ),
         )}

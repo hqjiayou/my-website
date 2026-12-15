@@ -42,7 +42,7 @@ const denyMsgCmds = [
   "git commit --message=temp",
 ];
 for (const cmd of denyMsgCmds) {
-  test(`deny (空洞訊息): ${cmd}`, () => {
+  test(`deny (空洞信息): ${cmd}`, () => {
     assert.strictEqual((shellVerdict(cmd) || [])[0], "deny");
   });
 }

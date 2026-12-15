@@ -45,7 +45,7 @@ public class LocalizedMessageServiceImpl implements LocalizedMessageService {
     public String getMessage(String messageKey, Locale locale, Object... args) {
         Locale resolved = locale != null ? locale : i18nProperties.resolvedDefaultLocale();
         try {
-            // messages.properties(JA) 作为 bundle 根的 Spring 既定回退，已覆盖 zh/en 缺失 key → 日文
+            // messages.properties(简体中文) 作为 bundle 根的 Spring 既定回退，已覆盖 ja/en 缺失 key → 简体中文
             return messageSource.getMessage(messageKey, args, resolved);
         } catch (NoSuchMessageException ignored) {
             log.warn("Missing message key '{}' for locale {} (fallback message not found)", messageKey, resolved);

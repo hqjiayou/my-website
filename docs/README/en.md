@@ -2,15 +2,16 @@
 
 Language list: [`docs/README.md`](../README.md#项目介绍多语言). This page: English
 
-A centrally managed collection of sites. One admin console (`apps/admin-web`), one Java backend (`services/website-services`), one Python AI execution service (`services/agent-services`), and one site-user client (`apps/agent-portal`). The public visitor frontend (former `apps/site-web`) was removed on 2026-10-28.
+An Agent-centric monorepo. One admin console (`apps/admin-web`), one Java backend (`services/website-services`), one Python AI execution service (`services/agent-services`), one CLI proxy service (`services/proxy-services`), and one site-user client (`apps/agent-portal`). The public visitor frontend (former `apps/site-web`) was removed on 2026-10-28.
 
 ## Positioning
 
-- One admin console manages every site in the collection.
-- The site-user client is `apps/agent-portal` (login + AI chat). Site APIs live in Java `agent-app` (formerly site-app; renamed and merged on 2026-10-28).
-- `apps/admin-web` is the console for both the platform and each site.
-- `services/website-services` is the Java stack: a **shared gateway**, a **standalone auth service (`auth`)**, admin APIs, site APIs, and infra adapters. **JWT is RS256 + JWKS** (Auth signs; business services verify via JWKS).
+- One admin console (`apps/admin-web`) creates and manages many Agents (prompt, model chain, knowledge bases, MCP / Skills, published revisions); Agent users talk to them through `apps/agent-portal`.
+- The site-user client is `apps/agent-portal` (login + AI chat). Agent business APIs live in Java `agent-app` (formerly site-app; renamed and merged on 2026-10-28).
+- `apps/admin-web` is the console for both the platform and each Agent.
+- `services/website-services` is the Java stack: a **shared gateway**, a **standalone auth service (`auth`)**, admin APIs, Agent business APIs (the `agent` module = `agent-core` + `agent-app`), and infra adapters. **JWT is RS256 + JWKS** (Auth signs; business services verify via JWKS).
 - `services/agent-services` is the **Python 3.13 + FastAPI + Pydantic AI 2.54** AI Execution Runtime (internal only; not exposed through the gateway). Java holds business truth; Python only executes AI (ADR-0005). Without `AI_MODEL` the process still starts and calls fail honestly (ADR-0004).
+- `services/proxy-services` is a Go CLI proxy-pool process (a vendored copy of upstream CLIProxyAPI): it exposes OAuth subscription accounts as OpenAI-compatible endpoints for `agent-services` to call, managed from the admin console (not part of Java).
 
 ## Layout
 
@@ -22,6 +23,7 @@ my-website/
 ├── docs                  # three shelves: now / spec / history — see docs/README.md
 └── services
     ├── agent-services
+    ├── proxy-services
     └── website-services
 ```
 
@@ -33,12 +35,12 @@ my-website/
 
 Site-user client (login / AI chat). Public visitor frontend `apps/site-web/` was removed on 2026-10-28 — do not look for it.
 
-Site APIs go through `website-services/gateway`.  
+Agent APIs go through `website-services/gateway`.  
 **Agent Auth (former Site Auth): backend done** (`/api/auth/agent/**` login / refresh / logout; `GET /api/agent/auth/me` on agent-app). **Frontend is wired in agent-portal** (see [`docs/overview/CURRENT_STATE.md`](../overview/CURRENT_STATE.md)).
 
 ### apps/admin-web
 
-Admin console. Core verticals (Agent / User / Appearance / Media / Content / RBAC) and site AI management use real APIs. (Template and Reservation were removed on 2026-10-27.) Without `AI_MODEL`, preview fails honestly. Analytics / System and similar pages are still placeholders.
+Admin console. Core verticals (Agent / User / Appearance / Media / Content / RBAC) and Agent AI management use real APIs. (Template and Reservation were removed on 2026-10-27.) Without `AI_MODEL`, preview fails honestly. Analytics / System and similar pages are still placeholders.
 
 Docs:
 
@@ -55,13 +57,13 @@ Runtime modules:
 - `gateway`: shared API gateway, port `8080`
 - `auth`: **shared auth** (Admin login / refresh / logout, JWT issuance), port `8083`
 - `admin`: admin API (OAuth2 Resource Server + business), port `8081`
-- `agent/agent-app`: site business API, port `8082`
+- `agent/agent-app`: Agent business API (the `agent` parent module = `agent-core` + `agent-app`), port `8082`
 
 Shared modules:
 
 - `common`: shared responses, error codes, exceptions, paging; **`common.security`** thin JWT / identity contracts
 - `infra`: PostgreSQL, Redis, MinIO / S3, MyBatis-Plus, Flyway, **system-message i18n**
-- `agent/agent-core`: shared site entities and mappers (users, content, site AI) plus `HttpAgentClient` and Java↔Python contract DTOs (former site-core and agent client library merged here on 2026-10-28)
+- `agent/agent-core`: shared Agent entities and mappers (users, content, Agent AI) plus `HttpAgentClient` and Java↔Python contract DTOs (former site-core and agent client library merged here on 2026-10-28)
 
 Docs:
 
@@ -85,6 +87,10 @@ Internal APIs (require `X-Internal-Service-Token`; called only by Java `HttpAgen
 Public liveness: `GET /health` (process up only). Missing `AGENT_INTERNAL_SERVICE_TOKEN` refuses startup; missing `AI_MODEL` still starts, chat returns 503.
 
 See [`services/agent-services/README.md`](../../services/agent-services/README.md) (former Agent design docs removed on 2026-10-29; check git history).
+
+### services/proxy-services
+
+CLI proxy-pool process (Go; a vendored copy of upstream CLIProxyAPI, local patches in `services/proxy-services/docs/LOCAL_PATCHES.md`), default port `8317`. It exposes Codex / Claude / Antigravity / Muse Code and other OAuth subscription accounts as OpenAI-compatible endpoints, called through the `openai:` model spec of `agent-services`; the admin console "Model API" page logs accounts in and manages client keys with the management password. Not part of Java. Startup and password: [`docs/operations/LOCAL_DEVELOPMENT.md`](../operations/LOCAL_DEVELOPMENT.md) §4.1; details in [`services/proxy-services/README.md`](../../services/proxy-services/README.md).
 
 ## Call graph
 

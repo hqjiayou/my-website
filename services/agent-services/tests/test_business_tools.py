@@ -45,21 +45,22 @@ async def test_client_encodes_agent_id_and_hides_error_body() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured.append(request)
-        if request.url.path.endswith("/contents"):
-            return httpx.Response(500, text="token=secret-stack")
-        return httpx.Response(200, text="not-json")
+        return httpx.Response(500, text="token=secret-stack")
 
     client = _client_with(handler)
     try:
-        await client.list_site_contents("7/../other")
+        await client.get_site_summary("7/../other")
         raise AssertionError("expected BusinessApiError")
     except BusinessApiError as exc:
         assert "secret-stack" not in str(exc)
         assert "HTTP 500" in str(exc)
-    assert b"/internal/agent/v1/agents/7%2F..%2Fother/contents" in captured[0].url.raw_path
+    assert b"/internal/agent/v1/agents/7%2F..%2Fother" in captured[0].url.raw_path
+
+    def bad_json(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="not-json")
 
     try:
-        await client.get_site_summary("7")
+        await _client_with(bad_json).get_site_summary("7")
         raise AssertionError("expected BusinessApiError")
     except BusinessApiError as exc:
         assert "not-json" not in str(exc)

@@ -18,7 +18,6 @@ import com.mywebsite.admin.dto.AdminMediaDtos.AdminMediaListQuery;
 import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.entity.AdminMediaEntity;
 import com.mywebsite.admin.entity.AdminMediaReferenceEntity;
-import com.mywebsite.admin.mapper.AdminContentMapper;
 import com.mywebsite.admin.mapper.AdminMediaMapper;
 import com.mywebsite.admin.mapper.AdminMediaMapper.AdminMediaListRow;
 import com.mywebsite.admin.mapper.AdminMediaReferenceMapper;
@@ -60,8 +59,6 @@ class AdminMediaServiceImplPlatformTest {
     @Mock
     private AdminAgentMapper adminAgentMapper;
 
-    @Mock
-    private AdminContentMapper adminContentMapper;
 
     @Mock
     private ObjectStorageService objectStorageService;
@@ -76,7 +73,6 @@ class AdminMediaServiceImplPlatformTest {
                 adminMediaMapper,
                 adminMediaReferenceMapper,
                 adminAgentMapper,
-                adminContentMapper,
                 objectStorageService,
                 storageProperties,
                 new AdminMediaProperties());
@@ -279,10 +275,9 @@ class AdminMediaServiceImplPlatformTest {
     // ---------- delete 拦截顺序 ----------
 
     @Test
-    void delete_blockedByAgentReferencesAfterContentCheck() {
+    void delete_blockedByAgentReferences() {
         siteExists(AGENT_A);
         when(adminMediaMapper.selectById(MEDIA_ID)).thenReturn(media(AGENT_A, "PLATFORM"));
-        when(adminContentMapper.selectCount(any())).thenReturn(0L);
         when(adminMediaReferenceMapper.selectCount(any())).thenReturn(2L);
 
         assertThatThrownBy(() -> service.deleteMedia(AGENT_A, MEDIA_ID))
@@ -294,20 +289,6 @@ class AdminMediaServiceImplPlatformTest {
         verify(adminMediaMapper, never()).deleteById(any(java.io.Serializable.class));
     }
 
-    @Test
-    void delete_contentReferenceStillCheckedFirst() {
-        siteExists(AGENT_A);
-        when(adminMediaMapper.selectById(MEDIA_ID)).thenReturn(media(AGENT_A, "PLATFORM"));
-        when(adminContentMapper.selectCount(any())).thenReturn(1L);
-
-        assertThatThrownBy(() -> service.deleteMedia(AGENT_A, MEDIA_ID))
-                .isInstanceOfSatisfying(BusinessException.class, ex -> {
-                    assertThat(ex.getCode()).isEqualTo(ErrorCode.CONFLICT.getCode());
-                    assertThat(ex.getMessageKey())
-                            .isEqualTo(AdminMediaMessageKeys.MEDIA_REFERENCED_BY_CONTENT);
-                });
-        verify(adminMediaReferenceMapper, never()).selectCount(any());
-    }
 
     // ---------- 删站级联 ----------
 

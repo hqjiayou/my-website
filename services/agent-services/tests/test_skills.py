@@ -279,7 +279,7 @@ def test_invalid_skills_instruction_budget_fails_startup(
     for value in ("nope", 1.5):
         with pytest.raises(ValidationError):
             create_app(make_settings(agent_skills_max_instruction_chars=value))
-    # 部署實際路徑是環境變數字面量：非整數一律在 Settings 建構期失敗。
+    # 部署实际路径是环境变量字面量：非整数一律在 Settings 构造期失败。
     monkeypatch.setenv("AGENT_SKILLS_MAX_INSTRUCTION_CHARS", "true")
     with pytest.raises(ValidationError):
         Settings()

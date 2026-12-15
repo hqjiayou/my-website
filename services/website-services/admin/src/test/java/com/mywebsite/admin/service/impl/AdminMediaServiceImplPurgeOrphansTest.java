@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 
 import com.mywebsite.admin.constant.AdminMediaConstants;
 import com.mywebsite.admin.entity.AdminMediaEntity;
-import com.mywebsite.admin.mapper.AdminContentMapper;
 import com.mywebsite.admin.mapper.AdminMediaMapper;
 import com.mywebsite.admin.mapper.AdminMediaReferenceMapper;
 import com.mywebsite.admin.mapper.AdminAgentMapper;
@@ -48,8 +47,6 @@ class AdminMediaServiceImplPurgeOrphansTest {
     @Mock
     private AdminAgentMapper adminAgentMapper;
 
-    @Mock
-    private AdminContentMapper adminContentMapper;
 
     @Mock
     private ObjectStorageService objectStorageService;
@@ -69,7 +66,6 @@ class AdminMediaServiceImplPurgeOrphansTest {
                 adminMediaMapper,
                 adminMediaReferenceMapper,
                 adminAgentMapper,
-                adminContentMapper,
                 objectStorageService,
                 storageProperties,
                 mediaProperties);

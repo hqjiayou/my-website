@@ -7,14 +7,14 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** 国际化应用级配置（BCP 47 语言标签字符串，如 {@code ja-JP}）。 */
+/** 国际化应用级配置（BCP 47 语言标签字符串，如 {@code zh-CN}）。 */
 @ConfigurationProperties(prefix = "app.i18n")
 public class I18nProperties {
 
     /**
-     * 系统缺省回退语言；应放在各模块 {@code messages.properties}（日文）中。
+     * 系统缺省回退语言；应放在各模块 {@code messages.properties}（简体中文）中。
      */
-    private String defaultLocale = "ja-JP";
+    private String defaultLocale = "zh-CN";
 
     private List<String> supportedLocales = List.of("ja-JP", "zh-CN", "en-US");
 

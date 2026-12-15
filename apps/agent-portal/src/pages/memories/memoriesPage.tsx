@@ -72,7 +72,7 @@ export function MemoriesPage() {
     return (
       <Screen>
         <main className="safe-x flex flex-1 flex-col overflow-y-auto px-page py-6">
-          <h1 className="text-2xl font-semibold">我的記憶</h1>
+          <h1 className="text-2xl font-semibold">我的记忆</h1>
           <p className="mt-6 text-sm leading-6 text-danger">{site.message}</p>
         </main>
       </Screen>
@@ -82,14 +82,14 @@ export function MemoriesPage() {
   return (
     <Screen>
       <main className="safe-x flex flex-1 flex-col overflow-y-auto px-page py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">我的記憶</h1>
-        <p className="mt-2 text-sm leading-6 text-gpt-muted">最多保留 50 條，超出自動移除最舊的。</p>
+        <h1 className="text-2xl font-semibold tracking-tight">我的记忆</h1>
+        <p className="mt-2 text-sm leading-6 text-gpt-muted">最多保留 50 条，超出自动移除最旧的。</p>
         <div className="mt-section flex flex-col">
         {items.length > 0 ? (
           <div className="mb-4">
             {confirmClear ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-gpt-muted">確定清空全部記憶？</span>
+                <span className="text-sm text-gpt-muted">确定清空全部记忆？</span>
                 <button
                   type="button"
                   disabled={pending}
@@ -123,7 +123,7 @@ export function MemoriesPage() {
           </div>
         ) : null}
         {loading ? (
-          <div className="flex flex-col gap-stack" aria-label="載入中">
+          <div className="flex flex-col gap-stack" aria-label="加载中">
             <span className="h-24 animate-pulse rounded-2xl bg-gpt-hover" />
             <span className="h-24 animate-pulse rounded-2xl bg-gpt-hover" />
           </div>
@@ -134,7 +134,7 @@ export function MemoriesPage() {
           </p>
         ) : null}
         {!loading && !error && items.length === 0 ? (
-          <p className="text-sm leading-6 text-gpt-muted">還沒有記住的內容。對話裡提到的長期偏好會出現在這裡。</p>
+          <p className="text-sm leading-6 text-gpt-muted">还没有记住的内容。对话里提到的长期偏好会出现在这里。</p>
         ) : null}
         {!loading && items.length > 0 ? (
           <ul className="flex flex-col gap-stack">
@@ -147,14 +147,14 @@ export function MemoriesPage() {
                   <p className="mt-2 text-xs text-gpt-muted">{formatTime(item.createdAt)}</p>
                   {confirming ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-gpt-muted">確定刪除此記憶？</span>
+                      <span className="text-xs text-gpt-muted">确定删除此记忆？</span>
                       <button
                         type="button"
                         disabled={pending}
                         onClick={() => void removeOne(id)}
                         className="h-8 rounded-lg px-2 text-xs text-danger disabled:opacity-60"
                       >
-                        刪除
+                        删除
                       </button>
                       <button
                         type="button"
@@ -173,8 +173,8 @@ export function MemoriesPage() {
                         setConfirmClear(false)
                         setConfirmId(id)
                       }}
-                      aria-label="刪除此記憶"
-                      title="刪除"
+                      aria-label="删除此记忆"
+                      title="删除"
                       className="mt-3 flex h-8 w-8 items-center justify-center rounded-lg text-danger transition hover:bg-gpt-hover disabled:opacity-60"
                     >
                       <Trash size={15} />
@@ -195,5 +195,5 @@ function formatTime(value: string | null): string {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }

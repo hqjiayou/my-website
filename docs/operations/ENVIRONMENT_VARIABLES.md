@@ -55,8 +55,8 @@ last_verified: 2026-10-30
 | 变量 | 必填 | 代码默认 | 说明 |
 |------|------|----------|------|
 | `MINIO_ENDPOINT` | 否 | `http://localhost:9000` | |
-| `MINIO_ACCESS_KEY` | **是**（用存储时） | `CHANGE_ME`（占位；個別模块默认空） | 须与 local-stack MinIO root 一致 |
-| `MINIO_SECRET_KEY` | **是**（用存储时） | `CHANGE_ME`（占位；個別模块默认空） | |
+| `MINIO_ACCESS_KEY` | **是**（用存储时） | `CHANGE_ME`（占位；个别模块默认空） | 须与 local-stack MinIO root 一致 |
+| `MINIO_SECRET_KEY` | **是**（用存储时） | `CHANGE_ME`（占位；个别模块默认空） | |
 | `MINIO_BUCKET` | 否 | `uploads` | |
 | `MINIO_SECURE` | 否 | `false` | 是否 HTTPS 访问 MinIO |
 
@@ -83,6 +83,17 @@ last_verified: 2026-10-30
 | 变量 | 必填 | 代码默认 | 说明 |
 |------|------|----------|------|
 | `SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_TRUSTED_PROXIES` | 否，且不要设置 | `(?!)`（写在 `application.yml` 与 `application-prod.yml`） | 覆盖该值会让匹配到的对端用转发头第一段替换 TCP 地址。不是 `(?!)` 时 `ClientIpGatewayFilter` 拒绝启动。口径见 [`SECURITY.md`](./SECURITY.md) |
+
+## 6.1 Java：i18n（auth / admin / agent-app）
+
+出处：各模块 `application.yml` 的 `app.i18n`（`I18nProperties`）。一般不经环境变量覆盖。
+
+| 配置键 | 必填 | 代码默认 | 说明 |
+|--------|------|----------|------|
+| `app.i18n.default-locale` | 否 | `zh-CN` | 无 `Accept-Language` 或不在支持列表时回退；根 `messages.properties` 为简体中文 |
+| `app.i18n.supported-locales` | 否 | `ja-JP`, `zh-CN`, `en-US` | BCP 47；日文在 `messages_ja_JP.properties` |
+
+admin-web 请求会带 `Accept-Language`（取自用户偏好，默认 `zh-CN`）；agent-portal 固定 `zh-CN`。
 
 ## 7. Python：agent-services
 
@@ -152,9 +163,9 @@ last_verified: 2026-10-30
 | 变量 | 哪个应用 | 必填 | 代码默认 | 说明 |
 |------|----------|------|----------|------|
 | `VITE_API_BASE_URL` | admin-web | 否 | `/api`（`src/utils/http/axios.ts`、`src/api/aiApi.ts` 的 `?? '/api'`） | API 基地址；dev 时经 vite proxy 走 gateway |
-| `VITE_SITE_WEB_BASE_URL` | admin-web | 否 | 空（回退 `localhost:5174` 的 agent-portal 地址） | 「访问站点」链接用的已部署前台地址（`src/utils/agentWebUrl.ts`）。变量名是历史名，指向的是 agent-portal，不是已删除的 site-web |
+| `VITE_SITE_WEB_BASE_URL` | admin-web | 否 | 空（回退 `localhost:5174` 的 agent-portal 地址） | 「访问前台」链接用的已部署 agent-portal 地址（`src/utils/agentWebUrl.ts`）。变量名是历史名，指向的是 agent-portal，不是已删除的 site-web |
 | `VITE_API_BASE_URL` | agent-portal | 否 | 空（同源相对路径，`src/config/env.ts`） | |
-| `VITE_PORTAL_AGENT_ID` | agent-portal | 否 | 空 | 正整数；仅作登录会话缺失时的后备站点 ID（`/api/agent/{agentId}/ai/**`）。根 compose 部署时它是 `web` 的 build arg，改值必须重建镜像 |
+| `VITE_PORTAL_AGENT_ID` | agent-portal | 否 | 空 | 正整数；仅作登录会话缺失时的后备 Agent ID（`/api/agent/{agentId}/ai/**`）。根 compose 部署时它是 `web` 的 build arg，改值必须重建镜像 |
 | `VITE_USE_MOCK` | admin-web | — | — | **已无消费者**，不因该变量切换 mock / real（见 `../rules/MOCK_POLICY.md`） |
 
 ## 9. 根 compose（自架部署）读的 `.env`

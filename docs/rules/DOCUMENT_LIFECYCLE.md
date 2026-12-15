@@ -4,7 +4,7 @@
 artifact_type: SPEC
 status: CURRENT
 owner: docs-governance
-last_verified: 2026-08-09
+last_verified: 2026-12-15
 ```
 
 ## 允许的文档状态

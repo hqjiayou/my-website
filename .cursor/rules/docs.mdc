@@ -17,7 +17,7 @@ alwaysApply: false
 
 ## 不得作为当前实现依据
 
-`docs/implementation-history/`、`docs/audit/archive/`、`docs/analysis/archive/`、`docs/archive/`。
+下列目录已于 **2026-10-29** 整体移除，**不得**作为当前实现依据，也**不得**再新建为 SoT：原 `docs/implementation-history/`、`docs/audit/`、`docs/analysis/`、`docs/archive/`（需要当时文字看 git 历史）。
 
 ## 写法
 

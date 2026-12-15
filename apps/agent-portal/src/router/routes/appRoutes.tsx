@@ -19,10 +19,10 @@ const MemoriesPage = lazyNamed(() => import('@/pages/memories/memoriesPage'), 'M
 
 function PageFallback({ fullScreen }: { fullScreen?: boolean }) {
   if (fullScreen) {
-    return <FullScreenStatus text="載入中…" />
+    return <FullScreenStatus text="加载中…" />
   }
   return (
-    <div className="flex flex-1 items-center justify-center px-6 text-sm text-gpt-muted">載入中…</div>
+    <div className="flex flex-1 items-center justify-center px-6 text-sm text-gpt-muted">加载中…</div>
   )
 }
 

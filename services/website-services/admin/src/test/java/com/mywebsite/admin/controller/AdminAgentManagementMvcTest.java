@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mywebsite.admin.dto.AdminAppearanceDtos.AdminAppearanceConfigV1Dto;
 import com.mywebsite.admin.dto.AdminAiPromptTemplateDtos.AdminAgentPromptConfigUpdateRequest;
 import com.mywebsite.admin.dto.AdminAiPromptTemplateDtos.AdminAgentPromptLoadTemplateRequest;
 import com.mywebsite.admin.dto.AdminAgentDtos.AdminAgentCreateRequest;
@@ -219,26 +218,6 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data.agentType").value("My-Docs_2"));
     }
 
-    @Test
-    void createWithAppearanceAndCustomTag() throws Exception {
-        String token = tokenFor(500L);
-        String agentCode = "app_" + Long.toHexString(System.nanoTime());
-
-        // 模板下架后 appearance 独立给出即可创建，与站点标签无关。
-        mockMvc.perform(post("/api/admin/agents")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(new AdminAgentCreateRequest(
-                                agentCode,
-                                "Decoupled",
-                                "PERSONAL",
-                                null,
-                                null,
-                                new AdminAppearanceConfigV1Dto(
-                                        "#B91C1C", "modern", "rounded", "left-text-right-visual")))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.agentType").value("PERSONAL"));
-    }
 
     @Test
     void createForbiddenWithoutCreatePermission() throws Exception {
@@ -247,7 +226,7 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(100L))
                         .contentType(APPLICATION_JSON)
                         .content(MAPPER.writeValueAsString(
-                                new AdminAgentCreateRequest("no_perm_site", "n", "CAKE", null, null, null))))
+                                new AdminAgentCreateRequest("no_perm_site", "n", "CAKE", null, null))))
                 .andExpect(status().isForbidden());
     }
 
@@ -337,8 +316,7 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
         MvcResult created = mockMvc.perform(post("/api/admin/agents")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(new AdminAgentCreateRequest(
-                                agentCode, "First", "GYOSEISHOSHI", null, null, null))))
+                        .content(MAPPER.writeValueAsString(new AdminAgentCreateRequest(agentCode, "First", "GYOSEISHOSHI", null, null))))
                 .andExpect(status().isOk())
                 .andReturn();
         long id = MAPPER.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
@@ -349,14 +327,13 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
         mockMvc.perform(post("/api/admin/agents")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(APPLICATION_JSON)
-                        .content(MAPPER.writeValueAsString(new AdminAgentCreateRequest(
-                                agentCode, "Second", "GYOSEISHOSHI", null, null, null))))
+                        .content(MAPPER.writeValueAsString(new AdminAgentCreateRequest(agentCode, "Second", "GYOSEISHOSHI", null, null))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.agentCode").value(agentCode));
     }
 
     @Test
-    void softDeleteAgentWithAppearanceSetsDeletedAt() throws Exception {
+    void softDeleteAgentSetsDeletedAt() throws Exception {
         String token = tokenFor(500L);
         String agentCode = "sda_" + Long.toHexString(System.nanoTime());
         MvcResult created = mockMvc.perform(post("/api/admin/agents")
@@ -367,9 +344,7 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
                                 "SoftDelAt",
                                 "CAR_REPAIR",
                                 null,
-                                null,
-                                new AdminAppearanceConfigV1Dto(
-                                        "#B91C1C", "modern", "rounded", "left-text-right-visual")))))
+                                null))))
                 .andExpect(status().isOk())
                 .andReturn();
         long agentId = MAPPER.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
@@ -379,12 +354,8 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
 
         Map<String, Object> agent = jdbcTemplate.queryForMap(
                 "SELECT deleted, deleted_at FROM agent WHERE id = ?", agentId);
-        Map<String, Object> appearance = jdbcTemplate.queryForMap(
-                "SELECT deleted, deleted_at FROM site_appearance WHERE site_id = ?", agentId);
         assertThat(agent.get("deleted")).isEqualTo(true);
         assertThat(agent.get("deleted_at")).isNotNull();
-        assertThat(appearance.get("deleted")).isEqualTo(true);
-        assertThat(appearance.get("deleted_at")).isNotNull();
     }
 
     @Test

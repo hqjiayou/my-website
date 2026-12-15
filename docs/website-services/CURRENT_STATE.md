@@ -105,4 +105,4 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 - `数据字典/*`（与 Flyway 冲突时以 Flyway 为准）
 - 结构与命名：`.cursor/rules/backend-structure.mdc`
 
-原 `设计文档/`（基础架构、数据与持久层、权限与后台管理等长文）已于 2026-10-29 整体移除，见 git 历史；阶段联调记录、作業検査、过时完成度总览（原 `docs/archive/`、`implementation-history/`）亦同批移除。
+原 `设计文档/`（基础架构、数据与持久层、权限与后台管理等长文）已于 2026-10-29 整体移除，见 git 历史；阶段联调记录、作业检查、过时完成度总览（原 `docs/archive/`、`implementation-history/`）亦同批移除。

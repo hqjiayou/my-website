@@ -10,9 +10,7 @@ public final class AgentInternalDtos {
 
     public record AgentSummaryDto(Long id, String agentName, String agentType, String description) {}
 
-    public record AgentContentItemDto(Long id, String type, String title, String body) {}
 
-    public record AgentContentListDto(List<AgentContentItemDto> items) {}
 
     /**
      * 知识文档枚举单项（Issue #181）：只有元数据、不含正文。

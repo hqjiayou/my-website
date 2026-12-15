@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * 語音輸入（Web Speech API，瀏覽器原生語音轉文字，零後端）。
- * 不支援的瀏覽器不渲染按鈕（supported=false），不假裝可用。
- * onSessionText 回傳「本次錄音會話」的累計文字（定稿＋臨時結果），
- * 由調用方拼到既有草稿之後。
+ * 语音输入（Web Speech API，浏览器原生语音转文字，零后端）。
+ * 不支持的浏览器不渲染按钮（supported=false），不假装可用。
+ * onSessionText 返回「本次录音会话」的累计文字（定稿＋临时结果），
+ * 由调用方拼到既有草稿之后。
  */
 
 interface SpeechResultItem {
@@ -58,7 +58,7 @@ export function useSpeechInput({ onSessionText, onError }: UseSpeechInputOptions
     const Ctor = getCtor()
     if (!Ctor || recognitionRef.current) return
     const recognition = new Ctor()
-    recognition.lang = 'zh-TW'
+    recognition.lang = 'zh-CN'
     recognition.interimResults = true
     recognition.continuous = true
     finalRef.current = ''
@@ -80,7 +80,7 @@ export function useSpeechInput({ onSessionText, onError }: UseSpeechInputOptions
     }
     recognition.onerror = (event) => {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        callbacksRef.current.onError('無法使用麥克風，請確認瀏覽器已允許麥克風權限')
+        callbacksRef.current.onError('无法使用麦克风，请确认浏览器已允许麦克风权限')
       }
       recognitionRef.current = null
       setListening(false)

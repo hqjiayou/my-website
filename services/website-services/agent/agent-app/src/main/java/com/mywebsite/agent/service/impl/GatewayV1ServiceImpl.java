@@ -41,7 +41,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * 对外 API 网关 {@code /v1/**} 转发：alias → 入口 → 组鏈备援 → 转发上游（仅支持
+ * 对外 API 网关 {@code /v1/**} 转发：alias → 入口 → 组链备援 → 转发上游（仅支持
  * {@code openai:} 形状入口，第一期）。鉴权在 {@link com.mywebsite.agent.security.GatewayAccessKeyAuthFilter}
  * 做完，这里不重复鉴权。
  *

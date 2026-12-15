@@ -9,7 +9,7 @@ import java.time.OffsetDateTime;
 @TableName("media_file")
 public class AdminMediaEntity extends AbstractAuditableEntity {
 
-    /** CMS 表未随改名（site_content/site_appearance/media_file 的 site_id 列保持原名），显式钉住列名。 */
+    /** {@code media_file.site_id} 列名历史保留，显式钉住。 */
     @TableField("site_id")
     private Long agentId;
     private String bucket;

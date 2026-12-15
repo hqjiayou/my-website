@@ -46,16 +46,4 @@ def build_business_toolset(
         except BusinessApiError as exc:
             return {"error": str(exc)}
 
-    @toolset.tool_plain
-    async def list_site_contents(content_type: str | None = None) -> dict:
-        """List the site's published contents (services, FAQ, news, cases, about...).
-
-        Args:
-            content_type: optional filter, one of hero/service/case/faq/news/about/cta.
-        """
-        try:
-            return {"contents": await client.list_site_contents(agent_id, content_type)}
-        except BusinessApiError as exc:
-            return {"error": str(exc)}
-
     return toolset

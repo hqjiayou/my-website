@@ -11,7 +11,7 @@ import {
 } from '@assistant-ui/react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUp, Check, Copy, MessageSquare, MessageSquarePlus, Quote, SlidersHorizontal, Square, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
@@ -416,6 +416,8 @@ function createPreviewSelection(initialConversationId: number | null) {
   let requestedSpec = ''
   let conversationId: number | null = initialConversationId
   let persistedHistory: AiPreviewHistoryMessage[] = []
+  // 与组件 historyReady state 同步（effect 内写入），供 adapter 发送时读取，避免渲染期读写 ref。
+  let historyReady = initialConversationId == null
   // 定位默认关闭；只有 Inspector 授权成功后才缓存坐标并启用，关闭即清除。
   let locationEnabled = false
   let cachedLocation: PreviewLocation | undefined
@@ -487,6 +489,10 @@ function createPreviewSelection(initialConversationId: number | null) {
     getPersistedHistory: () => persistedHistory,
     setPersistedHistory: (next: AiPreviewHistoryMessage[]) => {
       persistedHistory = next
+    },
+    getHistoryReady: () => historyReady,
+    setHistoryReady: (next: boolean) => {
+      historyReady = next
     },
   }
 }
@@ -566,9 +572,15 @@ export function AgentAiPreviewChat({
   onClosePlayground?: () => void
 }) {
   const [playgroundView, setPlaygroundView] = useState<PlaygroundView>('chat')
+  // kick 对象每次由宿主新建：渲染期按引用比较 prev 后采纳视图（官方「渲染期调整 state」模式），
+  // 消费通知（宿主 setState）仍放在 effect。
+  const [appliedViewKick, setAppliedViewKick] = useState<PlaygroundViewKick | null>(null)
+  if (variant === 'playground' && viewKick != null && viewKick !== appliedViewKick) {
+    setAppliedViewKick(viewKick)
+    setPlaygroundView(viewKick.view)
+  }
   useEffect(() => {
     if (variant !== 'playground' || viewKick == null) return
-    setPlaygroundView(viewKick.view)
     onViewKickConsumed?.()
   }, [variant, viewKick, onViewKickConsumed])
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
@@ -586,7 +598,7 @@ export function AgentAiPreviewChat({
   const [threadEpoch, setThreadEpoch] = useState(0)
   // 取消在途恢复：新建会话时递增，旧 listConversationMessages 回调丢弃。
   const [restoreEpoch, setRestoreEpoch] = useState(0)
-  // V3 reference：宽屏 Inspector 默认展开 320；窄屏同态为抽屉（可关）。
+  // 宽屏 Inspector 默认展开，宽 320 沿用 V3 数值（Studio 内未按 V4 单独调整）；窄屏同态为抽屉（可关）。
   const [inspectorOpen, setInspectorOpen] = useState(true)
   /** 与 Inspector 遮罩断点一致：窄屏模态时聊天区 inert，避免只露出输入框却被挡住仍可 Tab。 */
   const [inspectorModal, setInspectorModal] = useState(() =>
@@ -621,13 +633,11 @@ export function AgentAiPreviewChat({
   // Inspector 状态都随 agentId 生灭，agentId 在组件生命周期内不变。
   // selection.isCurrentRun 是代际守卫：卸载 / 新建会话 / 新一轮后，旧流迟到事件一律丢弃。
   useEffect(() => {
+    // historyReady 初值已与 stored 一致；新建会话（唯一再触发本 effect 的路径）在
+    // beginNewConversation 里已置 true，故此处无需同步 setState，只在异步回调里翻转。
     const storedId = readStoredConversationId(agentId)
-    if (storedId == null) {
-      setHistoryReady(true)
-      return
-    }
+    if (storedId == null) return
     let cancelled = false
-    setHistoryReady(false)
     void aiApi
       .listConversationMessages(agentId, storedId)
       .then((messages) => {
@@ -857,8 +867,9 @@ function PreviewChatThread({
 }) {
   const { t } = useTranslation('sites')
   const inspectorPanelRef = usePanelRef()
-  const historyReadyRef = useRef(historyReady)
-  historyReadyRef.current = historyReady
+  useEffect(() => {
+    selection.setHistoryReady(historyReady)
+  }, [historyReady, selection])
   const adapter = useMemo(
     () =>
       createJavaPreviewAdapter(agentId, {
@@ -869,7 +880,7 @@ function PreviewChatThread({
         getRequestedSpec: selection.getRequestedSpec,
         getConversationId: selection.getConversationId,
         getPersistedHistory: selection.getPersistedHistory,
-        getHistoryReady: () => historyReadyRef.current,
+        getHistoryReady: selection.getHistoryReady,
         getLocationEnabled: selection.getLocationEnabled,
         getCachedLocation: selection.getCachedLocation,
         beginRun: selection.beginRun,

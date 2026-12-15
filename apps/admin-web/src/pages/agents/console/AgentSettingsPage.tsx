@@ -66,8 +66,6 @@ export function AgentSettingsPage() {
   })
 
   const advanced = [
-    { key: 'theme', to: ROUTES.apps.agentTheme(site.id), labelKey: 'workspace.nav.theme' },
-    { key: 'contents', to: ROUTES.apps.agentContents(site.id), labelKey: 'workspace.nav.contents' },
     { key: 'files', to: ROUTES.apps.agentFiles(site.id), labelKey: 'workspace.nav.files' },
   ] as const
 

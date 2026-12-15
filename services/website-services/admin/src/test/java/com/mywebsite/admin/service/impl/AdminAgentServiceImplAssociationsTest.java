@@ -23,8 +23,6 @@ import com.mywebsite.admin.mapper.AdminAiKnowledgeBaseSubscriptionMapper;
 import com.mywebsite.admin.mapper.AdminAiPromptTemplateMapper;
 import com.mywebsite.admin.service.AdminAiConversationService;
 import com.mywebsite.admin.service.AdminAiKnowledgeService;
-import com.mywebsite.admin.service.AdminAppearanceService;
-import com.mywebsite.admin.service.AdminContentService;
 import com.mywebsite.admin.service.AdminMediaService;
 import com.mywebsite.agent.mapper.AgentAiConversationShareMapper;
 import com.mywebsite.agent.mapper.AgentUserMapper;
@@ -52,9 +50,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AdminAgentServiceImplAssociationsTest {
 
     @Mock private AdminAgentMapper adminAgentMapper;
-    @Mock private AdminAppearanceService adminAppearanceService;
     @Mock private AdminMediaService adminMediaService;
-    @Mock private AdminContentService adminContentService;
     @Mock private AdminAiKnowledgeService adminAiKnowledgeService;
     @Mock private AdminAiConversationService adminAiConversationService;
     @Mock private AgentUserMapper agentUserMapper;
@@ -69,9 +65,7 @@ class AdminAgentServiceImplAssociationsTest {
     void setUp() {
         service = new AdminAgentServiceImpl(
                 adminAgentMapper,
-                adminAppearanceService,
                 adminMediaService,
-                adminContentService,
                 adminAiKnowledgeService,
                 adminAiConversationService,
                 agentUserMapper,
@@ -271,7 +265,7 @@ class AdminAgentServiceImplAssociationsTest {
         assertThat(captor.getValue().getAgentKind()).isEqualTo("SITE");
 
         service.createSite(
-                new AdminAgentCreateRequest("kind_b", "B", "PERSONAL", null, null, null, "AI_ONLY"));
+                new AdminAgentCreateRequest("kind_b", "B", "PERSONAL", null, null, "AI_ONLY"));
         ArgumentCaptor<AdminAgentEntity> captor2 = ArgumentCaptor.forClass(AdminAgentEntity.class);
         verify(adminAgentMapper, org.mockito.Mockito.times(2)).insert(captor2.capture());
         assertThat(captor2.getValue().getAgentKind()).isEqualTo("AI_ONLY");
@@ -282,7 +276,7 @@ class AdminAgentServiceImplAssociationsTest {
         when(adminAgentMapper.selectOne(any())).thenReturn(null);
 
         assertThatThrownBy(() -> service.createSite(
-                        new AdminAgentCreateRequest("kind_c", "C", "PERSONAL", null, null, null, "HYBRID")))
+                        new AdminAgentCreateRequest("kind_c", "C", "PERSONAL", null, null, "HYBRID")))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.BAD_REQUEST.getCode()));

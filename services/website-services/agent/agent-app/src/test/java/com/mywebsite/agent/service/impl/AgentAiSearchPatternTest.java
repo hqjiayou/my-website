@@ -9,7 +9,7 @@ class AgentAiSearchPatternTest {
 
     @Test
     void wrapsPlainQuery() {
-        assertThat(AgentAiConversationServiceImpl.likePattern("關鍵")).isEqualTo("%關鍵%");
+        assertThat(AgentAiConversationServiceImpl.likePattern("关键")).isEqualTo("%关键%");
     }
 
     @Test

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
 /**
- * 門戶統一卡片：表面色＋邊框 token＋面板圓角＋輕陰影。
- * 首頁模塊與知識庫列表共用，各頁不再各自拼 rounded/border 散裝樣式。
+ * 门户统一卡片：表面色＋边框 token＋面板圆角＋轻阴影。
+ * 首页模块与知识库列表共用，各页不再各自拼 rounded/border 散装样式。
  */
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (

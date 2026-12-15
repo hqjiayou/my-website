@@ -1,13 +1,18 @@
-# CONTENT
+# Content / Appearance（已移除）
 
 ```yaml
 artifact_type: SPEC
-status: CURRENT
-last_verified: 2026-10-10
+status: SUPERSEDED
+last_verified: 2026-12-15
 ```
 
-站点内容在 admin：`AdminContentController` `/api/admin/sites/{siteId}/contents`，含 CRUD 与 status。表是 `site_content`，不是蓝图里的 `content_article`。类型与状态见《数据库模型设计 V1》文首。
+CMS Content（`site_content`）与 Appearance（`site_appearance`）已于 **2026-12-15** 下线（决策见 GitHub Issue #294；迁移 `V79__retire_cms_content_and_appearance.sql`）。
 
-封面只存 `cover_media_id`，必须同站且媒体为 READY。
+- Admin API `/contents`、`/appearance` 删除
+- Python 工具 `list_site_contents` 删除
+- 权限 `admin:content:*` 软删
+- 表 `site_content`、`site_appearance` DROP
+- **Media / Files 保留**（`media_file`、`admin:media:*`）
+- `site_template` / `agent.template_id` 仍另案（V30 功能下架）
 
-运营「内容中心」没有单独的跨站后端。`apps/admin-web` 的 `listOperationContents` 把各站 REAL API 在客户端聚合，`OPERATION_CONTENTS_CONNECTED = true`。
+历史实现细节见 git 历史。

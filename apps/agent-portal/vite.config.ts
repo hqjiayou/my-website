@@ -7,7 +7,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-// 開發模式把 /api 轉到閘道，使 Refresh Cookie（path=/api/auth/site）與頁面同源。
+// 开发模式把 /api 转到网关，使 Refresh Cookie（path=/api/auth/site）与页面同源。
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {

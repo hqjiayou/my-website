@@ -99,7 +99,7 @@ describe('useAuthStore.logout', () => {
     expect(state.user).toBeNull()
     expect(state.site).toBeNull()
     expect(state.status).toBe('unauthenticated')
-    expect(state.logoutNotice).toBe('遠端登出可能失敗，本地登入狀態已清除')
+    expect(state.logoutNotice).toBe('远端退出登录可能失败，本地登录状态已清除')
   })
 
   it('still clears local auth when remote logout returns server error', async () => {
@@ -111,7 +111,7 @@ describe('useAuthStore.logout', () => {
     const state = useAuthStore.getState()
     expect(state.status).toBe('unauthenticated')
     expect(state.user).toBeNull()
-    expect(state.logoutNotice).toContain('遠端登出可能失敗')
+    expect(state.logoutNotice).toContain('远端退出登录可能失败')
   })
 
   it('allows re-login after a failed remote logout cleared local state', async () => {

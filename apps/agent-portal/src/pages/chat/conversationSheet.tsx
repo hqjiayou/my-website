@@ -13,13 +13,13 @@ interface ConversationSheetProps {
   loading: boolean
   error: string | null
   activeId: string | null
-  /** 串流中的当前会话。该行删除按钮停用。 */
+  /** 流式中的当前会话。该行删除按钮停用。 */
   deleteLockedId: string | null
   onClose: () => void
   onRefresh: () => void
   onCreate: () => void
   onOpen: (id: string) => void
-  /** 跨對話全文搜尋（可選）：輸入至少 2 字時 debounce 調用，結果在標題列表下方分區顯示。 */
+  /** 跨对话全文搜索（可选）：输入至少 2 字时 debounce 调用，结果在标题列表下方分区显示。 */
   onSearchContent?: (query: string) => Promise<AgentAiSearchHit[]>
   onOpenHit?: (conversationId: string, messageId: string) => void
   onRename: (id: string, title: string) => Promise<void>
@@ -94,11 +94,11 @@ export function ConversationSheet({
     if (pendingRef.current) return
     const trimmed = editDraft.trim()
     if (!trimmed) {
-      setHint('標題不可為空白')
+      setHint('标题不可为空白')
       return
     }
     if (trimmed.length > TITLE_MAX_LENGTH) {
-      setHint(`標題最多 ${TITLE_MAX_LENGTH} 字`)
+      setHint(`标题最多 ${TITLE_MAX_LENGTH} 字`)
       return
     }
     pendingRef.current = true
@@ -145,11 +145,11 @@ export function ConversationSheet({
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-gpt-sidebar text-gpt-ink">
       <header className="flex items-center justify-between px-3 pt-1">
-        <p className="px-2 text-xs font-medium tracking-wide text-gpt-muted">對話紀錄</p>
+        <p className="px-2 text-xs font-medium tracking-wide text-gpt-muted">对话记录</p>
         <button
           type="button"
           onClick={onClose}
-          aria-label="關閉選單"
+          aria-label="关闭菜单"
           className="flex h-9 w-9 items-center justify-center rounded-lg text-gpt-muted hover:bg-gpt-hover md:hidden"
         >
           <X size={18} />
@@ -162,13 +162,13 @@ export function ConversationSheet({
           className="flex h-10 flex-1 items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors hover:bg-gpt-hover"
         >
           <SquarePen size={17} className="shrink-0 text-gpt-muted" />
-          新對話
+          新对话
         </button>
         <button
           type="button"
           onClick={onRefresh}
-          aria-label="重新整理"
-          title="重新整理"
+          aria-label="刷新"
+          title="刷新"
           className="flex h-10 w-10 items-center justify-center rounded-lg text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink"
         >
           <RefreshCw size={16} />
@@ -183,14 +183,14 @@ export function ConversationSheet({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜尋對話"
-            aria-label="搜尋對話"
+            placeholder="搜索对话"
+            aria-label="搜索对话"
             className="w-full rounded-lg border border-gpt-line bg-gpt-canvas py-2 pl-9 pr-8 text-sm outline-none placeholder:text-gpt-muted focus:border-gpt-muted"
           />
           {query ? (
             <button
               type="button"
-              aria-label="清除搜尋"
+              aria-label="清除搜索"
               onClick={() => setQuery('')}
               className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gpt-muted hover:bg-gpt-hover hover:text-gpt-ink"
             >
@@ -200,33 +200,33 @@ export function ConversationSheet({
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {loading ? <p className="px-2 py-6 text-sm text-gpt-muted">正在載入對話…</p> : null}
+        {loading ? <p className="px-2 py-6 text-sm text-gpt-muted">正在加载对话…</p> : null}
         {error ? (
           <div className="px-2 py-6">
             <p className="text-sm text-danger">{error}</p>
             <button type="button" onClick={onRefresh} className="mt-3 h-9 rounded-lg px-3 text-sm hover:bg-gpt-hover">
-              重試
+              重试
             </button>
           </div>
         ) : null}
         {deleteError ? <p className="px-2 py-2 text-sm text-danger">{deleteError}</p> : null}
         {!loading && !error && items.length > 0 && visibleItems.length === 0 ? (
-          <p className="px-2 py-6 text-sm leading-6 text-gpt-muted">找不到符合「{query.trim()}」的對話。</p>
+          <p className="px-2 py-6 text-sm leading-6 text-gpt-muted">找不到符合「{query.trim()}」的对话。</p>
         ) : null}
         {!loading && !error && items.length === 0 ? (
-          <p className="px-2 py-6 text-sm leading-6 text-gpt-muted">還沒有對話。送出第一則訊息後會出現在這裡。</p>
+          <p className="px-2 py-6 text-sm leading-6 text-gpt-muted">还没有对话。发出第一条消息后会出现在这里。</p>
         ) : null}
         <ul className="flex flex-col">
           {visibleItems.map((item) => {
             const id = String(item.id)
             const selected = id === activeId
             const deleteLocked = deleteLockedId != null && id === deleteLockedId
-            const title = item.title?.trim() || '未命名對話'
+            const title = item.title?.trim() || '未命名对话'
             if (editingId === id) {
               return (
                 <li key={id} className="rounded-lg px-2 py-2">
                   <label className="sr-only" htmlFor={`rename-${id}`}>
-                    對話標題
+                    对话标题
                   </label>
                   <input
                     id={`rename-${id}`}
@@ -256,7 +256,7 @@ export function ConversationSheet({
                       onClick={() => submitRename(id)}
                       className="h-9 rounded-lg bg-gpt-ink px-3 text-sm text-gpt-canvas disabled:opacity-60"
                     >
-                      確認
+                      确认
                     </button>
                     <button
                       type="button"
@@ -286,16 +286,16 @@ export function ConversationSheet({
                 </button>
                 {confirmId === id ? (
                   <div className="flex shrink-0 flex-col items-end gap-1 py-2">
-                    <span className="text-xs text-muted-foreground">確定刪除此對話？</span>
+                    <span className="text-xs text-muted-foreground">确定删除此对话？</span>
                     <div className="flex gap-1">
                     <button
                       type="button"
                       disabled={pending || deleteLocked}
-                      title={deleteLocked ? '正在產生回覆，請稍後再刪除' : undefined}
+                      title={deleteLocked ? '正在生成回复，请稍后再删除' : undefined}
                       onClick={() => submitDelete(id)}
                       className="h-8 rounded-lg px-2 text-xs text-danger disabled:opacity-60"
                     >
-                        刪除
+                        删除
                       </button>
                       <button
                         type="button"
@@ -313,7 +313,7 @@ export function ConversationSheet({
                       type="button"
                       disabled={pending}
                       onClick={() => beginRename(item)}
-                      aria-label="重命名對話"
+                      aria-label="重命名对话"
                       title="重命名"
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gpt-muted opacity-100 hover:bg-gpt-hover hover:text-gpt-ink disabled:opacity-60 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                     >
@@ -322,8 +322,8 @@ export function ConversationSheet({
                     <button
                       type="button"
                       disabled={pending || deleteLocked}
-                      aria-label="刪除對話"
-                      title={deleteLocked ? '正在產生回覆，請稍後再刪除' : '刪除'}
+                      aria-label="删除对话"
+                      title={deleteLocked ? '正在生成回复，请稍后再删除' : '删除'}
                       onClick={() => {
                         setDeleteError(null)
                         setConfirmId(id)
@@ -341,10 +341,10 @@ export function ConversationSheet({
         {shownHits !== null && onOpenHit ? (
           <div className="mt-2 border-t border-gpt-line pt-2">
             <p className="px-2 pb-1 text-xs font-medium tracking-wide text-gpt-muted">
-              內容匹配{shownHits.length > 0 ? `（${shownHits.length}）` : ''}
+              内容匹配{shownHits.length > 0 ? `（${shownHits.length}）` : ''}
             </p>
             {shownHits.length === 0 ? (
-              <p className="px-2 py-2 text-sm leading-6 text-gpt-muted">沒有找到包含這段文字的消息。</p>
+              <p className="px-2 py-2 text-sm leading-6 text-gpt-muted">没有找到包含这段文字的消息。</p>
             ) : (
               <ul className="flex flex-col">
                 {shownHits.map((hit) => (
@@ -355,7 +355,7 @@ export function ConversationSheet({
                       className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-gpt-hover"
                     >
                       <span className="w-full truncate text-sm font-medium">
-                        {hit.conversationTitle?.trim() || '未命名對話'}
+                        {hit.conversationTitle?.trim() || '未命名对话'}
                       </span>
                       <span className="line-clamp-2 text-xs leading-5 text-gpt-muted">{hit.snippet}</span>
                     </button>

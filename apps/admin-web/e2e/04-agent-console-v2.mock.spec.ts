@@ -130,7 +130,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.waitForURL('**/agent/42/agent/settings')
     await expect(page.getByText('Basic information')).toBeVisible()
     await expect(page.getByText('Platform entry reference')).toBeVisible()
-    await expect(page.getByText('Site appearance & content')).toBeVisible()
+    await expect(page.getByText('Files & media')).toBeVisible()
 
     await page.goto('/agent/42/agent/preview')
     await page.waitForURL('**/agent/42/agent')
@@ -160,7 +160,7 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
-    await expect(page.getByText('Site appearance & content')).toBeVisible()
+    await expect(page.getByText('Files & media')).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-console-v2-mobile.png', fullPage: true })
 
     await page.setViewportSize({ width: 1024, height: 768 })

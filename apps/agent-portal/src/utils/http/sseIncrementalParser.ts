@@ -15,7 +15,7 @@
 export const SSE_BUFFER_CHAR_LIMIT = 1_048_576
 
 export class SseBufferLimitError extends Error {
-  constructor(message = 'SSE 緩衝超過上限') {
+  constructor(message = 'SSE 缓冲超过上限') {
     super(message)
     this.name = 'SseBufferLimitError'
   }

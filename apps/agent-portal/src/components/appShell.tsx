@@ -9,25 +9,25 @@ import { SidebarExtraContext } from './sidebarExtra'
 
 /**
  * 全站唯一的导航：左侧边栏（桌面可折叠、移动端抽屉），GPT 风格。
- * 折叠状态存 localStorage；折叠后主区顶部出现展开钮。页面不再各自带
+ * 折叠状态存 localStorage；折叠后主区顶部出现展开按钮。页面不再各自带
  * header / 底部 tab；聊天页经 SidebarExtraContext 把会话列表注入
  * 侧边栏下半区，导航仍只有这一处。
  */
 
 const NAV_ITEMS = [
-  { to: ROUTES.home, label: '首頁', end: true, Icon: House },
-  { to: ROUTES.chat, label: 'AI 對話', end: false, Icon: MessageSquare },
-  { to: ROUTES.knowledge, label: '知識庫', end: true, Icon: BookOpen },
-  { to: ROUTES.memories, label: '我的記憶', end: true, Icon: Sparkles },
+  { to: ROUTES.home, label: '首页', end: true, Icon: House },
+  { to: ROUTES.chat, label: 'AI 对话', end: false, Icon: MessageSquare },
+  { to: ROUTES.knowledge, label: '知识库', end: true, Icon: BookOpen },
+  { to: ROUTES.memories, label: '我的记忆', end: true, Icon: Sparkles },
 ] as const
 
 const COLLAPSED_KEY = 'portal.sidebar.collapsed'
 
 function sectionLabel(pathname: string): string {
-  if (pathname.startsWith(ROUTES.chat)) return 'AI 對話'
-  if (pathname.startsWith(ROUTES.knowledge)) return '知識庫'
-  if (pathname.startsWith(ROUTES.memories)) return '我的記憶'
-  return '首頁'
+  if (pathname.startsWith(ROUTES.chat)) return 'AI 对话'
+  if (pathname.startsWith(ROUTES.knowledge)) return '知识库'
+  if (pathname.startsWith(ROUTES.memories)) return '我的记忆'
+  return '首页'
 }
 
 function readCollapsed(): boolean {
@@ -92,8 +92,8 @@ export function AppShell() {
         <p className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold tracking-tight">{agentName}</p>
         <button
           type="button"
-          aria-label="收起側邊欄"
-          title="收起側邊欄"
+          aria-label="收起侧边栏"
+          title="收起侧边栏"
           onClick={() => setCollapsed(true)}
           className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gpt-muted transition-colors hover:bg-gpt-hover hover:text-gpt-ink md:flex"
         >
@@ -101,14 +101,14 @@ export function AppShell() {
         </button>
         <button
           type="button"
-          aria-label="關閉選單"
+          aria-label="关闭菜单"
           onClick={() => setDrawerOpen(false)}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gpt-muted transition-colors hover:bg-gpt-hover hover:text-gpt-ink md:hidden"
         >
           <X size={19} strokeWidth={1.8} />
         </button>
       </div>
-      <nav aria-label="主要導覽" className="px-2 pt-1">
+      <nav aria-label="主要导航" className="px-2 pt-1">
         <ul className="flex flex-col gap-0.5">
           {NAV_ITEMS.map((item) => (
             <li key={item.to}>
@@ -138,12 +138,12 @@ export function AppShell() {
           >
             {(displayName || 'A').slice(0, 1).toUpperCase()}
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm">{displayName || '已登入'}</p>
+          <p className="min-w-0 flex-1 truncate text-sm">{displayName || '已登录'}</p>
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={dark ? '切換淺色模式' : '切換深色模式'}
-            title={dark ? '淺色模式' : '深色模式'}
+            aria-label={dark ? '切换浅色模式' : '切换深色模式'}
+            title={dark ? '浅色模式' : '深色模式'}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gpt-muted transition-colors hover:bg-gpt-hover hover:text-gpt-ink"
           >
             {dark ? <Sun size={17} strokeWidth={1.8} /> : <Moon size={17} strokeWidth={1.8} />}
@@ -152,14 +152,14 @@ export function AppShell() {
             type="button"
             onClick={() => void onLogout()}
             disabled={loggingOut}
-            aria-label="登出"
-            title="登出"
+            aria-label="退出登录"
+            title="退出登录"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gpt-muted transition-colors hover:bg-gpt-hover hover:text-gpt-ink disabled:opacity-60"
           >
             <LogOut size={17} strokeWidth={1.8} />
           </button>
         </div>
-        {loggingOut ? <p className="px-1 pt-1.5 text-xs text-gpt-muted">正在登出…</p> : null}
+        {loggingOut ? <p className="px-1 pt-1.5 text-xs text-gpt-muted">正在退出登录…</p> : null}
       </footer>
     </div>
   )
@@ -169,7 +169,7 @@ export function AppShell() {
       <div className="flex h-dvh w-full bg-background text-gpt-ink">
         <button
           type="button"
-          aria-label="關閉選單"
+          aria-label="关闭菜单"
           aria-hidden={!drawerOpen}
           tabIndex={drawerOpen ? 0 : -1}
           className={
@@ -198,8 +198,8 @@ export function AppShell() {
           >
             <button
               type="button"
-              aria-label="開啟選單"
-              title="開啟側邊欄"
+              aria-label="开启菜单"
+              title="开启侧边栏"
               onClick={() => {
                 if (window.matchMedia('(min-width: 768px)').matches) {
                   setCollapsed(false)

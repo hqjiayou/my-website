@@ -110,11 +110,11 @@ export async function readDocumentFiles(
     }
     const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
     if (!DOCUMENT_EXTENSIONS.includes(extension)) {
-      if (!error) error = '只支援 PDF、Word、Excel、PPT、txt、md 文件'
+      if (!error) error = '只支持 PDF、Word、Excel、PPT、txt、md 文件'
       continue
     }
     if (file.size > MAX_DOCUMENT_BYTES) {
-      if (!error) error = '文件超過 10MB，無法附加'
+      if (!error) error = '文件超过 10MB，无法附加'
       continue
     }
     try {
@@ -127,7 +127,7 @@ export async function readDocumentFiles(
         sizeBytes: file.size,
       })
     } catch {
-      if (!error) error = '無法讀取這份文件'
+      if (!error) error = '无法读取这份文件'
     }
   }
   return { added, error }
@@ -139,25 +139,25 @@ export async function readImageFiles(
   currentCount: number,
 ): Promise<{ added: PendingImage[]; error: string | null }> {
   if (currentCount >= MAX_IMAGES) {
-    return { added: [], error: '最多附加 3 張圖片' }
+    return { added: [], error: '最多附加 3 张图片' }
   }
   const room = MAX_IMAGES - currentCount
   const added: PendingImage[] = []
   let error: string | null = null
   for (const file of files) {
     if (added.length >= room) {
-      error = '最多附加 3 張圖片'
+      error = '最多附加 3 张图片'
       break
     }
     try {
       const image = await compressImageFile(file)
       if (!image) {
-        if (!error) error = '這張圖片壓縮後仍超過 2MB，無法附加'
+        if (!error) error = '这张图片压缩后仍超过 2MB，无法附加'
         continue
       }
       added.push({ ...image, id: crypto.randomUUID() })
     } catch {
-      if (!error) error = '無法處理這張圖片'
+      if (!error) error = '无法处理这张图片'
     }
   }
   return { added, error }

@@ -1,7 +1,6 @@
 package com.mywebsite.agent.controller;
 
 import com.mywebsite.common.api.ApiResponse;
-import com.mywebsite.agent.dto.AgentInternalDtos.AgentContentListDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentKnowledgeDocumentListDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentSummaryDto;
 import com.mywebsite.agent.service.AgentInternalService;
@@ -34,13 +33,6 @@ public class AgentInternalController {
         return ApiResponse.success(agentInternalService.getAgentSummary(agentId));
     }
 
-    @GetMapping("/contents")
-    public ApiResponse<AgentContentListDto> listPublishedContents(
-            @PathVariable("agentId") long agentId,
-            @RequestParam(value = "type", required = false) String type,
-            @RequestParam(value = "limit", required = false, defaultValue = "20") int limit) {
-        return ApiResponse.success(agentInternalService.listPublishedContents(agentId, type, limit));
-    }
 
     /**
      * 知识文档元数据枚举（Issue #181）：集合级问题先枚举全集用。

@@ -51,7 +51,7 @@ describe('citation helpers', () => {
     expect(href).toContain('doc=9')
     expect(href).toContain('heading=')
     expect(citationDocumentHref({ ...pageCite, sourceId: 'other' })).toBeNull()
-    expect(citationLabel(pageCite, 0)).toContain('來源 2')
+    expect(citationLabel(pageCite, 0)).toContain('来源 2')
     expect(citationLabel(pageCite, 0)).toContain('手册')
     expect(citationLabel(pageCite, 0)).toContain('第 3 页')
   })
@@ -135,7 +135,7 @@ describe('speechText / speechLang', () => {
     expect(speechText('你好 `code` 与 ![x](y)')).toBe('你好 code 与')
     expect(speechLang('こんにちは')).toBe('ja-JP')
     expect(speechLang('안녕하세요')).toBe('ko-KR')
-    expect(speechLang('你好')).toBe('zh-TW')
+    expect(speechLang('你好')).toBe('zh-CN')
   })
 })
 

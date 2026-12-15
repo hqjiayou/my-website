@@ -1,6 +1,5 @@
 /** Site Core（Phase 2）真实契约类型；生产 API 不得依赖 mocks/types。 */
 
-import type { AppearanceConfigV1 } from '@/types/appearance'
 
 /** 站点用途标签：自由字符串（预设见 SITE_TYPE_PRESETS，亦可自订），不再是行业闭集。 */
 export type AgentType = string
@@ -92,14 +91,12 @@ export interface AgentDetail {
 /** Workspace / 详情页统一使用的 Site Core 详情别名。 */
 export type Site = AgentDetail
 
-/** Create 加法：`appearance` 可选；向导给出时同事务写入 site + site_appearance。 */
 export interface CreateAgentInput {
   agentCode: string
   agentName: string
   agentType: string
   defaultDomain?: string
   description?: string
-  appearance?: AppearanceConfigV1
   /** 类型维度（#213）：缺省由服务端落 SITE。 */
   agentKind?: AgentKind
 }
@@ -131,9 +128,7 @@ export interface UpdateAgentKindInput {
  */
 export interface AgentPublishChecklist {
   basicInfo: boolean
-  theme: boolean
   domain: boolean
-  homeContent: boolean
   aiConfig: boolean
 }
 

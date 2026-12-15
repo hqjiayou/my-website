@@ -108,7 +108,7 @@ public interface AdminMediaMapper extends BaseMapper<AdminMediaEntity> {
 
     /**
      * 对象 remove 成功后打标；绕过 {@code @TableLogic}，软删行也可更新。
-     * 不物理删：{@code site_content.cover_media_id} 为 {@code ON DELETE RESTRICT}。
+     * 不物理删行（软删）；对象清理走 orphan 任务。
      */
     @Update(
             """

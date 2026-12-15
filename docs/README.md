@@ -4,7 +4,7 @@
 artifact_type: REFERENCE
 status: CURRENT
 owner: docs-governance
-last_verified: 2026-10-29
+last_verified: 2026-12-14
 ```
 
 代码、Flyway、测试优先于文档。未完成的工作只记在 GitHub Issues。
@@ -106,7 +106,7 @@ last_verified: 2026-10-29
 
 原历史目录已于 **2026-10-29 整体移除**：`implementation-history/`（2026-08 全功能实施包）、`audit/`（知识治理快照）、`archive/`（含 RESERVATION 规格与联调/审查记录）、`analysis/`（仓库调查）、`website-services/` 下的 `设计文档/`、`总览/`、`数据文档/`、`规则/`、`归档/`。共 63 个文件。需要查当时文字，用 git 历史（本 PR 之前的提交）。
 
-只剩一处仍在仓内的历史目录：
+`admin-web/` 下的 V2 任务书、V2 原型、`design-preview.html`、`UI_STYLE_AGENT.md`（共 5 个文件）已于 2026-12-14 移除，见 git 历史；`admin-web/design/v3/` 因未迁移页面仍按其数值而保留（状态见 [`admin-web/README.md`](./admin-web/README.md)）。仓内仍有的历史目录如下：
 
 | 目录 | 里面是什么 |
 |------|------------|
@@ -114,7 +114,7 @@ last_verified: 2026-10-29
 
 ---
 
-## 四个代码项目
+## 五个代码项目
 
 | 项目 | 代码 | 现在看 | 规格看 |
 |------|------|--------|--------|
@@ -122,6 +122,7 @@ last_verified: 2026-10-29
 | agent-portal | `apps/agent-portal`（站点用户端；`apps/site-web` 已于 2026-10-28 移除） | 全栈 `overview/CURRENT_STATE.md` | `contracts/AGENT_API_CONTRACT.md`、`contracts/AUTH_CONTRACT.md` |
 | website-services | `services/website-services` | `website-services/CURRENT_STATE.md` | 上表「平台与模块边界」+ `contracts/` |
 | agent-services | `services/agent-services` | 全栈 `CURRENT_STATE` 的 AI 行 | ADR-0004、ADR-0005 |
+| proxy-services | `services/proxy-services`（Go，上游 CLIProxyAPI 的 vendor 副本；CLI 代理池进程，不进 Java） | `operations/LOCAL_DEVELOPMENT.md` §4.1；本地补丁见 `services/proxy-services/docs/LOCAL_PATCHES.md` | `services/proxy-services/AGENTS.md`、`services/proxy-services/README.md` |
 
 没有 `docs/agent-services/`。不要再为它单开一层目录。
 

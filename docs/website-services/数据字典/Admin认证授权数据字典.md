@@ -1,10 +1,21 @@
 # Admin 认证授权数据字典
 
-本文档描述 **后台管理 RBAC 与管理员账号** 相关已落地表。表结构已建，**本轮不实现登录、鉴权业务逻辑，不写入角色/权限种子数据**。
+本文档描述 **后台管理 RBAC 与管理员账号** 相关已落地表：`admin_user`、`admin_role`、`admin_permission`、`admin_user_role`、`admin_role_permission`。
 
-**对应 Flyway**：`services/website-services/infra/src/main/resources/db/migration/V1__init_platform_core_tables.sql`
+**对应 Flyway**（目录 `services/website-services/infra/src/main/resources/db/migration/`，最新 V78）：
 
-**多站点说明**：Admin 体系为 **平台级**，表 **不含 `site_id`**，与前台 `site_user` 隔离。
+| 迁移 | 影响 |
+| --- | --- |
+| V1 | 建全部 5 张表（含索引、FK、触发器） |
+| V3 | **唯一一次改表结构**：`admin_permission` 加 `parent_id` / `sort_order` / `route_path` / `icon` 及其 FK、索引 |
+| V2 | 数据种子：角色 `super_admin`、`admin`，以及一批 `ACTION` 权限；`admin` 角色绑定全部 `admin:%` 的 ACTIVE 权限 |
+| V4–V6、V10、V12、V15、V17、V19 等 | 数据种子：菜单树、各域 `ACTION` 权限及对 `admin` 角色的补绑 |
+| V30、V34、V37–V41、V46、V54、V66、V67、V71、V73、V74、V76、V77 | 数据变更：软删、改权限码、改菜单名/路径/父级/图标（见下文「菜单与权限码的数据演进」） |
+
+> 旧版本此处写「不写入角色/权限种子数据」已失效：V2 起迁移就写入种子。`admin_user` 在**全部迁移**里没有任何 `INSERT`（迁移不写管理员账号）。
+> 除 V3 外，迁移没有再改过这 5 张表的结构；检索范围：全部 `ALTER TABLE` / `CREATE INDEX` / `CREATE TRIGGER` / `DROP` / `RENAME`。
+
+**多站点说明**：Admin 体系为 **平台级**，表 **不含 `agent_id`**（原 `site_id`，V33 改名），与前台 `agent_user`（原 `site_user`）隔离。
 
 ---
 
@@ -69,6 +80,7 @@
 | **表职责** | 后台角色定义：编码、名称、状态 |
 | **主键** | `BIGINT` identity，`id` |
 | **软删除 / 审计** | 同首批公共约定；触发器 `tr_admin_role_touch_updated_at` |
+| **种子数据** | V2 写入 `super_admin`（V2 描述：拥有全部权限，Checker 短路，不依赖绑定）与 `admin`（后台管理常规角色）；`admin` 角色经 V2、V4–V6 等迁移的 `admin:%` 补绑获得权限 |
 
 ### 字段清单
 
@@ -106,6 +118,8 @@
 | **所属业务域 / 模块** | Admin RBAC |
 | **表职责** | 权限点：编码、名称、`resource_type` + `resource_key` 表达菜单/API/ACTION 等 |
 | **主键** | `BIGINT` identity；触发器 `tr_admin_permission_touch_updated_at` |
+| **菜单也在本表** | 没有独立菜单表；`resource_type = 'MENU'` 的行即菜单节点（V3 起带 `parent_id` / `sort_order` / `route_path` / `icon`） |
+| **权限码改名** | V34 把 `admin:site:*` 改为 `admin:agent:*`（`resource_key` 的 `site:` 前缀同步改为 `agent:`） |
 
 ### 字段清单
 
@@ -114,7 +128,7 @@
 | `id` | `BIGINT` | 是 | identity | 权限主键 |
 | `permission_code` | `VARCHAR(128)` | 是 | — | 权限编码，未删除全表唯一 |
 | `permission_name` | `VARCHAR(255)` | 是 | — | 权限名称 |
-| `resource_type` | `VARCHAR(32)` | 否 | — | 资源类型：`MENU`（侧栏可见性）、`ACTION`（接口鉴权）等 |
+| `resource_type` | `VARCHAR(32)` | 否 | — | 资源类型：`MENU`（侧栏可见性）、`ACTION`（接口鉴权）；库注释已由 V80 与种子对齐（不再写 `API`） |
 | `resource_key` | `VARCHAR(255)` | 否 | — | 资源标识；MENU 行建议与编码后缀一致 |
 | `description` | `TEXT` | 否 | — | 说明 |
 | `status` | `VARCHAR(32)` | 是 | `'ACTIVE'` | 状态；`DISABLED` 表示停用（含旧版菜单占位行） |
@@ -143,14 +157,33 @@
 - **`fk_admin_permission_parent`**（**5E V3**）：`parent_id` → `admin_permission.id`，`ON DELETE RESTRICT`。
 - **被引用**：`admin_role_permission.admin_permission_id` → `admin_permission.id`，`ON DELETE RESTRICT`。
 
-### 5E 菜单种子（Flyway V4，摘要）
+### 菜单与权限码的数据演进（不是表结构，摘要）
+
+`admin_permission` 的数据由多个迁移累积写入，**菜单树还可经后台「菜单管理」在运行时修改**，因此下文是「迁移写入的最终口径」，不等于任一库的实际内容；以库内数据为准。
+
+**V4 初始种子（5E）**
 
 | permission_code | resource_type | 说明 |
 | --- | --- | --- |
-| `admin:menu:system` | MENU | 系统管理（根） |
-| `admin:menu:system.user` / `.role` / `.permission` / `.menu` | MENU | 子菜单 |
-| `admin:menu:list` … `admin:menu:bind` | ACTION | 菜单管理接口鉴权 |
-| `admin:menu:view` | MENU | **V2 占位**；V4 置为 `DISABLED`，由 `admin:menu:system` 体系替代 |
+| `admin:menu:system` | MENU | 根；V4 名称「系统管理」，sort 10 |
+| `admin:menu:system.user` / `.role` / `.permission` / `.menu` | MENU | 子菜单，路径 `/system/users`、`/system/roles`、`/system/permissions`、`/system/menus` |
+| `admin:menu:list` / `detail` / `create` / `update` / `delete` / `sort` / `bind` | ACTION | 菜单管理接口鉴权 |
+| `admin:menu:view` | MENU | V2 占位；V4 置为 `DISABLED` |
+
+**之后的变更（按迁移最终结果）**
+
+| 迁移 | 变更 |
+| --- | --- |
+| V5 | 加 `admin:menu:apps`（原名「业务应用」）与 `admin:menu:apps.sites`（原名「站点管理」，路径 `/apps/sites`）；加 `admin:site:create/update/delete/status` ACTION |
+| V34 | `permission_code` 前缀 `admin:site:` 改为 `admin:agent:`，`resource_key` 里的 `site:` 改为 `agent:`；`admin_role_permission` 以 id 关联，不受影响；**菜单 code / path 不动** |
+| V7、V30 | V7 加 `admin:menu:apps.templates` 与 `admin:template:*`；V30 把模板菜单、`admin:template:*`、`admin:reservation:*` 权限及其角色绑定**软删**（`deleted = TRUE`），不 DROP 任何表 |
+| V37 | `admin:menu:system.permission` 置 `DISABLED`（权限管理页不再作为入口） |
+| V38、V73 | V38 加 `admin:menu:ai.proxyservices`；V73 把它及角色绑定软删 |
+| V39–V41、V77 | `admin:menu:apps` 与 `admin:menu:apps.sites` 的展示名多次改名，**V77 起均为「Agent」**；`apps.sites` 路径改为 `/agent` |
+| V46、V66、V67、V70、V71、V74 | 分别加 `admin:menu:ai.usage`；`ai.modelentries`、`ai.chainpresets`、`ai.configpresets`；`ai.mcpservers`；`ai.prompttemplates`；`ai.skills`；`ai.harnessLab`。V67 把 `ai.chainpresets`、`ai.configpresets` 软删 |
+| V76 | 顶级分组重排：`admin:menu:apps`「Agent」(sort 10)／`admin:menu:platform`「平台」(20)／`admin:menu:stats`「观测」(30)／`admin:menu:system`「系统」(40)；`ai.modelentries`、`ai.knowledgebases`、`ai.prompttemplates`、`ai.mcpservers`、`ai.skills`、`ai.settings` 归「平台」，`ai.usage`、`ai.harnessLab` 归「观测」；`admin:menu:tools`、`admin:menu:model` 及若干双入口路由（如 `/ai/prompts`、`/dashboard`）的 MENU 软删；无 `icon` 的在册 MENU 补 `menu` |
+
+**ACTION 权限码**（如 `admin:role:*`、`admin:user:*`、`admin:agent:*`、`admin:ai-*:*`）由各 seed 迁移写入，本字典不逐条列出；以迁移和 `docs/contracts/ADMIN_API_CONTRACT.md` 为准。
 
 菜单权限现行说明见 **[`../RBAC.md`](../RBAC.md)**（原《阶段5E-菜单权限与导航说明》已于 2026-10-29 移除，见 git 历史）。
 

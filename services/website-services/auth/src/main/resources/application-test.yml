@@ -54,7 +54,7 @@ spring:
 
 app:
   i18n:
-    default-locale: ja-JP
+    default-locale: zh-CN
     supported-locales:
       - ja-JP
       - zh-CN

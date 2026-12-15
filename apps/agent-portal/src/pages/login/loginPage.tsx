@@ -28,7 +28,7 @@ export function LoginPage() {
     const nextAgentCode = agentCode.trim()
     const nextUsername = username.trim()
     if (!nextAgentCode || !nextUsername || !password) {
-      setFormError('請填寫站點編碼、使用者名稱和密碼')
+      setFormError('请填写站点编码、用户名称和密码')
       return
     }
     setSubmitting(true)
@@ -41,7 +41,7 @@ export function LoginPage() {
       })
       const loaded = await establishSession(accessToken)
       if (!loaded) {
-        setFormError('登入已成功，但沒有讀到目前使用者')
+        setFormError('登录已成功，但没有读到当前用户')
         return
       }
       navigate(safeNextPath(location.state), { replace: true })
@@ -62,12 +62,12 @@ export function LoginPage() {
           <p className="mt-4 text-xs font-medium tracking-widest text-gpt-muted">SITE</p>
           <h1 className="mt-2 text-2xl font-semibold">Agent Portal</h1>
           <p className="mt-2 max-w-xs text-sm leading-6 text-gpt-muted">
-            使用站點帳號登入。站點編碼是登入 API 的 agentCode，不是數字站點 ID。
+            使用站点账号登录。站点编码是登录 API 的 agentCode，不是数字站点 ID。
           </p>
         </div>
 
         <form className="mt-8 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-          <Field label="站點編碼" id="site-code">
+          <Field label="站点编码" id="site-code">
             <input
               id="site-code"
               name="agentCode"
@@ -78,7 +78,7 @@ export function LoginPage() {
               className={inputClass}
             />
           </Field>
-          <Field label="使用者名稱" id="username">
+          <Field label="用户名称" id="username">
             <input
               id="username"
               name="username"
@@ -89,7 +89,7 @@ export function LoginPage() {
               className={inputClass}
             />
           </Field>
-          <Field label="密碼" id="password">
+          <Field label="密码" id="password">
             <span className="relative block">
               <input
                 id="password"
@@ -104,8 +104,8 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
-                aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
-                title={showPassword ? '隱藏密碼' : '顯示密碼'}
+                aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                title={showPassword ? '隐藏密码' : '显示密码'}
                 className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-gpt-muted transition-colors hover:bg-gpt-hover hover:text-gpt-ink"
               >
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -133,7 +133,7 @@ export function LoginPage() {
             disabled={submitting}
             className="mt-2 h-12 rounded-full bg-gpt-ink text-base font-medium text-gpt-canvas transition hover:opacity-90 active:scale-[0.99] disabled:opacity-30"
           >
-            {submitting ? '正在登入…' : '登入'}
+            {submitting ? '正在登录…' : '登录'}
           </button>
         </form>
       </main>

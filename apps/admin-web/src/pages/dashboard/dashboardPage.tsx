@@ -3,7 +3,6 @@ import {
   BookOpen,
   Bot,
   Cpu,
-  FileText,
   FolderOpen,
   type LucideIcon,
 } from 'lucide-react'
@@ -46,12 +45,6 @@ const SHORTCUTS: Shortcut[] = [
     to: ROUTES.ai.usage,
     permission: PERMISSION_CODES.aiModelRead,
     icon: BarChart3,
-  },
-  {
-    key: 'contents',
-    to: ROUTES.operation.contents,
-    permission: PERMISSION_CODES.contentList,
-    icon: FileText,
   },
   {
     key: 'files',

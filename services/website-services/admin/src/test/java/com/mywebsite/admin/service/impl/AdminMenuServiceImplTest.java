@@ -43,7 +43,7 @@ class AdminMenuServiceImplTest {
     private static final String CODE_USER = "admin:user:list";
     private static final String CODE_ROLE = "admin:role:list";
     private static final String CODE_ROLE_DETAIL = "admin:role:detail";
-    private static final String CODE_CONTENT = "admin:content:list";
+    private static final String CODE_CONTENT = "admin:media:list";
 
     @Mock
     private AdminMenuMapper adminMenuMapper;

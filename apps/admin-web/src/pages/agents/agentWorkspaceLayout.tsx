@@ -401,7 +401,7 @@ export function AgentWorkspaceLayout() {
                       className={cn(
                         // <sm：触控目标 ≥44（min-h/min-w 11）；≥sm 保持原 py-1.5 的紧凑高度。
                         'admin-focus-ring inline-flex shrink-0 items-center justify-center border-b-2 border-transparent py-1.5 text-sm font-medium text-admin-muted transition hover:text-admin max-sm:min-h-11 max-sm:min-w-11 max-sm:px-2',
-                        // Studio Tab：中性墨色下划线；紫留给主按钮/焦点（V3 纪律）。
+                        // Studio Tab：中性墨色下划线；亮色下主按钮/焦点同走 V4 中性墨色（theme.css .studio-skin-v4），暗色仍为紫。
                         selected && 'border-foreground font-semibold text-admin',
                       )}
                     >

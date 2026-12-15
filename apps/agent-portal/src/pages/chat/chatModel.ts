@@ -6,7 +6,7 @@ import type { ProcessStep } from './processTimeline'
 
 export const MAX_MESSAGE_CHARS = 16_000
 
-/** 每次請求現取瀏覽器時區，不緩存。取不到就不帶，由服務端回退 UTC。只用於鐘點。 */
+/** 每次请求现取浏览器时区，不缓存。取不到就不带，由服务端回退 UTC。只用于钟点。 */
 export function sessionTimeZoneField(): { timezone: string } | Record<string, never> {
   try {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone?.trim()
@@ -16,7 +16,7 @@ export function sessionTimeZoneField(): { timezone: string } | Record<string, ne
   }
 }
 
-/** PDF 滾到 `## 第 N 页`，表格滾到 `## {sheet}`。表內行號不參與滾動。 */
+/** PDF 滚到 `## 第 N 页`，表格滚到 `## {sheet}`。表内行号不参与滚动。 */
 export function citationHeading(citation: AgentAiCitation): string | null {
   const page = citation.location?.page
   if (typeof page === 'number' && page > 0) return `第 ${page} 页`
@@ -34,7 +34,7 @@ export function citationDocumentHref(citation: AgentAiCitation): string | null {
 }
 
 export function citationLabel(citation: AgentAiCitation, index: number): string {
-  const parts = [`來源 ${citation.cite ?? index + 1}`]
+  const parts = [`来源 ${citation.cite ?? index + 1}`]
   if (citation.title) parts.push(citation.title)
   const heading = citationHeading(citation)
   if (heading) parts.push(heading)
@@ -47,17 +47,17 @@ export interface ChatImage {
   data: string
 }
 
-/** 訊息裡的文件引用（只有檔名，用於芯片顯示；原文不回傳）。 */
+/** 消息里的文件引用（只有文件名，用于芯片显示；原文不返回）。 */
 export interface ChatDocumentRef {
   fileName: string
 }
 
-export const SUGGESTIONS = ['這個站點提供哪些服務？', '幫我整理預約需要的資訊', '知識庫裡有什麼相關內容？']
+export const SUGGESTIONS = ['这个站点提供哪些服务？', '帮我整理预约需要的信息', '知识库里有什么相关内容？']
 
-/** provider 狀態的人話文案：原始枚舉只作未知值兜底，不直接糊給用戶。 */
+/** provider 状态的人话文案：原始枚举只作未知值兜底，不直接糊给用户。 */
 export const PROVIDER_STATUS_TEXT: Record<string, string> = {
-  EXTERNAL_DEPENDENCY_BLOCKED: 'AI 服務暫時不可用（外部服務受阻，請稍後再試）',
-  BLOCKED: 'AI 服務尚未就緒，請稍後再試',
+  EXTERNAL_DEPENDENCY_BLOCKED: 'AI 服务暂时不可用（外部服务受阻，请稍后再试）',
+  BLOCKED: 'AI 服务尚未就绪，请稍后再试',
 }
 
 export interface ChatTurn {
@@ -70,7 +70,7 @@ export interface ChatTurn {
   pending?: boolean
   providerStatus?: string
   citations?: AgentAiCitation[]
-  /** 本轮的过程步骤（思考/工具）。只在当次会话内保留，刷新后服务端不回传。 */
+  /** 本轮的过程步骤（思考/工具）。只在当次会话内保留，刷新后服务端不返回。 */
   process?: ProcessStep[]
   /** 这一轮请求的入口 spec。只标在助手消息上。 */
   requestedModel?: string | null
@@ -87,7 +87,7 @@ export function conversationPath(id: string) {
   return `${ROUTES.chat}/${id}`
 }
 
-/** 路徑上的會話 ID 必須是伺服器的正整數主鍵。 */
+/** 路径上的会话 ID 必须是服务器的正整数主键。 */
 export function readRouteConversationId(value: string | undefined): string | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null
   return value
@@ -142,8 +142,8 @@ export function toStoredTurns(
       requestedModel: item.role === 'ASSISTANT' ? item.requestedModel ?? null : undefined,
     }
   })
-  // 即時輪的 extra 只覆蓋最後一條 ASSISTANT；沒有 extra citations 時保留該條已存的引用。
-  // process 只存在即時輪：靜默重載回存檔訊息時把它接回去，免得時間線在 DONE 後消失。
+  // 即时轮的 extra 只覆盖最后一条 ASSISTANT；没有 extra citations 时保留该条已存的引用。
+  // process 只存在即时轮：静默重载回存档消息时把它接回去，免得时间线在 DONE 后消失。
   if (
     lastAssistant >= 0 &&
     extra &&
@@ -170,7 +170,7 @@ export interface SendFailure {
 
 export function speechText(markdown: string): string {
   return markdown
-    .replace(/```[\s\S]*?```/g, '（代碼片段）')
+    .replace(/```[\s\S]*?```/g, '（代码片段）')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -183,7 +183,7 @@ export function speechText(markdown: string): string {
 export function speechLang(text: string): string {
   if (/[\u3040-\u30ff]/.test(text)) return 'ja-JP'
   if (/[\uac00-\ud7af]/.test(text)) return 'ko-KR'
-  return 'zh-TW'
+  return 'zh-CN'
 }
 
 /** 气泡上的模型标签：剥协议与通道路由前缀，只留裸模型 id。 */
@@ -202,7 +202,7 @@ export function formatTurnTime(value: string | null | undefined): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const now = new Date()
-  const time = new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-digit' }).format(date)
+  const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(date)
   const sameDay =
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&

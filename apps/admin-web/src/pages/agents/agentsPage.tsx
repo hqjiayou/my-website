@@ -33,7 +33,7 @@ import { AgentCreateDialog } from './agentCreateDialog'
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
 /**
- * Agent 列表（V3 标杆）：Page Header → Toolbar → Table → Pagination。
+ * Agent 列表（V3 标杆，暂行：列表页尚未迁移 V4）：Page Header → Toolbar → Table → Pagination。
  * 默认五列：身份 / 状态 / 模型链 / 能力配置 / 操作。无假统计卡、无健康度指标。
  * 列表由 `.admin-main` 滚动（不挂 `.admin-page-fill`）。
  */

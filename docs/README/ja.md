@@ -2,15 +2,16 @@
 
 言語一覧は [`docs/README.md`](../README.md#项目介绍多语言)。本文: 日本語
 
-ウェブサイトを一つの管理画面で中央制御する集合です。総控は `apps/admin-web`、Java サービスは `services/website-services`、AI 実行は Python の `services/agent-services`、サイト利用者向けクライアントは `apps/agent-portal` です。来訪者向け公開フロント（旧 `apps/site-web`）は 2026-10-28 に削除されました。
+Agent を中心とした Monorepo です。総控は `apps/admin-web`、Java サービスは `services/website-services`、AI 実行は Python の `services/agent-services`、CLI プロキシは Go の `services/proxy-services`、サイト利用者向けクライアントは `apps/agent-portal` です。来訪者向け公開フロント（旧 `apps/site-web`）は 2026-10-28 に削除されました。
 
 ## 位置づけ
 
-- 一つの総控が、集合内の各サイトを管理する。
-- サイト利用者向けクライアントは `apps/agent-portal`（ログイン + AI チャット）。サイト API は Java の `agent-app`（旧 site-app、2026-10-28 改名統合）。
-- `apps/admin-web` がその総控（プラットフォームと各サイト）。
-- `services/website-services` がこのシステムの Java サービス。**共通ゲートウェイ**、**独立した認証サービス（`auth`）**、管理 API、サイト API、インフラ接続を含む。**JWT は RS256 + JWKS**（Auth が署名し、業務サービスは JWKS で検証する）。
+- 一つの総控（`apps/admin-web`）が複数の Agent（Prompt、モデルチェーン、ナレッジ、MCP / Skills、公開リビジョン）を作成・管理し、Agent の利用者は `apps/agent-portal` から対話する。
+- サイト利用者向けクライアントは `apps/agent-portal`（ログイン + AI チャット）。Agent 業務 API は Java の `agent-app`（旧 site-app、2026-10-28 改名統合）。
+- `apps/admin-web` がその総控（プラットフォームと各 Agent）。
+- `services/website-services` がこのシステムの Java サービス。**共通ゲートウェイ**、**独立した認証サービス（`auth`）**、管理 API、Agent 業務 API（`agent` モジュール＝`agent-core`＋`agent-app`）、インフラ接続を含む。**JWT は RS256 + JWKS**（Auth が署名し、業務サービスは JWKS で検証する）。
 - `services/agent-services` は **Python 3.13 + FastAPI + Pydantic AI 2.54** の AI Execution Runtime（internal only。gateway には出さない）。業務の正は Java、AI 実行だけが Python（ADR-0005）。`AI_MODEL` がなくてもプロセスは起動し、呼び出しは正直に失敗する（ADR-0004）。
+- `services/proxy-services` は Go 製の CLI プロキシプール（上流 CLIProxyAPI の vendor コピー）。OAuth サブスクリプションアカウントを OpenAI 互換エンドポイントとして公開し、`agent-services` が呼び出す。管理は管理画面から行う（Java には含めない）。
 
 ## ディレクトリ
 
@@ -22,6 +23,7 @@ my-website/
 ├── docs                  # 三つの棚：いま / 仕様 / 履歴。docs/README.md を見る
 └── services
     ├── agent-services
+    ├── proxy-services
     └── website-services
 ```
 
@@ -33,12 +35,12 @@ my-website/
 
 サイト利用者向けクライアント（ログイン / AI チャット）。来訪者向け公開フロント `apps/site-web/` は 2026-10-28 に削除された。探さないこと。
 
-サイト API は `website-services/gateway` 経由で呼ぶ。  
+Agent API は `website-services/gateway` 経由で呼ぶ。  
 **Agent Auth（旧 Site Auth）のバックエンドは完了**（`/api/auth/agent/**` がログイン / リフレッシュ / ログアウト、`GET /api/agent/auth/me` は agent-app）。**フロントは agent-portal が接続済み**（現状は [`docs/overview/CURRENT_STATE.md`](../overview/CURRENT_STATE.md)）。
 
 ### apps/admin-web
 
-管理コンソール。縦割り本流（Agent / User / Appearance / Media / Content / RBAC）とサイト AI 管理は実 API。（Template / Reservation は 2026-10-27 に削除。）`AI_MODEL` がないとき、プレビューは正直に失敗する。Analytics / System などのページはまだプレースホルダ。
+管理コンソール。縦割り本流（Agent / User / Appearance / Media / Content / RBAC）と Agent AI 管理は実 API。（Template / Reservation は 2026-10-27 に削除。）`AI_MODEL` がないとき、プレビューは正直に失敗する。Analytics / System などのページはまだプレースホルダ。
 
 文書:
 
@@ -55,13 +57,13 @@ Java 21 + Spring Boot 3.5.14 の Maven マルチモジュール。
 - `gateway`: 共通 API ゲートウェイ。ポート `8080`
 - `auth`: **共通認証**（Admin のログイン / リフレッシュ / ログアウト、JWT 発行）。ポート `8083`
 - `admin`: 管理 API（OAuth2 Resource Server と業務）。ポート `8081`
-- `agent/agent-app`: サイト API。ポート `8082`
+- `agent/agent-app`: Agent 業務 API（`agent` 親モジュール＝`agent-core`＋`agent-app`）。ポート `8082`
 
 共通モジュールと予約モジュール:
 
 - `common`: 共通レスポンス、エラーコード、例外、ページング。**`common.security`** は JWT / 身分の薄い契約
 - `infra`: PostgreSQL、Redis、MinIO / S3、MyBatis-Plus、Flyway、**システムメッセージの i18n**
-- `agent/agent-core`: サイト共通のエンティティと Mapper（ユーザー、コンテンツ、サイト AI）＋ `HttpAgentClient` と Java↔Python 契約 DTO（旧 site-core と agent クライアントを 2026-10-28 に統合）
+- `agent/agent-core`: Agent 共通のエンティティと Mapper（ユーザー、コンテンツ、Agent AI）＋ `HttpAgentClient` と Java↔Python 契約 DTO（旧 site-core と agent クライアントを 2026-10-28 に統合）
 
 文書:
 
@@ -85,6 +87,10 @@ Python 3.13 + FastAPI + Pydantic AI 2.54 の AI Execution Runtime。既定ポー
 公開の生存確認: `GET /health`（プロセスが生きていることだけ）。`AGENT_INTERNAL_SERVICE_TOKEN` が無いと起動を拒否する。`AI_MODEL` が無くても起動し、chat は 503 を返す。
 
 詳細は [`services/agent-services/README.md`](../../services/agent-services/README.md) を参照（元の Agent 設計ドキュメントは 2026-10-29 に削除、git 履歴参照）。
+
+### services/proxy-services
+
+CLI プロキシプールのプロセス（Go、上流 CLIProxyAPI の vendor コピー。ローカルパッチは `services/proxy-services/docs/LOCAL_PATCHES.md`）。既定ポート `8317`。Codex / Claude / Antigravity / Muse Code などの OAuth サブスクリプションアカウントを OpenAI 互換エンドポイントとして公開し、`agent-services` の `openai:` モデル指定から呼び出される。管理画面の「モデル API 管理」ページが管理パスワードでアカウントのログインとクライアント key を扱う。Java には含めない。起動とパスワードは [`docs/operations/LOCAL_DEVELOPMENT.md`](../operations/LOCAL_DEVELOPMENT.md) §4.1、詳細は [`services/proxy-services/README.md`](../../services/proxy-services/README.md) を参照。
 
 ## 呼び出し関係
 

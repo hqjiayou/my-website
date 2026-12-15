@@ -96,7 +96,8 @@ class AdminAuthMvcTest {
 
     static Stream<Arguments> loginFailureMessagesByLocale() {
         return Stream.of(
-                Arguments.of((String) null, "ユーザー名またはパスワードが正しくありません"),
+                Arguments.of((String) null, "用户名或密码错误"),
+                Arguments.of("ja-JP", "ユーザー名またはパスワードが正しくありません"),
                 Arguments.of("zh-CN", "用户名或密码错误"),
                 Arguments.of("en-US", "The username or password is incorrect."));
     }
@@ -119,7 +120,8 @@ class AdminAuthMvcTest {
 
     static Stream<Arguments> validationUsernameBlankLocales() {
         return Stream.of(
-                Arguments.of((String) null, "ユーザー名は必須です"),
+                Arguments.of((String) null, "用户名不能为空"),
+                Arguments.of("ja-JP", "ユーザー名は必須です"),
                 Arguments.of("zh-CN", "用户名不能为空"),
                 Arguments.of("en-US", "Username must not be empty."));
     }
@@ -152,7 +154,8 @@ class AdminAuthMvcTest {
 
     static Stream<Arguments> validationPasswordBlankLocales() {
         return Stream.of(
-                Arguments.of((String) null, "パスワードは必須です"),
+                Arguments.of((String) null, "密码不能为空"),
+                Arguments.of("ja-JP", "パスワードは必須です"),
                 Arguments.of("zh-CN", "密码不能为空"),
                 Arguments.of("en-US", "Password must not be empty."));
     }
@@ -175,7 +178,8 @@ class AdminAuthMvcTest {
 
     static Stream<Arguments> validationPasswordTooLongLocales() {
         return Stream.of(
-                Arguments.of((String) null, "パスワードが長さの上限を超えています"),
+                Arguments.of((String) null, "密码长度超出上限"),
+                Arguments.of("ja-JP", "パスワードが長さの上限を超えています"),
                 Arguments.of("zh-CN", "密码长度超出上限"),
                 Arguments.of("en-US", "Password exceeds the maximum allowed length."));
     }
@@ -199,7 +203,8 @@ class AdminAuthMvcTest {
 
     static Stream<Arguments> validationUsernameTooLongLocales() {
         return Stream.of(
-                Arguments.of((String) null, "ユーザー名は128文字以内で入力してください"),
+                Arguments.of((String) null, "用户名长度不能超过128个字符"),
+                Arguments.of("ja-JP", "ユーザー名は128文字以内で入力してください"),
                 Arguments.of("zh-CN", "用户名长度不能超过128个字符"),
                 Arguments.of("en-US", "Username must not exceed 128 characters."));
     }
@@ -252,7 +257,7 @@ class AdminAuthMvcTest {
     void refreshWithoutCookieFailsWithUnifiedUnauthorizedEnvelopeAndClearsCookie() throws Exception {
         MvcResult res = mockMvc.perform(post("/api/auth/admin/refresh"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("認証されていないかトークンが無効です"))
+                .andExpect(jsonPath("$.message").value("未认证或令牌无效"))
                 .andExpect(jsonPath("$.data").value(nullValue()))
                 .andReturn();
 

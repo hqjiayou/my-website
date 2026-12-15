@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-/** 鍵盤蓋住版面視埠時，把可用高度減去被遮住的部分。瀏覽器已經縮小版面視埠時，差值接近 0。 */
+/** 键盘盖住版面视口时，把可用高度减去被遮住的部分。浏览器已经缩小版面视口时，差值接近 0。 */
 export function useKeyboardInset() {
   useEffect(() => {
     const root = document.documentElement

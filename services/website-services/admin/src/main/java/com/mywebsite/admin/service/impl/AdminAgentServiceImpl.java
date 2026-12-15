@@ -25,8 +25,6 @@ import com.mywebsite.admin.mapper.AdminAiPromptTemplateMapper;
 import com.mywebsite.admin.service.AdminAiConversationService;
 import com.mywebsite.admin.service.AdminAiKnowledgeService;
 
-import com.mywebsite.admin.service.AdminAppearanceService;
-import com.mywebsite.admin.service.AdminContentService;
 import com.mywebsite.admin.service.AdminMediaService;
 import com.mywebsite.admin.service.AdminAgentService;
 import com.mywebsite.agent.entity.AgentAiConversationShareEntity;
@@ -57,9 +55,7 @@ import org.springframework.util.StringUtils;
 public class AdminAgentServiceImpl implements AdminAgentService {
 
     private final AdminAgentMapper adminAgentMapper;
-    private final AdminAppearanceService adminAppearanceService;
     private final AdminMediaService adminMediaService;
-    private final AdminContentService adminContentService;
     private final AdminAiKnowledgeService adminAiKnowledgeService;
     private final AdminAiConversationService adminAiConversationService;
     private final AgentUserMapper agentUserMapper;
@@ -71,9 +67,7 @@ public class AdminAgentServiceImpl implements AdminAgentService {
 
     public AdminAgentServiceImpl(
             AdminAgentMapper adminAgentMapper,
-            AdminAppearanceService adminAppearanceService,
             AdminMediaService adminMediaService,
-            AdminContentService adminContentService,
             AdminAiKnowledgeService adminAiKnowledgeService,
             AdminAiConversationService adminAiConversationService,
             AgentUserMapper agentUserMapper,
@@ -83,9 +77,7 @@ public class AdminAgentServiceImpl implements AdminAgentService {
             AdminAiPromptTemplateMapper promptTemplateMapper,
             ObjectMapper objectMapper) {
         this.adminAgentMapper = adminAgentMapper;
-        this.adminAppearanceService = adminAppearanceService;
         this.adminMediaService = adminMediaService;
-        this.adminContentService = adminContentService;
         this.adminAiKnowledgeService = adminAiKnowledgeService;
         this.adminAiConversationService = adminAiConversationService;
         this.agentUserMapper = agentUserMapper;
@@ -231,10 +223,6 @@ public class AdminAgentServiceImpl implements AdminAgentService {
             throw new BusinessException(ErrorCode.BAD_REQUEST.getCode(), AdminAgentMessageKeys.AGENT_CODE_INVALID);
         }
         requireAgentType(request.agentType());
-        boolean hasAppearance = request.appearance() != null;
-        if (hasAppearance) {
-            adminAppearanceService.requireValidConfigV1(request.appearance());
-        }
         if (findByAgentCode(request.agentCode()) != null) {
             throw new BusinessException(ErrorCode.CONFLICT.getCode(), AdminAgentMessageKeys.AGENT_CODE_DUPLICATE);
         }
@@ -251,9 +239,6 @@ public class AdminAgentServiceImpl implements AdminAgentService {
             adminAgentMapper.insert(entity);
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.CONFLICT.getCode(), AdminAgentMessageKeys.AGENT_CODE_DUPLICATE);
-        }
-        if (hasAppearance) {
-            adminAppearanceService.insertForSite(entity.getId(), request.appearance());
         }
         return toDetail(requireSite(entity.getId()));
     }
@@ -285,8 +270,6 @@ public class AdminAgentServiceImpl implements AdminAgentService {
     public void deleteSite(long id) {
         AdminAgentEntity agent = requireSite(id);
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        adminAppearanceService.softDeleteByAgentId(id);
-        adminContentService.softDeleteByAgentId(id);
         adminMediaService.softDeleteByAgentId(id);
         // Prompt 配置不再级联：旧 profile 表停写（退役另行）；Prompt 模板是平台
         // 资源、绝不随单个 agent 删除（#214 UoW-4）。agent 行上的本地副本与自有

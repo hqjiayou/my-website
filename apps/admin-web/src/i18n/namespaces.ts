@@ -1,7 +1,6 @@
 import { AI_ADMIN_LOCALES } from '@/pages/ai/locales'
 import { ANALYTICS_LOCALES } from '@/pages/analytics/locales'
 import { SITES_LOCALES } from '@/pages/agents/locales'
-import { STYLE_SETTINGS_LOCALES } from '@/pages/apps/locales'
 import { PARAMS_CONFIG_LOCALES } from '@/pages/config/locales'
 import { DASHBOARD_LOCALES } from '@/pages/dashboard/locales'
 import { DEVELOPER_LOCALES } from '@/pages/developer/locales'
@@ -22,7 +21,6 @@ export const PAGE_I18N_NAMESPACES = [
   'sites',
   'operation',
   'aiAdmin',
-  'styleSettings',
   'paramsConfig',
   'analytics',
   'systemSettings',
@@ -40,7 +38,6 @@ export function pageNamespacesFor(locale: SupportedLocale) {
     sites: SITES_LOCALES[locale],
     operation: OPERATION_LOCALES[locale],
     aiAdmin: AI_ADMIN_LOCALES[locale],
-    styleSettings: STYLE_SETTINGS_LOCALES[locale],
     paramsConfig: PARAMS_CONFIG_LOCALES[locale],
     analytics: ANALYTICS_LOCALES[locale],
     systemSettings: SYSTEM_SETTINGS_LOCALES[locale],

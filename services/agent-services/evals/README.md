@@ -143,7 +143,7 @@ runner **不预选追加**题面 skill，`skillsApplied` 读「预选集＋本�
 
 进程默认 `AGENT_SKILLS_SELF_SELECT_ENABLED=true`（#195 关单后）；
 显式 `false` 可关。runner 与生产同组装——开关经进程 `Settings` 在
-`main` 透传，每题 run 注册与生产 `toolset_factory` 同一組 skill 工具
+`main` 透传，每题 run 注册与生产 `toolset_factory` 同一组 skill 工具
 （`load_skill` / `read_skill_reference`，经 `agent.skill_tools` 同一
 构造函数）并经 `assemble_harness` 注入同一 catalog 摘要段，不存在
 runner 专用旁路。开关关时自选题照常能跑，但无工具无 catalog，

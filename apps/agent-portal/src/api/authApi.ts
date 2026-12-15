@@ -13,7 +13,7 @@ export const authApi = {
   logout() {
     return httpClient.post<HttpMessageBody<null>>('/api/auth/agent/logout').then((body) => {
       if (body.code != null && body.code !== 0) {
-        throw new ApiError(body.message || '登出失敗', { code: body.code })
+        throw new ApiError(body.message || '退出登录失败', { code: body.code })
       }
     })
   },

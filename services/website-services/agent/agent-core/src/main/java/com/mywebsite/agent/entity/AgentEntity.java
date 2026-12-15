@@ -15,7 +15,7 @@ public class AgentEntity extends AbstractAuditableEntity {
     private String status;
     private String defaultDomain;
     private String description;
-    /** V8：选用模板；可空。外观真相源在 site_appearance。 */
+    /** V8：选用模板；可空。Appearance CMS 已于 V79 移除；template 另案。 */
     private Long templateId;
 
     /** V70：Prompt 本地副本（#214 UoW-4）；与 promptTemperature、promptTemplateId 三者皆空＝未配置，解析回退为无 profile。 */

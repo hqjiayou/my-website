@@ -6,7 +6,7 @@ import { agentAiApi } from '@/api/agentAiApi'
 import { MarkdownText } from '@/components/markdown'
 import type { SharedConversation } from '@/types/api'
 
-/** 公開分享頁：不需要登入，憑 token 讀分享時刻的快照。 */
+/** 公开分享页：不需要登录，凭 token 读分享时刻的快照。 */
 export function SharePage() {
   const { token } = useParams<{ token: string }>()
   const [shared, setShared] = useState<SharedConversation | null>(null)
@@ -33,20 +33,20 @@ export function SharePage() {
       <main className="safe-x mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
         {failed ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="text-lg font-semibold">連結已失效</p>
-            <p className="mt-2 text-sm text-gpt-muted">這個分享可能已被撤銷，或原對話已被刪除。</p>
+            <p className="text-lg font-semibold">链接已失效</p>
+            <p className="mt-2 text-sm text-gpt-muted">这个分享可能已被撤销，或原对话已被删除。</p>
           </div>
         ) : shared === null ? (
-          <div className="flex flex-col gap-3" aria-label="載入中">
+          <div className="flex flex-col gap-3" aria-label="加载中">
             <span className="h-6 w-1/2 animate-pulse rounded bg-gpt-hover" />
             <span className="h-4 w-3/4 animate-pulse rounded bg-gpt-hover" />
             <span className="h-4 w-2/3 animate-pulse rounded bg-gpt-hover" />
           </div>
         ) : (
           <>
-            <h1 className="text-2xl font-semibold tracking-tight">{shared.title?.trim() || '分享的對話'}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{shared.title?.trim() || '分享的对话'}</h1>
             {shared.sharedAt ? (
-              <p className="mt-1.5 text-xs text-gpt-muted">分享於 {formatWhen(shared.sharedAt)}</p>
+              <p className="mt-1.5 text-xs text-gpt-muted">分享于 {formatWhen(shared.sharedAt)}</p>
             ) : null}
             <div className="mt-8 flex flex-col gap-6">
               {shared.messages.map((message, index) =>
@@ -56,7 +56,7 @@ export function SharePage() {
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {message.imageCount > 0 ? (
                           <span className="flex items-center gap-1.5 rounded-full bg-gpt-sidebar px-2.5 py-1 text-xs text-gpt-muted">
-                            <ImageIcon size={13} /> 圖片 ×{message.imageCount}
+                            <ImageIcon size={13} /> 图片 ×{message.imageCount}
                           </span>
                         ) : null}
                         {message.documentNames.map((name) => (
@@ -84,7 +84,7 @@ export function SharePage() {
               )}
             </div>
             <p className="mt-12 border-t border-gpt-line pb-2 pt-4 text-center text-xs text-gpt-muted">
-              這是經由 Agent Portal 分享的對話快照，內容為分享當時的狀態。
+              这是经由 Agent Portal 分享的对话快照，内容为分享当时的状态。
             </p>
           </>
         )}
@@ -96,7 +96,7 @@ export function SharePage() {
 function formatWhen(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('zh-TW', {
+  return new Intl.DateTimeFormat('zh-CN', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',

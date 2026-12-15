@@ -15,7 +15,7 @@ import { ProxyClientKeysPane, ProxyStatusCard } from './proxyServicesPanels'
 
 /**
  * 模型 API 管理页：URL `?tab=channels|chains|proxy`；通道选中 `?channel=`。
- * V3：弱 Tabs + 连续工作面；channels 为 245 通道栏 master-detail（`.admin-page-fill` 内滚）。
+ * V3（暂行，该页尚未迁移 V4）：弱 Tabs + 连续工作面；channels 为 245 通道栏 master-detail（`.admin-page-fill` 内滚）。
  */
 export function AiModelEntriesPage() {
   const { t } = useTranslation('aiAdmin')

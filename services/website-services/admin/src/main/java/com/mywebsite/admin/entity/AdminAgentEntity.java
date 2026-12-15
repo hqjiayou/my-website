@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 /**
  * Admin 侧对平台 {@code agent} 表的双映射实体（与 agent-core {@code AgentEntity} 同表不同模块）。
  *
- * <p>字段对齐 V1 + V8（{@code templateId}）；外观字段不落本表，见 {@code site_appearance}。
+ * <p>字段对齐 V1 + V8（{@code templateId}）；Appearance CMS 已于 V79 移除；{@code templateId} 另案。
  * admin 不依赖 agent-core，后台 Agent Core CRUD 仅通过本 Entity / {@code AdminAgentMapper} 访问。
  */
 @TableName("agent")

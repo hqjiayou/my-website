@@ -2,15 +2,16 @@
 
 語種清單見 [`docs/README.md`](../README.md#项目介绍多语言)。本文：繁體中文
 
-一套中央控制的網站集合。一個後台總控（`apps/admin-web`），一個 Java 服務（`services/website-services`），一個 Python AI 執行服務（`services/agent-services`），一個站點用戶端（`apps/agent-portal`）。面向訪客的公開站前台（原 `apps/site-web`）已於 2026-10-28 移除。
+一套以 Agent 為中心的 Monorepo。一個後台總控（`apps/admin-web`），一個 Java 服務（`services/website-services`），一個 Python AI 執行服務（`services/agent-services`），一個 CLI 代理服務（`services/proxy-services`），一個站點用戶端（`apps/agent-portal`）。面向訪客的公開站前台（原 `apps/site-web`）已於 2026-10-28 移除。
 
 ## 專案定位
 
-- 一個後台總控管理集合裡的各個網站。
-- 站點用戶端是 `apps/agent-portal`（登入 + AI 對話）；站點 API 在 Java `agent-app`（原 site-app，2026-10-28 改名合併）。
-- `apps/admin-web` 是這套系統的後台總控，同時管平台和各個站點。
-- `services/website-services` 是這套系統的 Java 服務，包含**統一閘道**、**獨立認證服務（`auth`）**、後台 API、站點 API 與基礎設施接入；**JWT 為 RS256 + JWKS（Auth 簽發，業務服務 JWKS 驗簽）**。
+- 一個後台總控（`apps/admin-web`）建立並管理多個 Agent（Prompt、模型鏈、知識庫、MCP / Skills、發布版本），Agent 使用者透過 `apps/agent-portal` 與 Agent 對話。
+- 站點用戶端是 `apps/agent-portal`（登入 + AI 對話）；Agent 業務 API 在 Java `agent-app`（原 site-app，2026-10-28 改名合併）。
+- `apps/admin-web` 是這套系統的後台總控，同時管平台和各個 Agent。
+- `services/website-services` 是這套系統的 Java 服務，包含**統一閘道**、**獨立認證服務（`auth`）**、後台 API、Agent 業務 API（`agent` 模組＝`agent-core`＋`agent-app`）與基礎設施接入；**JWT 為 RS256 + JWKS（Auth 簽發，業務服務 JWKS 驗簽）**。
 - `services/agent-services` 是 **Python 3.13 + FastAPI + Pydantic AI 2.54** 的 AI Execution Runtime（internal only，不經 gateway 暴露）。Java 持有業務真相，Python 只做 AI 執行（ADR-0005）。沒有 `AI_MODEL` 時行程仍啟動，呼叫誠實失敗（ADR-0004）。
+- `services/proxy-services` 是 Go 寫的 CLI 代理池行程（上游 CLIProxyAPI 的 vendor 副本）：把 OAuth 訂閱帳號以 OpenAI 相容介面提供，供 `agent-services` 呼叫，由後台管理（不進 Java）。
 
 ## 目錄結構
 
@@ -22,6 +23,7 @@ my-website/
 ├── docs                  # 三格：現在 / 規格 / 歷史，見 docs/README.md
 └── services
     ├── agent-services
+    ├── proxy-services
     └── website-services
 ```
 
@@ -33,12 +35,12 @@ my-website/
 
 站點用戶端（登入 / AI 對話）。公開訪客前台 `apps/site-web/` 已於 2026-10-28 移除，不要再找它。
 
-站點 API 經 `website-services/gateway` 存取。  
+Agent API 經 `website-services/gateway` 存取。  
 **Agent Auth（原 Site Auth）：後端完成（`/api/auth/agent/**` 登入 / 重新整理 / 登出，`GET /api/agent/auth/me` 在 agent-app），前端已由 agent-portal 對接**（現狀見 [`docs/overview/CURRENT_STATE.md`](../overview/CURRENT_STATE.md)）。
 
 ### apps/admin-web
 
-後台管理系統。主縱向域（Agent / User / Appearance / Media / Content / RBAC）與站點 AI 管理為真實 API。（Template、Reservation 已於 2026-10-27 刪除。）無 `AI_MODEL` 時預覽誠實失敗。Analytics / System 等頁仍為佔位。
+後台管理系統。主縱向域（Agent / User / Appearance / Media / Content / RBAC）與 Agent AI 管理為真實 API。（Template、Reservation 已於 2026-10-27 刪除。）無 `AI_MODEL` 時預覽誠實失敗。Analytics / System 等頁仍為佔位。
 
 專項文件：
 
@@ -55,13 +57,13 @@ Java 21 + Spring Boot 3.5.14 的 Maven 多模組後端工程。
 - `gateway`：統一 API 閘道，連接埠 `8080`
 - `auth`：**統一認證服務**（Admin 登入/重新整理/登出、JWT 簽發等），連接埠 `8083`
 - `admin`：後台管理 API（OAuth2 Resource Server + 業務），連接埠 `8081`
-- `agent/agent-app`：站點業務 API，連接埠 `8082`
+- `agent/agent-app`：Agent 業務 API（`agent` 父模組＝`agent-core`＋`agent-app`），連接埠 `8082`
 
 基礎與預留模組：
 
 - `common`：通用回應、錯誤碼、例外、分頁；**`common.security`** JWT/身分輕量契約
 - `infra`：PostgreSQL、Redis、MinIO / S3 接入、MyBatis-Plus、Flyway、**系統訊息 i18n** 等
-- `agent/agent-core`：站點共享實體與 Mapper（使用者、內容、站點 AI）＋ `HttpAgentClient` 與 Java↔Python 契約 DTO（原 site-core 與 agent 客戶端庫於 2026-10-28 合併至此）
+- `agent/agent-core`：Agent 共享實體與 Mapper（使用者、內容、Agent AI）＋ `HttpAgentClient` 與 Java↔Python 契約 DTO（原 site-core 與 agent 客戶端庫於 2026-10-28 合併至此）
 
 專項文件：
 
@@ -85,6 +87,10 @@ Python 3.13 + FastAPI + Pydantic AI 2.54 的 AI Execution Runtime，預設連接
 公開探活：`GET /health`（只表示行程存活）。缺 `AGENT_INTERNAL_SERVICE_TOKEN` 時拒絕啟動；缺 `AI_MODEL` 時仍啟動，chat 回傳 503。
 
 詳見 [`services/agent-services/README.md`](../../services/agent-services/README.md)（原 Agent 設計文件已於 2026-10-29 移除，見 git 歷史）。
+
+### services/proxy-services
+
+CLI 代理池行程（Go，上游 CLIProxyAPI 的 vendor 副本，本地補丁見 `services/proxy-services/docs/LOCAL_PATCHES.md`），預設連接埠 `8317`。把 Codex / Claude / Antigravity / Muse Code 等 OAuth 訂閱帳號以 OpenAI 相容介面提供，供 `agent-services` 的 `openai:` 模型規格呼叫；後台「模型 API 管理」頁憑管理口令登入帳號、維護客戶端 key。不進 Java。啟動與口令見 [`docs/operations/LOCAL_DEVELOPMENT.md`](../operations/LOCAL_DEVELOPMENT.md) §4.1，詳見 [`services/proxy-services/README.md`](../../services/proxy-services/README.md)。
 
 ## 後端呼叫關係
 

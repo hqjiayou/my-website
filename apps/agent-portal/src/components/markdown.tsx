@@ -4,9 +4,9 @@ import remarkGfm from 'remark-gfm'
 import { Check, Copy } from 'lucide-react'
 
 /**
- * AI 回答的 Markdown 渲染（GFM：表格/刪除線/任務列表）。
- * react-markdown 默認不渲染原始 HTML，模型輸出里的標籤只會以文本呈現，不走 dangerouslySetInnerHTML。
- * 樣式全部走 gpt-* 主題 token，與聊天頁其餘部分保持同一套語言。
+ * AI 回答的 Markdown 渲染（GFM：表格/删除线/任务列表）。
+ * react-markdown 默认不渲染原始 HTML，模型输出里的标签只会以文本呈现，不走 dangerouslySetInnerHTML。
+ * 样式全部走 gpt-* 主题 token，与聊天页其余部分保持同一套语言。
  */
 
 function extractText(node: ReactNode): string {
@@ -17,7 +17,7 @@ function extractText(node: ReactNode): string {
   return ''
 }
 
-/** GPT 風格代碼塊：深色底，頂欄顯示語言名 + 複製鈕，正文橫向滾動。 */
+/** GPT 风格代码块：深色底，顶栏显示语言名 + 复制按钮，正文横向滚动。 */
 function CodeBlock({ children }: { children?: ReactNode }) {
   const [copied, setCopied] = useState(false)
   const codeElement = (Array.isArray(children) ? children[0] : children) as
@@ -45,7 +45,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
           className="flex items-center gap-1.5 rounded px-1 py-0.5 transition hover:text-gpt-code-fg"
         >
           {copied ? <Check size={13} /> : <Copy size={13} />}
-          {copied ? '已複製' : '複製代碼'}
+          {copied ? '已复制' : '复制代码'}
         </button>
       </div>
       <pre className="overflow-x-auto p-3.5 pt-2 font-mono text-[13px] leading-6">{children}</pre>

@@ -11,36 +11,36 @@ last_verified: 2026-10-31
 | 能力 | 状态 |
 |------|------|
 | Site Auth login/refresh/logout/me | **BACKEND_COMPLETE** |
-| 前台对接 | 站点用户端为 `apps/agent-portal`（登录整套已对接，含下方 AI 对话）；匿名公开内容接口已随 `apps/site-web` 于 2026-10-28 移除，本行旧述作废 |
+| 前台对接 | Agent 用户端为 `apps/agent-portal`（登录整套已对接，含下方 AI 对话）；匿名公开内容接口已随 `apps/site-web` 于 2026-10-28 移除，本行旧述作废 |
 | Site AI chat/stream | **BACKEND_COMPLETE**（会话落库；无 `AI_MODEL` 时诚实 503）。运行时配置：有 `agent.live_revision_*` 时 Portal 正式对话读已发布 Runtime Bundle；无 live 时读工作副本（与 Publish 前行为兼容）。每轮 ASSISTANT 消息的 `agent_meta.bundle{source, revisionNo?, contentHash?}` 记录本轮实际用的配置（刀 12）：`LIVE` 带 `revisionNo` 与该修订快照 `contentHash`（`AgentRuntimeBundleCodec.contentHash`），无 live 时 `WORKING_COPY`（无修订号、不记 hash）；以 prepare 解析 bundle 的结果为准，执行层回报的 bundle 不采信；Portal 落库剥 `trace` 但保留 `bundle`，且 `bundle` 不进 SSE 白名单与站点消息 DTO（仅后台观测，admin 读侧透出）；历史消息缺省 null = 未知，不回填。Admin Preview 不走本契约（Preview 恒为 `WORKING_COPY`，见 ADMIN_API_CONTRACT）。SSE 对终端用户下发 `START`(`{}`) / `TEXT_DELTA` / `THINKING`(`delta`，provider 产出思考片段时才有) / `TOOL_START`(`toolName`,`toolCallId`) / `TOOL_RESULT`(`toolName`,`toolCallId`,`ok`；知识搜索另带安全摘要 `summary{query,hitCount,sources[]}`，不带片段正文) / `DONE`(`reply`,`providerStatus`,`citations`——仅本轮实际采用知识库 grounding 时出现，每项 `cite`/`sourceId`/`chunkIndex`/`score`，以及可选 `title`/`location{page,sheet,rowStart,rowEnd}`；旧的三字段载荷仍可解析) / `CONVERSATION`(`conversationId`) / `ERROR`(`errorCode` ∈ `EXTERNAL_DEPENDENCY_BLOCKED`·`MCP_UNAVAILABLE`·`AGENT_BUDGET_EXCEEDED`·`SYSTEM_ERROR`)；工具返回正文、用量、skills、原始错误信息、以及 Python 侧可能附带的 `DONE.trace`（schemaVersion=1，见 [`AGENT_TRACE_CONTRACT.md`](./AGENT_TRACE_CONTRACT.md)）均不下发终端用户（站点白名单重写）。知识检索由 agent 经 `search_site_knowledge` 工具在 run 内执行，runtime 不再预取注入（Java `knowledgeContext` 片段仅在 Python 检索服务缺失时作兜底）。请求可带 `attachments`（`{mediaType,data}`，`image/jpeg|image/png|image/webp|image/gif`，每条 ≤3、单张解码后 ≤2MiB、合计 ≤5MiB）；请求另可带 `documents`（`{fileName,mediaType,data}`，扩展名限 `pdf|docx|xlsx|pptx|txt|md`，≤3 份、单份解码后 ≤10MiB）：站点层抽取纯文本（超 60,000 字截断并标 `truncated`）后作为本轮文档上下文经 internal 契约 `documents[]{name,text,truncated}` 交 agent，原文不落库；抽取失败或无可抽取文本（如扫描版 PDF，聊天路径不做 OCR）以 `BAD_REQUEST` 拒绝整轮。`message` 可空白仅当 attachments 或 documents 非空。历史消息带回 `attachments`；文档轮的 attachments 只含描述项（`kind=DOCUMENT`、`fileName`、派生 `mediaType`、无 `data`），历史回放不重送文档。消息列表 DTO 的 ASSISTANT 项另含 `citations`（`sourceId`/`chunkIndex`/`score`；无引用或 `agentMeta` 无法解析时为 null）与 `process` 过程摘要（`tools[]{name,ok}`＋`searches[]{query,hitCount}`，自 `agentMeta` 回放，与实时事件同一白名单；无过程记录时为 null，旧消息只有 `tools`）。请求可带 `mode`（`KEY` 直连 API key / `CLI` 经 CLI 代理池；空 = 不分模式整链）：带 mode 时服务端按模式过滤入口组链（主用 = 该模式默认入口，备援封闭在模式内，模式内无默认即整链不带、回退进程模型），非法值 `BAD_REQUEST`。`GET /{agentId}/ai/model-modes` 返回两种模式的可用性（该模式链非空）、主用模型名 `label`，以及该模式生效链上的 `entries[]`（`id`、`displayName`、`modelSpec`，含全站默认，不含 key）。请求可带可选 `timezone`（IANA 时区名，只传名称不传客户端时间戳，只用于钟点；缺省或无法解析时执行层回退 UTC，并在会话上下文标明 fallback，不因此返回 500）。请求可带可选 `latitude`、`longitude`、`accuracyMeters`：浏览器或手机定位权限授予后的坐标，不成对或越界则忽略，不从时区推断城市，也不因此返回 500。请求可带可选 `modelEntryId`：这一轮把该入口当作主用，同模式其余入口仍作备援，不改默认入口；不在链上（停用、删除、解不开 key）返回 `1009`，不改走默认。消息列表的 ASSISTANT 项带回 `requestedModel`（当时请求的入口 spec）。会话管理见下 |
-| 访客内容公开 API | 内容公开读见下方「公开内容」。预约功能已下架（2026-10-27，V30）：无公开、管理或 internal 预约端点，internal 仅剩站点资料与已发布内容读取 |
+| 访客内容公开 API | **已移除**（2026-10-28，随 `apps/site-web`）：`/api/agent/public/**` 现仅有 AI 分享读取 `GET /api/agent/public/ai/shares/{token}`，无匿名站点摘要 / 内容端点。已发布内容现仅经 internal 读取，见下方「内容读取（internal）」。预约功能已下架（2026-10-27，V30）：无公开、管理或 internal 预约端点；agent 级 internal 端点为资料 / 已发布内容 / 知识文档枚举三个 |
 
 Audience 必须为 SITE；Admin token 不可调用 Site 受保护资源（反之亦然）。
 
 ### Site AI 会话
 
-与 `GET /api/agent/{siteId}/ai/conversations` 同级。不存在或不属于当前站点用户时为 NOT_FOUND，且不删除任何数据。
+与 `GET /api/agent/{agentId}/ai/conversations` 同级。不存在或不属于当前 Agent 用户时为 NOT_FOUND，且不删除任何数据。
 
 | 方法 | 路径 | 请求 / 响应 |
 |------|------|-------------|
-| PATCH | `/api/agent/{siteId}/ai/conversations/{conversationId}` | 请求体 `title`（非空白，最长 60）；成功返回更新后的会话 |
-| DELETE | `/api/agent/{siteId}/ai/conversations/{conversationId}` | 无请求体；成功时 `data` 为 null |
-| DELETE | `/api/agent/{siteId}/ai/conversations/{conversationId}/messages/{messageId}` | 硬删该消息及其之后全部消息（编辑/重新生成的真截断）；会话或消息不存在/非本人为 NOT_FOUND；截断后 `lastMessageAt` 回退、Todo 快照清空；成功时 `data` 为 null |
-| POST | `/api/agent/{siteId}/ai/conversations/{conversationId}/share` | 创建或刷新分享（每会话至多一条；已有则复用 token 并把快照更新为当前内容）；快照只含消息正文与附件计数/文件名，不含图片数据、引用与过程；返回 `token` |
-| GET | `/api/agent/{siteId}/ai/conversations/{conversationId}/share` | 当前分享的 `token`；未分享时 `data` 为 null |
-| DELETE | `/api/agent/{siteId}/ai/conversations/{conversationId}/share` | 撤销分享（物理删行，token 立即失效）；成功时 `data` 为 null |
+| PATCH | `/api/agent/{agentId}/ai/conversations/{conversationId}` | 请求体 `title`（非空白，最长 60）；成功返回更新后的会话 |
+| DELETE | `/api/agent/{agentId}/ai/conversations/{conversationId}` | 无请求体；成功时 `data` 为 null |
+| DELETE | `/api/agent/{agentId}/ai/conversations/{conversationId}/messages/{messageId}` | 硬删该消息及其之后全部消息（编辑/重新生成的真截断）；会话或消息不存在/非本人为 NOT_FOUND；截断后 `lastMessageAt` 回退、Todo 快照清空；成功时 `data` 为 null |
+| POST | `/api/agent/{agentId}/ai/conversations/{conversationId}/share` | 创建或刷新分享（每会话至多一条；已有则复用 token 并把快照更新为当前内容）；快照只含消息正文与附件计数/文件名，不含图片数据、引用与过程；返回 `token` |
+| GET | `/api/agent/{agentId}/ai/conversations/{conversationId}/share` | 当前分享的 `token`；未分享时 `data` 为 null |
+| DELETE | `/api/agent/{agentId}/ai/conversations/{conversationId}/share` | 撤销分享（物理删行，token 立即失效）；成功时 `data` 为 null |
 | GET | `/api/agent/public/ai/shares/{token}` | **公开**（permitAll，仅 GET）：凭 token 读分享快照（`title`/`sharedAt`/`messages[]{role,content,createdAt,imageCount,documentNames}`）；token 不存在为 NOT_FOUND。会话硬删时分享行级联删除、链接失效 |
-| GET | `/api/agent/{siteId}/ai/search?q=` | 跨会话全文搜索（本站点＋本人作用域）：消息正文 ILIKE 匹配（`%`/`_` 已转义），按消息 id 倒序最多 30 条；每条含 `conversationId`/`conversationTitle`/`messageId`/`role`/`snippet`（命中词 ±30 字）/`createdAt`；空白查询返回空数组 |
+| GET | `/api/agent/{agentId}/ai/search?q=` | 跨会话全文搜索（本 agent＋本人作用域）：消息正文 ILIKE 匹配（`%`/`_` 已转义），按消息 id 倒序最多 30 条；每条含 `conversationId`/`conversationTitle`/`messageId`/`role`/`snippet`（命中词 ±30 字）/`createdAt`；空白查询返回空数组 |
 
 ### Site AI 记忆
 
-`GET /api/agent/{siteId}/ai/memories` 返回当前用户记忆（`id`、`content`、`createdAt`，时间倒序）；`DELETE /api/agent/{siteId}/ai/memories/{memoryId}` 删除自己的一条（非本人 NOT_FOUND，成功 `data` 为 null）；`DELETE /api/agent/{siteId}/ai/memories` 清空自己的（成功 `data` 为 null）。每用户最多 50 条，超出时先删最旧再写入。
+`GET /api/agent/{agentId}/ai/memories` 返回当前用户记忆（`id`、`content`、`createdAt`，时间倒序）；`DELETE /api/agent/{agentId}/ai/memories/{memoryId}` 删除自己的一条（非本人 NOT_FOUND，成功 `data` 为 null）；`DELETE /api/agent/{agentId}/ai/memories` 清空自己的（成功 `data` 为 null）。每用户最多 50 条，超出时先删最旧再写入。
 
 站点 chat 与 chat/stream：服务端注入该用户最近 20 条记忆，并在成功回复后把本轮抽取结果去重落库；抽取为空或缺失时不写入。终端 SSE 不下发抽取结果。
 
 ### 对外 API 网关 `/v1`（UoW-2）
 
-前缀 `/v1/**`（独立于 `/api/agent/**`，无 `siteId`/`agentId` 路径段）。鉴权为 `Authorization: Bearer mwgw_...`（网关访问 Key，签发见 `ADMIN_API_CONTRACT.md` 的 `gateway-access-keys`），不走站点 JWT；缺失/格式错/查无/已吊销/已过期一律 **401**，响应体为 OpenAI 错误形状 `{"error":{"message":"...","type":"authentication_error","code":"invalid_api_key"}}`，不区分具体原因。
+前缀 `/v1/**`（独立于 `/api/agent/**`，无 `agentId` 路径段）。鉴权为 `Authorization: Bearer mwgw_...`（网关访问 Key，签发见 `ADMIN_API_CONTRACT.md` 的 `gateway-access-keys`），不走站点 JWT；缺失/格式错/查无/已吊销/已过期一律 **401**，响应体为 OpenAI 错误形状 `{"error":{"message":"...","type":"authentication_error","code":"invalid_api_key"}}`，不区分具体原因。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -53,15 +53,16 @@ Audience 必须为 SITE；Admin token 不可调用 Site 受保护资源（反之
 
 不做请求记账（UoW-3）；不支持非 `openai:` 形状入口（第一期）。
 
-### 公开内容
+### 内容读取（internal）
 
-匿名，只允许 GET。站点不存在或非 ACTIVE 为 404。内容只回 PUBLISHED；不存在、不属于该站或未发布一律 404。
+匿名公开内容端点（原 `/api/agent/public/{siteCode}[/contents[/{contentId}]]`）已随 `apps/site-web` 移除，代码中不存在；`/api/agent/public/**`（permitAll、仅 GET）现只服务 AI 分享读取。
+
+现行内容读取仅 internal（`AgentInternalController`，`/internal/**` 由 `InternalServiceTokenFilter` 鉴权，不走 JWT）：
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/agent/public/{siteCode}` | 匿名。站点摘要：siteCode、siteName、siteType、description |
-| GET | `/api/agent/public/{siteCode}/contents` | 匿名。只回 PUBLISHED 列表：id、type、title、coverMediaId、publishedAt（不含 body） |
-| GET | `/api/agent/public/{siteCode}/contents/{contentId}` | 匿名。只回该站 PUBLISHED 详情（含 body） |
+| GET | `/internal/agent/v1/agents/{agentId}` | agent 资料：`id`、`agentName`、`agentType`、`description` |
+| GET | `/internal/agent/v1/agents/{agentId}/contents` | **已移除**（2026-12-15）：原 `list_site_contents` 工具与端点一并下线 |
 
 ### 派生索引 `PUT /internal/v1/retrieval/documents`
 

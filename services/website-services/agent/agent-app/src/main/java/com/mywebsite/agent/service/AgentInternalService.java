@@ -1,6 +1,5 @@
 package com.mywebsite.agent.service;
 
-import com.mywebsite.agent.dto.AgentInternalDtos.AgentContentListDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentKnowledgeDocumentListDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentSummaryDto;
 import java.time.OffsetDateTime;
@@ -10,7 +9,6 @@ public interface AgentInternalService {
 
     AgentSummaryDto getAgentSummary(long agentId);
 
-    AgentContentListDto listPublishedContents(long agentId, String type, int limit);
 
     /**
      * 枚举某 agent 的知识文档元数据（Issue #181，只 ACTIVE、不含正文）。

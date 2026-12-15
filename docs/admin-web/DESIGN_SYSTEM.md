@@ -1,10 +1,13 @@
 # admin-web 设计规范
 
-> 状态：**V3（2026-03-09）**。现行视觉权威＝[`design/v3/reference.html`](./design/v3/reference.html)（说明见 [`design/v3/README.md`](./design/v3/README.md)）。壳层：侧栏 **220**／折叠 **64**／顶栏 **52**／工作面 margin **8**＋radius **9**／内容 padding **24**；配置子导航 **190**／模型通道 **245**／Inspector **320**。页底 `#F7F7F8`；导航选中中性灰；紫仅主按钮与焦点。  
-> **历史**：`design-preview.html`、旧 v2 HTML／`UI_STYLE_AGENT.md` 纠偏稿——可对照，**不得**再作新增/改页验收基准。  
-> **权威分层（Gate 2.1）**：视觉意图与验收以 `reference.html` 为准；成文规格以本文为准；运行时 token／壳尺寸以 `theme.css`＋layouts 实现为准。**禁止**因实现漂移自动反向改写本规范或 reference——实现偏了先修实现；仅当产品明确改设计时，同步改 reference → 本文 → `theme.css`。业务契约／API／权限仍以代码＋CURRENT_STATE 为准。  
+> 状态：**现行视觉权威＝V4（Agent Studio，2026-12-14 用户决策）；V3 降为历史/参考**。V4 见 [`design/v4/README.md`](./design/v4/README.md)（原型 `prototype.html`，实施记录 `IMPLEMENTATION.md`）；V3 见 [`design/v3/README.md`](./design/v3/README.md)（`reference.html` 保留不删）。切换前本文写「V3（2026-03-09）现行视觉权威」。  
+> **V4 实际落地范围（以代码为准）**：Agent Studio（`/agent/:数字id/**`）的壳层与结构——`layouts/index.tsx` 对该路径隐藏全局侧栏/顶栏且工作面无 margin／圆角、顶栏 **44**、左栏 `--admin-sidebar-width`（**220**）、Playground **23rem = 368**、Build／Runs／Versions／Settings 结构与密度（IMPLEMENTATION 刀 1–21）——以及 Studio **亮色** token 皮肤（§2.1）。**V4 稿已有但未落地（仍按 V3 数值）**：Studio 暗色、IBM Plex 字体、圆角 4/5/7 与 13.5/12.5/11/10.5 字号档。**尚未迁移**：全局壳（侧栏 220／折叠 64／顶栏 52／工作面 margin 8＋radius 9／内容 padding 24）、`/agent` 列表、`/agent/create`、平台／观测／系统页、登录。  
+> **规则**：已落地范围以 V4 为准（实现偏了先修实现；不要依据 V3 或 V2 文档去「修复」Studio；与 `prototype.html` 的已记录差异是有意取舍）。尚未迁移页面暂按下文 V3 数值，迁移时以 V4 为准；V4 稿只有 Studio，没有列表／设置／平台页／全局壳的设计，迁移这些页面前须先补 V4 稿或由用户拍板，数值不得凭空猜。下文 §1／§3 圆角阶梯／§4–§6／§13 等具体数值是 V3 数值，与 V4 的关系待迁移时逐项核对（见 §1 后的提示）。  
+> **历史**：V3 `reference.html`——可对照，**不得**再作新增/改页验收基准。V2 任务书与原型（`AGENT_CONSOLE_V2_*` 两份、`agent_admin_redesign_v2.html`）、`design-preview.html`、`UI_STYLE_AGENT.md` 已于 2026-12-14 移除，见 git 历史。  
+> **权威分层**：视觉意图与验收：Studio 范围以 `design/v4/`（`prototype.html` ＋ `IMPLEMENTATION.md`）为准，未迁移页面暂以 V3 `reference.html` 数值为准；成文规格以本文为准；运行时 token／壳尺寸以 `theme.css`＋layouts 实现为准。**禁止**因实现漂移自动反向改写本规范——实现偏了先修实现；仅当产品明确改设计时，同步改设计稿 → 本文 → `theme.css`。业务契约／API／权限仍以代码＋CURRENT_STATE 为准。  
+> **Rules 已同步（2026-12-14）**：`.cursor/rules/admin-web-design.mdc` 已随本次权威切换更新为 V4（Agent Studio 范围）现行、V3（未迁移页面）暂按其数值；与本文冲突时在交付说明里标明，不要把 Studio 已落地的 V4 实现改回 V3。  
 > 任何会话新增或修改页面/元素前必须先读本文，并遵守 `.cursor/rules/admin-web-design.mdc` 的硬约束与自检清单。  
-> Token 命名仍沿 shadcn 语义；尺寸以 V3 reference 为准（非 Ant 默认 200–256／64 顶栏）。
+> Token 命名仍沿 shadcn 语义；未迁移页面尺寸暂按 V3 数值（非 Ant 默认 200–256／64 顶栏）。
 
 ## 0. 设计定调
 
@@ -15,9 +18,9 @@
 - 数据优先：表格与表单是主角，密度三档服务于「一屏看多少数据」，不是装饰性留白。
 - 质感来源：统一的 Lucide 线性图标体系、150–250ms 的微交互、状态的可视化——丰富来自信息层次，不来自装饰堆叠。
 
-## 1. 参考对照（V3 定案）
+## 1. 参考对照（V3 数值；尚未迁移页面现行）
 
-| 项目 | 历史（v2） | **V3 定案（现行）** | token |
+| 项目 | 历史（v2） | **V3 数值（未迁移页面现行）** | token |
 |---|---|---|---|
 | 侧栏展开 | 224 | **220** | `--admin-sidebar-width` |
 | 侧栏折叠 | 64 | **64** | `--admin-sidebar-collapsed-width` |
@@ -33,6 +36,8 @@
 | 圆角 | 6/8/10/12/16 | **6/8/9（工作面）/10/12/16** | `--admin-radius-*` |
 | 间距基准 | 4px | **4px 阶梯**（§3） | — |
 | 导航选中 | 主色浅底+指示条 | **中性灰浅底**（无左指示条） | `--navigation-active` |
+
+> **与 V4 的关系（2026-12-14）**：上表是 V3 数值，仅用于尚未迁移的页面。已能从代码读出的 V4 Studio 对应值：全局侧栏／顶栏不渲染，工作面 margin／radius 为 0（`layouts/index.tsx`）；顶栏 44（`agentWorkspaceLayout.tsx` `h-11`）；左栏 `--admin-sidebar-width`＝220；Playground 23rem＝368；Studio 配置子导航改为横滑分段、Inspector 收入 Playground 右栏（IMPLEMENTATION §7/§8），不再占用 190／320 独立栏。其余项（内容 padding、控件高、圆角档〔含 V3 的 9 工作面圆角〕、字阶、模型通道 245）**以 `design/v4/` 为准，本节数值待迁移核对**；V4 稿中的圆角 4/5/7、字号 13.5/12.5/11/10.5 与 IBM Plex 字体尚未在代码落地，也不得在未迁移页面提前套用。同样适用于 §3 圆角阶梯、§4、§5、§6、§13。
 
 ## 2. 颜色 Token 体系
 
@@ -136,11 +141,11 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 6/10/14 为微间距成员，与 Tailwind 分数刻度同源（gap-1.5＝6、gap-2.5＝10、gap-3.5＝14），2026-11-12 批次 C（#230）按代码既成事实补入，非放宽新规格。禁止 `p-[13px]`、`mt-[7px]` 之类阶梯外任意值出现在页面里（组件内部实现细节除外，但须回到阶梯值）。
 
-**圆角阶梯**：6（sm 控件、分页、骨架）／8（图标钮等）／**9（工作面 shell，V3）**／10（组件级）／12（容器）／14（空状态图标盒）／16（大容器上限）。
+**圆角阶梯**（V3；V4 稿另有 4/5/7，尚未落地，以 `design/v4/` 为准，待迁移核对）：6（sm 控件、分页、骨架）／8（图标钮等）／**9（工作面 shell，V3）**／10（组件级）／12（容器）／14（空状态图标盒）／16（大容器上限）。
 
 ## 4. 布局壳规格
 
-证据：`design/v3/reference.html`（`.app` 220 栅格、`.work` margin 8＋radius 9、`.top` 52、`.split` 190、`.modelgrid` 245、`.debuggrid` Inspector 320）。
+（以下为 V3 数值，仅未迁移页面现行；V4 Studio 壳见 §1 后提示与 `design/v4/`，**本节数值待迁移核对**。）V3 证据：`design/v3/reference.html`（历史/参考；`.app` 220 栅格、`.work` margin 8＋radius 9、`.top` 52、`.split` 190、`.modelgrid` 245、`.debuggrid` Inspector 320）。
 
 - **高度与滚动所有权**：外层 `h-dvh` + `overflow:hidden`；工作面 `.admin-workspace-shell` 锁高不外溢。**列表页**由 `.admin-main` 滚动；**编辑/调试**页根挂 `.admin-page-fill`（main 经 `:has` 改为不滚），可滚区挂 `.admin-pane-scroll`。禁止整页与内层双滚动条。
 - 侧栏：展开 **220** / 折叠 **64**；底色 `--sidebar`；菜单区独立 `overflow-y-auto`。
@@ -164,6 +169,8 @@ Gate 2 标杆：列表＝`/agent`；编辑＝Prompt；工作台＝Debug／模型
 
 ## 5. 侧边栏规格
 
+> V3 数值（未迁移页面）；Studio 不渲染全局侧栏，以 `design/v4/` 为准，**本节数值待迁移核对**。
+
 - 品牌区：高与顶栏对齐（52）；logo 块 29、圆角 7、深底标「AC」；产品名约 13/600。
 - 分组标题：11px、600、大写、tracking 0.06em、muted；组间距约 24，组内 gap 3。
 - 菜单 item：高随密度（≈34 default），图标 16（Lucide），圆角 6，文字 14/500；hover＝中性选中色半透明；**激活态＝中性灰浅底 + 正文色加粗（无左指示条、无紫色浅底）**。折叠态只显图标。
@@ -171,7 +178,7 @@ Gate 2 标杆：列表＝`/agent`；编辑＝Prompt；工作台＝Debug／模型
 
 ## 6. 顶部 Navbar 规格
 
-> 以 `layouts/components/header.tsx` 与 V3 `.top` 为准。
+> 以 `layouts/components/header.tsx` 与 V3 `.top` 为准（V3 数值，仅未迁移页面；Studio 顶栏为 44 的自有顶栏，以 `design/v4/` 为准，**本节数值待迁移核对**）。
 
 - 壳：高 **52**、sticky、`--header-background`、border-b、z-20。
 - 左：<lg 抽屉菜单钮；≥lg 无折叠钮。其后为 Workspace 上下文 + 当前页标题（静态 nav 键优先、其次后端菜单标题）。
@@ -246,6 +253,8 @@ Gate 2 标杆：列表＝`/agent`；编辑＝Prompt；工作台＝Debug／模型
 
 ## 13. 字阶与动效
 
+> V3 字阶；V4 稿的字号档（13.5/12.5/11/10.5）与 IBM Plex 尚未落地，现仍用本表。以 `design/v4/` 为准，**本节数值待迁移核对**。
+
 | 号 | 用途 | 字重 | 行高 |
 |---|---|---|---|
 | 10 | kicker/眉题（大写宽距） | 600 | 1.2 |
@@ -265,13 +274,13 @@ Gate 2 标杆：列表＝`/agent`；编辑＝Prompt；工作台＝Debug／模型
 3. 尺寸：壳层走 V3 `--admin-*`；控件三档、间距阶梯、圆角含工作面 9、字阶六级；密度变量不写死。
 4. 滚动所有权正确（列表 main 滚／编辑调试内部滚），无双滚动条。
 5. 图标 Lucide、状态齐全（加载/空/错/禁用）、focus 环可见。
-6. 与 `design/v3/reference.html` 同类元素逐眼对照；缺组件先开 Issue；新 token 先改 theme.css 与本文。
+6. Studio 范围与 `design/v4/prototype.html`（及 `IMPLEMENTATION.md` 的已记录取舍）逐眼对照；未迁移页面与 V3 `reference.html`（历史/参考）同类元素对照；缺组件先开 Issue；新 token 先改 theme.css 与本文。
 
 ## 15. 权威与落地
 
-- **视觉权威（意图与验收）**：`docs/admin-web/design/v3/reference.html`（见同目录 `README.md`）。
-- **成文规格**：本文；**执行硬约束**：`.cursor/rules/admin-web-design.mdc`。
+- **视觉权威（意图与验收）**：**V4**——`docs/admin-web/design/v4/`（`README.md`、`prototype.html`、`IMPLEMENTATION.md`），2026-12-14 用户决策；已落地范围仅 Agent Studio（范围见文首）。尚未迁移页面暂按 V3 数值（`design/v3/reference.html`，已降为历史/参考，见同目录 `README.md`），迁移时以 V4 为准。
+- **成文规格**：本文；**执行硬约束**：`.cursor/rules/admin-web-design.mdc`（已于 2026-12-14 同步本次权威切换：V4 Studio／V3 未迁移页面）。
 - **实现正源（运行时）**：`apps/admin-web/src/assets/styles/theme.css` + `layouts/**`。
-- **冲突处置**：实现 ≠ reference → **先改实现**对齐；不得用「代码已如此」自动改规范。仅设计决策变更时按 reference → 本文 → theme 顺序同步。业务／API／RBAC 冲突仍以代码与 CURRENT_STATE 为准。
-- **历史**：`design-preview.html`、v2 HTML／旧 UI_STYLE 纠偏——不指导新实现。
+- **冲突处置**：实现 ≠ 设计稿（Studio 范围为 V4，未迁移页面为 V3 数值）→ **先改实现**对齐；不得用「代码已如此」自动改规范。仅设计决策变更时按设计稿 → 本文 → theme 顺序同步。业务／API／RBAC 冲突仍以代码与 CURRENT_STATE 为准。
+- **历史**：V3 `reference.html`——不指导新实现。V2 任务书与原型、`design-preview.html`、`UI_STYLE_AGENT.md` 已于 2026-12-14 移除，见 git 历史。
 - Portal 分册另行维护，与本册分开。

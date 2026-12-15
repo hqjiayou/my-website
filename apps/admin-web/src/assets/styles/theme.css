@@ -2,7 +2,7 @@
  * 主题层（theme）：Design tokens、深浅色、密度/主色偏好、Tailwind 桥接、layout 壳层语义类。
  * 不写 font-family / 根字号；页面专属样式放在各 page 目录，不放入本文件夹。
  *
- * Gate 1 视觉基准：docs/admin-web/design/v3/reference.html（优先于旧 DESIGN_SYSTEM 尺寸/色）。
+ * 视觉基准：Agent Studio 范围为 V4（docs/admin-web/design/v4/）；未迁移页面暂按 V3（design/v3/reference.html，历史/暂行，优先于旧 DESIGN_SYSTEM 尺寸/色）。
  * API/RBAC/SSE/安全/数据语义仍以契约与代码为准。
  */
 
@@ -74,7 +74,7 @@
   --admin-workspace-radius: 9px;
 
   /*
-   * 壳尺寸（V3 reference.html 权威）：
+   * 壳尺寸（V3 reference.html 数值，暂行；全局壳尚未迁移 V4，Studio 壳层以 V4 为准）：
    * 侧栏 220／折叠 64／顶栏 52／工作面 margin 8／radius 9／内容 padding 24；
    * 配置子导航 190／模型通道 245／Inspector 默认 320；控件与导航 ~34。
    */

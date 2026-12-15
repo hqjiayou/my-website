@@ -4,10 +4,8 @@ DELETE FROM admin_permission;
 DELETE FROM admin_role;
 DELETE FROM admin_user;
 DELETE FROM site_reservation;
-DELETE FROM site_content;
 DELETE FROM media_reference;
 DELETE FROM media_file;
-DELETE FROM site_appearance;
 -- AI 域表：所有 admin MVC 测试共用同一份内存 H2（admin_test，DB_CLOSE_DELAY=-1），而下方
 -- ALTER TABLE agent ... RESTART WITH 1 会让 agentId 在方法/类间复用；这些表按 agent_id / base_id 取数，
 -- 不清就会读到前序用例的残留行。表名与 rbac-h2-schema.sql / Flyway 对齐；子表先于父表
@@ -98,11 +96,6 @@ VALUES
     (43, 'admin:media:upload', 'Upload site media', 'ACTION', 'media:upload', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
     (44, 'admin:media:download', 'Download site media', 'ACTION', 'media:download', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
     (45, 'admin:media:delete', 'Delete site media', 'ACTION', 'media:delete', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
-    (46, 'admin:content:list', 'List site content', 'ACTION', 'content:list', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
-    (47, 'admin:content:create', 'Create site content', 'ACTION', 'content:create', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
-    (48, 'admin:content:update', 'Update site content', 'ACTION', 'content:update', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
-    (49, 'admin:content:delete', 'Delete site content', 'ACTION', 'content:delete', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
-    (50, 'admin:content:status', 'Update site content status', 'ACTION', 'content:status', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
     (55, 'admin:ai-prompt:read', 'Read site AI prompt profile', 'ACTION', 'ai-prompt:read', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
     (56, 'admin:ai-prompt:update', 'Update site AI prompt profile', 'ACTION', 'ai-prompt:update', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
     (57, 'admin:ai-kb:list', 'List AI knowledge documents', 'ACTION', 'ai-kb:list', 'ACTIVE', NULL, 0, NULL, NULL, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
@@ -189,5 +182,4 @@ ALTER TABLE admin_permission ALTER COLUMN id RESTART WITH 64;
 ALTER TABLE agent ALTER COLUMN id RESTART WITH 1;
 ALTER TABLE media_file ALTER COLUMN id RESTART WITH 1;
 ALTER TABLE media_reference ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE site_content ALTER COLUMN id RESTART WITH 1;
 ALTER TABLE site_reservation ALTER COLUMN id RESTART WITH 1;

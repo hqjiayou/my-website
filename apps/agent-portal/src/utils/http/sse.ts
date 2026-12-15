@@ -85,7 +85,7 @@ async function readStream(
 
     await consumeSse(response, onEvent)
   } catch (error) {
-    if (timedOut) throw new ApiError('等待回覆逾時')
+    if (timedOut) throw new ApiError('等待回复超时')
     throw error
   } finally {
     window.clearTimeout(timeoutId)
@@ -95,7 +95,7 @@ async function readStream(
 
 async function consumeSse(response: Response, onEvent: (event: AgentSseEvent) => void): Promise<void> {
   const reader = response.body?.getReader()
-  if (!reader) throw new ApiError('回應沒有可讀內容')
+  if (!reader) throw new ApiError('响应没有可读内容')
 
   const parser = new SseIncrementalParser()
   try {
@@ -142,7 +142,7 @@ export function parseFrame(raw: string): AgentSseEvent | null {
     try {
       data = JSON.parse(payload) as unknown
     } catch {
-      throw new ApiError(`無法解析 ${eventName} 事件`)
+      throw new ApiError(`无法解析 ${eventName} 事件`)
     }
   }
   return toAgentEvent(eventName, data)
@@ -188,8 +188,8 @@ function toAgentEvent(eventName: string, data: unknown): AgentSseEvent | null {
 }
 
 /**
- * agent-services 的 TEXT_DELTA 同時帶 text 與 delta，兩者是同一段增量。
- * Java 原樣轉送。兩個都接起來會把回覆寫兩遍，所以只取 delta，沒有 delta 時才用 text。
+ * agent-services 的 TEXT_DELTA 同时带 text 与 delta，两者是同一段增量。
+ * Java 原样转发。两个都接起来会把回复写两遍，所以只取 delta，没有 delta 时才用 text。
  */
 function readDelta(record: Record<string, unknown>): string {
   if (typeof record.delta === 'string') return record.delta
@@ -228,8 +228,8 @@ function readSearchSummary(record: Record<string, unknown>): AgentSearchSummary 
 }
 
 /**
- * 沒有 grounding 時 citations 不出現，Java 也可能送空陣列。
- * 缺失、非陣列，或沒有任何格式正確的項目時為 undefined，不讓 DONE 解析失敗。
+ * 没有 grounding 时 citations 不出现，Java 也可能发送空数组。
+ * 缺失、非数组，或没有任何格式正确的条目时为 undefined，不让 DONE 解析失败。
  */
 function readCitations(record: Record<string, unknown>): AgentAiCitation[] | undefined {
   if (!Object.prototype.hasOwnProperty.call(record, 'citations') || record.citations == null) return undefined
@@ -280,10 +280,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function readErrorBody(response: Response): Promise<{ message: string; code: number | null }> {
   try {
     const body = (await response.json()) as { message?: unknown; code?: unknown }
-    const message = typeof body.message === 'string' && body.message ? body.message : `請求失敗（HTTP ${response.status}）`
+    const message = typeof body.message === 'string' && body.message ? body.message : `请求失败（HTTP ${response.status}）`
     const code = typeof body.code === 'number' ? body.code : null
     return { message, code }
   } catch {
-    return { message: `請求失敗（HTTP ${response.status}）`, code: null }
+    return { message: `请求失败（HTTP ${response.status}）`, code: null }
   }
 }

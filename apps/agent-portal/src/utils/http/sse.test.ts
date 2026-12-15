@@ -91,7 +91,7 @@ describe('parseFrame', () => {
 
   it('非法 JSON 抛 ApiError', () => {
     expect(() => parseFrame('event: TEXT_DELTA\ndata: {')).toThrow(ApiError)
-    expect(() => parseFrame('event: TEXT_DELTA\ndata: {')).toThrow(/無法解析 TEXT_DELTA/)
+    expect(() => parseFrame('event: TEXT_DELTA\ndata: {')).toThrow(/无法解析 TEXT_DELTA/)
   })
 })
 
@@ -201,7 +201,7 @@ describe('streamAgentChat', () => {
     }) as unknown as typeof fetch
 
     const pending = streamAgentChat('1', { message: 'hi', mode: 'KEY' }, () => undefined)
-    const expectation = expect(pending).rejects.toThrow('等待回覆逾時')
+    const expectation = expect(pending).rejects.toThrow('等待回复超时')
     await vi.advanceTimersByTimeAsync(130_000)
     await expectation
   })
@@ -232,6 +232,6 @@ describe('streamAgentChat', () => {
 
     await expect(
       streamAgentChat('1', { message: 'hi', mode: 'KEY' }, () => undefined),
-    ).rejects.toThrow(/無法解析 TEXT_DELTA/)
+    ).rejects.toThrow(/无法解析 TEXT_DELTA/)
   })
 })

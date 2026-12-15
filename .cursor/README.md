@@ -63,13 +63,13 @@ Agents 只写「谁做、能改哪里、怎么验证」；循环和停法只写�
 
 两边共同的硬规矩：
 
-- **新規先开 Issue**：新功能 / 新规划先在 GitHub Issues 开单并做 UoW 步骤分解再实施；来自 Issue 的任务以 Issue 的 UoW 为验收项来源，不另起一套。
+- **新规先开 Issue**：新功能 / 新规划先在 GitHub Issues 开单并做 UoW 步骤分解再实施；来自 Issue 的任务以 Issue 的 UoW 为验收项来源，不另起一套。
 - **一任务一 worktree**：编排入口不在主工作区直接改；分支只用 `dev`（最新）与 `main`（发布）为长期分支。
 - **不自行开 PR**：改动先留分支 / 本地，等用户拍板；获批后只开 base 为 `dev` 的 PR，非 dev 的中间 PR 不开。IDE 入口不 git commit；编排入口的 commit / push 范围以 brief 写明的为准。
 - **本地全绿 ≠ 完成**：本地验收是前置；最终把关是 PR 的 CI（backend PG 契约、browser-e2e、admin-web / agent-portal CI）。未开 PR 时，交代里必须写明「CI 未验」。
 - **`/dev` `/fix` `/hunt` 完成口径**：仅当审查无 BLOCKER/HIGH，**且**核心验收项在运行状态里有证据（测试名与红绿、或浏览器路径），或用户已确认砍掉/降级该范围，才可 `status: done`。缺证据先补验；无法验证记 `blocked` 与具体阻塞——**不得**「无 HIGH 就结束」。
 - **发现问题当场处置**：见下面「发现问题怎么办」。「顺带发现」不是终点，必须转成 GitHub Issue 才算登记完毕。
-- **提交规范**：每笔提交标题用 Conventional Commits（`feat/fix/docs/chore/ci/test/refactor/style(scope): …`），禁止空洞訊息（`no message`、`wip`、`update` 之类，guard 会拦）；单笔提交单一关切，混杂改动拆笔；PR 正文按模板逐栏填。
+- **提交规范**：每笔提交标题用 Conventional Commits（`feat/fix/docs/chore/ci/test/refactor/style(scope): …`），禁止空洞信息（`no message`、`wip`、`update` 之类，guard 会拦）；单笔提交单一关切，混杂改动拆笔；PR 正文按模板逐栏填。
 - **分支卫生**：仓库已开启合并后自动删除 head branch；未合并的长期滞留分支由编排者定期盘点，先备份 head SHA 再清理。
 
 ## 发现问题怎么办
@@ -91,7 +91,7 @@ Agents 只写「谁做、能改哪里、怎么验证」；循环和停法只写�
 
 | 脚本 | 事件 | 作用 |
 |------|------|------|
-| [`guard.js`](hooks/guard.js) | `beforeShellExecution` | push／merge 放行，只挡改写历史（rebase／cherry-pick／am）；拒绝 reset --hard、checkout -- 等丢弃改动的命令；git commit 与递归删除要确认；空洞提交訊息（`no message`、`wip`、`update` 等）直接拒绝 |
+| [`guard.js`](hooks/guard.js) | `beforeShellExecution` | push／merge 放行，只挡改写历史（rebase／cherry-pick／am）；拒绝 reset --hard、checkout -- 等丢弃改动的命令；git commit 与递归删除要确认；空洞提交信息（`no message`、`wip`、`update` 等）直接拒绝 |
 | [`guard.js`](hooks/guard.js) | `preToolUse` | 拒绝写本地 `.env`、会话记录、`secrets/`、已有的 Flyway 迁移，拒绝删除测试；改 hooks 本身要确认 |
 | [`continue.js`](hooks/continue.js) | `stop` | 本会话有 `status: running` 的运行状态时，自动发起下一轮 |
 

@@ -23,7 +23,7 @@ export function useChatAttachments(options: { isSendBlocked: () => boolean }) {
   async function takeImages(files: File[]) {
     if (files.length === 0 || options.isSendBlocked() || compressingRef.current) return
     if (pending.length >= MAX_IMAGES) {
-      setAttachError('最多附加 3 張圖片')
+      setAttachError('最多附加 3 张图片')
       return
     }
     compressingRef.current = true

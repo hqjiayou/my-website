@@ -127,14 +127,6 @@ class BusinessApiClient:
     async def get_site_summary(self, agent_id: str) -> Any:
         return await self._request("GET", self._site_path(agent_id))
 
-    async def list_site_contents(
-        self, agent_id: str, content_type: str | None = None, limit: int = 20
-    ) -> Any:
-        params: dict[str, Any] = {"limit": limit}
-        if content_type:
-            params["type"] = content_type
-        return await self._request("GET", self._site_path(agent_id, "/contents"), params=params)
-
     async def list_knowledge_documents(
         self,
         agent_id: str,

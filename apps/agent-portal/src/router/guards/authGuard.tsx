@@ -10,7 +10,7 @@ export function AuthGuard() {
   const status = useAuthStore((state) => state.status)
 
   if (status === 'idle' || status === 'loading') {
-    return <FullScreenStatus text="正在還原登入…" />
+    return <FullScreenStatus text="正在恢复登录…" />
   }
 
   if (status !== 'authenticated') {

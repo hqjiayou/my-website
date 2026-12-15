@@ -40,7 +40,7 @@ describe('readDocumentFiles', () => {
 
     const result = await readDocumentFiles([new File(['x'], 'a.exe')], 0)
     expect(result.added).toEqual([])
-    expect(result.error).toBe('只支援 PDF、Word、Excel、PPT、txt、md 文件')
+    expect(result.error).toBe('只支持 PDF、Word、Excel、PPT、txt、md 文件')
   })
 
   it('超过 10MB 记错并跳过', async () => {
@@ -48,6 +48,6 @@ describe('readDocumentFiles', () => {
     Object.defineProperty(oversized, 'size', { value: MAX_DOCUMENT_BYTES + 1 })
     const result = await readDocumentFiles([oversized], 0)
     expect(result.added).toEqual([])
-    expect(result.error).toBe('文件超過 10MB，無法附加')
+    expect(result.error).toBe('文件超过 10MB，无法附加')
   })
 })

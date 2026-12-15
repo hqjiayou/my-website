@@ -183,7 +183,7 @@ class AdminMediaPlatformMvcTest extends AbstractAdminSpringBootTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
-                        .value("メディアは他のサイトから参照されているため削除できません"));
+                        .value("媒体仍被其他站点引用，无法删除"));
 
         mockMvc.perform(delete("/api/admin/agents/" + agentB + "/media/" + mediaId + "/reference")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))

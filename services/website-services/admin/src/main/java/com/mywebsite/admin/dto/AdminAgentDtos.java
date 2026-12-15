@@ -1,6 +1,5 @@
 package com.mywebsite.admin.dto;
 
-import com.mywebsite.admin.dto.AdminAppearanceDtos.AdminAppearanceConfigV1Dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -55,14 +54,12 @@ public final class AdminAgentDtos {
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {}
 
-    /** Create 加法：{@code appearance} 可选；给出时同事务写入 agent + site_appearance。 */
     public record AdminAgentCreateRequest(
             @NotBlank @Pattern(regexp = "^[a-z][a-z0-9_-]{1,63}$") @Size(max = 64) String agentCode,
             @NotBlank @Size(max = 255) String agentName,
             @NotBlank @Size(max = 32) String agentType,
             @Size(max = 255) String defaultDomain,
             @Size(max = 4000) String description,
-            @Valid AdminAppearanceConfigV1Dto appearance,
             String agentKind) {
 
         /** 兼容旧调用方：不带 {@code agentKind}（服务层缺省 SITE）。 */
@@ -71,9 +68,8 @@ public final class AdminAgentDtos {
                 String agentName,
                 String agentType,
                 String defaultDomain,
-                String description,
-                AdminAppearanceConfigV1Dto appearance) {
-            this(agentCode, agentName, agentType, defaultDomain, description, appearance, null);
+                String description) {
+            this(agentCode, agentName, agentType, defaultDomain, description, null);
         }
     }
 

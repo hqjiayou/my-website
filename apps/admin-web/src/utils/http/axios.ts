@@ -3,6 +3,7 @@
  */
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios'
 
+import { loadAdminPreferences } from '@/config/preferences'
 import { clearAccessToken, getAccessToken, setAccessToken } from '@/utils/token'
 
 import { ApiError, type ApiErrorConflict } from './apiError'
@@ -49,6 +50,7 @@ axiosClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  config.headers['Accept-Language'] = loadAdminPreferences().locale
   return config
 })
 

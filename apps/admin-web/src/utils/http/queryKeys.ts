@@ -4,7 +4,6 @@
  * - 用户隔离：同标签页换账号时由 SessionBridge 在身份终止边界全量
  *   `cancelQueries` + `clear`（见 querySessionIsolation），不在各 key 嵌 adminUserId。
  * - Agent 隔离：Agent 作用域数据必须带 agentId，前缀 `['sites', agentId, ...]`；
- *   外观沿用既有 `['appearances', agentId]`。
  * - 平台目录：前缀 `['ai', ...]`（模型入口、知识空间目录、Prompt 模板等）。
  *
  * 勿为换账号再造第二套按 key 清缓存；缺 scope 时补 key，而不是重复 clear。
@@ -14,15 +13,10 @@ export const queryKeys = {
     root: ['sites'] as const,
     list: (filters: unknown) => ['sites', filters] as const,
     detail: (agentId: number) => ['sites', agentId] as const,
-    appearance: (agentId: number) => ['appearances', agentId] as const,
     media: (agentId: number, filters?: unknown) =>
       filters === undefined
         ? (['sites', agentId, 'media'] as const)
         : (['sites', agentId, 'media', filters] as const),
-    contents: (agentId: number, filters?: unknown) =>
-      filters === undefined
-        ? (['sites', agentId, 'contents'] as const)
-        : (['sites', agentId, 'contents', filters] as const),
     ai: {
       root: (agentId: number) => ['sites', agentId, 'ai'] as const,
       chain: (agentId: number) => ['sites', agentId, 'ai', 'chain'] as const,

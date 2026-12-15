@@ -12,7 +12,7 @@ import { Sidebar } from './components/sidebar'
 
 /**
  * 后台基础布局：Sidebar + 白连续工作面（Header + Main）。
- * 壳尺寸对齐 V3 reference：侧栏 220／折叠 64／工作面 margin 8／radius 9。
+ * 壳尺寸暂按 V3 reference（全局壳尚未迁移 V4）：侧栏 220／折叠 64／工作面 margin 8／radius 9；Agent Studio 路径由 V4 接管整屏（见下）。
  * 高度与滚动：外层锁 100dvh + overflow hidden；列表由 main 滚，编辑/调试用 .admin-page-fill。
  */
 /** 进入某个 Agent（/agent/:数字id/**）后由 Agent Studio 接管整屏；列表 /agent 与 /agent/create 不算。 */

@@ -185,12 +185,12 @@ class AgentAiConversationManageTest {
 
     @Test
     void createShareBuildsSnapshotWithoutImageData() {
-        when(conversationMapper.selectById(1L)).thenReturn(owned(1L, 10L, 200L, "標題"));
+        when(conversationMapper.selectById(1L)).thenReturn(owned(1L, 10L, 200L, "标题"));
         AgentAiMessageEntity user = new AgentAiMessageEntity();
         user.setId(7L);
         user.setConversationId(1L);
         user.setRole(AgentAiMessageEntity.ROLE_USER);
-        user.setContent("問題");
+        user.setContent("问题");
         user.setAttachments(
                 "[{\"mediaType\":\"image/png\",\"data\":\"SECRET\",\"kind\":\"IMAGE\"},"
                         + "{\"mediaType\":\"application/pdf\",\"data\":null,\"fileName\":\"a.pdf\",\"kind\":\"DOCUMENT\"}]");
@@ -209,7 +209,7 @@ class AgentAiConversationManageTest {
                 org.mockito.ArgumentCaptor.forClass(AgentAiConversationShareEntity.class);
         verify(shareMapper).insert(captor.capture());
         assertThat(captor.getValue().getSnapshot())
-                .contains("問題")
+                .contains("问题")
                 .contains("回答")
                 .contains("a.pdf")
                 .contains("\"imageCount\":1")
@@ -280,16 +280,16 @@ class AgentAiConversationManageTest {
         hit.setId(88L);
         hit.setConversationId(1L);
         hit.setRole(AgentAiMessageEntity.ROLE_ASSISTANT);
-        hit.setContent("前".repeat(50) + "關鍵內容" + "後".repeat(50));
+        hit.setContent("前".repeat(50) + "关键内容" + "后".repeat(50));
         when(messageMapper.selectList(any())).thenReturn(List.of(hit));
-        when(conversationMapper.selectBatchIds(any())).thenReturn(List.of(owned(1L, 10L, 200L, "標題甲")));
+        when(conversationMapper.selectBatchIds(any())).thenReturn(List.of(owned(1L, 10L, 200L, "标题甲")));
 
-        var results = service.searchConversations(10L, 200L, "關鍵");
+        var results = service.searchConversations(10L, 200L, "关键");
 
         assertThat(results).hasSize(1);
-        assertThat(results.get(0).conversationTitle()).isEqualTo("標題甲");
+        assertThat(results.get(0).conversationTitle()).isEqualTo("标题甲");
         assertThat(results.get(0).messageId()).isEqualTo(88L);
-        assertThat(results.get(0).snippet()).contains("關鍵內容").startsWith("…").endsWith("…");
+        assertThat(results.get(0).snippet()).contains("关键内容").startsWith("…").endsWith("…");
     }
 
     @Test

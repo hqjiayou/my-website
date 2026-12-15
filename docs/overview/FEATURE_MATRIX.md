@@ -18,7 +18,7 @@ last_verified: 2026-12-01
 | Site runtime-status | ❌ | ❌ | ❌ | 由 REAL API 推导（访问量 / 当日 AI 会话为 null） | — | — | ❌ | PLACEHOLDER |
 | Template list/status | ❌ | 软删（V30） | ❌ | ❌ | — | — | ❌ | REMOVED（2026-10-27，PR #72） |
 | Template body CRUD | ❌ | — | ❌ | ❌ | — | — | ❌ | REMOVED（同上；不再是延期） |
-| Appearance get/put | ✅ | ✅ | ✅ | FORCE REAL | — | ✅+PG | ❌ | COMPLETE_V1 |
+| Appearance get/put | ✅ | ✅ | ✅ | FORCE REAL | — | ✅+PG | ❌ | COMPLETE_V1（去留待决策，现状仍可用：后端 `/api/admin/agents/{id}/appearance`、admin-web 路由 `theme` 与外观设置页均在） |
 | Media | ✅ | ✅ | ✅ | FORCE REAL | — | ✅ | ✅*（路径 03） | COMPLETE_V1 |
 | Content | ✅ | ✅ | ✅ | FORCE REAL | — | ✅ | ✅*（路径 03） | COMPLETE_V1 |
 | ~~Reservation admin~~ | ❌ | ❌ | ❌ | ❌ | — | — | ❌ | REMOVED（2026-10-27 整包删除；规格文档已于 2026-10-29 随历史文档一并移除，见 git 历史） |

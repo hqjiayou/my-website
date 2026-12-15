@@ -8,9 +8,9 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * trusted-proxies 護欄（Issue #136）：dev 與 prod 都必須是 {@code (?!)}。
- * 匹配到對端時 Netty 會用轉發頭第一段覆蓋 TCP 對端，環境變量收窄成 LB 正則也會重新打開這條路徑。
- * 不啟 Spring 上下文。
+ * trusted-proxies 护栏（Issue #136）：dev 与 prod 都必须是 {@code (?!)}。
+ * 匹配到对端时 Netty 会用转发头第一段覆盖 TCP 对端，环境变量收窄成 LB 正则也会重新打开这条路径。
+ * 不启 Spring 上下文。
  */
 class GatewayProdTrustedProxiesConfigTest {
 
@@ -34,7 +34,7 @@ class GatewayProdTrustedProxiesConfigTest {
 
     private static String readClasspathYaml(String path) throws IOException {
         try (InputStream in = GatewayProdTrustedProxiesConfigTest.class.getResourceAsStream(path)) {
-            assertThat(in).as(path + " 應在 gateway classpath 上").isNotNull();
+            assertThat(in).as(path + " 应在 gateway classpath 上").isNotNull();
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }

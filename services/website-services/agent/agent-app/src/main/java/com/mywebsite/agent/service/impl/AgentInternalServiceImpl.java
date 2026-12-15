@@ -3,16 +3,12 @@ package com.mywebsite.agent.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
-import com.mywebsite.agent.dto.AgentInternalDtos.AgentContentItemDto;
-import com.mywebsite.agent.dto.AgentInternalDtos.AgentContentListDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentKnowledgeDocumentItemDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentKnowledgeDocumentListDto;
 import com.mywebsite.agent.dto.AgentInternalDtos.AgentSummaryDto;
 import com.mywebsite.agent.entity.AgentAiKnowledgeDocumentEntity;
-import com.mywebsite.agent.entity.AgentContentEntity;
 import com.mywebsite.agent.entity.AgentEntity;
 import com.mywebsite.agent.mapper.AgentAiKnowledgeDocumentMapper;
-import com.mywebsite.agent.mapper.AgentContentMapper;
 import com.mywebsite.agent.mapper.AgentMapper;
 import com.mywebsite.agent.service.AgentInternalService;
 import java.time.OffsetDateTime;
@@ -24,7 +20,6 @@ import org.springframework.util.StringUtils;
 @Service
 public class AgentInternalServiceImpl implements AgentInternalService {
 
-    private static final int MAX_CONTENT_LIMIT = 50;
 
     /** 知识文档枚举分页口径（Issue #181 定案）：limit 默认 100、硬上限 200。 */
     public static final int DEFAULT_KNOWLEDGE_DOCUMENT_LIMIT = 100;
@@ -32,17 +27,14 @@ public class AgentInternalServiceImpl implements AgentInternalService {
     public static final int MAX_KNOWLEDGE_DOCUMENT_LIMIT = 200;
 
     private final AgentMapper agentMapper;
-    private final AgentContentMapper agentContentMapper;
     private final AgentAiKnowledgeDocumentMapper knowledgeDocumentMapper;
     private final KnowledgeSpaceResolver knowledgeSpaceResolver;
 
     public AgentInternalServiceImpl(
             AgentMapper agentMapper,
-            AgentContentMapper agentContentMapper,
             AgentAiKnowledgeDocumentMapper knowledgeDocumentMapper,
             KnowledgeSpaceResolver knowledgeSpaceResolver) {
         this.agentMapper = agentMapper;
-        this.agentContentMapper = agentContentMapper;
         this.knowledgeDocumentMapper = knowledgeDocumentMapper;
         this.knowledgeSpaceResolver = knowledgeSpaceResolver;
     }
@@ -53,23 +45,6 @@ public class AgentInternalServiceImpl implements AgentInternalService {
         return new AgentSummaryDto(agent.getId(), agent.getAgentName(), agent.getAgentType(), agent.getDescription());
     }
 
-    @Override
-    public AgentContentListDto listPublishedContents(long agentId, String type, int limit) {
-        requireSite(agentId);
-        int effectiveLimit = Math.min(Math.max(limit, 1), MAX_CONTENT_LIMIT);
-        LambdaQueryWrapper<AgentContentEntity> wrapper = new LambdaQueryWrapper<AgentContentEntity>()
-                .eq(AgentContentEntity::getAgentId, agentId)
-                .eq(AgentContentEntity::getStatus, AgentContentEntity.STATUS_PUBLISHED)
-                .orderByAsc(AgentContentEntity::getSortOrder)
-                .orderByDesc(AgentContentEntity::getId)
-                .last("LIMIT " + effectiveLimit);
-        if (StringUtils.hasText(type)) {
-            wrapper.eq(AgentContentEntity::getType, type.trim());
-        }
-        return new AgentContentListDto(agentContentMapper.selectList(wrapper).stream()
-                .map(c -> new AgentContentItemDto(c.getId(), c.getType(), c.getTitle(), c.getBody()))
-                .toList());
-    }
 
     @Override
     public AgentKnowledgeDocumentListDto listKnowledgeDocuments(
