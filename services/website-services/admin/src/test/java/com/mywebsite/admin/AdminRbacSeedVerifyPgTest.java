@@ -20,7 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * RBAC 种子 Flyway（V1–V30：含 Agent/User/Media/Content/AI；模板与预约权限已由 V30 下架）在真实 PostgreSQL 上的迁移与数据验证。
+ * RBAC 种子 Flyway（至现行最新：含 Agent/User/Media/AI；Content/Appearance 已由 V79 下架；
+ * 模板与预约权限已由 V30 下架）在真实 PostgreSQL 上的迁移与数据验证。
  *
  * <p>默认由 Testcontainers 自举一次性 PostgreSQL（库名 {@code my_website_rbac_verify}）；执行：
  * {@code mvn clean test -Ppersistence-verify-pg -pl admin -am -Dtest=AdminRbacSeedVerifyPgTest}
@@ -69,6 +70,7 @@ class AdminRbacSeedVerifyPgTest {
             "admin:menu:system.menu",
             "admin:menu:apps",
             "admin:menu:apps.sites",
+            "admin:menu:platform",
             "admin:menu:list",
             "admin:menu:detail",
             "admin:menu:create",
@@ -87,8 +89,8 @@ class AdminRbacSeedVerifyPgTest {
             "admin:ai-model:update",
             "admin:menu:ai.usage",
             "admin:menu:ai.modelentries",
-            "admin:menu:model",
-            "admin:menu:tools",
+            "admin:menu:ai.knowledgebases",
+            "admin:menu:ai.settings",
             "admin:menu:stats",
             "admin:menu:ai.mcpservers",
             "admin:menu:ai.prompttemplates",
@@ -101,7 +103,9 @@ class AdminRbacSeedVerifyPgTest {
      */
     private static final int EXPECTED_FLYWAY_VERSION_COUNT = countFlywayMigrationFiles();
 
-    private static final int EXPECTED_ACTIVE_PERMISSION_COUNT = 63; // V67 菜单重组后 61；V70 工具组 +1 Prompt 模板菜单（61→62）；V71 工具组 +1 Skills 货架菜单（62→63）；V73 退役「API 管理」菜单（63→62）；V74 工具组 +1 实验与评测菜单（62→63）
+    // 与 V76 IA（+platform / +knowledgebases / +settings，退役 tools·model 空壳）及 V79 CMS 下架对齐；
+    // 总数与 EXPECTED_ACTIVE_PERMISSION_CODES 保持同数，勿只改一侧。
+    private static final int EXPECTED_ACTIVE_PERMISSION_COUNT = EXPECTED_ACTIVE_PERMISSION_CODES.size();
 
     private static int countFlywayMigrationFiles() {
         Resource[] resources;
@@ -159,7 +163,12 @@ class AdminRbacSeedVerifyPgTest {
         assertThat(activeCodes).containsAll(EXPECTED_ACTIVE_PERMISSION_CODES);
         assertThat(activeCodes).doesNotContain("admin:rbac:check", "admin:menu:view");
         assertThat(activeCodes).hasSize(EXPECTED_ACTIVE_PERMISSION_COUNT);
-        assertThat(activeCodes).allMatch(code -> code.equals(code.toLowerCase()) && code.startsWith("admin:"));
+        // 权限码须 admin: 前缀且小写；V74 起的 ai.harnessLab 为历史驼峰例外，不另开迁移改码。
+        assertThat(activeCodes).allMatch(code -> code.startsWith("admin:"));
+        assertThat(activeCodes.stream()
+                        .filter(code -> !code.equals(code.toLowerCase()))
+                        .collect(Collectors.toSet()))
+                .containsExactly("admin:menu:ai.harnessLab");
 
         Integer disabledMenuView = jdbcTemplate.queryForObject(
                 """
