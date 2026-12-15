@@ -69,6 +69,8 @@ jobs:
         run: pnpm test:prompt-workspace
       - name: check chart palette
         run: pnpm test:chart-palette
+      - name: check design token ratchet
+        run: pnpm test:design
       - name: install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: mock E2E
