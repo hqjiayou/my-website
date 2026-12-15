@@ -8,10 +8,14 @@ import java.util.List;
 
 public interface AdminAgentPublishedRevisionService {
 
-    AdminAgentPublishedRevisionDetailDto publish(long agentId, String note);
+    /**
+     * @param expectedLiveRevisionNo 可选前置条件：非 null 且与当前 live 修订号（从未发布＝0）不一致 →
+     *     {@link com.mywebsite.admin.exception.AdminLiveRevisionConflictException}（409 + data）
+     */
+    AdminAgentPublishedRevisionDetailDto publish(long agentId, String note, Integer expectedLiveRevisionNo);
 
     /** 把 live 指针切到已有修订；不新增/删除修订、不改工作副本。目标已是 live → CONFLICT。 */
-    AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo);
+    AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo, Integer expectedLiveRevisionNo);
 
     List<AdminAgentPublishedRevisionListItemDto> list(long agentId);
 

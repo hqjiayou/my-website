@@ -11,6 +11,7 @@ import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestore
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRuntimeSnapshotDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
 import com.mywebsite.admin.entity.AdminAgentEntity;
+import com.mywebsite.admin.exception.AdminLiveRevisionConflictException;
 import com.mywebsite.admin.entity.AdminAiKnowledgeBaseEntity;
 import com.mywebsite.admin.entity.AdminAiKnowledgeBaseSubscriptionEntity;
 import com.mywebsite.admin.mapper.AdminAgentMapper;
@@ -70,9 +71,10 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
 
     @Override
     @Transactional
-    public AdminAgentPublishedRevisionDetailDto publish(long agentId, String note) {
+    public AdminAgentPublishedRevisionDetailDto publish(long agentId, String note, Integer expectedLiveRevisionNo) {
         // 悲观锁住 agent 行：同一 agent 的 Publish / 设为线上 / Restore 串行，第二个请求等第一个提交后再读到最新 live。
         AdminAgentEntity agent = requireAgentForUpdate(agentId);
+        requireExpectedLive(agent, expectedLiveRevisionNo);
         AgentRuntimeBundle bundle = assembleWorkingCopyBundle(agent);
         String contentHash = AgentRuntimeBundleCodec.contentHash(bundle);
         if (agent.getLiveRevisionId() != null) {
@@ -111,8 +113,9 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
 
     @Override
     @Transactional
-    public AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo) {
+    public AdminAgentPublishedRevisionDetailDto setLive(long agentId, int revisionNo, Integer expectedLiveRevisionNo) {
         AdminAgentEntity agent = requireAgentForUpdate(agentId);
+        requireExpectedLive(agent, expectedLiveRevisionNo);
         AgentAiPublishedRevisionEntity target = requireRevision(agentId, revisionNo);
         // 目标已是 live：与 Publish 的「无变更」同语义，409。
         if (target.getId().equals(agent.getLiveRevisionId())) {
@@ -339,6 +342,20 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
         return agent;
+    }
+
+    /**
+     * 可选前置条件（持锁后比较，避免 TOCTOU）：调用方声明的 live 修订号须等于当前值，从未发布按 0。
+     * null＝不校验。优先于「无变更 / 已是 live」的 409 判定，调用方据 data.currentLiveRevisionNo 区分。
+     */
+    private static void requireExpectedLive(AdminAgentEntity agent, Integer expectedLiveRevisionNo) {
+        if (expectedLiveRevisionNo == null) {
+            return;
+        }
+        int current = agent.getLiveRevisionNo() == null ? 0 : agent.getLiveRevisionNo();
+        if (expectedLiveRevisionNo != current) {
+            throw new AdminLiveRevisionConflictException(current);
+        }
     }
 
     private AdminAgentEntity requireAgent(long agentId) {

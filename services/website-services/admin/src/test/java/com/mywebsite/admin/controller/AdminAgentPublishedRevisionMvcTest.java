@@ -455,6 +455,119 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
     }
 
     @Test
+    void publishExpectedLiveMismatchConflictsWithCurrentLive() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_exp_mismatch");
+        seedWorkingCopy(agentId);
+
+        // 从未发布：current = 0，调用方却以为是 3。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":3}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentLiveRevisionNo").value(0));
+        assertThat(liveRevisionNo(agentId)).isNull();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM agent_ai_published_revision WHERE agent_id = ?", Integer.class, agentId))
+                .isZero();
+    }
+
+    @Test
+    void publishExpectedLiveMatchesOrOmittedSucceeds() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_exp_match");
+        seedWorkingCopy(agentId);
+
+        // 从未发布 → 期望 0 通过。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revisionNo").value(1));
+
+        updatePrompt(token, agentId, "second prompt", "0.50", "skill-b");
+
+        // 期望 1 通过（live 已是 r1）；响应不带 conflict data。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revisionNo").value(2));
+
+        updatePrompt(token, agentId, "third prompt", "0.60", "skill-c");
+
+        // 缺省＝不校验（旧客户端行为）。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"note\":\"no precondition\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revisionNo").value(3));
+    }
+
+    @Test
+    void publishNoChangeConflictHasNoCurrentLiveData() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_exp_nochange");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+
+        // 前置条件满足但内容无变更：仍是旧语义的 409，data 为空（调用方据此区分两种 409）。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void publishRejectsNegativeExpectedLive() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_exp_neg");
+        seedWorkingCopy(agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":-1}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void setLiveExpectedLiveMismatchConflictsAndKeepsPointer() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "live_exp_mismatch");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "second prompt", "0.50", "skill-b");
+        publishRevision(token, agentId);
+        assertThat(liveRevisionNo(agentId)).isEqualTo(2);
+
+        // 调用方以为 live 还是 r3（过期视图）→ 409 + 当前 live=2，指针不动。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":3}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentLiveRevisionNo").value(2));
+        assertThat(liveRevisionNo(agentId)).isEqualTo(2);
+
+        // 期望值正确 → 切换成功。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revisionNo").value(1))
+                .andExpect(jsonPath("$.data.live").value(true));
+        assertThat(liveRevisionNo(agentId)).isEqualTo(1);
+    }
+
+    @Test
     void workingCopySnapshotWithoutLiveIsUnpublished() throws Exception {
         String token = tokenFor(500L);
         long agentId = createAgent(token, "wc_nolive");

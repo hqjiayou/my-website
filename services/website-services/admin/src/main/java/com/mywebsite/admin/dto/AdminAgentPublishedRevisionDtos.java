@@ -1,5 +1,6 @@
 package com.mywebsite.admin.dto;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -9,8 +10,20 @@ public final class AdminAgentPublishedRevisionDtos {
 
     private AdminAgentPublishedRevisionDtos() {}
 
-    /** Publish body：仅可选 note；不收配置包（防用 Publish 当 Save）。 */
-    public record AdminAgentPublishRequest(@Size(max = 500) String note) {}
+    /**
+     * Publish body：可选 note；不收配置包（防用 Publish 当 Save）。
+     *
+     * <p>{@code expectedLiveRevisionNo}：可选前置条件（V4 收尾 BE-3b）。调用方基于哪个 live 修订号做的决定；
+     * 缺省 / null＝不校验（旧客户端不变）；0＝从未发布过；与服务端当前 live 不一致 → 409，
+     * 响应 {@code data.currentLiveRevisionNo} 给出当前值（0＝从未发布）。
+     */
+    public record AdminAgentPublishRequest(@Size(max = 500) String note, @Min(0) Integer expectedLiveRevisionNo) {}
+
+    /** Set-live body：可选；语义同 {@link AdminAgentPublishRequest#expectedLiveRevisionNo()}。 */
+    public record AdminAgentSetLiveRequest(@Min(0) Integer expectedLiveRevisionNo) {}
+
+    /** live 前置条件不符的 409 响应 data。 */
+    public record AdminAgentLiveRevisionConflictDto(int currentLiveRevisionNo) {}
 
     public record AdminAgentPublishedRevisionListItemDto(
             Integer revisionNo,

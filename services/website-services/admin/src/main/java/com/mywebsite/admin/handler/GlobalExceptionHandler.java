@@ -1,5 +1,7 @@
 package com.mywebsite.admin.handler;
 
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentLiveRevisionConflictDto;
+import com.mywebsite.admin.exception.AdminLiveRevisionConflictException;
 import com.mywebsite.common.api.HttpMessageBody;
 import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
@@ -25,6 +27,16 @@ public class GlobalExceptionHandler {
 
     public GlobalExceptionHandler(LocalizedMessageService localizedMessageService) {
         this.localizedMessageService = localizedMessageService;
+    }
+
+    /** 比 {@link BusinessException} 更具体，Spring 优先选它：409 同码，但 data 带当前 live 修订号。 */
+    @ExceptionHandler(AdminLiveRevisionConflictException.class)
+    public ResponseEntity<HttpMessageBody<AdminAgentLiveRevisionConflictDto>> handleLiveRevisionConflict(
+            AdminLiveRevisionConflictException ex) {
+        String message = localizedMessageService.getMessage(ex.getMessageKey(), ex.getMessageArgs());
+        return ResponseEntity.status(GlobalExceptionHttpStatus.fromBusinessCode(ex.getCode()))
+                .body(new HttpMessageBody<>(
+                        ex.getCode(), message, new AdminAgentLiveRevisionConflictDto(ex.getCurrentLiveRevisionNo())));
     }
 
     @ExceptionHandler(BusinessException.class)

@@ -4,6 +4,7 @@ import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublish
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionDetailDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionListItemDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreResultDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentSetLiveRequest;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
 import com.mywebsite.admin.service.AdminAgentPublishedRevisionService;
 import com.mywebsite.common.api.HttpMessageBody;
@@ -42,12 +43,13 @@ public class AdminAgentPublishedRevisionController {
 
     @PostMapping(PUBLISHED_REVISIONS)
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
-    @Operation(summary = "Publish：冻结当前工作副本为不可变修订并切 live（同 hash 空转 409）")
+    @Operation(summary = "Publish：冻结当前工作副本为不可变修订并切 live（同 hash 空转 409；可选 expectedLiveRevisionNo 前置条件）")
     public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> publish(
             @PathVariable long agentId, @Valid @RequestBody(required = false) AdminAgentPublishRequest request) {
         String note = request == null ? null : request.note();
+        Integer expectedLive = request == null ? null : request.expectedLiveRevisionNo();
         return ResponseEntity.ok(new HttpMessageBody<>(
-                ResponseMessages.SUCCESS, publishedRevisionService.publish(agentId, note)));
+                ResponseMessages.SUCCESS, publishedRevisionService.publish(agentId, note, expectedLive)));
     }
 
     @GetMapping(PUBLISHED_REVISIONS)
@@ -70,11 +72,14 @@ public class AdminAgentPublishedRevisionController {
 
     @PostMapping(PUBLISHED_REVISIONS + "/{revisionNo}/set-live")
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
-    @Operation(summary = "设为线上：只把 live 指针切到已有修订（不新增修订、不改工作副本；已是 live 返回 409）")
+    @Operation(summary = "设为线上：只把 live 指针切到已有修订（不新增修订、不改工作副本；已是 live 返回 409；可选 expectedLiveRevisionNo 前置条件）")
     public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> setLive(
-            @PathVariable long agentId, @PathVariable int revisionNo) {
+            @PathVariable long agentId,
+            @PathVariable int revisionNo,
+            @Valid @RequestBody(required = false) AdminAgentSetLiveRequest request) {
+        Integer expectedLive = request == null ? null : request.expectedLiveRevisionNo();
         return ResponseEntity.ok(new HttpMessageBody<>(
-                ResponseMessages.SUCCESS, publishedRevisionService.setLive(agentId, revisionNo)));
+                ResponseMessages.SUCCESS, publishedRevisionService.setLive(agentId, revisionNo, expectedLive)));
     }
 
     @PostMapping(PUBLISHED_REVISIONS + "/{revisionNo}/restore")
