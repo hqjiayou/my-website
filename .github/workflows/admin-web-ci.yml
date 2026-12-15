@@ -67,6 +67,8 @@ jobs:
         run: pnpm test:route-permissions
       - name: check prompt workspace
         run: pnpm test:prompt-workspace
+      - name: check chart palette
+        run: pnpm test:chart-palette
       - name: install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: mock E2E

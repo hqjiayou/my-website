@@ -19,24 +19,16 @@ import {
 
 import type { AiChartCardPayload } from '@/types/ai'
 
+import { CHART_COLOR_FALLBACKS } from './chartPalette'
+
 /**
  * 图表色板（Issue #179）：Recharts 只收具体色值，从设计系统既有的主题变量
  * --chart-1..4（theme.css 语义色板，含深色档）读计算值，不在组件里散写 hex；
- * 读不到时回退 theme.css 浅色档原值。挂载时读一次，主题切换后新卡生效。
+ * 读不到时回退 chartPalette.ts（与 theme.css 浅色档逐项一致，由 test:chart-palette 守护）。
+ * 挂载时读一次，主题切换后新卡生效。
  */
-const COLOR_FALLBACKS: Record<string, string> = {
-  '--chart-1': '37 99 235',
-  '--chart-2': '124 58 237',
-  '--chart-3': '22 163 74',
-  '--chart-4': '234 88 12',
-  '--border': '226 232 240',
-  '--muted-foreground': '100 116 139',
-  '--card': '255 255 255',
-  '--foreground': '15 23 42',
-}
-
 function readThemeColor(name: string): string {
-  const fallback = `rgb(${COLOR_FALLBACKS[name]})`
+  const fallback = `rgb(${CHART_COLOR_FALLBACKS[name]})`
   if (typeof window === 'undefined') return fallback
   const raw = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   return raw ? `rgb(${raw})` : fallback
