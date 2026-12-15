@@ -4,7 +4,7 @@
 artifact_type: SPEC
 status: CURRENT
 owner: platform
-last_verified: 2026-12-03
+last_verified: 2026-12-15
 source_of_truth: services/website-services + apps/admin-web + apps/agent-portal（代码优先）
 supersedes:
   - docs/website-services/总览/当前功能完成度总览.md（已于 2026-10-29 移除，见 git 历史）
@@ -16,7 +16,7 @@ supersedes:
 ---
 
 
-> **2026-10-28 架构变更（site→agent 深度改名）**：原 `site` 服务与 `agent` client 库合并为单一 `agent` 模块（`agent-core`＋`agent-app`，包 `com.mywebsite.agent`）；API 前缀 `/api/agent/**`、auth 站点登录 `/api/auth/agent/**`、admin 站点管理段 `/api/admin/agents`；JWT audience 改为 `AGENT`、claim 改 `agent_id`；表经 Flyway V33 改名（`agent`、`agent_user*`、`agent_ai_*`、`agent_model_entry`），CMS 表（`site_content` 等）未动。公开站前端 `apps/site-web` 与公开内容 API 已移除。
+> **2026-10-28 架构变更（site→agent 深度改名）**：原 `site` 服务与 `agent` client 库合并为单一 `agent` 模块（`agent-core`＋`agent-app`，包 `com.mywebsite.agent`）；API 前缀 `/api/agent/**`、auth 站点登录 `/api/auth/agent/**`、admin 站点管理段 `/api/admin/agents`；JWT audience 改为 `AGENT`、claim 改 `agent_id`；表经 Flyway V33 改名（`agent`、`agent_user*`、`agent_ai_*`、`agent_model_entry`）。公开站前端 `apps/site-web` 与公开内容 API 已移除。**2026-12-15**：CMS Content/Appearance 经 V79 下线（`site_content` / `site_appearance` DROP）；V80 刷新 agent* 注释与触发器名。
 
 ## 一句话
 
@@ -31,7 +31,7 @@ supersedes:
 | **Admin Web** | PARTIAL（主域 + 运营聚合 + 站点 AI 管理 FORCE REAL；工作台以 Agent 为中心、发布检查由 REAL API 推导；占位页） | 见 [`../admin-web/CURRENT_STATE.md`](../admin-web/CURRENT_STATE.md) |
 | **Site Web** | REMOVED（2026-10-28，PR #108） | `apps/site-web` 与公开内容 API 已移除（见上方架构变更）；站点用户登录在 `apps/agent-portal` |
 | **Backend (website-services)** | PARTIAL（主业务 COMPLETE_V1；安全门（Auth XFF）RESOLVED） | 见 [`../website-services/CURRENT_STATE.md`](../website-services/CURRENT_STATE.md) |
-| **Database** | COMPLETE_V1（Flyway 以 `infra/.../db/migration` 为准，当前至 **V78**） | 以代码为准 |
+| **Database** | COMPLETE_V1（Flyway 以 `infra/.../db/migration` 为准，当前至 **V80**） | 以代码为准 |
 | **Auth Admin** | PARTIAL | 登录/刷新/登出/注册门控 REAL；XFF：`trusted-proxies` 为 `(?!)`，`ClientIpGatewayFilter` 写下 TCP 对端（`SpoofedForwardedForGatewayTest`） |
 | **Auth Agent（原 Auth Site）** | BACKEND_COMPLETE | login/refresh/logout/me + aud 隔离；前端登录在 `apps/agent-portal`（#3 已结案） |
 | **RBAC** | COMPLETE_V1 | roles/permissions/me/menus 读；Method Security |

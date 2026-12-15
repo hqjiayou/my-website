@@ -1,7 +1,7 @@
 export default {
   sections: {
     business: '業務モジュール',
-    operation: 'コンテンツ運用',
+    operation: 'ファイル運用',
     ai: 'AI 管理',
     config: '設定',
     governance: '運用とガバナンス',
@@ -30,12 +30,8 @@ export default {
     agentRuntime: 'ランタイム',
     agentBasic: '基本情報',
     agentAccess: '接続',
-    agentTheme: 'テーマ設定',
     agentDomain: 'ドメイン設定',
-    agentContents: 'ページコンテンツ',
     agentFiles: 'ファイルリソース',
-    styleSettings: 'スタイル設定',
-    contents: 'ページコンテンツ',
     files: 'ファイル管理',
     aiSettings: 'モデルAPI管理',
     aiPromptTemplates: 'Prompt テンプレート',

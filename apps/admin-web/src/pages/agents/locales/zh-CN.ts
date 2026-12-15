@@ -89,9 +89,6 @@ export default {
       customAgentType: '自定义标签',
       defaultDomain: '默认域名',
       agentDescription: '说明',
-      buttonStyle: '按钮风格',
-      fontStyle: '字体风格',
-      heroLayout: 'Hero 布局',
     },
     placeholders: {
       customAgentType: '例如：My-Docs',
@@ -99,24 +96,6 @@ export default {
       agentCode: '例如：support',
       domain: '例如：demo.example.com',
       agentDescription: '这个 Agent 负责什么',
-    },
-    options: {
-      buttonStyle: {
-        rounded: '圆角',
-        pill: '胶囊',
-        square: '直角',
-      },
-      fontStyle: {
-        modern: '现代',
-        classic: '经典',
-        soft: '柔和',
-        japanese: '日式',
-      },
-      heroLayout: {
-        'left-text-right-visual': '左文右图',
-        centered: '居中',
-        'full-bleed': '全宽',
-      },
     },
     actions: {
       cancel: '取消',
@@ -146,16 +125,10 @@ export default {
   },
   detail: {
     labels: {
-      status: '站点状态',
+      status: 'Agent 状态',
       domain: '默认域名',
-      primaryColor: '主题色',
       dnsStatus: 'DNS 状态',
       sslStatus: 'SSL 状态',
-    },
-    theme: {
-      loading: '正在加载主题配置...',
-      unavailable: '无法加载主题配置。',
-      meta: '版本信息',
     },
     placeholders: {
       domainFuture: '后续将用于配置自定义域名、DNS 解析、SSL 证书与发布状态。',
@@ -478,8 +451,6 @@ export default {
       statusDisabledHint: '已停用，用户端无法访问。',
     },
     nav: {
-      theme: '主题风格',
-      contents: '页面内容',
       files: '文件资源',
     },
     notFound: {
@@ -487,7 +458,7 @@ export default {
     },
   },
   filesManagement: {
-    description: '管理当前站点的媒体资源（jpeg / png / webp / pdf）。',
+    description: '管理当前 Agent 的媒体资源（jpeg / png / webp / pdf）。',
     empty: '暂无媒体文件',
     views: {
       library: '本站库',
@@ -537,72 +508,6 @@ export default {
       referenced: '已引用到本站库',
       unreferenced: '已取消引用',
       scopeUpdated: '可见范围已更新',
-    },
-  },
-  contentManagement: {
-    description: '维护当前站点的首页、服务项目、案例、FAQ、公告与介绍内容。',
-    empty: '暂无符合筛选条件的内容。',
-    columns: {
-      title: '标题',
-      type: '类型',
-      status: '状态',
-      sortOrder: '排序',
-      cover: '封面媒体',
-      updatedAt: '更新时间',
-      actions: '操作',
-    },
-    filters: {
-      type: '内容类型',
-      status: '状态',
-      allTypes: '全部类型',
-      allStatuses: '全部状态',
-      search: '查询',
-      reset: '重置',
-    },
-    fields: {
-      type: '内容类型',
-      status: '状态',
-      title: '标题',
-      body: '正文',
-      sortOrder: '排序',
-      cover: '封面媒体',
-      coverNone: '无封面',
-      coverHint: '仅可选本站 READY 状态媒体。',
-    },
-    actions: {
-      create: '新增内容',
-      edit: '编辑',
-      delete: '删除',
-      save: '保存',
-      saving: '保存中...',
-      cancel: '取消',
-    },
-    editor: {
-      createTitle: '新增内容',
-      editTitle: '编辑内容',
-    },
-    typeLabels: {
-      hero: '首页 Banner',
-      service: '服务项目',
-      case: '案例',
-      faq: 'FAQ',
-      news: '公告',
-      about: '介绍',
-      cta: 'CTA',
-    },
-    statusLabels: {
-      DRAFT: '草稿',
-      PUBLISHED: '已发布',
-      HIDDEN: '已隐藏',
-    },
-    messages: {
-      created: '内容已创建',
-      updated: '内容已更新',
-      statusUpdated: '内容状态已更新',
-      deleted: '内容已删除',
-      confirmDelete: '确定删除「{{title}}」？',
-      deleteConfirmTitle: '删除内容',
-      titleRequired: '请填写标题',
     },
   },
   status: {

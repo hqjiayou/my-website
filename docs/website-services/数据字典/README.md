@@ -10,7 +10,7 @@ last_verified: 2026-12-15
 
 （历史链接常写 `docs/数据字典/`——该路径现为跳转 stub，正文只在本目录维护。）
 
-本目录是**部分覆盖**的表级数据手册：只有下表「已写入手册的表」这 8 张表（3 篇文档）已逐条对照 Flyway **V1–V78** 校对到 2026-12-14；`services/website-services/infra/src/main/resources/db/migration/` 里其余现存表**没有手册**，见下文「未覆盖的表」。**不要把这三篇当成全库字典。** 与 Flyway 冲突时以 Flyway（最终 schema）为准。
+本目录是**部分覆盖**的表级数据手册：只有下表「已写入手册的表」这 8 张表（3 篇文档）已逐条对照 Flyway **V1–V80** 校对到 2026-12-15；`services/website-services/infra/src/main/resources/db/migration/` 里其余现存表**没有手册**，见下文「未覆盖的表」。**不要把这三篇当成全库字典。** 与 Flyway 冲突时以 Flyway（最终 schema）为准。
 
 原配套《数据库模型设计 V1》已于 2026-10-29 随 `设计文档/` 整体移除，见 git 历史。
 
@@ -28,25 +28,23 @@ last_verified: 2026-12-15
 
 ## 文档索引
 
-已写入手册的表（均已对照到 V78）：
+已写入手册的表（结构对照到 V78；触发器/注释名对照到 V80）：
 
 | 文档 | 覆盖表 | 说明 |
 | --- | --- | --- |
-| [平台与站点数据字典](./平台与站点数据字典.md) | `agent`（原 `site`，V33 改名） | 含 V8/V65/V69/V70/V72/V78 对该表的增删列 |
+| [平台与站点数据字典](./平台与站点数据字典.md) | `agent`（原 `site`，V33 改名） | 含 V8/V65/V69/V70/V72/V78 对该表的增删列；V80 刷新注释/触发器名 |
 | [Admin 认证授权数据字典](./Admin认证授权数据字典.md) | `admin_user`、`admin_role`、`admin_permission`、`admin_user_role`、`admin_role_permission` | 表结构自 V3 后无变化；另摘要了权限/菜单数据迁移 |
-| [Site 用户数据字典](./Site用户数据字典.md) | `agent_user`（原 `site_user`）、`agent_user_profile`（原 `site_user_profile`） | V1 建、V33 改名后无其他结构变更 |
+| [Site 用户数据字典](./Site用户数据字典.md) | `agent_user`（原 `site_user`）、`agent_user_profile`（原 `site_user_profile`） | V1 建、V33 改名；V80 触发器改名 `tr_agent_user_*` |
 
 ## 未覆盖的表（没有手册，以 Flyway 为准）
 
-以下是按 **V1–V78 迁移最终状态**核对后、仍然存在且本目录没有手册的 28 张表。检索结果：全部迁移里**没有** `DROP TABLE`，所以没有已被删除的表；V30「通用化全清」只是**软删**模板/预约的数据与权限，`site_template`、`site_reservation` 等表仍在。
+以下是按 **V1–V80 迁移最终状态**核对后、仍然存在且本目录没有手册的表。**V79** 已 `DROP TABLE`：`site_content`、`site_appearance`（权限 `admin:content:*` 软删）；勿再把这两张表写成现存。V30「通用化全清」只是**软删**模板/预约的数据与权限，`site_template`、`site_reservation` 等表仍在。
 
 **CMS / 历史表（V33 未改名，仍叫 `site_*`；列 `site_id` 同样未改名）**
 
 | 表 | 迁移 | 备注 |
 | --- | --- | --- |
-| `site_template` | V7 | V30 软删了 6 条行业种子模板；表仍在 |
-| `site_appearance` | V8 | 与 `agent` 1:1（`uq_site_appearance_site_id`） |
-| `site_content` | V11 | — |
+| `site_template` | V7 | V30 软删了 6 条行业种子模板；表仍在；是否 DROP 另案 |
 | `site_reservation` | V14（V22 加幂等键） | V30 软删其权限；表仍在 |
 
 **媒体**

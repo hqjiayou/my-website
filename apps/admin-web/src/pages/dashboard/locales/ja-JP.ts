@@ -4,7 +4,7 @@ export default {
   notConnected: {
     title: '運用指標は未接続',
     description:
-      '稼働サイト・予約・AI セッション・稼働率などの KPI には専用の集計 API が必要です。仮数字は表示しません。',
+      '稼働 Agent・AI セッション・稼働率などの KPI には専用の集計 API が必要です。仮数字は表示しません。',
   },
   shortcuts: {
     title: 'よく使う入口',
@@ -12,7 +12,6 @@ export default {
     modelEntries: 'モデル入口',
     knowledgeBases: '知識スペース',
     usage: 'AI 使用量',
-    contents: 'ページコンテンツ',
     files: 'ファイル管理',
   },
   pendingNotice: 'トレンドと通知は未接続',

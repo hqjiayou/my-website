@@ -40,16 +40,12 @@ export const ROUTES = {
     agentRuntime: (agentId: number | string) => `/agent/${agentId}/agent/runtime`,
     agentBasic: (agentId: number | string) => `/agent/${agentId}/basic`,
     agentAccess: (agentId: number | string) => `/agent/${agentId}/access`,
-    agentTheme: (agentId: number | string) => `/agent/${agentId}/theme`,
     agentDomain: (agentId: number | string) => `/agent/${agentId}/domain`,
-    agentContents: (agentId: number | string) => `/agent/${agentId}/contents`,
     /** 旧 AI 页路径（仅供重定向匹配，不再作为导航目标）。 */
     agentAiLegacy: (agentId: number | string) => `/agent/${agentId}/ai`,
     agentFiles: (agentId: number | string) => `/agent/${agentId}/files`,
-    style: '/apps/style',
   },
   operation: {
-    contents: '/operation/contents',
     files: '/operation/files',
   },
   ai: {

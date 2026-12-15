@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-08
+last_verified: 2026-12-15
 ```
 
 - 路由配置在 `apps/admin-web/src/router/`（见该目录 README 与 `.cursor/rules/admin-web-router.mdc`）。  
@@ -26,8 +26,6 @@ last_verified: 2026-12-08
 | `/system/menus` | `admin:menu:list` | |
 | `/agent` | `admin:agent:list` | |
 | `/agent/create` | `admin:agent:create` | 与后端 `@PreAuthorize` / `PERMISSION_CODES.agentCreate` 一致 |
-| `/apps/style` | `admin:agent:list` | Appearance API 同码 |
-| `/operation/contents` | `admin:content:list` | |
 | `/operation/files` | `admin:media:list` | |
 | `/ai/settings` | `admin:ai-model:read` | |
 | `/ai/usage` | `admin:ai-model:read` | |
@@ -35,7 +33,7 @@ last_verified: 2026-12-08
 | `/ai/prompts` · `/ai/prompt-templates` | `admin:ai-prompt:read` | |
 | `/ai/knowledge-bases` | `admin:ai-kb:list` | |
 | `/ai/conversations` | `admin:ai-conversation:list` | |
-| `/agent/:id` 概览 / 设置 / 主题 等 | `admin:agent:list` | Workspace 壳；Settings 含嵌入 Access |
+| `/agent/:id` 概览 / 设置 等 | `admin:agent:list` | Workspace 壳；Settings 含嵌入 Access；旧 `/theme` `/contents` redirect → settings（CMS 已下线） |
 | `/agent/:id/agent/config/models` | `admin:agent:list` + `admin:ai-model:read` | |
 | `/agent/:id/agent/config/prompt`（含旧 `/prompt`） | `admin:agent:list` + `admin:ai-prompt:read` | |
 | `/agent/:id/agent/config/knowledge`（含旧 `/knowledge`） | `admin:agent:list` + `admin:ai-kb:list` | |
@@ -43,7 +41,6 @@ last_verified: 2026-12-08
 | `/agent/:id/agent/debug`（含旧 `/preview`） | `admin:agent:list` + `admin:ai-prompt:read` | |
 | `/agent/:id/agent/runs`（含旧 `/conversations`） | `admin:agent:list` + `admin:ai-conversation:list` | |
 | `/agent/:id/files` | `admin:agent:list` + `admin:media:list` | |
-| `/agent/:id/contents` | `admin:agent:list` + `admin:content:list` | |
 | `/config/params` · `/analytics` · `/system` · `/developer` | **仅登录** | 占位；`LOGIN_ONLY_PLACEHOLDER_ROUTES` |
 
 回归：`pnpm test:route-permissions`。手工核对见 [`TESTING.md`](./TESTING.md) FE-10 清单。Query Key 隔离见 [`STATE_AND_QUERY.md`](./STATE_AND_QUERY.md)。

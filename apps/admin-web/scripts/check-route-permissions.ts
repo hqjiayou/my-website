@@ -64,7 +64,7 @@ test('permission index exports FE-10 symbols', () => {
 
 test('queryKeys encode agent vs platform scope without nesting admin user id', () => {
   assert.deepEqual(queryKeys.sites.ai.chain(9), ['sites', 9, 'ai', 'chain'])
-  assert.deepEqual(queryKeys.sites.appearance(9), ['appearances', 9])
+  assert.deepEqual(queryKeys.sites.media(9), ['sites', 9, 'media'])
   assert.deepEqual(queryKeys.ai.knowledgeBases, ['ai', 'knowledge-bases'])
   assert.deepEqual(queryKeys.ai.knowledgeDocuments(4), ['ai', 'knowledge-bases', 4, 'documents'])
   assert.deepEqual(queryKeys.ai.usage('ALL', 14), ['ai', 'usage', 'ALL', 14])

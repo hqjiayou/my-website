@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-01
+last_verified: 2026-12-15
 ```
 
 ## Status
@@ -20,7 +20,7 @@ Tracked in GitHub Issue #2 (closed). The real-stack suite lives in `apps/admin-w
 | Piece | Location |
 |---|---|
 | Playwright config | `apps/admin-web/playwright.config.ts` |
-| Specs | `apps/admin-web/e2e/01-login-create-agent.spec.ts`, `02-user-role-permission.spec.ts`, `03-media-content.spec.ts` |
+| Specs | `apps/admin-web/e2e/01-login-create-agent.spec.ts`, `02-user-role-permission.spec.ts`（原 `03-media-content.spec.ts` 已随 CMS Content 下线删除） |
 | Shared helpers | `apps/admin-web/e2e/helpers.ts` |
 | Disposable stack | `apps/admin-web/e2e/docker-compose.e2e.yml` |
 | One-command local run | `apps/admin-web/e2e/run-e2e.sh` |
@@ -44,11 +44,6 @@ the suite is re-runnable without cleanup.
    page on the agent list route. After a super admin assigns the
    seeded `admin` role in the UI, a fresh session for that user can
    open the agent list. Both directions are asserted.
-3. **Media upload → content with cover → reload** (`03`)
-   In a freshly created agent workspace: uploads a PNG on the Files
-   page (waits for status READY), creates a content item selecting
-   that media as cover, and asserts the content row is still listed
-   after reload.
 
 ## Void path (do not re-add as-is)
 
@@ -56,6 +51,10 @@ the suite is re-runnable without cleanup.
   Reservation feature was removed wholesale in the 2026-10-27
   generic-cleanup, so this Issue #2 path no longer exists in the
   product. If reservations ever return, re-scope it as a new path.
+- ~~Media upload → content with cover → reload~~ (`03`) — **VOID.**
+  CMS Content was removed 2026-12-15 (V79 / Issue #294); `03-media-content.spec.ts`
+  deleted with it. Media itself remains; a Media-only browser E2E path
+  is not yet re-scoped.
 
 ## How to run
 
@@ -79,7 +78,8 @@ Notes / limits:
   `admin-web.locale` localStorage key so selectors stay stable.
 - The Python agent service and the Java agent-app are intentionally
   not in the E2E stack: none of the admin golden paths call them
-  (agent CRUD, RBAC, media and content are all admin-service APIs
-  behind the gateway). The gateway's `/api/agent/**` route is wired
-  to admin in the E2E compose so it fails honestly (404).
+  (agent CRUD and RBAC are admin-service APIs behind the gateway;
+  Media remains but has no golden-path browser E2E after path 03 was
+  voided). The gateway's `/api/agent/**` route is wired to admin in
+  the E2E compose so it fails honestly (404).
 - This is a functional golden-path suite, not visual regression.

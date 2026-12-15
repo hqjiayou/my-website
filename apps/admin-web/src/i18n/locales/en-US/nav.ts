@@ -1,7 +1,7 @@
 export default {
   sections: {
     business: 'Business',
-    operation: 'Content Operations',
+    operation: 'File operations',
     ai: 'AI Management',
     config: 'Configuration',
     governance: 'Operations & governance',
@@ -30,12 +30,8 @@ export default {
     agentRuntime: 'Runtime',
     agentBasic: 'Basic Info',
     agentAccess: 'Access',
-    agentTheme: 'Theme Settings',
     agentDomain: 'Domain Settings',
-    agentContents: 'Page Content',
     agentFiles: 'File Resources',
-    styleSettings: 'Style Settings',
-    contents: 'Page Contents',
     files: 'File Assets',
     aiSettings: 'Model API management',
     aiPromptTemplates: 'Prompt templates',

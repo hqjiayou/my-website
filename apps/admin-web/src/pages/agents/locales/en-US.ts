@@ -89,9 +89,6 @@ export default {
       customAgentType: 'Custom tag',
       defaultDomain: 'Default Domain',
       agentDescription: 'Description',
-      buttonStyle: 'Button Style',
-      fontStyle: 'Font Style',
-      heroLayout: 'Hero Layout',
     },
     placeholders: {
       customAgentType: 'e.g. My-Docs',
@@ -99,24 +96,6 @@ export default {
       agentCode: 'e.g. support',
       domain: 'e.g. demo.example.com',
       agentDescription: 'What this agent does',
-    },
-    options: {
-      buttonStyle: {
-        rounded: 'Rounded',
-        pill: 'Pill',
-        square: 'Square',
-      },
-      fontStyle: {
-        modern: 'Modern',
-        classic: 'Classic',
-        soft: 'Soft',
-        japanese: 'Japanese',
-      },
-      heroLayout: {
-        'left-text-right-visual': 'Left text / right visual',
-        centered: 'Centered',
-        'full-bleed': 'Full bleed',
-      },
     },
     actions: {
       cancel: 'Cancel',
@@ -148,14 +127,8 @@ export default {
     labels: {
       status: 'Status',
       domain: 'Default Domain',
-      primaryColor: 'Primary Color',
       dnsStatus: 'DNS Status',
       sslStatus: 'SSL Status',
-    },
-    theme: {
-      loading: 'Loading theme configuration...',
-      unavailable: 'Unable to load theme configuration.',
-      meta: 'Version info',
     },
     placeholders: {
       domainFuture:
@@ -483,8 +456,6 @@ export default {
       statusDisabledHint: 'Disabled; the user portal cannot access it.',
     },
     nav: {
-      theme: 'Theme Settings',
-      contents: 'Page Content',
       files: 'File Resources',
     },
     notFound: {
@@ -542,72 +513,6 @@ export default {
       referenced: 'Referenced into this site library',
       unreferenced: 'Reference removed',
       scopeUpdated: 'Visibility scope updated',
-    },
-  },
-  contentManagement: {
-    description: "Manage the current site's home content, services, cases, FAQ, news, and about sections.",
-    empty: 'No content matches the current filters.',
-    columns: {
-      title: 'Title',
-      type: 'Type',
-      status: 'Status',
-      sortOrder: 'Sort Order',
-      cover: 'Cover Media',
-      updatedAt: 'Updated At',
-      actions: 'Actions',
-    },
-    filters: {
-      type: 'Content Type',
-      status: 'Status',
-      allTypes: 'All types',
-      allStatuses: 'All statuses',
-      search: 'Search',
-      reset: 'Reset',
-    },
-    fields: {
-      type: 'Content Type',
-      status: 'Status',
-      title: 'Title',
-      body: 'Body',
-      sortOrder: 'Sort Order',
-      cover: 'Cover Media',
-      coverNone: 'No cover',
-      coverHint: 'Only READY media from this site can be selected.',
-    },
-    actions: {
-      create: 'Add Content',
-      edit: 'Edit',
-      delete: 'Delete',
-      save: 'Save',
-      saving: 'Saving...',
-      cancel: 'Cancel',
-    },
-    editor: {
-      createTitle: 'Create Content',
-      editTitle: 'Edit Content',
-    },
-    typeLabels: {
-      hero: 'Home Banner',
-      service: 'Services',
-      case: 'Cases',
-      faq: 'FAQ',
-      news: 'News',
-      about: 'About',
-      cta: 'CTA',
-    },
-    statusLabels: {
-      DRAFT: 'Draft',
-      PUBLISHED: 'Published',
-      HIDDEN: 'Hidden',
-    },
-    messages: {
-      created: 'Content created',
-      updated: 'Content updated',
-      statusUpdated: 'Content status updated',
-      deleted: 'Content deleted',
-      confirmDelete: 'Delete "{{title}}"?',
-      deleteConfirmTitle: 'Delete content',
-      titleRequired: 'Title is required',
     },
   },
   status: {

@@ -89,9 +89,6 @@ export default {
       customAgentType: 'カスタムタグ',
       defaultDomain: 'デフォルトドメイン',
       agentDescription: '説明',
-      buttonStyle: 'ボタンスタイル',
-      fontStyle: 'フォントスタイル',
-      heroLayout: 'Hero レイアウト',
     },
     placeholders: {
       customAgentType: '例：My-Docs',
@@ -99,24 +96,6 @@ export default {
       agentCode: '例: support',
       domain: '例: demo.example.com',
       agentDescription: 'このエージェントが担当すること',
-    },
-    options: {
-      buttonStyle: {
-        rounded: '角丸',
-        pill: 'ピル',
-        square: '角型',
-      },
-      fontStyle: {
-        modern: 'モダン',
-        classic: 'クラシック',
-        soft: 'ソフト',
-        japanese: '和風',
-      },
-      heroLayout: {
-        'left-text-right-visual': '左テキスト / 右ビジュアル',
-        centered: '中央寄せ',
-        'full-bleed': 'フルブリード',
-      },
     },
     actions: {
       cancel: 'キャンセル',
@@ -148,14 +127,8 @@ export default {
     labels: {
       status: 'ステータス',
       domain: 'デフォルトドメイン',
-      primaryColor: 'テーマカラー',
       dnsStatus: 'DNS 状態',
       sslStatus: 'SSL 状態',
-    },
-    theme: {
-      loading: 'テーマ設定を読み込み中...',
-      unavailable: 'テーマ設定を読み込めません。',
-      meta: 'バージョン情報',
     },
     placeholders: {
       domainFuture: '今後、独自ドメイン、DNS 解析、SSL 証明書、公開状態を設定可能にします。',
@@ -482,8 +455,6 @@ export default {
       statusDisabledHint: '無効です。ユーザー側からアクセスできません。',
     },
     nav: {
-      theme: 'テーマ',
-      contents: 'ページコンテンツ',
       files: 'ファイルリソース',
     },
     notFound: {
@@ -541,72 +512,6 @@ export default {
       referenced: 'このサイトのライブラリに参照しました',
       unreferenced: '参照を解除しました',
       scopeUpdated: '公開範囲を更新しました',
-    },
-  },
-  contentManagement: {
-    description: '現在のサイトのホーム、サービス、事例、FAQ、お知らせ、紹介コンテンツを管理します。',
-    empty: '現在の条件に一致するコンテンツがありません。',
-    columns: {
-      title: 'タイトル',
-      type: '種別',
-      status: 'ステータス',
-      sortOrder: '並び順',
-      cover: 'カバーメディア',
-      updatedAt: '更新日時',
-      actions: '操作',
-    },
-    filters: {
-      type: 'コンテンツ種別',
-      status: 'ステータス',
-      allTypes: 'すべての種別',
-      allStatuses: 'すべてのステータス',
-      search: '検索',
-      reset: 'リセット',
-    },
-    fields: {
-      type: 'コンテンツ種別',
-      status: 'ステータス',
-      title: 'タイトル',
-      body: '本文',
-      sortOrder: '並び順',
-      cover: 'カバーメディア',
-      coverNone: 'カバーなし',
-      coverHint: '本サイトの READY メディアのみ選択できます。',
-    },
-    actions: {
-      create: 'コンテンツ追加',
-      edit: '編集',
-      delete: '削除',
-      save: '保存',
-      saving: '保存中...',
-      cancel: 'キャンセル',
-    },
-    editor: {
-      createTitle: 'コンテンツ作成',
-      editTitle: 'コンテンツ編集',
-    },
-    typeLabels: {
-      hero: 'ホーム Banner',
-      service: 'サービス',
-      case: '事例',
-      faq: 'FAQ',
-      news: 'お知らせ',
-      about: '紹介',
-      cta: 'CTA',
-    },
-    statusLabels: {
-      DRAFT: '下書き',
-      PUBLISHED: '公開済み',
-      HIDDEN: '非表示',
-    },
-    messages: {
-      created: 'コンテンツを作成しました',
-      updated: 'コンテンツを更新しました',
-      statusUpdated: 'ステータスを更新しました',
-      deleted: 'コンテンツを削除しました',
-      confirmDelete: '「{{title}}」を削除しますか？',
-      deleteConfirmTitle: 'コンテンツを削除',
-      titleRequired: 'タイトルを入力してください',
     },
   },
   status: {

@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: CONTRACT
 status: CURRENT
-last_verified: 2026-10-31
+last_verified: 2026-12-15
 ```
 
 前缀：`/api/agent/**`（业务）+ `/api/auth/agent/**`（认证）。
@@ -13,9 +13,9 @@ last_verified: 2026-10-31
 | Site Auth login/refresh/logout/me | **BACKEND_COMPLETE** |
 | 前台对接 | Agent 用户端为 `apps/agent-portal`（登录整套已对接，含下方 AI 对话）；匿名公开内容接口已随 `apps/site-web` 于 2026-10-28 移除，本行旧述作废 |
 | Site AI chat/stream | **BACKEND_COMPLETE**（会话落库；无 `AI_MODEL` 时诚实 503）。运行时配置：有 `agent.live_revision_*` 时 Portal 正式对话读已发布 Runtime Bundle；无 live 时读工作副本（与 Publish 前行为兼容）。每轮 ASSISTANT 消息的 `agent_meta.bundle{source, revisionNo?, contentHash?}` 记录本轮实际用的配置（刀 12）：`LIVE` 带 `revisionNo` 与该修订快照 `contentHash`（`AgentRuntimeBundleCodec.contentHash`），无 live 时 `WORKING_COPY`（无修订号、不记 hash）；以 prepare 解析 bundle 的结果为准，执行层回报的 bundle 不采信；Portal 落库剥 `trace` 但保留 `bundle`，且 `bundle` 不进 SSE 白名单与站点消息 DTO（仅后台观测，admin 读侧透出）；历史消息缺省 null = 未知，不回填。Admin Preview 不走本契约（Preview 恒为 `WORKING_COPY`，见 ADMIN_API_CONTRACT）。SSE 对终端用户下发 `START`(`{}`) / `TEXT_DELTA` / `THINKING`(`delta`，provider 产出思考片段时才有) / `TOOL_START`(`toolName`,`toolCallId`) / `TOOL_RESULT`(`toolName`,`toolCallId`,`ok`；知识搜索另带安全摘要 `summary{query,hitCount,sources[]}`，不带片段正文) / `DONE`(`reply`,`providerStatus`,`citations`——仅本轮实际采用知识库 grounding 时出现，每项 `cite`/`sourceId`/`chunkIndex`/`score`，以及可选 `title`/`location{page,sheet,rowStart,rowEnd}`；旧的三字段载荷仍可解析) / `CONVERSATION`(`conversationId`) / `ERROR`(`errorCode` ∈ `EXTERNAL_DEPENDENCY_BLOCKED`·`MCP_UNAVAILABLE`·`AGENT_BUDGET_EXCEEDED`·`SYSTEM_ERROR`)；工具返回正文、用量、skills、原始错误信息、以及 Python 侧可能附带的 `DONE.trace`（schemaVersion=1，见 [`AGENT_TRACE_CONTRACT.md`](./AGENT_TRACE_CONTRACT.md)）均不下发终端用户（站点白名单重写）。知识检索由 agent 经 `search_site_knowledge` 工具在 run 内执行，runtime 不再预取注入（Java `knowledgeContext` 片段仅在 Python 检索服务缺失时作兜底）。请求可带 `attachments`（`{mediaType,data}`，`image/jpeg|image/png|image/webp|image/gif`，每条 ≤3、单张解码后 ≤2MiB、合计 ≤5MiB）；请求另可带 `documents`（`{fileName,mediaType,data}`，扩展名限 `pdf|docx|xlsx|pptx|txt|md`，≤3 份、单份解码后 ≤10MiB）：站点层抽取纯文本（超 60,000 字截断并标 `truncated`）后作为本轮文档上下文经 internal 契约 `documents[]{name,text,truncated}` 交 agent，原文不落库；抽取失败或无可抽取文本（如扫描版 PDF，聊天路径不做 OCR）以 `BAD_REQUEST` 拒绝整轮。`message` 可空白仅当 attachments 或 documents 非空。历史消息带回 `attachments`；文档轮的 attachments 只含描述项（`kind=DOCUMENT`、`fileName`、派生 `mediaType`、无 `data`），历史回放不重送文档。消息列表 DTO 的 ASSISTANT 项另含 `citations`（`sourceId`/`chunkIndex`/`score`；无引用或 `agentMeta` 无法解析时为 null）与 `process` 过程摘要（`tools[]{name,ok}`＋`searches[]{query,hitCount}`，自 `agentMeta` 回放，与实时事件同一白名单；无过程记录时为 null，旧消息只有 `tools`）。请求可带 `mode`（`KEY` 直连 API key / `CLI` 经 CLI 代理池；空 = 不分模式整链）：带 mode 时服务端按模式过滤入口组链（主用 = 该模式默认入口，备援封闭在模式内，模式内无默认即整链不带、回退进程模型），非法值 `BAD_REQUEST`。`GET /{agentId}/ai/model-modes` 返回两种模式的可用性（该模式链非空）、主用模型名 `label`，以及该模式生效链上的 `entries[]`（`id`、`displayName`、`modelSpec`，含全站默认，不含 key）。请求可带可选 `timezone`（IANA 时区名，只传名称不传客户端时间戳，只用于钟点；缺省或无法解析时执行层回退 UTC，并在会话上下文标明 fallback，不因此返回 500）。请求可带可选 `latitude`、`longitude`、`accuracyMeters`：浏览器或手机定位权限授予后的坐标，不成对或越界则忽略，不从时区推断城市，也不因此返回 500。请求可带可选 `modelEntryId`：这一轮把该入口当作主用，同模式其余入口仍作备援，不改默认入口；不在链上（停用、删除、解不开 key）返回 `1009`，不改走默认。消息列表的 ASSISTANT 项带回 `requestedModel`（当时请求的入口 spec）。会话管理见下 |
-| 访客内容公开 API | **已移除**（2026-10-28，随 `apps/site-web`）：`/api/agent/public/**` 现仅有 AI 分享读取 `GET /api/agent/public/ai/shares/{token}`，无匿名站点摘要 / 内容端点。已发布内容现仅经 internal 读取，见下方「内容读取（internal）」。预约功能已下架（2026-10-27，V30）：无公开、管理或 internal 预约端点；agent 级 internal 端点为资料 / 已发布内容 / 知识文档枚举三个 |
+| 访客内容公开 API | **已移除**（2026-10-28，随 `apps/site-web`）：`/api/agent/public/**` 现仅有 AI 分享读取 `GET /api/agent/public/ai/shares/{token}`，无匿名站点摘要 / 内容端点。CMS Content internal（`/contents`）已于 2026-12-15（V79）一并移除。预约功能已下架（2026-10-27，V30）。现行 agent 级 internal 工具回调见下方「Agent internal 工具回调」：资料摘要 + 知识文档枚举 |
 
-Audience 必须为 SITE；Admin token 不可调用 Site 受保护资源（反之亦然）。
+Audience 必须为 **AGENT**（原 SITE，V33/改名后）；Admin token 不可调用 Agent 受保护资源（反之亦然）。
 
 ### Site AI 会话
 
@@ -53,15 +53,16 @@ Audience 必须为 SITE；Admin token 不可调用 Site 受保护资源（反之
 
 不做请求记账（UoW-3）；不支持非 `openai:` 形状入口（第一期）。
 
-### 内容读取（internal）
+### Agent internal 工具回调
 
-匿名公开内容端点（原 `/api/agent/public/{siteCode}[/contents[/{contentId}]]`）已随 `apps/site-web` 移除，代码中不存在；`/api/agent/public/**`（permitAll、仅 GET）现只服务 AI 分享读取。
+匿名公开内容端点（原 `/api/agent/public/{siteCode}[/contents[/{contentId}]]`）已随 `apps/site-web` 移除；`/api/agent/public/**`（permitAll、仅 GET）现只服务 AI 分享读取。CMS Content 的 internal `GET .../contents` 已于 **2026-12-15（V79）** 下线。
 
-现行内容读取仅 internal（`AgentInternalController`，`/internal/**` 由 `InternalServiceTokenFilter` 鉴权，不走 JWT）：
+现行 `AgentInternalController`（`/internal/**` 由 `InternalServiceTokenFilter` 鉴权，不走 JWT）：
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/internal/agent/v1/agents/{agentId}` | agent 资料：`id`、`agentName`、`agentType`、`description` |
+| GET | `/internal/agent/v1/agents/{agentId}/knowledge-documents` | 知识文档元数据枚举（Issue #181；分页 limit 默认 100、上限 200） |
 | GET | `/internal/agent/v1/agents/{agentId}/contents` | **已移除**（2026-12-15）：原 `list_site_contents` 工具与端点一并下线 |
 
 ### 派生索引 `PUT /internal/v1/retrieval/documents`

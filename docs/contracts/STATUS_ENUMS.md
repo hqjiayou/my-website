@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: CONTRACT
 status: CURRENT
-last_verified: 2026-12-14
+last_verified: 2026-12-15
 source_of_truth: Flyway + *Constants.java + apps/admin-web/src/types/*
 ```
 
@@ -27,13 +27,11 @@ source_of_truth: Flyway + *Constants.java + apps/admin-web/src/types/*
 
 ## Template（已下架）
 
-模板模块已于 2026-10-27 下架：种子模板软删、`/templates` API 与后台页面移除。`agent.template_id` 列（原 `site.template_id`，V8 加、V33 随表改名，至今未 DROP）与实体字段 `templateId`（`AdminAgentEntity`、`AgentEntity`）仍存在，但 admin / agent 的 service 与 DTO 均不再读写它，存量值只是历史数据；该列与 `site_template` 表是否清理尚未决策。建站直接配置 appearance，不再经模板。
+模板模块已于 2026-10-27 下架：种子模板软删、`/templates` API 与后台页面移除。`agent.template_id` 列（原 `site.template_id`，V8 加、V33 随表改名，至今未 DROP）与实体字段 `templateId`（`AdminAgentEntity`、`AgentEntity`）仍存在，但 admin / agent 的 service 与 DTO 均不再读写它，存量值只是历史数据；该列与 `site_template` 表是否清理尚未决策。
 
-## Content
+## Content（已移除）
 
-类型：`hero` | `service` | `case` | `faq` | `news` | `about` | `cta`。
-
-状态：`DRAFT` | `PUBLISHED` | `HIDDEN`。没有 `ARCHIVED`。
+**已移除**（2026-12-15，V79）。原类型闭集 `hero` | `service` | `case` | `faq` | `news` | `about` | `cta` 与状态 `DRAFT` | `PUBLISHED` | `HIDDEN` 不再作为产品契约。
 
 ## Media
 

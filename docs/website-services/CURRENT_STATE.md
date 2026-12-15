@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-04
+last_verified: 2026-12-15
 source_of_truth: services/website-services
 supersedes: 总览/当前功能完成度总览.md（作为完成度权威；该文件已于 2026-10-29 移除，见 git 历史）
 ```
@@ -91,10 +91,11 @@ Maven reactor（`services/website-services/pom.xml`）六个模块：gateway、c
 
 - **Site Auth = BACKEND_COMPLETE**（旧「Site 登录未开始」文档已过时）。
 - **Menu 写已落地**：`POST/PUT/DELETE /api/admin/menus`（菜单行仍是 `resource_type=MENU` 的权限点）；侧栏只显示 ACTIVE。
-- **Appearance = heroLayout**。
+- **Content / Appearance = REMOVED**（2026-12-15，V79：表 DROP、API 与权限软删；见 `CONTENT.md`）。
 
 ## 已知未决／欠账（如实列）
 
+- **`site_template` / `agent.template_id` 清理另案**：V30 已功能下架（种子软删、API/页移除）；V79 明确不 DROP。现状：`AdminAgentEntity` / `AgentEntity` 仍有字段，MyBatis/H2 夹具仍建 `site_template` 与列，**service / DTO / Admin API 均不读写 `templateId`**。与 `prompt_template_id`（Prompt 模板留痕）不是同一列。清理需新迁移（DROP 列前先确认无 FK/存量业务依赖），未立项前勿动。
 - **派生同步真环境复核待做**：CLI 派生同步的快照安全闸与人工行认领已落代码（#248），但下次本机起代理打开模型页前的真环境复核尚未做；派生同步服务已补专属测试（`AdminAiCliEntrySyncServiceImplTest`）。
 - **Dependabot 大版本 PR 待单独验证**：Spring Boot 4.2.0、Spring Cloud 2026.0.0、springdoc 3.2.1 等（2026-12-01 时 10 个 open PR），须逐个验证后再合。
 - **本机真环境验收挂账**：#126 真环境剩余项、#152 pacing 生效值核实、#179 两轮实走、#180/#182 评测轮次、#184 UoW-5 全链实走、#183 临时绕行 env 移除，均须 kou 本机执行。

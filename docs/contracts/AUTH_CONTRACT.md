@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: CONTRACT
 status: CURRENT
-last_verified: 2026-10-10
+last_verified: 2026-12-15
 ```
 
 ## 入口
@@ -13,14 +13,14 @@ last_verified: 2026-10-10
 | Audience | 路径前缀 | Cookie path（refresh） |
 |----------|----------|------------------------|
 | ADMIN | `/api/auth/admin/**` | `/api/auth/admin` |
-| SITE | `/api/auth/agent/**` | `/api/auth/agent`（以实现为准） |
+| AGENT（JWT aud；配置键 `security.jwt.agent-audience`） | `/api/auth/agent/**` | `/api/auth/agent`（以实现为准；cookie 名仍可含历史 `SITE` 字样） |
 
 直连 auth:8083 仅限运维/烟测；产品流量走 gateway。
 
 ## JWT
 
 - 算法：**RS256**；Auth 持有私钥；业务服务 **JWKS** 验签  
-- Admin / Site **audience / subject_type 隔离**；跨 audience → 401  
+- Admin / Agent **audience / subject_type 隔离**；跨 audience → 401  
 - Access：Bearer；Refresh：HttpOnly Cookie + 旋转/重放吊销  
 
 ## Admin 关键 endpoints
@@ -30,14 +30,14 @@ last_verified: 2026-10-10
 - `POST /api/auth/admin/logout`  
 - `POST /api/auth/admin/register`（受 open-registration 门控；默认关闭）  
 
-## Site 关键 endpoints（BACKEND_COMPLETE）
+## Agent 登录 endpoints（BACKEND_COMPLETE；原 Site Auth）
 
 - `POST /api/auth/agent/login`  
 - `POST /api/auth/agent/refresh`  
 - `POST /api/auth/agent/logout`  
-- `GET /api/agent/auth/me`（`SiteAuthMeController`，在 agent-app）
+- `GET /api/agent/auth/me`（`AgentAuthMeController`，在 agent-app）
 
-**Agent 用户端是 `apps/agent-portal`**，这些接口（更名后为 `/api/auth/agent/**`）已由它对接；`apps/site-web` 已于 2026-10-28 移除。
+**Agent 用户端是 `apps/agent-portal`**，这些接口已由它对接；`apps/site-web` 已于 2026-10-28 移除。
 
 ## 限流与 Client IP
 

@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-01
+last_verified: 2026-12-15
 ```
 
 | Feature | Backend | DB | Admin API | admin-web | agent-portal | Tests (non-browser) | Browser E2E | Status |
@@ -18,9 +18,9 @@ last_verified: 2026-12-01
 | Site runtime-status | ❌ | ❌ | ❌ | 由 REAL API 推导（访问量 / 当日 AI 会话为 null） | — | — | ❌ | PLACEHOLDER |
 | Template list/status | ❌ | 软删（V30） | ❌ | ❌ | — | — | ❌ | REMOVED（2026-10-27，PR #72） |
 | Template body CRUD | ❌ | — | ❌ | ❌ | — | — | ❌ | REMOVED（同上；不再是延期） |
-| Appearance get/put | ✅ | ✅ | ✅ | FORCE REAL | — | ✅+PG | ❌ | COMPLETE_V1（去留待决策，现状仍可用：后端 `/api/admin/agents/{id}/appearance`、admin-web 路由 `theme` 与外观设置页均在） |
-| Media | ✅ | ✅ | ✅ | FORCE REAL | — | ✅ | ✅*（路径 03） | COMPLETE_V1 |
-| Content | ✅ | ✅ | ✅ | FORCE REAL | — | ✅ | ✅*（路径 03） | COMPLETE_V1 |
+| Appearance get/put | ❌ | DROP（V79） | ❌ | ❌ | — | — | ❌ | REMOVED（2026-12-15，Issue #294；旧 `/theme` 路由 redirect → settings） |
+| Media | ✅ | ✅ | ✅ | FORCE REAL | — | ✅ | ❌（原路径 03 已随 Content 下线删除，Media 浏览器 E2E 待另补） | COMPLETE_V1 |
+| Content | ❌ | DROP（V79） | ❌ | ❌ | — | — | ❌ | REMOVED（2026-12-15，Issue #294；旧 `/contents` 路由 redirect → settings；运营 Contents 聚合已撤） |
 | ~~Reservation admin~~ | ❌ | ❌ | ❌ | ❌ | — | — | ❌ | REMOVED（2026-10-27 整包删除；规格文档已于 2026-10-29 随历史文档一并移除，见 git 历史） |
 | AI admin Prompt/KB/Conversation/Preview | ✅ | ✅（迁移至 V35） | ✅ | FORCE REAL | 对话在 Portal | ✅ MVC | ❌ | COMPLETE_V1_ADMIN_SCOPE |
 | AI LIVE provider | path ✅ / env | — | agent+admin SSE | preview | ✅ Portal 对话 | contract IT | ❌ | RESOLVED（2026-10-25 本机实证；部署环境需各自配置 key，见 CURRENT_STATE #5） |

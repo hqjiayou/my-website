@@ -3,7 +3,6 @@ DELETE FROM admin_user_role;
 DELETE FROM admin_permission;
 DELETE FROM admin_role;
 DELETE FROM admin_user;
-DELETE FROM site_reservation;
 DELETE FROM media_reference;
 DELETE FROM media_file;
 -- AI 域表：所有 admin MVC 测试共用同一份内存 H2（admin_test，DB_CLOSE_DELAY=-1），而下方
@@ -182,4 +181,3 @@ ALTER TABLE admin_permission ALTER COLUMN id RESTART WITH 64;
 ALTER TABLE agent ALTER COLUMN id RESTART WITH 1;
 ALTER TABLE media_file ALTER COLUMN id RESTART WITH 1;
 ALTER TABLE media_reference ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE site_reservation ALTER COLUMN id RESTART WITH 1;

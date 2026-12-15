@@ -1,7 +1,6 @@
-/** Site Core（Phase 2）真实契约类型；生产 API 不得依赖 mocks/types。 */
+/** Agent Core 真实契约类型（文件名 `site.ts` 为历史残留）；生产 API 不得依赖 mocks/types。 */
 
-
-/** 站点用途标签：自由字符串（预设见 SITE_TYPE_PRESETS，亦可自订），不再是行业闭集。 */
+/** Agent 用途标签：自由字符串（预设见 SITE_TYPE_PRESETS，亦可自订），不再是行业闭集。 */
 export type AgentType = string
 
 /**

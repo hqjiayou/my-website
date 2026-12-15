@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: REFERENCE
 status: CURRENT
-last_verified: 2026-12-01
+last_verified: 2026-12-15
 ```
 
 禁止：把 MockMvc / `pnpm lint` / `pnpm build` 写成「Browser E2E PASS」。有用例 ≠ 全产品面已验证；mock 冒烟 ≠ 真实栈。
@@ -45,7 +45,7 @@ last_verified: 2026-12-01
 | Command | `cd apps/admin-web && ./e2e/run-e2e.sh`（或栈就绪后 `pnpm test:e2e`） |
 | CI | `browser-e2e-ci`：compose 起可抛栈后 `pnpm test:e2e`（`E2E_BASE_URL=http://localhost:8081`） |
 | Stack | `apps/admin-web/e2e/docker-compose.e2e.yml`（gateway + auth + admin + PG + Redis + SeaweedFS + admin-web）；seed：`services/website-services/scripts/local/seed-admin-hqjiayou-super.sql` |
-| Documented golden paths | `01-login-create-agent` · `02-user-role-permission` · `03-media-content`（见 `E2E_GOLDEN_PATHS.md`） |
+| Documented golden paths | `01-login-create-agent` · `02-user-role-permission`（`03-media-content` 已 VOID，见 `E2E_GOLDEN_PATHS.md`） |
 | Limits | 功能黄金路径，非视觉回归；**不含** Python `agent-services` / Java `agent-app`；**不含** agent-portal。Workflow 已接线并会在路径命中时触发；**不得**在未核对当前 Actions 结论前称 real-stack E2E 已整体 PASS |
 
 ## Portal unit（有）与 Browser E2E（无）

@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-08-09
+last_verified: 2026-12-15
 ```
 
 ## 文档
@@ -20,10 +20,12 @@ last_verified: 2026-08-09
 
 ## 已知退役名（勿复活）
 
-| 旧名 | 当前名 |
+| 旧名 | 当前名 / 状态 |
 |------|--------|
-| Reservation `COMPLETED` | `DONE` |
-| Appearance `heroStyle` | `heroLayout` |
-| Appearance `logoPlaceholder` | （v1 无此字段） |
+| Reservation `COMPLETED` | `DONE`（预约功能已整包移除，勿复活） |
+| Appearance `heroStyle` | 曾改名为 `heroLayout`；**Appearance CMS 已于 2026-12-15（V79）整包移除**，勿复活 |
+| Appearance `logoPlaceholder` | （v1 无此字段；模块已移除） |
+| Content 区块类型 / `admin:content:*` | **已移除**（V79） |
 | `operation/userApi` → `/site/users` | `rbacApi` 用户管理 |
 | 统一 `USE_MOCK` 业务 API 模式 | 核心域 FORCE REAL |
+| `site_template` / `agent.template_id` | 功能已下架（V30）；表与列仍在，**清理另案**（勿在未决策前 DROP） |

@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-10-10
+last_verified: 2026-12-15
 ```
 
 ## 原则
@@ -18,9 +18,9 @@ last_verified: 2026-10-10
 |----------|----------|
 | `agentApi` Core（原 `siteApi`，文件 `api/apps/agentApi.ts`） | `/admin/agents` |
 | `templateApi` | **已移除**（模板模块 2026-10-27 下架；`src/api` 无此文件，后端无 `/templates` 端点） |
-| `appearanceApi` | `/admin/agents/{id}/appearance` |
+| `appearanceApi` | **已移除**（2026-12-15，V79 / Issue #294；`src/api` 无此文件，后端无 `/appearance` 端点） |
 | `mediaApi` | `/admin/agents/{agentId}/media` |
-| `contentApi` | `/admin/agents/{agentId}/contents` |
+| `contentApi` | **已移除**（2026-12-15，V79 / Issue #294；`src/api` 无此文件，后端无 `/contents` 端点） |
 | `reservationApi` | **已移除**（预约功能 2026-10-27 下架；`src/api` 无此文件，后端无 `/reservations` 端点） |
 | `aiApi` | `/admin/agents/{agentId}/ai/**`（agent 级：Prompt/链/MCP 选择/知识库/会话/预览/运行探测）＋ `/admin/ai/**`（平台级：模型通道与入口、链模板、Prompt 模板、Skills、运行配置、MCP 配置、网关 Key、用量等）；由 `aiPlatformApi`／`aiKnowledgeApi`／`aiAgentRuntimeApi` 合并导出 |
 | `authApi` / `rbacApi` | `/auth/admin/**`、`/admin/**` RBAC |
@@ -33,6 +33,6 @@ agent 概览指标由 `deriveAgentRuntimeStatus`（`api/apps/agentRuntimeStatus.
 
 ## 禁止
 
-- 把 Site/Content/Reservation / AI 管理重新包回 `USE_MOCK ? mock : http`  
+- 把已移除的 Content / Appearance / Reservation / Template，或 AI 管理重新包回 `USE_MOCK ? mock : http`
 - 为 AI 制造假成功冒充 LIVE  
 - 把无 consumer 的 `aiMock` 重新接到页面  

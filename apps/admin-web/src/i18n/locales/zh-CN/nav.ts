@@ -1,7 +1,7 @@
 export default {
   sections: {
     business: '业务模块',
-    operation: '内容运营',
+    operation: '文件运营',
     ai: 'AI 管理',
     config: '配置设置',
     governance: '运营与治理',
@@ -30,12 +30,8 @@ export default {
     agentRuntime: '运行状态',
     agentBasic: '基础信息',
     agentAccess: '接入',
-    agentTheme: '主题设置',
     agentDomain: '域名配置',
-    agentContents: '页面内容',
     agentFiles: '文件资源',
-    styleSettings: '风格设置',
-    contents: '页面内容',
     files: '文件管理',
     aiSettings: '模型 API',
     aiPromptTemplates: 'Prompt 模板',

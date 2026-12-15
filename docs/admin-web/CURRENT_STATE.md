@@ -21,12 +21,12 @@ source_of_truth: apps/admin-web/src
 | RBAC / Users / Roles / Menus读 | REAL | `rbacApi`；进页鉴权矩阵见 [`ROUTING.md`](./ROUTING.md)（FE-10：业务页 ACTION；占位页有意仅登录） |
 | Agent Core（原 Site Core） | FORCE REAL | `agentApi`（`api/apps/agentApi.ts`；`/admin/agents` list/get/create/update/delete/status/kind；`siteApi` 已不存在） |
 | Agent runtime-status（原 Site runtime-status） | 由 REAL API 推导 | 非独立端点；访问量 / 当日 AI 会话为 `null`；AI 配置看 prompt profile 是否已落库 |
-| Appearance | FORCE REAL | `heroLayout` |
+| Appearance | REMOVED（2026-12-15，V79） | API / 页已删；旧 `/agent/:id/theme` redirect → settings；UI preference「外观」抽屉保留 |
 | Media | FORCE REAL | |
-| Content | FORCE REAL | |
+| Content | REMOVED（2026-12-15，V79） | API / 页已删；旧 `/agent/:id/contents` 与运营 Contents 已撤；旧路径 redirect → settings |
 | AI 工作台与全局 Prompt / 知识库 / 会话 | FORCE REAL | 工作台概览、对话预览、Prompt、知识空间页（`/ai/knowledge-bases`：左目录右详情，`?base=`／`?panel=docs|links|embedding`；上传成功后索引后台进行，列表先见 PENDING；新建空间为居中弹窗）、对话、运行状态走 `aiApi`（由 `aiPlatformApi` / `aiKnowledgeApi` / `aiAgentRuntimeApi` 聚合，URL 不变）。跨页知识库 Panel 在 `components/ai/`（平台详情可 `lockedBaseId`）。对话预览按 CLI / API key 选择接入，请求带上浏览器 IANA 时区和用户授予的定位坐标，并可在该模式的生效链里指定下一轮入口；不指定则用该模式的默认入口，只调用这一条；不勾选 skill 则本轮不注入。「正在使用 X / 无可用入口」文案、默认模式初始化与 DONE 回传模型的比对基准，均来自 `GET .../ai/preview/model` 回填（`mode` 缺省拿服务端默认判定，切换 CLI/KEY 带 `mode` 重查），与后端 `previewStream` 同一判定路径；本页不再本地拉全平台入口列表算这条规则。对话预览（调试）以聊天区为主，模式/入口／Skills／本轮执行／MCP／Todo／定位开关收入可收起 Inspector（桌面右侧停靠、窄屏抽屉）；助手回复的引用以正文 `[n]` 角标＋可展开来源卡呈现（引用数据来自 DONE 事件的 citations，Issue #178）。概览读运行状态里的 Harness（平台文件、技能、运行上限、MCP）、Prompt、知识库和会话消息上的用量；会话列表按条展示模型、条数、最近一轮上下文和累计输入输出 token。新的一轮会把请求的模型 spec 记在助手消息上，更早的消息没有这条记录时列表用当前模型名。`pages/ai/settingsPage` 是模型入口，同页有运行配置卡和 MCP 服务器卡；工作台运行状态页可改本智能体的 MCP 选择（继承／关闭／子集），深检按该选择过滤。AI 子页页头不再展示共享备注文案。 |
 | 占位页 | 无后端 | 域名页已从工作台拿掉，`/domain` 回到基础信息。`ParamsConfigPage`、`AnalyticsPage`、`SystemSettingsPage`、`DeveloperPage` 仍是 `EmptyModulePage` |
-| 运营全局 Contents/Files | REAL | `api/operation/*` 客户端跨站聚合（每站按 total 翻页；任一子站失败则 `OperationAggregationError` fail-all，不展示部分结果） |
+| 运营全局 Files | REAL | `api/operation/fileApi` 客户端跨站媒体聚合（每站按 total 翻页；任一子站失败则 `OperationAggregationError` fail-all，不展示部分结果）；Contents 聚合已随 CMS 下线移除 |
 | AI 用量 | FORCE REAL | `/ai/usage`：加载中／失败与真实 0 可区分；刷新失败保留上次成功并提示 |
 | Dashboard | 已退役入口 | `/dashboard` → `/agent`；原「数据概要」页不再作为默认首页（组件可留仓，路由不渲染） |
 | RBAC 前端门控 | REAL | `hasPermission`／`useHasPermission` 与后端 `AdminPermissionChecker` 一致：`super_admin` 短路为真；普通角色仍按 permissions 列表 |

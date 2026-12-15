@@ -4,7 +4,7 @@ export default {
   notConnected: {
     title: 'Ops metrics not connected',
     description:
-      'KPIs such as active sites, reservations, AI sessions, and uptime need a dedicated aggregation API. Placeholder numbers are not shown.',
+      'KPIs such as active agents, AI sessions, and uptime need a dedicated aggregation API. Placeholder numbers are not shown.',
   },
   shortcuts: {
     title: 'Shortcuts',
@@ -12,7 +12,6 @@ export default {
     modelEntries: 'Model entries',
     knowledgeBases: 'Knowledge bases',
     usage: 'AI usage',
-    contents: 'Contents',
     files: 'Files',
   },
   pendingNotice: 'Trends and reminders are not wired yet',
