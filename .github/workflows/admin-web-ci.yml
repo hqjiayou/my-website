@@ -86,3 +86,14 @@ jobs:
             apps/admin-web/tmp/design-v3/after/
           if-no-files-found: warn
           retention-days: 14
+      - name: Studio V4 screenshot matrix
+        run: pnpm test:e2e:studio-v4-shots
+      - name: Upload Studio V4 artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: admin-web-studio-v4-shots
+          path: |
+            apps/admin-web/tmp/design-v4/studio/
+          if-no-files-found: warn
+          retention-days: 14
