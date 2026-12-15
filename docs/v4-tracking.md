@@ -2,7 +2,7 @@
 artifact_type: IMPLEMENTATION_PLAN
 status: DRAFT
 owner: admin-web / website-services（V4 收尾）
-last_verified: 2026-12-15
+last_verified: 2026-12-16
 source_of_truth: code（dev@3aceb9b）
 ---
 
@@ -46,7 +46,7 @@ source_of_truth: code（dev@3aceb9b）
 | FE-2b | IBM Plex 字体 | 未开始 | M | 是（待 owner 重新确认） |
 | FE-2c | 圆角 4/5/7 与字号 13.5/12.5/11/10.5 档 | 未开始 | M | 否（需先改 DESIGN_SYSTEM 档位） |
 | FE-2d | sonner Toaster 的 V3 皮肤 | 未开始 | S | **是** |
-| FE-2e | `chart-1..4` 色漂移 | 未开始 | S | **是** |
+| FE-2e | `chart-1..4` 色漂移 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-2f | `DataTableRowActions` 的 V3 皮肤 | 已关闭 | — | — |
 | **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 未开始 | L | 部分 |
 | FE-3a | 节点 I/O 正文 | 未开始 | M | 否（依赖 BE-1d 与脱敏决策） |
@@ -55,18 +55,18 @@ source_of_truth: code（dev@3aceb9b）
 | FE-3d | Portal 用户侧 Trace | 未开始 | M | 否（依赖 BE-1b + 产品决策） |
 | FE-3e | Studio Memory 面板 | 未开始 | M | 否（依赖 BE-2a/2b） |
 | **FE-4** | 窄屏触控 / 键盘 / 退出守卫 / 草稿登记（总项） | 进行中 | M | 是 |
-| FE-4a | 390px 触控区 <44px | 进行中 | S | **是** |
-| FE-4b | UserMenu 下拉的 Esc / 方向键 | 未开始 | S | **是** |
+| FE-4a | 390px 触控区 <44px | 部分完成（batch 1 PR）：Publish/Playground 命中区已达标；Playground 头折行待 Q6 | S | **是** |
+| FE-4b | UserMenu 下拉的 Esc / 方向键 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-4c | 退出绕过未保存守卫 | 已完成 | — | — |
 | FE-4d | 非 Studio 草稿未登记 dirty store | 未开始 | M | **是** |
 | **FE-5** | CI 截图闸仍 V3、无 V4 闸 | 未开始 | M | **是** |
-| FE-5a | 增加 Studio V4 截图矩阵（命名与产物） | 未开始 | S | **是** |
+| FE-5a | 增加 Studio V4 截图矩阵（命名与产物） | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-5b | 可选：像素基线 `toHaveScreenshot` | 未开始 | M | 是（有字体一致性前提） |
 | **FE-6** | 硬编码色 / 越档字号 / 无 lint（总项） | 未开始 | M | 部分 |
 | FE-6a | 登录页 41 行 hex + 19 处任意色值 | 未开始 | S | 是（与 FE-1g 取舍） |
 | FE-6b | 35 处 `text-[Npx]` 越档 | 未开始 | M | 否（依赖 FE-2c 决策） |
-| FE-6c | 无 lint / 脚本强制 | 未开始 | S | **是** |
-| FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 未开始 | S | **是** |
+| FE-6c | 无 lint / 脚本强制 | 已完成（batch 1 PR，待合并） | S | **是** |
+| FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 部分完成（batch 1 PR）：①②③已处理，④ROADMAP 未动 | S | **是** |
 | **BE-1** | Java 侧 Trace 落库 | 进行中 | M | 部分 |
 | BE-1a | ERROR 无 DONE 的轮落库 | 未开始 | M | **是** |
 | BE-1b | Portal 来源的 Trace 落库/可见性 | 未开始 | M | 否（产品决策） |
@@ -80,10 +80,10 @@ source_of_truth: code（dev@3aceb9b）
 | BE-2d | 保留/脱敏/审计策略 | 未开始 | S | 否 |
 | BE-2e | 用户级记忆存取与注入 | 已完成 | — | — |
 | **BE-3** | 并发发布保护（V78） | 未开始 | M | **是** |
-| BE-3a | 发布号竞争：行锁 + `DuplicateKeyException→409` | 未开始 | S | **是** |
-| BE-3b | 前置条件 `expectedLiveRevisionNo`（Publish / Set-live / Restore） | 未开始 | S | 是（与 3a 同刀更好） |
+| BE-3a | 发布号竞争：行锁 + `DuplicateKeyException→409` | 已完成（batch 1 PR，待合并） | S | **是** |
+| BE-3b | 前置条件 `expectedLiveRevisionNo`（Publish / Set-live / Restore） | 部分完成（batch 1 PR）：Publish/Set-live 已有前置条件；Restore 仅加行锁，无前置条件 | S | 是（与 3a 同刀更好） |
 | BE-3c | 前端 409 提示与自动刷新 | 未开始 | S | 否（依赖 3b） |
-| BE-3d | PG 并发集成测试 | 未开始 | S | 是 |
+| BE-3d | PG 并发集成测试 | 已完成（batch 1 PR，待合并） | S | 是 |
 
 ## 2. 前端
 
@@ -181,6 +181,7 @@ source_of_truth: code（dev@3aceb9b）
 - 验证：e2e `04` 在 Studio 内触发 Publish 成功 toast，断言背景/边框 computed 值；非 Studio 页 toast 不变。
 
 **FE-2e chart-1..4 色漂移** — 状态：未开始；体量 S；独立：**是**。
+- **实施记录（batch 1）**：新增 `pages/agents/chartPalette.ts`（兜底色板单一出处，对齐 theme.css `:root`），`agentAiPreviewChart.tsx` 改用它；因 admin-web 无 vitest，改用 `scripts/check-chart-palette.ts`（`pnpm test:chart-palette`，已接 CI）逐项断言与 `:root` 一致。
 - 证据（已核对）：`agentAiPreviewChart.tsx:11-20` 兜底色 `37 99 235 / 124 58 237 / 22 163 74 / 234 88 12`；`theme.css:61-64` 浅色 `93 80 199 / 80 66 176 / 40 116 78 / 234 88 12`，深色 `:139-142` `151 140 232 / 167 139 250 / 74 222 128 / 251 146 60`。仅 chart-4 一致。兜底只在读不到变量时用，但注释写"回退 theme.css 浅色档原值"，**事实与注释不符**。
 - 方案：把 `COLOR_FALLBACKS` 的 chart-1..4 改成 `theme.css` 浅色值；并加一个轻量单测，读取 `theme.css` 文本解析 `:root` 的 `--chart-N` 与兜底表比对，防再次漂移：
   ```ts
@@ -224,6 +225,7 @@ source_of_truth: code（dev@3aceb9b）
 ### FE-4 窄屏触控 / 键盘 / 守卫 / 草稿
 
 **FE-4a 390px 触控 <44px** — 状态：进行中（头像、Tab 已达标）；S；独立：是。
+- **实施记录（batch 1）**：Publish / Playground 按钮在 <sm 用伪元素把命中区扩到 44（Playground 仅图标，两侧各扩 4px），本体 32 高与顶栏 44 不变；e2e 断言 44x44 方框五点命中。**未做**：Playground 头 <sm 折行模型行（需 +16 高，等 Q6）。
 - 已完成证据：头像 `header.tsx:~177` `max-sm:before:h-11` 伪元素扩命中（刀 20）；Studio Tab `agentWorkspaceLayout.tsx:402-403` `min-h/min-w 11`。
 - 未完成：顶栏 Publish（`:253-262`）与 Open playground（`:240-247`）都用 `adminSecondaryButtonSmClass`（sm 档 28–32 高），<sm 仍 <44；390 下 Playground 头模型行被截断（`title` 补了但没折行）。
 - 方案：沿用头像的"伪元素扩命中区"，不改视觉高度（顶栏高度被刀 16 用例钉在 44）：
@@ -235,6 +237,7 @@ source_of_truth: code（dev@3aceb9b）
 - 验证：e2e `04` 增 390 视口下用 `boundingBox` + 伪元素 `getComputedStyle(el,'::before').height` 断言 ≥44；顶栏不溢出。
 
 **FE-4b UserMenu 下拉键盘支持** — 未开始；S；独立：是。
+- **实施记录（batch 1）**：新增 `hooks/useMenuKeyboard.ts`（聚焦首项、↑↓ 循环、Home/End、Esc 还焦点、Tab 关闭），`UserMenu` 接入并补 `aria-haspopup`/`role="menu"`/`menuitem`；e2e 键盘用例。**与方案差异**：未改 `DataTableRowActions` 去复用该 hook（避免无关回归）。
 - 证据：`header.tsx` 无 `onKeyDown`/Escape；下拉用 `mousedown` 外点关闭；对比 `DataTableRowActions.tsx:98,117` 已实现 Esc + `[role="menuitem"]` 方向键。
 - 方案：复用 `tableHelpers.ts:22` 的 `[role="menuitem"]` 选择器与 `DataTableRowActions` 的键盘逻辑，抽成 `hooks/useMenuKeyboard.ts`（Esc 关闭并还焦点到触发钮；↑/↓/Home/End 移动；Tab 关闭）；下拉容器加 `role="menu"`、项加 `role="menuitem"`、触发钮加 `aria-haspopup="menu"`。
 - 验证：e2e 增键盘用例（Tab 到头像→Enter→↓→Esc，断言焦点回触发钮）；`pnpm lint`。
@@ -260,6 +263,7 @@ source_of_truth: code（dev@3aceb9b）
 
 - 证据：`.github/workflows/admin-web-ci.yml` 末段 `Gate 2 V3 screenshot matrix` → `pnpm test:e2e:gate2-shots`（`playwright.gate2-shots.config.ts` → `e2e/gate2-v3-shots.mock.spec.ts`，392 行，矩阵：浅 1440 / 深 1440 / 浅 1024 / 浅 390）→ 上传 `admin-web-gate2-v3-shots` artifact（保留 14 天）。全仓**无 `toHaveScreenshot`**；`e2e/artifacts/` 下 11 张 PNG 被 spec 写回、已入库，常驻"modified"噪声（§26 记过）。
 - **FE-5a（S，独立）**：新增 `e2e/studio-v4-shots.mock.spec.ts` + `playwright.studio-v4-shots.config.ts`（拷贝 gate2 配置，改 `outputDir: tmp/design-v4`、`testMatch`），矩阵：Studio Build / Runs / Versions（含修订展开）/ 账户菜单 / 外观抽屉 × 浅 1440 / 浅 390 / 深 1440（深色沿用 V3 值，FE-2a 落地后再换）；每张旁写 `*.meta.json`（commit / viewport / theme / locale，沿用 gate2 约定）。CI 增一步并上传 `admin-web-studio-v4-shots`：
+  - **实施记录（batch 1）**：`e2e/studio-v4-shots.mock.spec.ts` + `playwright.studio-v4-shots.config.ts`，`pnpm test:e2e:studio-v4-shots`，Build/Runs/Versions(+展开)/账户菜单/外观抽屉 × 浅 1440 / 浅 390 / 深 1440，每张 `*.meta.json`；CI 已增步并上传 `admin-web-studio-v4-shots`。只截图不做像素比对。
   ```yaml
       - name: Studio V4 screenshot matrix
         run: pnpm test:e2e:studio-v4-shots
@@ -297,6 +301,7 @@ source_of_truth: code（dev@3aceb9b）
 - 验证：`rg -c 'text-\[[0-9.]+px\]' src` 降为 0（或仅剩白名单）；FE-6c 的脚本绿。
 
 **FE-6c 无 lint 强制** — 未开始；S；独立：**是**。
+- **实施记录（batch 1）**：`scripts/check-design-tokens.mjs` + `scripts/design-token-baseline.json`（`pnpm test:design`，已接 CI）。**与方案差异**：本轮只实现 hex 与任意 `text-[Npx]` 两条规则（基线 hex 67 全在登录页、字号 35），未含「Tailwind 原生色类 / 任意值色」两条——待 FE-6a/6b 后再加。
 - 证据：`eslint.config.js` 仅 `js.recommended + tseslint.recommended + react-hooks + react-refresh`，无任何颜色/字号规则；强制全靠 `.mdc` 与人工。
 - 方案：仓库已有 `scripts/check-*.mjs` 约定（CI 里 `pnpm test:*` 逐个跑），沿用而不引入 ESLint 插件。新增 `scripts/check-design-tokens.mjs`，扫描 `src/**/*.{ts,tsx}`（跳过测试与注释行），规则：①真 hex（引号内 `#xxxxxx` 或 `-[#…]`）②Tailwind 原生色类 ③任意色值 `(bg|text|border|ring|fill|stroke)-\[(#|rgb|hsl|oklch)` ④越档 `text-\[Npx\]`。采用**棘轮**：基线文件 `scripts/design-token-baseline.json` 记录现有每文件命中数，**只允许减少**；登录页（FE-6a 前）与 FE-6b 的 35 处先进基线：
   ```js
@@ -313,6 +318,7 @@ source_of_truth: code（dev@3aceb9b）
 - 验证：先在干净 dev 上跑应零新增；在某文件故意加 `text-[#333]` 应失败；基线文件随 FE-6a/6b 逐步下调。
 
 **FE-DOC-1 文档漂移订正**（S，独立）：①`design/v4/README.md` "V4 稿已有……Studio 暗色"改为"V4 稿无暗色；暗色需另行设计"；②`admin-web/CURRENT_STATE.md` 与 `README.md` 里 Playground "约 340" 与代码 368 不一致（§26 已记）；③`docs/website-services/AGENT.md` 仅 23 行且标题仍是 "SITE"（建议重写或并入 `CURRENT_STATE`）；④`ROADMAP.md` `last_verified: 2026-12-01` 已落后于 #294 / V79。验证：文档互链检查（`docs/README.md` 索引）。
+- **实施记录（batch 1）**：①已改（README、CURRENT_STATE、DESIGN_SYSTEM 三处）；②复核发现 CURRENT_STATE 已写 23rem=368，无需改；③`AGENT.md` 已按 agent-app 现有 6 个 Controller 重写；④`ROADMAP.md` **未动**（未逐行复核其条目，不宜只改 last_verified）。
 
 ## 3. 后端
 
@@ -399,6 +405,7 @@ source_of_truth: code（dev@3aceb9b）
 - 旁注：agent 行的任何无关更新（改名等）也会 bump `version`，使并发中的 publish 误报 409，属可接受的保守行为。
 
 **BE-3a 发布号竞争** — 未开始；S；独立：是。方案（无需迁移）：在 `publish` 开头对 agent 行加悲观锁串行化同 agent 的发布，并兜底映射唯一冲突：
+- **实施记录（batch 1）**：`requireAgentForUpdate`（`FOR UPDATE`）用于 publish / setLive / restore；publish 插入的 `DuplicateKeyException` → `BusinessException(CONFLICT)`。
   ```java
   // AdminAgentPublishedRevisionServiceImpl（示意）
   private AdminAgentEntity requireAgentForUpdate(long agentId) {
@@ -417,6 +424,7 @@ source_of_truth: code（dev@3aceb9b）
   备选：`SELECT pg_advisory_xact_lock(agentId)`；H2 测试库不支持 `FOR UPDATE` 的差异需在 MVC 测试里用 mock，真并发走 3d 的 PG 测试。`@Transactional` 已在方法上（`:70` `:104`）。
 
 **BE-3b 前置条件** — 未开始；S；独立：是。端点形状（向后兼容，字段可选）：
+- **实施记录（batch 1）**：Publish 与 Set-live 请求体新增可选 `expectedLiveRevisionNo`（从未发布=0，缺省不校验，负数 400），不一致 → 409 + `data.currentLiveRevisionNo`（`AdminLiveRevisionConflictException` + 专用 handler，不改 common）。**未做**：Restore 的 `expectedWorkingCopyHash` 前置条件（Restore 只有 3a 的行锁）。无迁移。
   ```
   POST /api/admin/agents/{agentId}/ai/published-revisions
        body: { "note": "…", "expectedLiveRevisionNo": 3 }     // 缺省/null=不校验（旧客户端不变）
@@ -431,6 +439,7 @@ source_of_truth: code（dev@3aceb9b）
 **BE-3c 前端 409 提示** — 未开始；S；独立：否。现状：`AgentStudioVersionsPane.tsx:649-653` 把 409 一律显示"已是线上"（`studio.versions.setLiveAlready`），`agentWorkspaceLayout.tsx:132` 的 Publish 409 提示"无变更"。**两种 409 含义不同**，需用 `data.currentLiveRevisionNo` 区分："与 live 一致"（旧语义）vs "线上版本已变（现为 rN）"（新语义），后者提示并 `invalidateQueries` 刷新 revisions / working-copy-snapshot；API 层 `aiAgentRuntimeApi.ts:131,171` 把 `liveRevisionNo` 作为 `expectedLiveRevisionNo` 传入。i18n 增 zh/en/ja 三条。验证：e2e mock 构造 409 + data，断言文案与刷新。
 
 **BE-3d PG 并发集成测试** — 未开始；S；独立：是。放在 `persistence-verify-pg` profile（CI `backend-ci.yml:60` 单独步骤，`AdminAgentPersistenceVerifyPgTest` 同风格）：两个线程用 `CountDownLatch` 同时 `publish` 同一 agent（内容不同需先改工作副本），断言：**一成功一 409、无 500、修订号连续、`live_revision_no` 等于较大者**；再测 `setLive` 与 `publish` 交叉。运行：`mvn -B -ntp -Ppersistence-verify-pg test`（工作目录 `services/website-services`）。
+- **实施记录（batch 1）**：`AdminAgentPublishConcurrencyVerifyPgTest`（tag verifyPg）三例；变异验证：去掉 `FOR UPDATE` 后 2 例失败。本机无 Docker，是对本机 PG 17（`VERIFY_PG_*`）跑的，**CI 的 Testcontainers 路径未在本机验证**。
 
 ## 4. 建议优先级（独立、低风险优先，分 4 批）
 
