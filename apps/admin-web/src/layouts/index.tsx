@@ -41,8 +41,9 @@ export function AdminLayout() {
         <div
           className={cn(
             'admin-workspace-shell m-0 h-full rounded-none border-0',
+            // V4（FE-1b）：工作面贴边（margin／radius 为 0），仅左侧一条分隔线，同 Studio 的 border-admin
             !studio &&
-              'lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border lg:border-admin',
+              'lg:m-[var(--admin-workspace-margin)] lg:mr-[var(--admin-workspace-margin)] lg:ml-0 lg:h-[calc(100dvh-var(--admin-workspace-margin)*2)] lg:rounded-[var(--admin-workspace-radius)] lg:border-l lg:border-admin',
           )}
         >
           {studio ? null : <Header />}

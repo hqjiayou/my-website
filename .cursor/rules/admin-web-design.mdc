@@ -11,9 +11,9 @@ alwaysApply: false
 ## 硬约束
 
 - **颜色只用 token**：禁止 hex、禁止 rose/slate/emerald 等 Tailwind 原生色类、禁止任意值色（如 `text-[#333]`、`ring-[rgb(...)]` 手写）。状态色用 `--danger/--success/--warning/--info`；聚焦环统一 `--ring`（变量名是 `--primary`，不存在 `--admin-primary`）。页底走 `--workspace-background`（#F7F7F8）；导航选中走中性 `--navigation-active`／`--sidebar-accent`；**紫色只用于主按钮与焦点环**，不进侧栏/表行选中浅底。新颜色先改 `theme.css` 与规范文档，再使用。
-- **例外（仅 Studio 亮色）**：Agent Studio（`/agent/:id/**`）在**亮色**下主按钮/焦点环/选中态走 v4 中性墨色 token，不是紫色；作用域是 `theme.css` 的 `:root:not(.dark) .studio-skin-v4`（`agentWorkspaceLayout.tsx` 挂在 Studio 根，`UserMenu` 的 `skinClassName` 给 portal 弹层补挂）。主色预设在其内不生效；暗色与所有非 Studio 页面仍遵守上一条。取值与对比度见 `DESIGN_SYSTEM.md` §2.1。不得把该作用域类挂到 Studio 之外，也不得在页面里手写这些中性色。
+- **亮色 = V4 墨色 token（FE-1b 起全站）**：亮色下主按钮／焦点环／选中态走 v4 中性墨色 token（`theme.css` 的 `:root:not(.dark)` 块，原 `.studio-skin-v4` 作用域保留为别名），不是紫色；主色预设只在暗色生效（外观抽屉有说明）。暗色仍为 V3 值，本轮不新做暗色。
 - **先查现成组件，不许重造**：表格用 `DataTable`、筛选 `SearchToolbar`/`FilterTabs`、弹窗与表单 `FormDialog`、状态 `StatusTag`、页头 `AdminPageHeader`、密钥/ID 复制 `CopyableText`、按钮与字段用 `controls.ts` 的 class 常量。缺组件先开 Issue 登记，不在页面里随手造一次性组件。
-- **尺寸落阶梯／壳落 token（未迁移页面按 V3 数值）**：间距只用 4px 阶梯（4/8/12/16/20/24/32/40/48）；控件高三档（sm 28 / md 随密度 32·34·36 / lg 44）；圆角 6/8/9（工作面）/10/12/16；字阶 10/12/14/16/20/24。壳层必须用 `--admin-*`；全局壳与未迁移页面的数值（V3）：侧栏 220／折叠 64／顶栏 52／工作面 margin 8／内容 padding 24／配置子导航 190／模型通道 245／Inspector 320。Agent Studio（`/agent/:数字id/**`）的壳层与结构以 V4 为准（顶栏 44／左栏 220／Playground 368 等，见 `design/v4/README.md` 与 `IMPLEMENTATION.md`），不要用上述 V3 数值去「修复」Studio。行高与密度走变量，不写死。
+- **尺寸落阶梯／壳落 token（未迁移页面按 V3 数值）**：间距只用 4px 阶梯（4/8/12/16/20/24/32/40/48）；控件高三档（sm 28 / md 随密度 32·34·36 / lg 44）；圆角 6/8/9（工作面）/10/12/16；字阶 10/12/14/16/20/24。壳层必须用 `--admin-*`；全局壳（V4 FE-1b，外推 Studio）：侧栏 220／折叠 64／顶栏 44／工作面贴边 margin 0、radius 0（左侧 1px 分隔）；未迁移页面其余数值（V3）：内容 padding 24／配置子导航 190／模型通道 245／Inspector 320。Agent Studio（`/agent/:数字id/**`）的壳层与结构以 V4 为准（顶栏 44／左栏 220／Playground 368 等，见 `design/v4/README.md` 与 `IMPLEMENTATION.md`），不要用上述 V3 数值去「修复」Studio。行高与密度走变量，不写死。
 - **滚动所有权**：列表页由 `.admin-main` 滚动；编辑/调试页根挂 `.admin-page-fill`，可滚区挂 `.admin-pane-scroll`；禁止整页与内层双滚动条抢滚动。
 - **图标只用 Lucide SVG**（stroke 2、尺寸 14/16/18/20/24），禁止字符/emoji 充当图标；同一含义用同一图标（映射见规范 §12 附录口径，新增先登记）。
 - **页面先对骨架**：列表／设置／详情·编辑／工作台四类骨架见规范 §4（含共享件边界）；新页面先对号入座，禁止页内再造同款壳；内容最大宽按骨架（数据页铺满／设置·表单 1200／文档 880）。

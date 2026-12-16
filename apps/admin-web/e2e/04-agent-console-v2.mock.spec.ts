@@ -1353,7 +1353,6 @@ test.describe('Agent Console V2 (mock API)', () => {
 
 /** 刀 17a/17b：Studio 亮色 v4 token 皮肤（作用域 .studio-skin-v4，弹层经 UserMenu 的 skinClassName 归属）。 */
 const INK = 'rgb(24, 24, 27)'
-const V3_LIGHT_PRIMARY = 'rgb(93, 80, 199)'
 // 取自改动前 HEAD 构建里 Studio 暗色 Publish 的 computed background-color。
 const V3_DARK_PRIMARY = 'rgb(151, 140, 232)'
 
@@ -1441,7 +1440,7 @@ async function expectContrast(
 }
 
 test.describe('Studio light skin (v4 tokens)', () => {
-  test('light: Publish is ink with the default preset and with preset green; Agents list follows the preset', async ({
+  test('light: Publish is ink with the default preset and with preset green', async ({
     page,
   }) => {
     await setPrefs(page, 'light', 'purple')
@@ -1460,7 +1459,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
   })
 
-  test('light: with preset green, the Agents list primary button is green (preset still works outside Studio)', async ({
+  test('light (FE-1b): with preset green, the Agents list primary button is ink too (presets apply in dark only)', async ({
     page,
   }) => {
     await setPrefs(page, 'light', 'green')
@@ -1470,16 +1469,16 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.goto('/agent')
     const newAgent = page.getByRole('button', { name: 'New agent' }).or(page.getByRole('link', { name: 'New agent' })).first()
     await expect(newAgent).toBeVisible({ timeout: 20_000 })
-    expect(await bgOf(newAgent)).toBe('rgb(22, 163, 74)')
+    expect(await bgOf(newAgent)).toBe(INK)
   })
 
-  test('light: non-Studio primary button is still V3 purple (default preset)', async ({ page }) => {
+  test('light (FE-1b): non-Studio primary button is V4 ink (default preset)', async ({ page }) => {
     await setPrefs(page, 'light', 'purple')
     await loginWithMocks(page)
     await page.goto('/agent')
     const newAgent = page.getByRole('button', { name: 'New agent' }).or(page.getByRole('link', { name: 'New agent' })).first()
     await expect(newAgent).toBeVisible({ timeout: 20_000 })
-    expect(await bgOf(newAgent)).toBe(V3_LIGHT_PRIMARY)
+    expect(await bgOf(newAgent)).toBe(INK)
   })
 
   test('dark: Studio keeps the V3 dark primary and the skin class overrides nothing', async ({ page }) => {
@@ -1568,7 +1567,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect(colors.bg.map(Math.round)).toEqual([24, 26, 33])
   })
 
-  test('light: outside Studio the placeholder stays V3 (skin rule is scoped)', async ({ page }) => {
+  test('light (FE-1b): outside Studio the placeholder uses the V4 muted token too', async ({ page }) => {
     await setPrefs(page, 'light', 'purple')
     await loginWithMocks(page)
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -1576,8 +1575,8 @@ test.describe('Studio light skin (v4 tokens)', () => {
     const field = page.getByPlaceholder('New template name')
     await expect(field).toBeVisible({ timeout: 20_000 })
     expect(await field.evaluate((node) => node.closest('.studio-skin-v4') === null)).toBe(true)
-    // V3 --muted-foreground 105 107 118（Studio 内是 82 82 91）
-    expect((await readTextColors(field, '::placeholder')).fg.map(Math.round)).toEqual([105, 107, 118])
+    // FE-1b：V4 皮肤全站亮色生效，--muted-foreground 为 82 82 91（V3 为 105 107 118）
+    expect((await readTextColors(field, '::placeholder')).fg.map(Math.round)).toEqual([82, 82, 91])
   })
 
   test('light: keyboard focus ring on Studio buttons is neutral and >= 3:1', async ({ page }) => {
@@ -1605,7 +1604,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await expectContrast('focus ring vs header background', { fg: parse(ring.color), bg: parse(ring.headerBg) }, 3)
   })
 
-  test('light: account menu, sign-out confirm and Appearance drawer use ink in Studio, purple on the Agents list', async ({
+  test('light: account menu, sign-out confirm and Appearance drawer use ink in Studio and on the Agents list (FE-1b)', async ({
     page,
   }) => {
     await setPrefs(page, 'light', 'purple')
@@ -1629,23 +1628,23 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect(await bgOf(drawer.getByRole('button', { name: 'Light', exact: true }))).toBe(INK)
     await page.keyboard.press('Escape')
 
-    // 全局 Agents 列表：同样的弹层仍是 V3 紫
+    // 全局 Agents 列表（FE-1b）：同样的弹层也是 V4 墨色
     await page.goto('/agent')
     await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
     await page.getByTestId('account-menu-trigger').click()
-    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('93 80 199')
+    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('24 24 27')
     await page.getByTestId('account-menu-logout').click()
-    expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(V3_LIGHT_PRIMARY)
+    expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(INK)
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).last().click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     const listDrawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
-    expect(await bgOf(listDrawer.getByRole('button', { name: 'Light', exact: true }))).toBe(V3_LIGHT_PRIMARY)
+    expect(await bgOf(listDrawer.getByRole('button', { name: 'Light', exact: true }))).toBe(INK)
   })
 
-  test('Appearance drawer: Studio explains that the accent option does not apply in light mode; Agents list does not', async ({
+  test('Appearance drawer: Studio and the Agents list both explain that the accent option applies in dark mode only (FE-1b)', async ({
     page,
   }) => {
     await setPrefs(page, 'light', 'purple')
@@ -1656,8 +1655,8 @@ test.describe('Studio light skin (v4 tokens)', () => {
     const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
     const note = drawer.getByTestId('appearance-primary-studio-note')
     await expect(note).toBeVisible()
-    await expect(note).toContainText('neutral ink accent in light mode')
-    await expect(note).toContainText('still applies in dark mode')
+    await expect(note).toContainText('neutral ink accent')
+    await expect(note).toContainText('applies in dark mode')
     // 说明紧跟在「Accent color」选项组之下（同一个选项组容器内）
     await expect(drawer.locator('div:has(> p:text-is("Accent color")) > [data-testid="appearance-primary-studio-note"]')).toHaveCount(1)
     await page.keyboard.press('Escape')
@@ -1667,7 +1666,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
-    await expect(page.getByTestId('appearance-primary-studio-note')).toHaveCount(0)
+    await expect(page.getByTestId('appearance-primary-studio-note')).toHaveCount(1)
   })
 })
 
@@ -1795,7 +1794,7 @@ test.describe('Studio debt (knife 20)', () => {
     expect(m.trigger.w).toBeGreaterThanOrEqual(44)
     expect(m.trigger.h).toBe(36)
     expect(m.avatarW).toBe(28)
-    expect(m.headerH).toBe(53) // 顶栏 52 + 下边框 1
+    expect(m.headerH).toBe(45) // 顶栏 44（FE-1b，V3 为 52）+ 下边框 1
     expect(m.headerOverflow).toBe(0)
     expect(m.neighboursOk).toBe(true)
     // 菜单照常能开

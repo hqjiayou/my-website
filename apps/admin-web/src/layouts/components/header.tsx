@@ -167,7 +167,6 @@ export function UserMenu({
       <AppearanceDrawer
         open={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
-        studioSkin={skinClassName !== undefined}
       />
     </>
   )
@@ -263,11 +262,9 @@ export function UserMenu({
 function AppearanceDrawer({
   open,
   onClose,
-  studioSkin,
 }: {
   open: boolean
   onClose: () => void
-  studioSkin: boolean
 }) {
   const { t } = useTranslation('layout')
   const preferences = useAdminPreferencesStore((state) => state.preferences)
@@ -394,7 +391,7 @@ function AppearanceDrawer({
             options={primaryColors}
             onChange={setPrimaryColor}
             formatLabel={(color) => t(`preferences.primaryColor.${color}`)}
-            hint={studioSkin ? t('preferences.primaryColor.studioNote') : undefined}
+            hint={t('preferences.primaryColor.studioNote')}
           />
 
           <div className="space-y-2">

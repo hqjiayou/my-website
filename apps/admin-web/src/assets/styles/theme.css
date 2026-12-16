@@ -71,18 +71,18 @@
   --admin-radius-md: 8px;
   --admin-radius-lg: 10px;
   --admin-radius-xl: 12px;
-  --admin-workspace-radius: 9px;
+  --admin-workspace-radius: 0rem; /* V4（FE-1b）：工作面贴边，同 Studio；V3 为 9 */
 
   /*
-   * 壳尺寸（V3 reference.html 数值，暂行；全局壳尚未迁移 V4，Studio 壳层以 V4 为准）：
-   * 侧栏 220／折叠 64／顶栏 52／工作面 margin 8／radius 9／内容 padding 24；
-   * 配置子导航 190／模型通道 245／Inspector 默认 320；控件与导航 ~34。
+   * 壳尺寸（V4 FE-1b：全局壳外推 Studio 壳——顶栏 44、工作面贴边无 margin／圆角，侧栏 220／折叠 64 不变）；
+   * 其余仍为 V3 数值：内容 padding 24；配置子导航 190／模型通道 245／Inspector 默认 320；控件与导航 ~34。
+   * V3 原值：顶栏 52／工作面 margin 8／radius 9。
    */
   --admin-sidebar-width: 13.75rem; /* 220 */
   --admin-sidebar-collapsed-width: 4rem; /* 64 */
-  --admin-header-height: 3.25rem; /* 52 */
+  --admin-header-height: 2.75rem; /* 44，同 Studio 顶栏（V3 为 52） */
   --admin-page-padding: 1.5rem; /* 24 */
-  --admin-workspace-margin: 0.5rem; /* 8 */
+  --admin-workspace-margin: 0rem; /* V3 为 8 */
   --admin-config-subnav-width: 11.875rem; /* 190 */
   --admin-model-channels-width: 15.3125rem; /* 245 */
   --admin-inspector-width: 20rem; /* 320 */
@@ -188,13 +188,15 @@ html.dark[data-primary-color='orange'] {
 }
 
 /*
- * Studio 亮色皮肤（v4 token，刀 17a/17b）：只在亮色下、只在挂了 .studio-skin-v4 的子树内生效。
- * 作用域类由 agentWorkspaceLayout 挂在 Studio 根，UserMenu 的 portal 容器经 skinClassName 同样挂上。
- * 暗色（html.dark）下选择器不匹配 → Studio 暗色保持 V3；元素上直接声明的变量压过 html[data-primary-color] 的继承值，
- * 所以主色预设在 Studio 亮色内不生效。
+ * V4 亮色 token 皮肤（刀 17a/17b 起于 Studio；FE-1b 起全站亮色生效）。
+ * 选择器 :root:not(.dark)[data-primary-color]（0,3,0）压过上面的主色预设（0,2,1），所以主色预设只在暗色生效；
+ * 保留 .studio-skin-v4 作用域写法以兼容 Studio 根与 portal 容器上的类（现在与全局同值）。
+ * 暗色（html.dark）下选择器都不匹配 → 暗色保持 V3（本轮只做亮色）。
  * 取值依据 docs/admin-web/design/v4/IMPLEMENTATION.md §26/§27；状态色、info、chart、popover、shadow 沿用 V3。
  * 形态与上面的 :root 一致：--ring 是完整颜色，其余为 RGB 三元组。
  */
+:root:not(.dark),
+:root:not(.dark)[data-primary-color],
 :root:not(.dark) .studio-skin-v4 {
   --primary: 24 24 27; /* v4 --ink #18181b */
   --primary-foreground: 255 255 255;
@@ -219,7 +221,7 @@ html.dark[data-primary-color='orange'] {
  * 只有 Playground composer（assistant-ui 的 textarea，无占位色类）走 Tailwind preflight 的 currentColor 50%，
  * 对白只有 3.40；暗色与非 Studio 不在此作用域内，保持原样。
  */
-:root:not(.dark) .studio-skin-v4 :is(input, textarea)::placeholder {
+:root:not(.dark) :is(input, textarea)::placeholder {
   color: rgb(var(--muted-foreground));
 }
 
@@ -229,13 +231,13 @@ html.dark[data-primary-color='orange'] {
  * 白底、v4 --line-strong 边、--ink 字、与账户菜单同一档弹层阴影。success / error 等富色未启用（未开 richColors），不动。
  * 暗色与非 Studio 不匹配本规则，保持原样。
  */
-:root:not(.dark) [data-sonner-toaster].studio-skin-v4 {
+:root:not(.dark) [data-sonner-toaster] {
   --normal-bg: rgb(var(--card));
   --normal-border: rgb(var(--border));
   --normal-text: rgb(var(--foreground));
 }
 
-:root:not(.dark) [data-sonner-toaster].studio-skin-v4 [data-sonner-toast] {
+:root:not(.dark) [data-sonner-toaster] [data-sonner-toast] {
   box-shadow: var(--shadow-pop);
 }
 
@@ -595,7 +597,7 @@ html[data-density='compact'] {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(222 223 228);
+  border: 1px solid rgb(var(--border));
   border-radius: var(--admin-workspace-radius);
   background: rgb(var(--workspace-surface));
 }

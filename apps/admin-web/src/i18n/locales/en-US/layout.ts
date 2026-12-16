@@ -59,7 +59,7 @@ export default {
       green: 'Green',
       orange: 'Orange',
       studioNote:
-        'Agent Studio uses a neutral ink accent in light mode, so this option has no effect there. It still applies in dark mode and on other pages.',
+        'Light mode uses the V4 neutral ink accent, so this option has no effect there. It applies in dark mode.',
     },
     sidebar: {
       label: 'Sidebar',

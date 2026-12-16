@@ -157,7 +157,7 @@ async function assertThemeLocaleViewport(
 }
 
 /**
- * lg+ 可测壳几何：侧栏 220 / 顶栏 52 / 工作面 margin 8 / radius 9。
+ * lg+ 可测壳几何（V4 FE-1b 起）：侧栏 220 / 顶栏 44 / 工作面贴边 margin 0 / radius 0（V3 为 52 / 8 / 9）。
  * 窄屏侧栏为抽屉，不做桌面壳断言。Studio 全屏不走全局壳，直接跳过。
  */
 async function assertShellGeometry(
@@ -185,10 +185,10 @@ async function assertShellGeometry(
   })
 
   expect(metrics.sidebarWidth, 'sidebar width').toBe(220)
-  expect(metrics.headerHeight, 'header height').toBe(52)
-  expect(metrics.marginTop, 'workspace margin-top').toBe(8)
-  expect(metrics.marginRight, 'workspace margin-right').toBe(8)
-  expect(metrics.radius, 'workspace radius').toBe(9)
+  expect(metrics.headerHeight, 'header height').toBe(44)
+  expect(metrics.marginTop, 'workspace margin-top').toBe(0)
+  expect(metrics.marginRight, 'workspace margin-right').toBe(0)
+  expect(metrics.radius, 'workspace radius').toBe(0)
 }
 
 function playgroundOf(page: Page) {

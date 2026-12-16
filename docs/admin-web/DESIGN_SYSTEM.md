@@ -2,6 +2,7 @@
 
 > 状态：**现行视觉权威＝V4（Agent Studio，2026-12-14 用户决策）；V3 降为历史/参考**。V4 见 [`design/v4/README.md`](./design/v4/README.md)（原型 `prototype.html`，实施记录 `IMPLEMENTATION.md`）；V3 见 [`design/v3/README.md`](./design/v3/README.md)（`reference.html` 保留不删）。切换前本文写「V3（2026-03-09）现行视觉权威」。  
 > **V4 实际落地范围（以代码为准）**：Agent Studio（`/agent/:数字id/**`）的壳层与结构——`layouts/index.tsx` 对该路径隐藏全局侧栏/顶栏且工作面无 margin／圆角、顶栏 **44**、左栏 `--admin-sidebar-width`（**220**）、Playground **23rem = 368**、Build／Runs／Versions／Settings 结构与密度（IMPLEMENTATION 刀 1–21）——以及 Studio **亮色** token 皮肤（§2.1）。**V4 稿已有但未落地（仍按 V3 数值）**：IBM Plex 字体、圆角 4/5/7 与 13.5/12.5/11/10.5 字号档。**V4 稿没有暗色**：Studio 暗色沿用 V3 值，需另行设计。**尚未迁移**：全局壳（侧栏 220／折叠 64／顶栏 52／工作面 margin 8＋radius 9／内容 padding 24）、`/agent` 列表、`/agent/create`、平台／观测／系统页、登录。  
+> **FE-1b（2026-12-16，owner 拍板以 Studio V4 样式为设计源、只做亮色、不引入 Plex）**：全局壳外推 Studio——顶栏 **44**、工作面贴边（`--admin-workspace-margin`／`--admin-workspace-radius` 为 0，仅左侧 1px `border-admin` 分隔），侧栏 220／折叠 64 不变；§2.1 的 V4 亮色 token 皮肤**全站亮色生效**（选择器 `:root:not(.dark)`，压过主色预设，预设只在暗色生效，外观抽屉在所有页面给说明）。暗色仍为 V3。页内结构（内容 padding、控件高、圆角／字阶）仍按下文数值，逐页迁移时核对。  
 > **规则**：已落地范围以 V4 为准（实现偏了先修实现；不要依据 V3 或 V2 文档去「修复」Studio；与 `prototype.html` 的已记录差异是有意取舍）。尚未迁移页面暂按下文 V3 数值，迁移时以 V4 为准；V4 稿只有 Studio，没有列表／设置／平台页／全局壳的设计，迁移这些页面前须先补 V4 稿或由用户拍板，数值不得凭空猜。下文 §1／§3 圆角阶梯／§4–§6／§13 等具体数值是 V3 数值，与 V4 的关系待迁移时逐项核对（见 §1 后的提示）。  
 > **历史**：V3 `reference.html`——可对照，**不得**再作新增/改页验收基准。V2 任务书与原型（`AGENT_CONSOLE_V2_*` 两份、`agent_admin_redesign_v2.html`）、`design-preview.html`、`UI_STYLE_AGENT.md` 已于 2026-12-14 移除，见 git 历史。  
 > **权威分层**：视觉意图与验收：Studio 范围以 `design/v4/`（`prototype.html` ＋ `IMPLEMENTATION.md`）为准，未迁移页面暂以 V3 `reference.html` 数值为准；成文规格以本文为准；运行时 token／壳尺寸以 `theme.css`＋layouts 实现为准。**禁止**因实现漂移自动反向改写本规范——实现偏了先修实现；仅当产品明确改设计时，同步改设计稿 → 本文 → `theme.css`。业务契约／API／权限仍以代码＋CURRENT_STATE 为准。  
@@ -69,7 +70,7 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 ### 2.1 Studio 亮色皮肤（v4 token）
 
-范围：**仅** Agent Studio（`/agent/:id/**`）、**仅亮色**。其余页面与全部暗色仍是上文 V3。实现是 `theme.css` 里的作用域块 `:root:not(.dark) .studio-skin-v4`，类由 `agentWorkspaceLayout.tsx` 挂在 Studio 根；`UserMenu`（退出确认、外观抽屉 portal 到 `document.body`）经 `skinClassName` 在 portal 容器上补挂同一类（`display: contents`，不影响定位）。全局 Header 不传该参数，DOM 结构不变。依据与取舍见 `design/v4/IMPLEMENTATION.md` §26/§27。
+范围：起初**仅** Agent Studio（`/agent/:id/**`）、**仅亮色**；**FE-1b 起扩到全站亮色**（同一 token 块加 `:root:not(.dark)` 选择器，下文"其余页面仍是 V3"的说法以本句为准）。其余页面与全部暗色仍是上文 V3。实现是 `theme.css` 里的作用域块 `:root:not(.dark) .studio-skin-v4`，类由 `agentWorkspaceLayout.tsx` 挂在 Studio 根；`UserMenu`（退出确认、外观抽屉 portal 到 `document.body`）经 `skinClassName` 在 portal 容器上补挂同一类（`display: contents`，不影响定位）。全局 Header 不传该参数，DOM 结构不变。依据与取舍见 `design/v4/IMPLEMENTATION.md` §26/§27。
 
 **行为**
 
