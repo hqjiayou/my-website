@@ -13,7 +13,7 @@ import {
 } from '@/components/admin/controls'
 import { FormDialog } from '@/components/admin/formDialog'
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
-import type { FontSize, PageDensity, PrimaryColor, ThemeMode } from '@/config/preferences'
+import type { FontSize, PageDensity, ThemeMode } from '@/config/preferences'
 import { useMenuKeyboard } from '@/hooks/useMenuKeyboard'
 import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
@@ -286,7 +286,6 @@ function AppearanceDrawer({
     setThemeMode,
     setFontSize,
     setPageDensity,
-    setPrimaryColor,
     setSidebarCollapsed,
     setLocale,
     resetPreferences,
@@ -329,7 +328,6 @@ function AppearanceDrawer({
   const themeModes: ThemeMode[] = ['light', 'dark', 'system']
   const fontSizes: FontSize[] = ['small', 'medium', 'large']
   const densities: PageDensity[] = ['comfortable', 'default', 'compact']
-  const primaryColors: PrimaryColor[] = ['blue', 'purple', 'green', 'orange']
 
   function handleClearLocal() {
     setClearConfirmOpen(true)
@@ -397,15 +395,6 @@ function AppearanceDrawer({
             options={densities}
             onChange={setPageDensity}
             formatLabel={(density) => t(`preferences.pageDensity.${density}`)}
-          />
-
-          <PreferenceOptionGroup
-            label={t('preferences.primaryColor.label')}
-            value={preferences.primaryColor}
-            options={primaryColors}
-            onChange={setPrimaryColor}
-            formatLabel={(color) => t(`preferences.primaryColor.${color}`)}
-            hint={t('preferences.primaryColor.studioNote')}
           />
 
           <div className="space-y-2">

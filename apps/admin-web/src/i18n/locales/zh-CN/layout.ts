@@ -53,14 +53,6 @@ export default {
       default: '默认',
       compact: '紧凑',
     },
-    primaryColor: {
-      label: '主色调',
-      blue: '蓝色',
-      purple: '紫色',
-      green: '绿色',
-      orange: '橙色',
-      studioNote: '亮色模式使用 V4 中性墨色主色，此选项在亮色下不生效；暗色模式下生效。',
-    },
     sidebar: {
       label: '侧边栏',
       collapsed: '折叠侧边栏',

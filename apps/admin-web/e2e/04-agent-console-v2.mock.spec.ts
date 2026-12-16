@@ -1441,7 +1441,7 @@ async function expectContrast(
 }
 
 test.describe('Studio light skin (v4 tokens)', () => {
-  test('light: Publish is ink with the default preset and with preset green', async ({
+  test('light (V5): Publish is ink and the Appearance drawer has no accent presets', async ({
     page,
   }) => {
     await setPrefs(page, 'light', 'purple')
@@ -1449,12 +1449,12 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await openStudioBuild(page)
     expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
 
-    // 预设改成 green（走 UI，与用户路径一致）：Studio 仍是墨色，html 上预设确实已切到 green
+    // V5：外观抽屉已去掉主色选项（亮暗统一墨色），旧偏好里的 purple 不影响主按钮
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
-    await drawer.getByRole('button', { name: 'Green', exact: true }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-primary-color', 'green')
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Green', exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
     expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
@@ -1642,21 +1642,16 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect(await bgOf(listDrawer.getByRole('button', { name: 'Light', exact: true }))).toBe(INK)
   })
 
-  test('Appearance drawer: Studio and the Agents list both explain that the accent option applies in dark mode only (FE-1b)', async ({
-    page,
-  }) => {
+  test('Appearance drawer (V5): no accent color option in Studio or on the Agents list', async ({ page }) => {
     await setPrefs(page, 'light', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
-    const note = drawer.getByTestId('appearance-primary-studio-note')
-    await expect(note).toBeVisible()
-    await expect(note).toContainText('neutral ink accent')
-    await expect(note).toContainText('applies in dark mode')
-    // 说明紧跟在「Accent color」选项组之下（同一个选项组容器内）
-    await expect(drawer.locator('div:has(> p:text-is("Accent color")) > [data-testid="appearance-primary-studio-note"]')).toHaveCount(1)
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByText('Accent color', { exact: true })).toHaveCount(0)
+    await expect(drawer.getByTestId('appearance-primary-studio-note')).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     await page.goto('/agent')
@@ -1664,7 +1659,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
-    await expect(page.getByTestId('appearance-primary-studio-note')).toHaveCount(1)
+    await expect(page.getByText('Accent color', { exact: true })).toHaveCount(0)
   })
 })
 

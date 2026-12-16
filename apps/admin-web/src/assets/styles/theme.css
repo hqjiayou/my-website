@@ -227,28 +227,7 @@
   --v5-overlay: rgb(0 0 0 / 0.56);
 }
 
-/* 主色偏好。浅色规则带 :not(.dark)，避免压过深色提亮档。 */
-html[data-primary-color='blue']:not(.dark) {
-  --primary: 37 99 235;
-  --primary-foreground: 255 255 255;
-}
-
-html[data-primary-color='purple']:not(.dark) {
-  --primary: 93 80 199;
-  --primary-foreground: 255 255 255;
-}
-
-html[data-primary-color='green']:not(.dark) {
-  --primary: 22 163 74;
-  --primary-foreground: 255 255 255;
-}
-
-html[data-primary-color='orange']:not(.dark) {
-  --primary: 234 88 12;
-  --primary-foreground: 255 255 255;
-}
-
-/* V5：暗色不再有主色预设（统一中性墨色 primary，蓝色只用于焦点与链接）。 */
+/* V5：去掉主色预设（亮暗统一中性墨色 primary，蓝色只用于焦点与链接）；偏好里残留的 primaryColor 不再生效。 */
 
 /*
  * V4 亮色 token 皮肤（刀 17a/17b 起于 Studio；FE-1b 起全站亮色生效）。

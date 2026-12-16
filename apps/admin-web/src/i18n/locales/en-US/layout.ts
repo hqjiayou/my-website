@@ -53,15 +53,6 @@ export default {
       default: 'Default',
       compact: 'Compact',
     },
-    primaryColor: {
-      label: 'Accent color',
-      blue: 'Blue',
-      purple: 'Purple',
-      green: 'Green',
-      orange: 'Orange',
-      studioNote:
-        'Light mode uses the V4 neutral ink accent, so this option has no effect there. It applies in dark mode.',
-    },
     sidebar: {
       label: 'Sidebar',
       collapsed: 'Collapse sidebar',

@@ -53,15 +53,6 @@ export default {
       default: '標準',
       compact: 'コンパクト',
     },
-    primaryColor: {
-      label: 'アクセントカラー',
-      blue: 'ブルー',
-      purple: 'パープル',
-      green: 'グリーン',
-      orange: 'オレンジ',
-      studioNote:
-        'ライトモードでは V4 の中立的なインク色のアクセントが使われるため、この設定は反映されません。ダークモードでは有効です。',
-    },
     sidebar: {
       label: 'サイドバー',
       collapsed: 'サイドバーを折りたたむ',
