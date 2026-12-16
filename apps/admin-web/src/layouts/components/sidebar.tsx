@@ -201,7 +201,7 @@ export function Sidebar() {
                 AC
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold leading-tight tracking-tight text-admin">
+                <p className="truncate text-v4-base font-semibold leading-tight tracking-tight text-admin">
                   {tLayout('sidebar.title')}
                 </p>
               </div>

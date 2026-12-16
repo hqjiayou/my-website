@@ -85,7 +85,7 @@ export function LoginPage() {
 
       <div className="relative z-10 w-full max-w-md rounded-xl border-2 border-primary/15 bg-card/94 p-8 shadow-admin-overlay backdrop-blur-md">
         <div className="mb-8 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary/70">{t('kicker')}</p>
+          <p className="text-v4-micro font-semibold uppercase tracking-[0.22em] text-primary/70">{t('kicker')}</p>
           <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('description')}</p>
         </div>
