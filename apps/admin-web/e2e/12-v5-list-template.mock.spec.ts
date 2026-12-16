@@ -127,3 +127,54 @@ test.describe('V5 list template (users)', () => {
     expect(search?.width ?? 0).toBeGreaterThan(300)
   })
 })
+
+test.describe('V5 list template (roles)', () => {
+  test('search syncs to the URL, built-in role is locked, bulk disable confirms then applies', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/system/roles')
+    const table = page.locator('table.admin-data-table-v5')
+    await expect(table.getByText('ops', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('list-page-actions').getByRole('button', { name: /New role|Create role/i })).toBeVisible()
+
+    await page.getByTestId('list-search').fill('view')
+    await expect(page).toHaveURL(/[?&]q=view/)
+    await expect(table.getByText('ops', { exact: true })).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('list-search')).toHaveValue('view')
+    await expect(table.getByText('viewer', { exact: true })).toBeVisible()
+    await page.getByTestId('list-reset').click()
+
+    const superRow = table.locator('tbody tr', { hasText: 'super_admin' })
+    await expect(superRow.locator('input[type=checkbox]')).toBeDisabled()
+
+    await table.locator('tbody tr', { hasText: 'ops' }).locator('input[type=checkbox]').check()
+    await page.getByTestId('list-bulk-bar').getByRole('button', { name: 'Disable' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Disable 1 roles?')
+    await page.getByTestId('confirm-dialog-confirm').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(table.locator('tbody tr', { hasText: 'ops' })).toContainText('Disabled')
+  })
+})
+
+test.describe('V5 list template (menus)', () => {
+  test('tree search keeps ancestors, syncs to the URL, and parents with children cannot be deleted', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/system/menus')
+    const table = page.locator('table.admin-data-table-v5')
+    await expect(table.getByText('Runtime settings', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('list-page-actions')).toBeVisible()
+
+    await page.getByTestId('list-search').fill('harness')
+    await expect(page).toHaveURL(/[?&]q=harness/)
+    await expect(table.locator('tbody tr')).toHaveCount(2) // Observe（祖先）+ Harness lab
+    await expect(table.getByText('Observe', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(table.locator('tbody tr')).toHaveCount(2)
+    await page.getByTestId('list-reset').click()
+
+    // 有子菜单的分组：删除禁用
+    const groupRow = table.locator('tbody tr', { hasText: 'admin:menu:system' }).first()
+    await groupRow.getByRole('button', { name: /Actions/i }).click()
+    await expect(page.getByRole('menuitem', { name: /^Delete/ })).toBeDisabled()
+  })
+})

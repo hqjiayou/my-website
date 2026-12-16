@@ -9,11 +9,22 @@ export default {
     retry: '再試行',
     permissionHint: 'ボタン表示は現在の permissions に依存し、最終的な認可は API 側で行われます。',
     filters: {
+      searchPlaceholder: 'ロールコード・名前で検索',
       roleCode: 'ロールコード',
       roleName: 'ロール名',
       allStatus: 'すべての状態',
       search: '検索',
       reset: 'リセット',
+    },
+    bulk: {
+      enableTitle: '{{count}} 件のロールを有効にしますか？',
+      enableBody: '選択した {{count}} 件のロールが再び有効になります。',
+      disableTitle: '{{count}} 件のロールを無効にしますか？',
+      disableBody: '選択した {{count}} 件のロールが無効になり、割り当てユーザーは権限を失います。',
+      deleteTitle: '{{count}} 件のロールを削除しますか？',
+      deleteBody: '選択した {{count}} 件のロールと権限割り当てを削除します。元に戻せません。',
+      done: '{{count}} 件のロールを処理しました',
+      partial: '成功 {{ok}} 件、失敗 {{failed}} 件',
     },
     columns: {
       roleCode: 'ロールコード',

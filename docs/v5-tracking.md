@@ -69,9 +69,9 @@ source_of_truth: code（dev）
 | Studio 版本 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Studio 设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Agent 文件 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 用户 | ◐ ≥640 ☑；<640 卡片化待做 | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12-v5-list-template`（URL 同步/刷新、`/` 聚焦、Esc、筛选空态、错误态重试、批量栏+确认、行键盘 36px）；截图 `scratch/v5/compare/p1c-users-light-1440-before-after.png`、`p1c-users-1440-light-dark.png` |
-| 角色 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 菜单 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
+| 用户 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12-v5-list-template`（390 卡片、URL 同步/刷新、`/` 聚焦、Esc、筛选空态、错误态重试、批量栏+确认、行键盘 36px）；截图 `scratch/v5/compare/p1c-users-light-1440-before-after.png`、`p1c-users-1440-light-dark.png` |
+| 角色 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › roles`（搜索进 URL + 刷新保留、内置角色不可选、批量停用先确认后生效）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-roles.png` |
+| 菜单 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › menus`（树搜索保留祖先、URL 同步 + 刷新、有子菜单禁删并说明）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-menus.png`；编辑弹窗表单仍是旧控件，随表单模板迁 |
 | 模型 API | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 知识空间 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Prompt 模板 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |

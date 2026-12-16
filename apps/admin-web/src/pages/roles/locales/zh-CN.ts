@@ -9,11 +9,22 @@ export default {
     retry: '重试',
     permissionHint: '按钮可见性由当前账号 permissions 控制，最终以后端鉴权为准。',
     filters: {
+      searchPlaceholder: '搜索角色编码或名称',
       roleCode: '角色编码',
       roleName: '角色名称',
       allStatus: '全部状态',
       search: '查询',
       reset: '重置',
+    },
+    bulk: {
+      enableTitle: '启用 {{count}} 个角色？',
+      enableBody: '选中的 {{count}} 个角色将重新生效，绑定用户获得其权限。',
+      disableTitle: '停用 {{count}} 个角色？',
+      disableBody: '选中的 {{count}} 个角色将失效，绑定用户失去其权限。',
+      deleteTitle: '删除 {{count}} 个角色？',
+      deleteBody: '选中的 {{count}} 个角色及其权限绑定将被删除，无法恢复。',
+      done: '已处理 {{count}} 个角色',
+      partial: '成功 {{ok}} 个，失败 {{failed}} 个',
     },
     columns: {
       roleCode: '角色编码',

@@ -6,22 +6,24 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
-import { AdminPageHeader, DataTable, FormDialog, Spinner, StatusTag } from '@/components/admin'
+import { DataTable, DataTableRowActions, FormDialog, Spinner, StatusTag, type TableRowAction } from '@/components/admin'
 import {
-  adminDangerButtonMdClass,
-  adminDangerGhostButtonClass,
   adminFieldClass,
   adminFormActionsClass,
-  adminGhostButtonClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
+import { useListUrlState } from '@/hooks/useListUrlState'
 import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { useHasPermission } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
 import { PERMISSION_CODES, ROLE_STATUS, type MenuCreateInput, type MenuNodeDto, type MenuWriteInput } from '@/types/rbac'
 import { Select } from '@/components/admin/select'
+
+const MENU_LIST_KEYS = ['q', 'status'] as const
 
 const menuCodePattern = /^admin:menu:[a-z][a-z0-9]*([.:][a-z0-9]+)*$/
 
@@ -50,12 +52,15 @@ export function MenuTreePage() {
   const [deleting, setDeleting] = useState<{ id: number; name: string } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const list = useListUrlState(MENU_LIST_KEYS)
+  const { q, status } = list.values
+
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['menus'],
     queryFn: () => rbacApi.listMenus(),
   })
 
-  const menus = data ?? []
+  const menus = useMemo(() => data ?? [], [data])
   const rows = useMemo(() => flattenMenus(menus), [menus])
   const excludedParentIds = useMemo(() => excludedIds(menus, draft), [draft, menus])
   const parentOptions = useMemo(
@@ -102,7 +107,6 @@ export function MenuTreePage() {
       setDraft(null)
       refresh()
     },
-    onError: (err: Error) => toast.error(err.message),
   })
 
   function openCreate(parentId: number | null) {
@@ -166,30 +170,75 @@ export function MenuTreePage() {
     saveMutation.mutate(draft)
   }
 
-  return (
-    <section className="admin-content-data">
-      <AdminPageHeader
-        title={t('title')}
-        description={t('description')}
-        hint={
-          <>
-            {t('hint')}{' '}
-            <Link to={ROUTES.system.roles} className="font-medium text-admin underline-offset-2 hover:underline">
-              {t('assignLink')}
-            </Link>
-          </>
-        }
-      />
+  const filteredRows = useMemo(() => {
+    const keyword = q.trim().toLowerCase()
+    if (!keyword && !status) return rows
+    // 树形筛选：命中行连同祖先一起保留，层级不丢
+    const keep = new Set<number>()
+    const parents = new Map<number, number | null>()
+    const walk = (nodes: MenuNodeDto[], parent: number | null) => {
+      for (const node of nodes) {
+        if (node.id == null) continue
+        parents.set(node.id, parent)
+        walk(node.children ?? [], node.id)
+      }
+    }
+    walk(menus, null)
+    for (const row of rows) {
+      const hitText = !keyword || [row.name, row.code, row.path].some((v) => v?.toLowerCase().includes(keyword))
+      const hitStatus = !status || (row.status ?? ROLE_STATUS.ACTIVE) === status
+      if (!hitText || !hitStatus) continue
+      let id: number | null | undefined = row.id
+      while (id != null && !keep.has(id)) {
+        keep.add(id)
+        id = parents.get(id)
+      }
+    }
+    return rows.filter((row) => keep.has(row.id))
+  }, [rows, menus, q, status])
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {canCreate ? (
-          <button type="button" onClick={() => openCreate(null)} className={adminPrimaryButtonClass}>
-            <Plus className="h-4 w-4" />
+  return (
+    <ListPage
+      testId="menus-list"
+      title={t('title')}
+      description={
+        <>
+          {t('description')} {t('hint')}{' '}
+          <Link to={ROUTES.system.roles} className="font-medium text-v5-text underline-offset-2 hover:underline">
+            {t('assignLink')}
+          </Link>
+        </>
+      }
+      actions={
+        canCreate ? (
+          <button type="button" onClick={() => openCreate(null)} className={v5PrimaryButtonClass}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
             {t('actions.create')}
           </button>
-        ) : null}
-      </div>
-
+        ) : null
+      }
+      toolbar={
+        <ListToolbar
+          search={{ value: q, onChange: (v) => list.setValue('q', v), placeholder: t('searchPlaceholder') }}
+          filters={
+            <Select
+              className="w-32"
+              aria-label={t('labels.status')}
+              value={status}
+              onChange={(event) => list.setValue('status', event.target.value)}
+            >
+              <option value="">{t('allStatus')}</option>
+              <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
+              <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
+            </Select>
+          }
+          canReset={list.hasFilters}
+          onReset={list.reset}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching && !isPending}
+        />
+      }
+    >
       {draft ? (
         <FormDialog
           title={draft.mode === 'create' ? t('form.createTitle') : t('form.editTitle')}
@@ -297,47 +346,41 @@ export function MenuTreePage() {
       ) : null}
 
       {deleting ? (
-        <FormDialog
-          title={t('messages.deleteConfirmTitle')}
-          closeLabel={t('actions.cancel')}
-          onClose={() => setDeleting(null)}
-          size="s"
+        <ConfirmDialog
           danger
-        >
-          <p className="text-sm text-admin">
-            {t('messages.confirmDelete', { name: deleting.name })}
-          </p>
-          <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setDeleting(null)}
-            >
-              {t('actions.cancel')}
-            </button>
-            <button
-              type="button"
-              className={adminDangerButtonMdClass}
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteMutation.mutate(deleting.id)}
-            >
-              {deleteMutation.isPending ? <Spinner /> : null}
-              {t('actions.remove')}
-            </button>
-          </div>
-        </FormDialog>
+          title={t('messages.deleteConfirmTitle')}
+          description={t('messages.confirmDelete', { name: deleting.name })}
+          confirmLabel={t('actions.remove')}
+          cancelLabel={t('actions.cancel')}
+          pending={deleteMutation.isPending}
+          error={deleteMutation.error instanceof Error ? deleteMutation.error.message : null}
+          onCancel={() => {
+            deleteMutation.reset()
+            setDeleting(null)
+          }}
+          onConfirm={() => deleteMutation.mutate(deleting.id)}
+        />
       ) : null}
 
       <DataTable
+        density="default"
         columns={[
           {
             id: 'name',
             header: t('labels.name'),
-            cell: (item) => <span className="font-medium" style={{ paddingLeft: item.depth * 16 }}>{item.name}</span>,
+            cell: (item) => (
+              <span className="font-medium text-v5-text" style={{ paddingLeft: item.depth * 16 }}>
+                {item.name}
+              </span>
+            ),
           },
-          { id: 'code', header: t('labels.code'), cell: (item) => <span className="font-mono text-xs text-admin-muted">{item.code}</span> },
+          {
+            id: 'code',
+            header: t('labels.code'),
+            cell: (item) => <span className="font-mono text-v5-sm whitespace-nowrap text-v5-secondary">{item.code}</span>,
+          },
           { id: 'path', header: t('labels.path'), cell: (item) => item.path || '—' },
-          { id: 'sort', header: t('labels.sort'), cell: (item) => item.sort },
+          { id: 'sort', header: t('labels.sort'), mobile: 'hidden', cell: (item) => <span className="tabular-nums">{item.sort}</span> },
           {
             id: 'status',
             header: t('labels.status'),
@@ -345,42 +388,44 @@ export function MenuTreePage() {
           },
           {
             id: 'actions',
-            header: t('labels.actions'),
-            cell: (item) => (
-              <div className="flex flex-wrap gap-2">
-                {canCreate ? (
-                  <button type="button" onClick={() => openCreate(item.id)} className={adminGhostButtonClass}>
-                    {t('actions.createChild')}
-                  </button>
-                ) : null}
-                {canUpdate ? (
-                  <button type="button" onClick={() => openEdit(item.node)} className={adminGhostButtonClass}>
-                    {t('actions.edit')}
-                  </button>
-                ) : null}
-                {canDelete ? (
-                  <button
-                    type="button"
-                    disabled={item.node.children.length > 0 || deleteMutation.isPending}
-                    onClick={() => handleDelete(item.node)}
-                    className={adminDangerGhostButtonClass}
-                  >
-                    {t('actions.remove')}
-                  </button>
-                ) : null}
-              </div>
-            ),
+            header: <span className="sr-only">{t('labels.actions')}</span>,
+            className: 'w-12',
+            cell: (item) => {
+              const actions: Array<TableRowAction<FlatMenu>> = []
+              if (canCreate) actions.push({ id: 'child', label: t('actions.createChild'), onSelect: () => openCreate(item.id) })
+              if (canUpdate) actions.push({ id: 'edit', label: t('actions.edit'), onSelect: () => openEdit(item.node) })
+              if (canDelete) {
+                const hasChildren = item.node.children.length > 0
+                actions.push({
+                  id: 'delete',
+                  label: t('actions.remove'),
+                  danger: true,
+                  onSelect: () => handleDelete(item.node),
+                  disabled: hasChildren,
+                  disabledReason: hasChildren ? t('messages.hasChildren') : undefined,
+                })
+              }
+              if (actions.length === 0) return null
+              return (
+                <div className="flex justify-end">
+                  <DataTableRowActions row={item} actions={actions} label={t('labels.actions')} />
+                </div>
+              )
+            },
           },
         ]}
-        data={rows}
+        data={filteredRows}
         rowKey={(item) => item.id}
         isLoading={isPending}
         isError={isError}
         errorMessage={error instanceof Error ? error.message : t('error')}
-        emptyMessage={t('empty')}
+        emptyKind={list.hasFilters ? 'filtered' : 'empty'}
+        emptyMessage={list.hasFilters ? undefined : t('empty')}
+        onClearFilters={list.hasFilters ? list.reset : undefined}
         onRetry={() => void refetch()}
+        onRowClick={canUpdate ? (item) => openEdit(item.node) : undefined}
       />
-    </section>
+    </ListPage>
   )
 }
 

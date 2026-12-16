@@ -2,6 +2,8 @@ export default {
   title: '菜单管理',
   description: '维护后台侧栏菜单。谁能看见某个菜单，在角色管理里分配对应的菜单权限。',
   hint: '这里没有「设置」。新增或改名不会自动赋给现有角色；超级管理员始终能看到启用中的菜单。',
+  searchPlaceholder: '搜索名称、编码或路径',
+  allStatus: '全部状态',
   assignLink: '去角色管理分配',
   loading: '加载中…',
   empty: '暂无菜单数据',
@@ -38,6 +40,7 @@ export default {
     sortInvalid: '排序须为 0～9999 的整数',
   },
   messages: {
+    hasChildren: '有子菜单，先删除子菜单',
     created: '菜单已创建。请到角色管理里勾选它，对应角色才会在侧栏看到。',
     updated: '菜单已更新',
     deleted: '菜单已删除',

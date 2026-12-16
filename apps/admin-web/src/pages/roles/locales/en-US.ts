@@ -9,11 +9,22 @@ export default {
     retry: 'Retry',
     permissionHint: 'Button visibility is based on current permissions; the API enforces authorization.',
     filters: {
+      searchPlaceholder: 'Search role code or name',
       roleCode: 'Role code',
       roleName: 'Role name',
       allStatus: 'All statuses',
       search: 'Search',
       reset: 'Reset',
+    },
+    bulk: {
+      enableTitle: 'Enable {{count}} roles?',
+      enableBody: 'The {{count}} selected roles take effect again and their users regain these permissions.',
+      disableTitle: 'Disable {{count}} roles?',
+      disableBody: 'The {{count}} selected roles stop applying; their users lose these permissions.',
+      deleteTitle: 'Delete {{count}} roles?',
+      deleteBody: 'The {{count}} selected roles and their permission bindings will be deleted. This cannot be undone.',
+      done: 'Updated {{count}} roles',
+      partial: '{{ok}} succeeded, {{failed}} failed',
     },
     columns: {
       roleCode: 'Role code',

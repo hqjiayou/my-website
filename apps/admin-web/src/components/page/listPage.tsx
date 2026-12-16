@@ -18,7 +18,7 @@ export function ListPage({
   testId,
 }: {
   title: string
-  description?: string
+  description?: ReactNode
   actions?: ReactNode
   toolbar?: ReactNode
   children: ReactNode
@@ -29,7 +29,7 @@ export function ListPage({
       <header className="mb-4 flex min-h-v5-md flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-v5-title text-v5-text">{title}</h1>
-          {description ? <p className="mt-1 text-v5-sm text-v5-secondary">{description}</p> : null}
+          {description ? <div className="mt-1 max-w-3xl text-v5-sm text-v5-secondary">{description}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2" data-testid="list-page-actions">{actions}</div> : null}
       </header>

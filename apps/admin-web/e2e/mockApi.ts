@@ -428,6 +428,12 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     [43, emptyPrompt(43)],
   ])
   let mcpSelection = { mode: 'INHERIT' as string, serverNames: [] as string[] }
+  // V5 列表模板：角色管理（super_admin 不可选 / 不可编辑）
+  let mockRoles = [
+    { id: 1, roleCode: 'super_admin', roleName: 'Super admin', status: 'ACTIVE', description: 'Built-in' },
+    { id: 2, roleCode: 'ops', roleName: 'Operations', status: 'ACTIVE', description: 'Runs agents' },
+    { id: 3, roleCode: 'viewer', roleName: 'Viewer', status: 'DISABLED', description: null as string | null },
+  ]
   // V5 列表模板：用户管理（含受保护用户，验证批量选择排除）
   let mockUsers = [
     { id: 1, userCode: 'ADMIN_000001', username: 'root', displayName: 'Root', email: 'root@example.com', phone: null, status: 'ACTIVE', protectedUser: true },
@@ -523,6 +529,24 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     if (/^\/admin\/users\/\d+$/.test(path) && method === 'DELETE') {
       const id = Number(path.split('/')[3])
       mockUsers = mockUsers.filter((u) => u.id !== id)
+      await json(route, ok(null))
+      return
+    }
+    if (path === '/admin/roles' && method === 'GET') {
+      const status = url.searchParams.get('status')
+      await json(route, ok(status ? mockRoles.filter((r) => r.status === status) : mockRoles))
+      return
+    }
+    if (/^\/admin\/roles\/\d+$/.test(path) && method === 'PUT') {
+      const id = Number(path.split('/')[3])
+      const body = request.postDataJSON() as { roleName: string; description?: string; status: string }
+      mockRoles = mockRoles.map((r) => (r.id === id ? { ...r, ...body, description: body.description ?? null } : r))
+      await json(route, ok(mockRoles.find((r) => r.id === id)))
+      return
+    }
+    if (/^\/admin\/roles\/\d+$/.test(path) && method === 'DELETE') {
+      const id = Number(path.split('/')[3])
+      mockRoles = mockRoles.filter((r) => r.id !== id)
       await json(route, ok(null))
       return
     }

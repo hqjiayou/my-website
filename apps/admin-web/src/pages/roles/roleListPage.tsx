@@ -1,27 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
-import { AdminPageHeader, DataTable, FormDialog, Spinner, StatusTag } from '@/components/admin'
-import {
-  adminDangerButtonMdClass,
-  adminDangerGhostButtonClass,
-  adminFilterFieldClass,
-  adminFormActionsClass,
-  adminGhostButtonClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-} from '@/components/admin/controls'
+import { DataTable, DataTableRowActions, FormDialog, StatusTag, type TableRowAction } from '@/components/admin'
+import { Select } from '@/components/admin/select'
+import { v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
+import { paginate, useListUrlState } from '@/hooks/useListUrlState'
 import { isSuperAdminRole, PermissionGate, useHasPermission } from '@/router/permission'
-import { PERMISSION_CODES, ROLE_STATUS, type RoleDto, type RoleListQuery } from '@/types/rbac'
+import { PERMISSION_CODES, ROLE_STATUS, type RoleDto } from '@/types/rbac'
 
 import { RoleEditPage } from './roleEditPage'
 import { RolePermissionPage } from './rolePermissionPage'
-import { Select } from '@/components/admin/select'
 
+const ROLE_LIST_KEYS = ['q', 'status'] as const
+
+type BulkAction = 'enable' | 'disable' | 'delete'
+
+/** V5 列表模板（DESIGN_SYSTEM §11.7）：搜索 / 状态 / 分页同步 URL，立即生效；行点击编辑；批量操作先确认。 */
 export function RoleListPage() {
   const { t } = useTranslation('roles')
   const { t: tc } = useTranslation('common')
@@ -30,150 +29,214 @@ export function RoleListPage() {
   const canDelete = useHasPermission(PERMISSION_CODES.roleDelete)
   const canAssign = useHasPermission(PERMISSION_CODES.rolePermissionView)
 
-  const [filters, setFilters] = useState<RoleListQuery>({})
-  const [draft, setDraft] = useState<RoleListQuery>({})
+  const list = useListUrlState(ROLE_LIST_KEYS)
+  const { q, status } = list.values
+  const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([])
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: 'edit'; id: number } | { kind: 'permissions'; id: number } | null
   >(null)
-  const [deleting, setDeleting] = useState<{ id: number; roleCode: string } | null>(null)
+  const [confirm, setConfirm] = useState<
+    { kind: 'delete'; role: RoleDto } | { kind: 'bulk'; action: BulkAction; roles: RoleDto[] } | null
+  >(null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
 
-  const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['roles', filters],
-    queryFn: () => rbacApi.listRoles(filters),
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
+    queryKey: ['roles', { status }],
+    queryFn: () => rbacApi.listRoles(status ? { status } : {}),
   })
 
-  const roles = data ?? []
+  const filtered = useMemo(() => {
+    const keyword = q.trim().toLowerCase()
+    const all = data ?? []
+    if (!keyword) return all
+    return all.filter((role) =>
+      [role.roleCode, role.roleName, role.description].some((v) => v?.toLowerCase().includes(keyword)),
+    )
+  }, [data, q])
+  const pageData = paginate(filtered, list.page, list.pageSize)
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['roles'] })
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => rbacApi.deleteRole(id),
-    onSuccess: () => {
-      setDeleting(null)
-      toast.success(t('list.messages.deleted'))
-      void queryClient.invalidateQueries({ queryKey: ['roles'] })
-    },
-    onError: (err: Error) => toast.error(err.message),
-  })
+  const setStatus = (role: RoleDto, next: string) =>
+    rbacApi.updateRole(role.id, { roleName: role.roleName, description: role.description ?? undefined, status: next })
 
   const statusMutation = useMutation({
-    mutationFn: ({
-      id,
-      roleName,
-      description,
-      status,
-    }: {
-      id: number
-      roleName: string
-      description?: string
-      status: string
-    }) => rbacApi.updateRole(id, { roleName, description, status }),
+    mutationFn: (role: RoleDto) =>
+      setStatus(role, role.status === ROLE_STATUS.ACTIVE ? ROLE_STATUS.DISABLED : ROLE_STATUS.ACTIVE),
     onSuccess: () => {
       toast.success(t('list.messages.statusUpdated'))
-      void queryClient.invalidateQueries({ queryKey: ['roles'] })
+      invalidate()
     },
     onError: (err: Error) => toast.error(err.message),
   })
 
-  function applyFilters() {
-    setFilters({ ...draft })
-  }
+  const confirmMutation = useMutation({
+    mutationFn: async (target: NonNullable<typeof confirm>) => {
+      if (target.kind === 'delete') {
+        await rbacApi.deleteRole(target.role.id)
+        return { ok: 1, failed: 0 }
+      }
+      const results = await Promise.allSettled(
+        target.roles.map((role) =>
+          target.action === 'delete'
+            ? rbacApi.deleteRole(role.id)
+            : setStatus(role, target.action === 'enable' ? ROLE_STATUS.ACTIVE : ROLE_STATUS.DISABLED),
+        ),
+      )
+      return {
+        ok: results.filter((r) => r.status === 'fulfilled').length,
+        failed: results.filter((r) => r.status === 'rejected').length,
+      }
+    },
+    onSuccess: (result, target) => {
+      setConfirm(null)
+      setConfirmError(null)
+      setSelectedKeys([])
+      if (target.kind === 'delete') toast.success(t('list.messages.deleted'))
+      else if (result.failed > 0) toast.error(t('list.bulk.partial', result))
+      else toast.success(t('list.bulk.done', { count: result.ok }))
+      invalidate()
+    },
+    onError: (err) => setConfirmError(err instanceof Error ? err.message : tc('error.unknown')),
+  })
 
-  function resetFilters() {
-    setDraft({})
-    setFilters({})
-  }
-
-  function handleDelete(id: number, roleCode: string) {
-    if (isSuperAdminRole(roleCode)) return
-    setDeleting({ id, roleCode })
-  }
-
-  function toggleStatus(role: {
-    id: number
-    roleCode: string
-    roleName: string
-    description: string | null
-    status: string
-  }) {
-    if (isSuperAdminRole(role.roleCode)) return
-    const nextStatus = role.status === ROLE_STATUS.ACTIVE ? ROLE_STATUS.DISABLED : ROLE_STATUS.ACTIVE
-    statusMutation.mutate({
-      id: role.id,
-      roleName: role.roleName,
-      description: role.description ?? undefined,
-      status: nextStatus,
-    })
+  const openBulk = (action: BulkAction) => {
+    const roles = (data ?? []).filter((role) => selectedKeys.includes(role.id))
+    setConfirmError(null)
+    setConfirm({ kind: 'bulk', action, roles })
   }
 
   return (
-    <section className="admin-content-data">
-      <AdminPageHeader title={t('list.title')} description={t('list.description')} />
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <input
-          className={adminFilterFieldClass}
-          placeholder={t('list.filters.roleCode')}
-          value={draft.roleCode ?? ''}
-          onChange={(event) => setDraft((prev) => ({ ...prev, roleCode: event.target.value || undefined }))}
-        />
-        <input
-          className={adminFilterFieldClass}
-          placeholder={t('list.filters.roleName')}
-          value={draft.roleName ?? ''}
-          onChange={(event) => setDraft((prev) => ({ ...prev, roleName: event.target.value || undefined }))}
-        />
-        <Select
-          className={adminFilterFieldClass}
-          value={draft.status ?? ''}
-          onChange={(event) => setDraft((prev) => ({ ...prev, status: event.target.value || undefined }))}
-        >
-          <option value="">{t('list.filters.allStatus')}</option>
-          <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
-          <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-        </Select>
-        <button type="button" onClick={applyFilters} className={adminPrimaryButtonClass}>
-          {t('list.filters.search')}
-        </button>
-        <button type="button" onClick={resetFilters} className={adminSecondaryButtonClass}>
-          {t('list.filters.reset')}
-        </button>
+    <ListPage
+      testId="roles-list"
+      title={t('list.title')}
+      description={t('list.description')}
+      actions={
         <PermissionGate code={PERMISSION_CODES.roleCreate}>
-          <button type="button" onClick={() => setDialog({ kind: 'create' })} className={adminPrimaryButtonClass}>
-            <Plus className="h-4 w-4" />
+          <button type="button" onClick={() => setDialog({ kind: 'create' })} className={v5PrimaryButtonClass}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
             {t('list.create')}
           </button>
         </PermissionGate>
-      </div>
-
+      }
+      toolbar={
+        <ListToolbar
+          search={{ value: q, onChange: (v) => list.setValue('q', v), placeholder: t('list.filters.searchPlaceholder') }}
+          filters={
+            <Select
+              className="w-32"
+              aria-label={t('list.columns.status')}
+              value={status}
+              onChange={(event) => list.setValue('status', event.target.value)}
+            >
+              <option value="">{t('list.filters.allStatus')}</option>
+              <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
+              <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
+            </Select>
+          }
+          canReset={list.hasFilters}
+          onReset={list.reset}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching && !isPending}
+          selectedCount={selectedKeys.length}
+          onClearSelection={() => setSelectedKeys([])}
+          bulkActions={
+            <>
+              {canUpdate ? (
+                <>
+                  <button type="button" className={v5GhostButtonClass} onClick={() => openBulk('enable')}>
+                    {t('list.actions.enable')}
+                  </button>
+                  <button type="button" className={v5GhostButtonClass} onClick={() => openBulk('disable')}>
+                    {t('list.actions.disable')}
+                  </button>
+                </>
+              ) : null}
+              {canDelete ? (
+                <button type="button" className={`${v5GhostButtonClass} text-v5-danger`} onClick={() => openBulk('delete')}>
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  {t('list.actions.delete')}
+                </button>
+              ) : null}
+            </>
+          }
+        />
+      }
+    >
       <DataTable
+        density="default"
         columns={[
-          { id: 'roleCode', header: t('list.columns.roleCode'), cell: (role) => <span className="font-medium">{role.roleCode}</span> },
+          {
+            id: 'roleCode',
+            header: t('list.columns.roleCode'),
+            cell: (role) => (
+              <span className="flex items-center gap-1.5 font-medium text-v5-text">
+                <span className="font-mono">{role.roleCode}</span>
+                {isSuperAdminRole(role.roleCode) ? (
+                  <span className="rounded-v5-xs border border-v5-warning/35 px-1.5 text-v5-label leading-4 whitespace-nowrap text-v5-warning">
+                    {t('list.badges.protected')}
+                  </span>
+                ) : null}
+              </span>
+            ),
+          },
           { id: 'roleName', header: t('list.columns.roleName'), cell: (role) => role.roleName },
           { id: 'status', header: t('list.columns.status'), cell: (role) => <StatusTag status={role.status} /> },
-          { id: 'description', header: t('list.columns.description'), cell: (role) => role.description || '—' },
+          {
+            id: 'description',
+            header: t('list.columns.description'),
+            cell: (role) => <span className="text-v5-secondary">{role.description || '—'}</span>,
+          },
           {
             id: 'actions',
-            header: t('list.columns.actions'),
+            header: <span className="sr-only">{t('list.columns.actions')}</span>,
+            className: 'w-12',
             cell: (role) => (
               <RoleRowActions
                 role={role}
                 canUpdate={canUpdate}
                 canAssign={canAssign}
                 canDelete={canDelete}
+                statusPending={statusMutation.isPending}
                 onEdit={() => setDialog({ kind: 'edit', id: role.id })}
                 onPermissions={() => setDialog({ kind: 'permissions', id: role.id })}
-                onToggleStatus={() => toggleStatus(role)}
-                onDelete={() => handleDelete(role.id, role.roleCode)}
+                onToggleStatus={() => statusMutation.mutate(role)}
+                onDelete={() => {
+                  setConfirmError(null)
+                  setConfirm({ kind: 'delete', role })
+                }}
               />
             ),
           },
         ]}
-        data={roles}
+        data={pageData.items}
         rowKey={(role) => role.id}
         isLoading={isPending}
         isError={isError}
         errorMessage={error instanceof Error ? error.message : t('list.error')}
-        emptyMessage={t('list.empty')}
+        emptyKind={list.hasFilters ? 'filtered' : 'empty'}
+        emptyMessage={list.hasFilters ? undefined : t('list.empty')}
+        onClearFilters={list.hasFilters ? list.reset : undefined}
         onRetry={() => void refetch()}
+        onRowClick={
+          canUpdate
+            ? (role) => {
+                if (!isSuperAdminRole(role.roleCode)) setDialog({ kind: 'edit', id: role.id })
+              }
+            : undefined
+        }
+        selection={
+          canUpdate || canDelete
+            ? { selectedKeys, onChange: setSelectedKeys, isRowSelectable: (role) => !isSuperAdminRole(role.roleCode) }
+            : undefined
+        }
+        pagination={{
+          page: pageData.page,
+          pageSize: list.pageSize,
+          total: pageData.total,
+          onPageChange: list.setPage,
+          pageSizeOptions: [20, 50, 100],
+          onPageSizeChange: list.setPageSize,
+        }}
       />
 
       {dialog?.kind === 'create' ? (
@@ -187,64 +250,51 @@ export function RoleListPage() {
         </FormDialog>
       ) : null}
       {dialog?.kind === 'edit' ? (
-        <FormDialog
-          title={t('edit.editTitle')}
-          closeLabel={t('edit.actions.cancel')}
-          onClose={() => setDialog(null)}
-        >
+        <FormDialog title={t('edit.editTitle')} closeLabel={t('edit.actions.cancel')} onClose={() => setDialog(null)}>
           <RoleEditPage roleId={String(dialog.id)} onClose={() => setDialog(null)} />
         </FormDialog>
       ) : null}
       {dialog?.kind === 'permissions' ? (
-        <FormDialog
-          title={t('permissions.title')}
-          closeLabel={t('permissions.actions.cancel')}
-          onClose={() => setDialog(null)}
-          wide
-        >
+        <FormDialog title={t('permissions.title')} closeLabel={t('permissions.actions.cancel')} onClose={() => setDialog(null)} wide>
           <RolePermissionPage roleId={String(dialog.id)} onClose={() => setDialog(null)} />
         </FormDialog>
       ) : null}
-      {deleting ? (
-        <FormDialog
-          title={t('list.messages.deleteConfirmTitle')}
-          closeLabel={t('list.actions.cancel')}
-          onClose={() => setDeleting(null)}
-          size="s"
-          danger
-        >
-          <p className="text-sm text-admin">
-            {t('list.messages.confirmDelete', { roleCode: deleting.roleCode })}
-          </p>
-          <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setDeleting(null)}
-            >
-              {t('list.actions.cancel')}
-            </button>
-            <button
-              type="button"
-              className={adminDangerButtonMdClass}
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteMutation.mutate(deleting.id)}
-            >
-              {deleteMutation.isPending ? <Spinner /> : null}
-              {t('list.actions.delete')}
-            </button>
-          </div>
-        </FormDialog>
+      {confirm ? (
+        <ConfirmDialog
+          danger={confirm.kind === 'delete' || confirm.action !== 'enable'}
+          title={
+            confirm.kind === 'delete'
+              ? t('list.messages.deleteConfirmTitle')
+              : t(`list.bulk.${confirm.action}Title`, { count: confirm.roles.length })
+          }
+          description={
+            confirm.kind === 'delete'
+              ? t('list.messages.confirmDelete', { roleCode: confirm.role.roleCode })
+              : t(`list.bulk.${confirm.action}Body`, { count: confirm.roles.length })
+          }
+          confirmLabel={
+            confirm.kind === 'delete' || confirm.action === 'delete'
+              ? t('list.actions.delete')
+              : t(`list.actions.${confirm.action}`)
+          }
+          cancelLabel={t('list.actions.cancel')}
+          pending={confirmMutation.isPending}
+          error={confirmError}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => confirmMutation.mutate(confirm)}
+        />
       ) : null}
-    </section>
+    </ListPage>
   )
 }
 
+/** V5：行内只留共享溢出菜单；超级管理员角色的危险操作禁用并说明原因。 */
 function RoleRowActions({
   role,
   canUpdate,
   canAssign,
   canDelete,
+  statusPending,
   onEdit,
   onPermissions,
   onToggleStatus,
@@ -254,41 +304,32 @@ function RoleRowActions({
   canUpdate: boolean
   canAssign: boolean
   canDelete: boolean
+  statusPending: boolean
   onEdit: () => void
   onPermissions: () => void
   onToggleStatus: () => void
   onDelete: () => void
 }) {
   const { t } = useTranslation('roles')
-  const protectedRole = isSuperAdminRole(role.roleCode)
-  if (protectedRole) {
-    return <span className="text-xs text-admin-muted">{t('list.badges.protected')}</span>
-  }
+  const locked = isSuperAdminRole(role.roleCode)
+  const reason = locked ? t('list.badges.protected') : undefined
+  const actions: Array<TableRowAction<RoleDto>> = []
+  if (canUpdate) actions.push({ id: 'edit', label: t('list.actions.edit'), onSelect: onEdit, disabled: locked, disabledReason: reason })
+  if (canAssign) actions.push({ id: 'permissions', label: t('list.actions.assignPermissions'), onSelect: onPermissions, disabled: locked, disabledReason: reason })
+  if (canUpdate)
+    actions.push({
+      id: 'status',
+      label: role.status === ROLE_STATUS.ACTIVE ? t('list.actions.disable') : t('list.actions.enable'),
+      onSelect: onToggleStatus,
+      disabled: locked || statusPending,
+      disabledReason: reason,
+    })
+  if (canDelete)
+    actions.push({ id: 'delete', label: t('list.actions.delete'), danger: true, onSelect: onDelete, disabled: locked, disabledReason: reason })
+  if (actions.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-2">
-      {canUpdate ? (
-        <button type="button" onClick={onEdit} className={adminGhostButtonClass}>
-          <Pencil className="h-3.5 w-3.5" />
-          {t('list.actions.edit')}
-        </button>
-      ) : null}
-      {canUpdate ? (
-        <button type="button" onClick={onToggleStatus} className={adminGhostButtonClass}>
-          {role.status === ROLE_STATUS.ACTIVE ? t('list.actions.disable') : t('list.actions.enable')}
-        </button>
-      ) : null}
-      {canAssign ? (
-        <button type="button" onClick={onPermissions} className={adminGhostButtonClass}>
-          <KeyRound className="h-3.5 w-3.5" />
-          {t('list.actions.assignPermissions')}
-        </button>
-      ) : null}
-      {canDelete ? (
-        <button type="button" onClick={onDelete} className={adminDangerGhostButtonClass}>
-          <Trash2 className="h-3.5 w-3.5" />
-          {t('list.actions.delete')}
-        </button>
-      ) : null}
+    <div className="flex justify-end">
+      <DataTableRowActions row={role} actions={actions} label={t('list.columns.actions')} />
     </div>
   )
 }

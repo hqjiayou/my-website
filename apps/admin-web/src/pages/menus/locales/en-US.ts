@@ -2,6 +2,8 @@ export default {
   title: 'Menus',
   description: 'Maintain the admin sidebar. Who can see a menu is decided by assigning that menu permission on a role.',
   hint: 'There is no Settings action here. Creating or renaming a menu does not grant it to existing roles. Super administrators always see enabled menus.',
+  searchPlaceholder: 'Search name, code or path',
+  allStatus: 'All statuses',
   assignLink: 'Assign on Roles',
   loading: 'Loading…',
   empty: 'No menu data',
@@ -38,6 +40,7 @@ export default {
     sortInvalid: 'Sort must be an integer from 0 to 9999',
   },
   messages: {
+    hasChildren: 'Has child menus; delete them first',
     created: 'Menu created. Assign it on a role before that role can see it in the sidebar.',
     updated: 'Menu updated',
     deleted: 'Menu deleted',
