@@ -15,6 +15,7 @@ export default defineConfig({
     '**/08-agent-debug-pr5.mock.spec.ts',
     '**/09-prompt-reliability.mock.spec.ts',
     '**/10-agent-debug-reliability.mock.spec.ts',
+    '**/11-login-v4.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

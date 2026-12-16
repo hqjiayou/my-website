@@ -27,6 +27,13 @@ function createLoginSchema(t: (key: string) => string) {
 
 type LoginFormValues = z.infer<ReturnType<typeof createLoginSchema>>
 
+/** V4 表单控件：44 高（触控目标）、6px 圆角、走 admin token；焦点环用全站 admin-focus-ring。 */
+const LOGIN_FIELD_CLASS =
+  'admin-focus-ring h-11 w-full rounded-md border border-admin bg-admin-surface pl-3 text-sm text-admin outline-none transition placeholder:text-admin-muted focus:border-primary aria-[invalid=true]:border-danger'
+
+const LOGIN_ICON_BUTTON_CLASS =
+  'admin-focus-ring inline-flex h-11 w-11 items-center justify-center rounded-md text-admin-muted transition hover:text-admin'
+
 export function LoginPage() {
   const navigate = useNavigate()
   const { t } = useTranslation('login')
@@ -83,16 +90,23 @@ export function LoginPage() {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
       <LoginOceanBackground />
 
-      <div className="relative z-10 w-full max-w-md rounded-xl border-2 border-primary/15 bg-card/94 p-8 shadow-admin-overlay backdrop-blur-md">
-        <div className="mb-8 text-center">
-          <p className="text-v4-micro font-semibold uppercase tracking-[0.22em] text-primary/70">{t('kicker')}</p>
-          <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t('description')}</p>
+      {/* V4（FE-1g）：卡片走 V4 亮色 token；像素海洋场景作为品牌背景保留 */}
+      <div
+        className="relative z-10 w-full max-w-sm rounded-v4-md border border-admin bg-card/95 p-7 shadow-admin-overlay backdrop-blur-md"
+        data-testid="login-card"
+      >
+        <div className="mb-7">
+          <p className="flex items-center gap-2 text-v4-xs font-medium uppercase tracking-wide text-admin-muted">
+            <span className="inline-block h-[18px] w-[18px] rounded-v4-xs bg-primary" aria-hidden />
+            {t('kicker')}
+          </p>
+          <h1 className="mt-3 text-xl font-semibold tracking-tight text-admin">{t('title')}</h1>
+          <p className="mt-1.5 text-sm text-admin-muted">{t('description')}</p>
         </div>
 
-        <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div>
-            <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="username" className="mb-1.5 block text-v4-base font-medium text-admin">
               {t('fields.username')}
             </label>
             <div className="relative">
@@ -100,7 +114,8 @@ export function LoginPage() {
                 id="username"
                 type="text"
                 autoComplete="username"
-                className="w-full rounded-lg border border-border py-2.5 pl-3 pr-10 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring"
+                aria-invalid={errors.username ? true : undefined}
+                className={LOGIN_FIELD_CLASS + ' pr-11'}
                 {...register('username')}
               />
               {usernameValue ? (
@@ -108,7 +123,7 @@ export function LoginPage() {
                   type="button"
                   aria-label={t('actions.clearUsername')}
                   onClick={() => setValue('username', '', { shouldValidate: true })}
-                  className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-muted-foreground transition hover:text-foreground"
+                  className={'absolute inset-y-0 right-0 ' + LOGIN_ICON_BUTTON_CLASS}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -118,7 +133,7 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="password" className="mb-1.5 block text-v4-base font-medium text-admin">
               {t('fields.password')}
             </label>
             <div className="relative">
@@ -126,16 +141,17 @@ export function LoginPage() {
                 id="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
-                className="w-full rounded-lg border border-border py-2.5 pl-3 pr-20 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring"
+                aria-invalid={errors.password ? true : undefined}
+                className={LOGIN_FIELD_CLASS + ' pr-[5.5rem]'}
                 {...register('password')}
               />
-              <div className="absolute inset-y-0 right-0 flex items-center pr-1">
+              <div className="absolute inset-y-0 right-0 flex items-center">
                 {passwordValue ? (
                   <button
                     type="button"
                     aria-label={t('actions.clearPassword')}
                     onClick={() => setValue('password', '', { shouldValidate: true })}
-                    className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground transition hover:text-foreground"
+                    className={LOGIN_ICON_BUTTON_CLASS}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -144,7 +160,7 @@ export function LoginPage() {
                   type="button"
                   aria-label={showPassword ? t('actions.hidePassword') : t('actions.showPassword')}
                   onClick={() => setShowPassword((value) => !value)}
-                  className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground transition hover:text-foreground"
+                  className={LOGIN_ICON_BUTTON_CLASS}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -153,19 +169,15 @@ export function LoginPage() {
             {errors.password ? <p className="mt-1.5 text-xs text-danger-emphasis">{errors.password.message}</p> : null}
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              className="admin-check"
-              {...register('rememberUsername')}
-            />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-admin-muted">
+            <input type="checkbox" className="admin-check" {...register('rememberUsername')} />
             <span>{t('fields.rememberUsername')}</span>
           </label>
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/92 disabled:cursor-not-allowed disabled:opacity-60"
+            className="admin-focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-md bg-admin-primary px-4 text-sm font-medium text-admin-on-primary transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? <Spinner /> : null}
             {submitting ? t('actions.submitting') : t('actions.submit')}
