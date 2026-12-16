@@ -16,13 +16,13 @@ source_of_truth: code（dev）
 - 默认：Cmd-K 阶段 1 只做跳转；强调色沿用墨色 primary、蓝色只用于焦点和链接；默认控件高 28；V5 取代 V4。
 
 ## 阶段 0 止血（2–3 天）
-- [ ] 0.1 路由 errorElement + 中文 ErrorPage（崩溃页不再出现 React Router 开发页）
-- [ ] 0.2 知识空间页空数据崩溃（P0-1）
-- [ ] 0.3 中文 ErrorState：列表/设置错误态不直接显示英文原文（P0-6），AI 用量合并为单个错误态（P1-7）
-- [ ] 0.4 导航、面包屑、页头、错误态的英文汉化（P0-7、P1-11 局部）
+- [x] 0.1 路由 errorElement + 内容区错误边界 + 中文 ErrorPage（e7250afd）
+- [x] 0.2 知识空间页空数据崩溃（P0-1，e7250afd）
+- [x] 0.3 中文 ErrorState：DataTable 错误态中文标题 + 可展开详情（P0-6）；AI 用量首次失败只出一个错误态（P1-7）（e7250afd）
+- [ ] 0.4 导航、面包屑、页头、错误态的英文汉化（P0-7、P1-11 局部）——侧栏/顶栏菜单名与面包屑已完成（33d84896）；剩余：品牌名 Agent Console→Agent Studio（并入 1.4）、页内术语（Skills 货架、READY 徽标、temperature 等，P1-11）
 - [x] 0.5a 原生 select → 自定义 Select（1f5a2b33）；radio / checkbox（9876f441）；查找面板（b39de7fe）
-- [ ] 0.5b 剩余原生控件：number 输入 spinner、列显隐菜单 checkbox、登录"记住我"（P0-4、P2-1、P2-8）
-- [ ] 0.6 手机表格：<640 横向滚动或卡片（P0-5）
+- [ ] 0.5b 剩余原生控件：number spinner 已去掉（1ba9b631）；复选框此前已用 .admin-check 自定义；剩余：AI 设置的 datetime-local 原生日期选择器（需 DateTimePicker，并入 1.6）
+- [x] 0.6 手机表格：<640 最小宽 40rem + 横向滚动（P0-5，38afd2fa）；卡片模式留到 1.6 DataTable
 
 ## 阶段 1 规范 + 外壳（Linear，5–6 天）
 - [ ] 1.1 Inter 字体自托管
@@ -55,4 +55,5 @@ source_of_truth: code（dev）
 - [ ] 4.4 暗色逐页核对对比度
 
 ## 执行记录
-- 2026-12-16 V5 规范与本跟踪文档落库。
+- 2026-12-16 V5 规范与本跟踪文档落库（51603397）。
+- 2026-12-16 阶段 0：e7250afd 错误边界/知识空间/ErrorState/AI 用量；33d84896 菜单名本地化与面包屑；38afd2fa 手机表格；1ba9b631 数字输入 spinner。
