@@ -14,6 +14,7 @@ import {
 import { PermissionGate } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { Select } from '@/components/admin/select'
 
 /** 新建智能体弹窗：由列表空状态与工作台头部原地打开；/agent/create 路由亦复用本组件。 */
 export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
@@ -106,7 +107,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
           </div>
           <label className="block text-sm text-admin">
             <span className="font-medium">{t('create.fields.agentType')}</span>
-            <select
+            <Select
               className={`${adminFieldClass} mt-1.5`}
               value={customType ? '__CUSTOM__' : agentType}
               onChange={(event) => handleTypeSelect(event.target.value)}
@@ -117,7 +118,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
                 </option>
               ))}
               <option value="__CUSTOM__">{t('create.fields.customAgentType')}</option>
-            </select>
+            </Select>
             {customType ? (
               <input
                 className={`${adminFieldClass} mt-2`}

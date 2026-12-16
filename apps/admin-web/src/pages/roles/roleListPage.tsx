@@ -20,6 +20,7 @@ import { PERMISSION_CODES, ROLE_STATUS, type RoleDto, type RoleListQuery } from 
 
 import { RoleEditPage } from './roleEditPage'
 import { RolePermissionPage } from './rolePermissionPage'
+import { Select } from '@/components/admin/select'
 
 export function RoleListPage() {
   const { t } = useTranslation('roles')
@@ -120,7 +121,7 @@ export function RoleListPage() {
           value={draft.roleName ?? ''}
           onChange={(event) => setDraft((prev) => ({ ...prev, roleName: event.target.value || undefined }))}
         />
-        <select
+        <Select
           className={adminFilterFieldClass}
           value={draft.status ?? ''}
           onChange={(event) => setDraft((prev) => ({ ...prev, status: event.target.value || undefined }))}
@@ -128,7 +129,7 @@ export function RoleListPage() {
           <option value="">{t('list.filters.allStatus')}</option>
           <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
           <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-        </select>
+        </Select>
         <button type="button" onClick={applyFilters} className={adminPrimaryButtonClass}>
           {t('list.filters.search')}
         </button>

@@ -14,6 +14,7 @@ import type {
   TableSortOrder,
   TableSortScope,
 } from './table/types'
+import { Select } from '@/components/admin/select'
 
 /** @deprecated 使用 DataTableColumnDef；保留别名以兼容现有页面 import。 */
 export type DataTableColumn<T> = DataTableColumnDef<T>
@@ -292,7 +293,7 @@ export function DataTable<T>({
             {pagination.pageSizeOptions && pagination.onPageSizeChange ? (
               <label className="flex items-center gap-1.5 text-xs text-admin-muted">
                 <span>{t('table.pageSize')}</span>
-                <select
+                <Select
                   className={cn(adminFilterFieldClass, 'w-auto min-w-16')}
                   value={pagination.pageSize}
                   aria-label={t('table.pageSize')}
@@ -303,7 +304,7 @@ export function DataTable<T>({
                       {size}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : null}
             {pagination.total > pagination.pageSize ? (

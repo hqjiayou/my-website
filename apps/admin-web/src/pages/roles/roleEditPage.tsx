@@ -17,6 +17,7 @@ import {
 import { AdminPageHeader, FormField, Spinner } from '@/components/admin'
 import { ROUTES } from '@/router/config/routePaths'
 import { ROLE_STATUS } from '@/types/rbac'
+import { Select } from '@/components/admin/select'
 
 const roleCodePattern = /^[a-z][a-z0-9_]*$/
 
@@ -159,10 +160,10 @@ export function RoleEditPage({
               <textarea className={textareaClassName} rows={3} {...createForm.register('description')} />
             </FormField>
             <FormField required label={t('edit.fields.status')} error={createForm.formState.errors.status?.message}>
-              <select className={inputClassName} {...createForm.register('status')}>
+              <Select className={inputClassName} {...createForm.register('status')}>
                 <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
                 <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-              </select>
+              </Select>
             </FormField>
             <FormActions
               submitting={createMutation.isPending}
@@ -188,10 +189,10 @@ export function RoleEditPage({
               <textarea className={textareaClassName} rows={3} {...editForm.register('description')} />
             </FormField>
             <FormField required label={t('edit.fields.status')} error={editForm.formState.errors.status?.message}>
-              <select className={inputClassName} {...editForm.register('status')}>
+              <Select className={inputClassName} {...editForm.register('status')}>
                 <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
                 <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-              </select>
+              </Select>
             </FormField>
             <FormActions
               submitting={updateMutation.isPending}

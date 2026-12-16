@@ -46,6 +46,7 @@ import {
   formatEntryUpdatedAt,
   type ModelEntryDraft,
 } from './modelEntriesShared'
+import { Select } from '@/components/admin/select'
 const ALIAS_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/
 
 type ChannelDraft = {
@@ -152,7 +153,7 @@ export function ModelChannelFormDialog({
       >
         <div className="space-y-4">
           <FormField required label={t('modelChannels.channelType')} help={channelTypeNote(draft.channelType, t)}>
-            <select
+            <Select
               className={adminFieldClass}
               value={draft.channelType}
               disabled={channel != null}
@@ -172,7 +173,7 @@ export function ModelChannelFormDialog({
                   {channelTypeLabel(type.type, t)}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
           <FormField
             required

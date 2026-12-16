@@ -29,6 +29,7 @@ import { AGENT_KIND_VALUES, SITE_STATUS_VALUES, SITE_TYPE_PRESETS, type AgentKin
 
 import { firstAgentConfigPath } from './agentConfigNav'
 import { AgentCreateDialog } from './agentCreateDialog'
+import { Select } from '@/components/admin/select'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
@@ -335,7 +336,7 @@ export function AgentsPage() {
           showSearch={false}
           filters={
             <>
-              <select
+              <Select
                 className={adminFilterFieldClass}
                 aria-label={t('list.columns.status')}
                 value={statusFilter}
@@ -350,8 +351,8 @@ export function AgentsPage() {
                     {t(`status.${status}`)}
                   </option>
                 ))}
-              </select>
-              <select
+              </Select>
+              <Select
                 className={adminFilterFieldClass}
                 aria-label={t('list.filters.agentType')}
                 value={agentTypeFilter}
@@ -366,7 +367,7 @@ export function AgentsPage() {
                     {t(`agentType.${preset}`, { defaultValue: preset })}
                   </option>
                 ))}
-              </select>
+              </Select>
             </>
           }
           trailing={

@@ -17,6 +17,7 @@ import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiEmbeddingClass } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { embeddingClassName, MAX_EMBEDDING_CLASSES } from '@/utils/modelSpec'
+import { Select } from '@/components/admin/select'
 
 type DraftRow = {
   entryId: number
@@ -300,7 +301,7 @@ export function EmbeddingRegistrationCard({ baseId }: { baseId?: number }) {
                 {t('settings.embeddingRegistration.addLabel')}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <select
+                <Select
                   className={cn(adminFieldClass, 'w-72 max-w-full shrink-0 sm:w-80')}
                   value={candidateId}
                   disabled={rows.length >= MAX_EMBEDDING_CLASSES}
@@ -315,7 +316,7 @@ export function EmbeddingRegistrationCard({ baseId }: { baseId?: number }) {
                         : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   className={adminSecondaryButtonClass}

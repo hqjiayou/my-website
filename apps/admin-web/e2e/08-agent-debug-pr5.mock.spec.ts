@@ -57,7 +57,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
 
     await playground.getByRole('button', { name: 'API key', exact: true }).click()
-    await expect(playground.locator('select').first()).toBeVisible()
+    await expect(playground.locator('button[data-select]').first()).toBeVisible()
 
     await playground.getByRole('button', { name: 'CLI proxy', exact: true }).click()
     await chatView.click()

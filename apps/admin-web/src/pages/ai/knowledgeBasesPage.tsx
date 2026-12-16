@@ -50,6 +50,7 @@ import { PERMISSION_CODES } from '@/types/rbac'
 import { isApiError } from '@/utils/http/apiError'
 
 import { EmbeddingRegistrationCard } from './embeddingRegistrationCard'
+import { Select } from '@/components/admin/select'
 
 type DetailPanel = 'docs' | 'links' | 'embedding'
 
@@ -998,7 +999,7 @@ function SpaceLinksPanel({
       </div>
       {canUpdate && candidates.length > 0 ? (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-admin pt-4">
-          <select
+          <Select
             className={cn(adminFieldClass, 'w-56')}
             value={chosen}
             onChange={(event) => setLinkTarget(event.target.value)}
@@ -1009,7 +1010,7 @@ function SpaceLinksPanel({
                 {site.agentName}
               </option>
             ))}
-          </select>
+          </Select>
           <button
             type="button"
             className={adminSecondaryButtonClass}

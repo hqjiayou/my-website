@@ -21,6 +21,7 @@ import { PERMISSION_CODES, USER_STATUS, type UserDto, type UserListQuery } from 
 
 import { UserEditPage } from './userEditPage'
 import { UserRolePage } from './userRolePage'
+import { Select } from '@/components/admin/select'
 
 export function UserListPage() {
   const { t } = useTranslation('users')
@@ -99,7 +100,7 @@ export function UserListPage() {
           value={draft.displayName ?? ''}
           onChange={(event) => setDraft((prev) => ({ ...prev, displayName: event.target.value || undefined }))}
         />
-        <select
+        <Select
           className={adminFilterFieldClass}
           value={draft.status ?? ''}
           onChange={(event) => setDraft((prev) => ({ ...prev, status: event.target.value || undefined }))}
@@ -107,7 +108,7 @@ export function UserListPage() {
           <option value="">{t('list.filters.allStatus')}</option>
           <option value={USER_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
           <option value={USER_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-        </select>
+        </Select>
         <button type="button" onClick={applyFilters} className={adminPrimaryButtonClass}>
           {t('list.filters.search')}
         </button>

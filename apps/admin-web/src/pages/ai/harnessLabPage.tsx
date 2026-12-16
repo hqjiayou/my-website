@@ -28,6 +28,7 @@ import {
   RawJsonBlock,
   RescoreReportDetail,
 } from './harnessLabDetail'
+import { Select } from '@/components/admin/select'
 
 type LabTab = 'evals' | 'experiments'
 type EvalKindFilter = 'ALL' | 'eval' | 'rescore'
@@ -291,7 +292,7 @@ export function AiHarnessLabPage() {
           modelOptions.length > 0 ? (
             <label className="inline-flex items-center gap-2 text-xs text-admin-muted">
               <span>{t('harnessLab.colModel')}</span>
-              <select
+              <Select
                 className={adminFilterFieldClass}
                 value={modelFilter}
                 onChange={(event) => {
@@ -305,7 +306,7 @@ export function AiHarnessLabPage() {
                     {model}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null
         }

@@ -33,6 +33,7 @@ import { queryKeys } from '@/utils/http/queryKeys'
 
 import { channelLabel, entryFaceLabel } from '@/pages/ai/modelEntriesShared'
 import { modelIdFromSpec } from '@/utils/modelSpec'
+import { Select } from '@/components/admin/select'
 
 const ROW_ORDER: AiChainMode[] = ['CLI', 'KEY']
 
@@ -416,7 +417,7 @@ function ChainModeRow({
           </span>
         </summary>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select
+        <Select
           className={adminFieldClass}
           style={{ maxWidth: 260 }}
           value={templateSelection}
@@ -430,7 +431,7 @@ function ChainModeRow({
               {preset.name}
             </option>
           ))}
-        </select>
+        </Select>
         <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
           <button
             type="button"

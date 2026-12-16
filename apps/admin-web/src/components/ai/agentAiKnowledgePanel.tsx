@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn'
 import { AI_KB_STATUS, AI_KB_STATUS_VALUES, type AiKnowledgeListItem, type AiKnowledgeStatus } from '@/types/ai'
 import { PermissionGate } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { Select } from '@/components/admin/select'
 
 const KB_UPLOAD_MAX_BYTES = 10 * 1024 * 1024
 // 与后端 AdminAiKnowledgeController.SUPPORTED_EXTENSIONS 保持一致（增删格式时三处同改：
@@ -588,7 +589,7 @@ export function AgentAiKnowledgePanel({
               <span className="shrink-0 text-xs font-medium text-admin-muted">
                 {t('aiWorkspace.knowledge.baseLabel')}
               </span>
-              <select
+              <Select
                 className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
                 value={selectedBaseId == null ? '' : String(selectedBaseId)}
                 onChange={(event) => {
@@ -608,10 +609,10 @@ export function AgentAiKnowledgePanel({
                         }`}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
-          <select
+          <Select
             className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
             value={filters.status}
             onChange={(event) =>
@@ -628,7 +629,7 @@ export function AgentAiKnowledgePanel({
                 {status}
               </option>
             ))}
-          </select>
+          </Select>
           {viewingShared ? (
             <span className="text-xs text-warning-emphasis">{t('aiWorkspace.knowledge.sharedReadOnly')}</span>
           ) : null}
@@ -770,7 +771,7 @@ export function AgentAiKnowledgePanel({
                 <span className="text-xs font-medium text-admin-muted">
                   {t('aiWorkspace.knowledge.allStatus')}
                 </span>
-                <select
+                <Select
                   className={adminFieldClass}
                   value={editor.status}
                   onChange={(event) =>
@@ -785,7 +786,7 @@ export function AgentAiKnowledgePanel({
                       {status}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : null}
             <div className="sticky bottom-0 -mx-5 mt-auto flex justify-end gap-2 border-t border-admin bg-admin-surface px-5 py-4">

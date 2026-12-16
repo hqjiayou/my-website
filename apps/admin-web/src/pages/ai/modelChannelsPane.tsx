@@ -53,6 +53,7 @@ import {
 import { ProviderIcon } from './providerIcon'
 import { ProxyLoginFlow, type ProxyLoginTarget } from './proxyServicesPanels'
 import { brandTileClass, isLoginProvider } from './proxyServicesShared'
+import { Select } from '@/components/admin/select'
 
 const ALIAS_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/
 
@@ -695,7 +696,7 @@ function UnassignedEntriesPane({
                 label={t('modelChannels.unassignedAssignChannel')}
                 help={t('modelChannels.unassignedAssignChannelHint')}
               >
-                <select
+                <Select
                   className={adminFieldClass}
                   value={draft.assignChannelId ?? ''}
                   onChange={(event) => {
@@ -712,7 +713,7 @@ function UnassignedEntriesPane({
                       {channelLabel(channel, t)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </FormField>
               <FormField
                 required

@@ -22,6 +22,7 @@ import { isSameModel, modelIdFromSpec } from '@/utils/modelSpec'
 import { AiRunUsageLine, AiTraceSpanTree } from './agentAiRunMeta'
 import { displayableTraceSpans } from './agentAiTraceSpans'
 import { skillCatalogDescription } from './agentAiSkillCatalogText'
+import { Select } from '@/components/admin/select'
 
 export interface ToolCallTrace {
   toolCallId: string
@@ -551,7 +552,7 @@ export function AgentAiDebugInspector({
                 {entries.length > 0 ? (
                   <label className="mt-3 flex flex-col gap-1.5 text-xs text-admin-muted">
                     {t('aiWorkspace.preview.nextEntry')}
-                    <select
+                    <Select
                       aria-label={t('aiWorkspace.preview.nextEntry')}
                       value={modelEntryId ?? ''}
                       onChange={(event) => onChooseEntry(event.target.value)}
@@ -566,7 +567,7 @@ export function AgentAiDebugInspector({
                       {modelEntryId != null && !entryPicked ? (
                         <option value={modelEntryId}>{t('aiWorkspace.preview.entryUnavailable')}</option>
                       ) : null}
-                    </select>
+                    </Select>
                   </label>
                 ) : null}
                 <p className="mt-3 text-xs text-admin-muted">

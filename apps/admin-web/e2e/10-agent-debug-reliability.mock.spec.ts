@@ -151,11 +151,15 @@ test.describe('Agent Debug reliability (mock API)', () => {
     await showTrace(page)
     await playgroundOf(page).getByRole('button', { name: 'CLI proxy', exact: true }).click()
     // Build 中栏也有 select（Prompt 模板），入口选择限定在 Playground 内。
-    const entrySelect = playgroundOf(page).locator('select').first()
+    const entrySelect = playgroundOf(page).locator('button[data-select]').first()
     await expect(entrySelect).toBeVisible()
-    const cliCount = await entrySelect.locator('option').count()
+    await entrySelect.click()
+    const cliOptions = page.getByRole('listbox').getByRole('option')
+    const cliCount = await cliOptions.count()
     if (cliCount > 1) {
-      await entrySelect.selectOption({ index: 1 })
+      await cliOptions.nth(1).click()
+    } else {
+      await page.keyboard.press('Escape')
     }
 
     await showChat(page)
@@ -165,20 +169,24 @@ test.describe('Agent Debug reliability (mock API)', () => {
 
     await showTrace(page)
     await playgroundOf(page).getByRole('button', { name: 'API key', exact: true }).click()
-    const keySelect = playgroundOf(page).locator('select').first()
+    const keySelect = playgroundOf(page).locator('button[data-select]').first()
     await expect(keySelect).toBeVisible()
-    const keyCount = await keySelect.locator('option').count()
+    await keySelect.click()
+    const keyOptions = page.getByRole('listbox').getByRole('option')
+    const keyCount = await keyOptions.count()
     if (keyCount > 1) {
-      await keySelect.selectOption({ index: 1 })
+      await keyOptions.nth(1).click()
+    } else {
+      await page.keyboard.press('Escape')
     }
-    const keyValueBefore = await keySelect.inputValue()
+    const keyValueBefore = await keySelect.getAttribute('data-value')
 
     streamMode = 'fail'
     releaseStream?.()
     await showChat(page)
     await expect(page.getByText(/MODEL_ENTRY_UNAVAILABLE|no longer on this mode/i)).toBeVisible()
     await showTrace(page)
-    await expect(keySelect).toHaveValue(keyValueBefore)
+    await expect(keySelect).toHaveAttribute('data-value', keyValueBefore ?? '')
   })
 
   test('new session isolates prior restore; cancel stops stream; late frames ignored after new session', async ({

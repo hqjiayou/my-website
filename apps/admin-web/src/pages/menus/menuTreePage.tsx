@@ -21,6 +21,7 @@ import { useHasPermission } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
 import { PERMISSION_CODES, ROLE_STATUS, type MenuCreateInput, type MenuNodeDto, type MenuWriteInput } from '@/types/rbac'
+import { Select } from '@/components/admin/select'
 
 const menuCodePattern = /^admin:menu:[a-z][a-z0-9]*([.:][a-z0-9]+)*$/
 
@@ -219,7 +220,7 @@ export function MenuTreePage() {
             </label>
             <label className="block text-sm text-admin">
               {t('labels.parent')}
-              <select
+              <Select
                 className={`${adminFieldClass} mt-1`}
                 value={draft.parentId}
                 onChange={(event) => setDraft({ ...draft, parentId: event.target.value })}
@@ -231,7 +232,7 @@ export function MenuTreePage() {
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm text-admin">
               {t('labels.path')}
@@ -260,14 +261,14 @@ export function MenuTreePage() {
             </label>
             <label className="block text-sm text-admin">
               {t('labels.status')}
-              <select
+              <Select
                 className={`${adminFieldClass} mt-1`}
                 value={draft.status}
                 onChange={(event) => setDraft({ ...draft, status: event.target.value })}
               >
                 <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
                 <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-              </select>
+              </Select>
             </label>
           </div>
           {formError ? <p className="mt-3 text-sm text-danger-emphasis">{formError}</p> : null}

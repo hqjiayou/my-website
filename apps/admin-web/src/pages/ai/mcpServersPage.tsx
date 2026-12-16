@@ -24,6 +24,7 @@ import type {
   AiMcpServerEntryInput,
 } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
+import { Select } from '@/components/admin/select'
 
 type McpTransport = 'http' | 'sse' | 'stdio'
 
@@ -375,7 +376,7 @@ function EntryEditor({
           />
         </FormField>
         <FormField label={t('settings.mcp.transport')}>
-          <select
+          <Select
             className={adminFieldClass}
             value={draft.transport}
             disabled={!canUpdate}
@@ -384,7 +385,7 @@ function EntryEditor({
             <option value="http">{t('settings.mcp.transportHttp')}</option>
             <option value="sse">sse</option>
             <option value="stdio">stdio</option>
-          </select>
+          </Select>
         </FormField>
       </div>
 

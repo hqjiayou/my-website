@@ -46,7 +46,11 @@ test.describe('Prompt reliability (mock API)', () => {
     // 服务端已是 A，但草稿 B 保留 → 仍 dirty；写锁已释放。
     await expect(page.getByRole('button', { name: 'Discard changes' })).toBeVisible()
     await expect(promptBox).toContainText('Save snapshot A → continued as B')
-    await page.getByLabel('Template', { exact: true }).selectOption({ label: 'Support template' })
+    {
+      // V4/Linear 自定义下拉（替代原生 select）：点开后选 listbox 里的选项
+      await page.getByLabel('Template', { exact: true }).click()
+      await page.getByRole('listbox').getByRole('option', { name: 'Support template', exact: true }).click()
+    }
     await expect(page.getByRole('button', { name: 'Apply' })).toBeEnabled()
   })
 
@@ -71,7 +75,11 @@ test.describe('Prompt reliability (mock API)', () => {
     const promptBox = await openPromptWorkspace(page)
 
     await replacePromptText(page, promptBox, 'Local draft before template')
-    await page.getByLabel('Template', { exact: true }).selectOption({ label: 'Support template' })
+    {
+      // V4/Linear 自定义下拉（替代原生 select）：点开后选 listbox 里的选项
+      await page.getByLabel('Template', { exact: true }).click()
+      await page.getByRole('listbox').getByRole('option', { name: 'Support template', exact: true }).click()
+    }
     await page.getByRole('button', { name: 'Apply' }).click()
     const confirm = page.getByRole('dialog').filter({ hasText: 'Apply template' })
     await expect(confirm).toBeVisible()

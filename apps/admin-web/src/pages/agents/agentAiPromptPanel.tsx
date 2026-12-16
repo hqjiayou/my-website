@@ -27,6 +27,7 @@ import type { AiAgentPromptConfig } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 
 import { resolveDraftAfterSave, type PromptDraftFields } from './promptDraftSave'
+import { Select } from '@/components/admin/select'
 
 const PROMPT_MAX_LENGTH = 8000
 
@@ -286,7 +287,7 @@ export function AgentAiPromptPanel({
         <label className="text-v4-base font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
           {t('prompts.templateLabel')}
         </label>
-        <select
+        <Select
           id={`prompt-tpl-${agentId}`}
           className={adminFieldClass}
           value={templateSelection}
@@ -299,7 +300,7 @@ export function AgentAiPromptPanel({
               {template.name}
             </option>
           ))}
-        </select>
+        </Select>
         {canUpdate ? (
           <>
             {/* studio：顶栏无 Apply，收入高级区；default：Apply 仍在顶栏，此处不重复。 */}

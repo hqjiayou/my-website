@@ -1120,3 +1120,50 @@ span.cm-v4-search-expand {
     max-width: none;
   }
 }
+
+/*
+ * Linear 风格下拉（components/admin/select.tsx）：触发器固定 28px 紧凑档、发丝边（--border-subtle），
+ * 菜单行 28px、hover 用 --accent 浅底，阴影只在菜单上。覆盖调用方传入的字段 class 高度。
+ */
+button.admin-v4-select {
+  height: 28px;
+  min-height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 8px;
+  padding-right: 6px;
+  border-color: rgb(var(--border-subtle));
+  border-radius: var(--admin-radius-sm);
+  font-size: var(--text-v4-sm);
+  line-height: 1.2;
+  box-shadow: none;
+}
+
+button.admin-v4-select:hover:not(:disabled) {
+  border-color: rgb(var(--border));
+  background-color: rgb(var(--card-muted));
+}
+
+button.admin-v4-select:focus-visible,
+button.admin-v4-select[aria-expanded='true'] {
+  border-color: rgb(var(--border));
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+button.admin-v4-select:disabled {
+  background-color: rgb(var(--card-muted));
+  opacity: 0.6;
+}
+
+.admin-v4-select-menu {
+  border-color: rgb(var(--border-subtle));
+  border-radius: var(--admin-radius-sm);
+}
+
+@media (pointer: coarse) {
+  button.admin-v4-select {
+    height: 36px;
+    min-height: 36px;
+  }
+}

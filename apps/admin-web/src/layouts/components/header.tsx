@@ -24,6 +24,7 @@ import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useLayoutStore } from '@/stores/layout'
 import { resolveMenuTitle } from '@/utils/menu'
+import { Select } from '@/components/admin/select'
 
 /** 顶栏壳：面包屑/标题、密度、用户操作与外观设置（无全局假搜索）。 */
 export function Header() {
@@ -409,7 +410,7 @@ function AppearanceDrawer({
 
           <div className="space-y-2">
             <p className="text-sm font-medium text-admin">{t('language.label')}</p>
-            <select
+            <Select
               className="admin-field-chrome w-full rounded-lg border border-admin bg-admin-surface px-3 py-2 text-sm text-admin outline-none"
               value={preferences.locale}
               onChange={(event) => setLocale(event.target.value as SupportedLocale)}
@@ -419,7 +420,7 @@ function AppearanceDrawer({
                   {t(`language.${locale}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
 

@@ -11,6 +11,7 @@ import type {
   AiExperimentSummaryDetail,
   AiRescoreReportDetail,
 } from '@/types/ai'
+import { Select } from '@/components/admin/select'
 
 /**
  * 「实验与评测」详情渲染（Issue #276）：报告 JSON 由后端透传，只按 kind 读已
@@ -252,7 +253,7 @@ function CaseMatrix({ cases }: { cases: AiEvalCase[] }) {
       {categories.length > 0 ? (
         <label className="inline-flex items-center gap-2 text-xs text-admin-muted">
           <span>{t('harnessLab.caseCategoryFilter')}</span>
-          <select
+          <Select
             className={adminFilterFieldClass}
             value={category}
             onChange={(event) => setCategory(event.target.value)}
@@ -263,7 +264,7 @@ function CaseMatrix({ cases }: { cases: AiEvalCase[] }) {
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
 
