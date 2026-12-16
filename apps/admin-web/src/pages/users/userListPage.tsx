@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
 import { DataTable, DataTableRowActions, FormDialog, StatusTag, type TableRowAction } from '@/components/admin'
-import { v5FieldClass, v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
 import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
 import { paginate, useListUrlState } from '@/hooks/useListUrlState'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -132,7 +132,7 @@ export function UserListPage() {
           search={{ value: q, onChange: (v) => list.setValue('q', v), placeholder: t('list.filters.searchPlaceholder') }}
           filters={
             <Select
-              className={`${v5FieldClass} w-32`}
+              className="w-32"
               aria-label={t('list.columns.status')}
               value={status}
               onChange={(event) => list.setValue('status', event.target.value)}

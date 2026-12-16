@@ -3,7 +3,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
-import { oneDark } from '@codemirror/theme-one-dark'
+import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark'
 import {
   EditorView,
   highlightActiveLine,
@@ -37,16 +37,33 @@ type MarkdownPromptEditorProps = {
   minHeightClassName?: string
 }
 
-// 占位文字底色：亮色是 card-muted 活动行（250 250 251），暗色是 oneDark 的 #282c34 叠活动行（≈43 49 61）。
-// 亮色 --muted-foreground（V3 105 107 118；Studio 82 82 91）对其 ≥5.0；暗色 --muted-foreground（148 150 162）
-// 对叠了活动行的底只有 ≈4.4，所以暗色改用更亮一档的 --sidebar-foreground（196 198 208）。
-// 放在 theme compartment 里随主题切换；compartment 在下方基础 EditorView.theme 之前，同权重下它的规则优先（与 oneDark 覆盖本文件亮色底同理）。
-const darkPlaceholderTheme = EditorView.theme({
-  '.cm-placeholder': { color: 'rgb(var(--sidebar-foreground))' },
-})
+// V5 暗色编辑器：不用 oneDark 的蓝灰底（#282c34），底透明落在 V5 卡片面上；活动行 / 选区 / 行号 / 占位都走 --v5-*。
+// 语法色沿用 oneDark 的高亮表（只取颜色，不取底）。放在 theme compartment 里随主题切换；
+// compartment 在下方基础 EditorView.theme 之前，同权重下它的规则优先。
+// 占位用 --v5-text-secondary：对「卡片面 + 活动行」底 ≥ 4.5（e2e 04 校验）。
+const v5DarkTheme = EditorView.theme(
+  {
+    '&': { backgroundColor: 'transparent', color: 'var(--v5-text)' },
+    '.cm-content': { caretColor: 'var(--v5-text)', color: 'var(--v5-text)' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--v5-text)' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
+      { backgroundColor: 'color-mix(in srgb, var(--v5-accent) 35%, transparent)' },
+    '.cm-activeLine': { backgroundColor: 'var(--v5-bg-hover)' },
+    '.cm-activeLineGutter': { backgroundColor: 'var(--v5-bg-hover)' },
+    '.cm-gutters': {
+      backgroundColor: 'transparent',
+      color: 'var(--v5-text-tertiary)',
+      borderRight: '1px solid var(--v5-border)',
+    },
+    '.cm-placeholder': { color: 'var(--v5-text-secondary)' },
+    '.cm-matchingBracket, .cm-nonmatchingBracket': { backgroundColor: 'var(--v5-bg-selected)' },
+    '.cm-searchMatch': { backgroundColor: 'var(--warning-muted)' },
+  },
+  { dark: true },
+)
 
 function buildThemeExtensions(isDark: boolean) {
-  return isDark ? [oneDark, darkPlaceholderTheme] : []
+  return isDark ? [v5DarkTheme, syntaxHighlighting(oneDarkHighlightStyle)] : []
 }
 
 function buildEditableExtensions(readOnly: boolean) {

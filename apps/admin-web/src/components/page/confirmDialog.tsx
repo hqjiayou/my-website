@@ -20,7 +20,7 @@ export interface ConfirmDialogProps {
 
 /**
  * V5 确认框（DESIGN_SYSTEM v5 §11.4）：sm 480；标题写清对象，正文写后果；
- * 危险按钮在右，默认焦点在「取消」；非危险确认 Esc 关闭，危险确认 Esc 被吞掉（沿用 FormDialog 约定，避免绕过显式确认）；
+ * 危险按钮在右，默认焦点在「取消」；Esc 等同取消（危险确认也一样，取消是安全操作）；执行中 Esc / 取消不生效；
  * 关闭后焦点还给触发元素（FormDialog 负责）；执行中禁止重复提交。
  */
 export function ConfirmDialog({
@@ -42,7 +42,7 @@ export function ConfirmDialog({
   }, [])
   const cancel = cancelLabel ?? t('confirmDialog.cancel')
   return (
-    <FormDialog title={title} closeLabel={cancel} onClose={onCancel} size="s" danger={danger}>
+    <FormDialog title={title} closeLabel={cancel} onClose={() => (pending ? undefined : onCancel())} size="s" danger={danger}>
       <div data-testid="confirm-dialog">
         <p className="text-v5-base text-v5-secondary">{description}</p>
         {error ? (
@@ -51,7 +51,7 @@ export function ConfirmDialog({
           </p>
         ) : null}
         <div className="mt-5 flex justify-end gap-2">
-          <button ref={cancelRef} type="button" className={v5SecondaryButtonClass} onClick={onCancel}>
+          <button ref={cancelRef} type="button" className={v5SecondaryButtonClass} disabled={pending} onClick={onCancel}>
             {cancel}
           </button>
           <button

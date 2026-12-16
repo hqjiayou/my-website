@@ -65,12 +65,11 @@ test.describe('V5 list template (users)', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Delete 2 users?')
     await expect(page.getByTestId('confirm-dialog')).toContainText('cannot be undone')
-    // 焦点默认在取消；危险确认吞掉 Esc（不可绕过显式确认），取消关闭且不执行
+    // 焦点默认在取消；Esc＝取消（危险确认也关，§11.2），不执行，焦点回到触发按钮
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
     await page.keyboard.press('Escape')
-    await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
+    await expect(bulk.getByRole('button', { name: 'Delete' })).toBeFocused()
     await expect(table.getByText('carol', { exact: true })).toBeVisible()
 
     await bulk.getByRole('button', { name: 'Delete' }).click()

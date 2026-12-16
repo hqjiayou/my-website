@@ -73,10 +73,10 @@ export function FormDialog({
     previouslyFocused.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     const panel = panelRef.current
-    // 危险确认：Esc 由栈顶吞掉且不关闭，避免绕过显式确认；嵌套时只处理最上层。
+    // V5 §11.2：Esc 关闭最上层（危险确认也关——取消是安全操作，同 Linear）；点遮罩对危险确认仍不关，防误触。
     const release = registerModalLayer({
       panel,
-      onEscape: danger ? null : () => requestCloseRef.current(),
+      onEscape: () => (danger ? onCloseRef.current() : requestCloseRef.current()),
     })
     const focusTimer = window.setTimeout(() => {
       if (panel) focusInitialInPanel(panel, titleRef.current)

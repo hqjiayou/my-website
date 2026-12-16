@@ -284,7 +284,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         data-select=""
         data-value={current}
         className={cn(
-          'admin-v4-select inline-flex w-full cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed',
+          'admin-v4-select inline-flex w-full cursor-pointer border items-center justify-between gap-2 text-left disabled:cursor-not-allowed',
           className,
         )}
         onClick={() => (open ? setOpen(false) : openMenu())}
@@ -294,8 +294,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           onBlur?.({ target: { value: current, name: name ?? '' }, currentTarget: { value: current, name: name ?? '' } } as unknown as FocusEvent<HTMLSelectElement>)
         }}
       >
-        <span className={cn('min-w-0 truncate', selected ? undefined : 'text-admin-muted')}>{selected?.label ?? ''}</span>
-        <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-admin-muted transition', open && 'rotate-180')} aria-hidden />
+        <span className={cn('min-w-0 truncate', selected ? undefined : 'text-v5-tertiary')}>{selected?.label ?? ''}</span>
+        <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-v5-tertiary transition', open && 'rotate-180')} aria-hidden />
       </button>
       {name ? <input type="hidden" name={name} value={current} disabled={disabled} /> : null}
       {open
@@ -305,7 +305,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               id={listId}
               role="listbox"
               aria-label={typeof rest['aria-label'] === 'string' ? rest['aria-label'] : undefined}
-              className="admin-v4-select-menu overflow-auto rounded-md border border-admin bg-admin-surface p-1 shadow-admin-pop"
+              className="admin-v4-select-menu overflow-auto border p-1"
               style={menuStyle}
               onMouseDown={(event) => event.preventDefault()}
             >
@@ -319,16 +319,16 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                     aria-selected={isSelected}
                     aria-disabled={option.disabled || undefined}
                     data-index={index}
+                    data-active={index === activeIndex || undefined}
                     className={cn(
-                      'flex h-7 cursor-pointer items-center justify-between gap-2 rounded-v4-xs px-2 text-v4-sm text-admin',
-                      index === activeIndex && 'bg-accent text-accent-foreground',
+                      'flex h-v5-sm cursor-pointer items-center justify-between gap-2 rounded-v5-xs px-2',
                       option.disabled && 'cursor-not-allowed opacity-50',
                     )}
                     onMouseEnter={() => !option.disabled && setActiveIndex(index)}
                     onClick={() => choose(index)}
                   >
                     <span className="min-w-0 truncate">{option.label}</span>
-                    {isSelected ? <Check className="h-3 w-3 shrink-0 text-admin-muted" strokeWidth={2} aria-hidden /> : null}
+                    {isSelected ? <Check className="h-3 w-3 shrink-0 text-v5-secondary" strokeWidth={2} aria-hidden /> : null}
                   </div>
                 )
               })}

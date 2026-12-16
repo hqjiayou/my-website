@@ -1,9 +1,9 @@
-/** 系统管理页共用的控件类，跟壳层主题色和密度走。 */
+/** 系统管理页共用的控件类，跟壳层主题色和密度走（V5 默认密度：控件 28、13px）。 */
 
 const adminFocusRing = 'admin-focus-ring'
 
 const adminFieldChrome =
-  'admin-field-chrome h-[var(--admin-control-height)] rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-sm text-admin outline-none placeholder:text-admin-muted transition focus:border-primary disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted'
+  'admin-field-chrome h-[var(--admin-control-height)] rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-v5-base text-admin outline-none placeholder:text-admin-muted transition focus:border-primary disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted'
 
 export const adminFieldClass = `w-full ${adminFieldChrome}`
 
@@ -13,22 +13,22 @@ export const adminFilterFieldClass = `w-36 ${adminFieldChrome}`
 export const adminFormActionsClass = 'mt-4 flex justify-end gap-2'
 
 export const adminPrimaryButtonClass =
-  `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] bg-admin-primary px-[11px] text-sm font-medium leading-5 text-admin-on-primary transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
+  `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] bg-admin-primary px-3 text-v5-base font-medium leading-5 text-admin-on-primary transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
 
 export const adminSecondaryButtonClass =
-  `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-[11px] text-sm font-medium leading-5 text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
+  `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-3 text-v5-base font-medium leading-5 text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
 
 /** 次按钮 sm 档：行内次级操作；与 md 档同一视觉家族。 */
 export const adminSecondaryButtonSmClass =
-  `inline-flex h-8 items-center justify-center gap-1 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
+  `inline-flex h-v5-sm items-center justify-center gap-1 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
 export const adminGhostButtonClass =
   `inline-flex items-center gap-1 rounded-[var(--admin-radius-sm)] border-0 bg-transparent px-2 py-1 text-xs text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
-const adminDangerSm = 'h-7 gap-1 rounded-[var(--admin-radius-sm)] px-2 text-xs'
+const adminDangerSm = 'h-v5-sm gap-1 rounded-[var(--admin-radius-sm)] px-2 text-xs'
 const adminDangerMd =
-  'h-[var(--admin-control-height)] gap-2 rounded-[var(--admin-radius-sm)] px-3 text-sm'
-const adminDangerLg = 'h-11 gap-2 rounded-[var(--admin-radius-sm)] px-4 text-sm'
+  'h-[var(--admin-control-height)] gap-2 rounded-[var(--admin-radius-sm)] px-3 text-v5-base'
+const adminDangerLg = 'h-11 gap-2 rounded-[var(--admin-radius-sm)] px-4 text-v5-base'
 
 const adminDangerSolid =
   'admin-danger-solid inline-flex items-center justify-center border border-transparent bg-admin-danger font-medium text-admin-on-danger transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60'

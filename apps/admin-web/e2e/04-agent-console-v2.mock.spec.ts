@@ -1829,11 +1829,11 @@ test.describe('Studio debt (knife 20)', () => {
 
     const publish = await hitBox44(page, 'studio-publish', null)
     expect(publish.allHit, 'Publish 44x44 hit box: ' + JSON.stringify(publish.hit)).toBe(true)
-    expect(publish.h, 'visual height stays 32 (h-8)').toBe(32)
+    expect(publish.h, 'visual height is the V5 default control (28)').toBe(28)
 
     const playground = await hitBox44(page, null, /Open playground|Close playground/i)
     expect(playground.allHit, 'Playground 44x44 hit box: ' + JSON.stringify(playground.hit)).toBe(true)
-    expect(playground.h).toBe(32)
+    expect(playground.h).toBe(28)
 
     // 顶栏仍是一行 44 高，没溢出
     const bar = await page.evaluate(() => {
@@ -1940,13 +1940,15 @@ test.describe('Studio debt (knife 20)', () => {
     await expectContrast('/ai/prompts .cm-placeholder', await clearedPlaceholderColors(page, '/ai/prompts'), 4.5)
   })
 
-  test('dark: CodeMirror placeholder is >= 4.5:1 on the oneDark background (was #888 = 3.69)', async ({ page }) => {
+  test('dark: CodeMirror placeholder is >= 4.5:1 on the V5 card surface (was oneDark #282c34)', async ({ page }) => {
     await setPrefs(page, 'dark', 'purple')
     await loginWithMocks(page)
     await page.setViewportSize({ width: 1440, height: 900 })
     const studio = await clearedPlaceholderColors(page, '/agent/42/agent')
-    // 底是 oneDark 的 #282c34 叠活动行，不是 token 面
-    expect(studio.bg.map(Math.round)).toEqual([42, 49, 61])
+    // V5：底是卡片面叠活动行（中性灰），不再是 oneDark 的蓝灰 #282c34（≈42 49 61）
+    const [r, , b] = studio.bg.map(Math.round)
+    expect(Math.abs(b - r)).toBeLessThanOrEqual(6)
+    expect(studio.bg.map(Math.round)).not.toEqual([42, 49, 61])
     await expectContrast('Studio .cm-placeholder (dark)', studio, 4.5)
     await expectContrast('/ai/prompts .cm-placeholder (dark)', await clearedPlaceholderColors(page, '/ai/prompts'), 4.5)
   })
@@ -1981,7 +1983,7 @@ test.describe('Studio debt (knife 20)', () => {
     expect(matchBg).toBe(tokenBg)
   })
 
-  test('dark: find match background is not transparent (oneDark own match colour still wins here)', async ({ page }) => {
+  test('dark: find match background is not transparent', async ({ page }) => {
     await setPrefs(page, 'dark', 'purple')
     await loginWithMocks(page)
     const { matchBg } = await searchMatchBackgrounds(page)
