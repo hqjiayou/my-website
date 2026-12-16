@@ -895,6 +895,8 @@ export default {
           truncated: '已截断',
           outputOmitted: '知识检索结果不记录正文（见引用）。',
           dropped: '本节点 I/O 超出整轮记录上限，未保存。',
+          expired: '已过保留期',
+          expiredNote: 'I/O 摘录已超过保留期并被清除，节点结构与耗时保留。',
         },
       },
       todos: {

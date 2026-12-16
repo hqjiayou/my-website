@@ -1015,6 +1015,8 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
                     spans: [
                       { spanId: 'root-e1', parentSpanId: null, kind: 'AGENT', name: 'Agent execution', status: 'ok', attributes: {}, input: null, output: null },
                       { spanId: 'tool-e1', parentSpanId: 'root-e1', kind: 'TOOL', name: 'kb_search', status: 'ok', attributes: { toolCallId: 'c1', ok: true }, input: '{"query": "hours"}', output: 'Open 9-18' },
+                      // Q7：超过保留期的摘录被清除，只留结构与 ioExpired 标记
+                      { spanId: 'tool-e2', parentSpanId: 'root-e1', kind: 'TOOL', name: 'fetch_page', status: 'ok', attributes: { toolCallId: 'c2', ok: true, ioExpired: true }, input: null, output: null },
                     ],
                   },
                 },

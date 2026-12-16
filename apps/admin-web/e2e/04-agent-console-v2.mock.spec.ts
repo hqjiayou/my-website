@@ -480,7 +480,10 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(turns).toHaveCount(1)
     await expect(turns.first()).toContainText('Turn 1')
     await expect(turns.first()).toContainText('Completed')
-    await expect(turns.first().getByTestId('trace-span-tool')).toHaveText('kb_search')
+    await expect(turns.first().getByTestId('trace-span-tool')).toHaveText(['kb_search', 'fetch_page'])
+    // Q7：过保留期的节点只显示"已过保留期"，不显示摘录
+    await expect(turns.first().getByTestId('trace-span-io-expired')).toHaveCount(1)
+    await expect(turns.first().getByTestId('trace-span-io-expired')).toHaveText('Expired')
     await expect(turns.first().getByTestId('trace-span-agent')).toHaveText('Agent execution')
     await page.getByTestId('runs-view-messages').click()
     await expect(page.getByText('Mock reply without run meta')).toBeVisible()

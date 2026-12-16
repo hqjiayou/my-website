@@ -202,7 +202,8 @@ function AiTraceSpanIo({ span, indent }: { span: AiAgentSpan; indent: number }) 
   const truncated = attributes.ioTruncated === true
   const omitted = attributes.outputOmitted === true
   const dropped = attributes.ioDropped === true
-  if (input == null && output == null && !omitted && !dropped) return null
+  const expired = attributes.ioExpired === true
+  if (input == null && output == null && !omitted && !dropped && !expired) return null
   return (
     <details
       className="mt-0.5 text-xs"
@@ -214,6 +215,11 @@ function AiTraceSpanIo({ span, indent }: { span: AiAgentSpan; indent: number }) 
         {truncated ? (
           <span className="ml-1.5 text-warning-emphasis" data-testid="trace-span-io-truncated">
             {t('aiWorkspace.preview.run.spanIo.truncated')}
+          </span>
+        ) : null}
+        {expired ? (
+          <span className="ml-1.5 text-admin-muted" data-testid="trace-span-io-expired">
+            {t('aiWorkspace.preview.run.spanIo.expired')}
           </span>
         ) : null}
       </summary>
@@ -234,6 +240,7 @@ function AiTraceSpanIo({ span, indent }: { span: AiAgentSpan; indent: number }) 
         ) : null}
         {omitted ? <p className="text-admin-muted">{t('aiWorkspace.preview.run.spanIo.outputOmitted')}</p> : null}
         {dropped ? <p className="text-admin-muted">{t('aiWorkspace.preview.run.spanIo.dropped')}</p> : null}
+        {expired ? <p className="text-admin-muted">{t('aiWorkspace.preview.run.spanIo.expiredNote')}</p> : null}
       </div>
     </details>
   )

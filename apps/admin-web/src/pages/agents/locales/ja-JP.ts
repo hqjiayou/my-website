@@ -907,6 +907,8 @@ export default {
           truncated: '切り詰め済み',
           outputOmitted: 'ナレッジ検索の結果本文は記録しません（引用を参照）。',
           dropped: 'このノードの I/O は 1 ターンの記録上限を超えたため保存されていません。',
+          expired: '保持期限切れ',
+          expiredNote: 'I/O 抜粋は保持期間を過ぎたため削除されました。ノード構造と所要時間は残ります。',
         },
       },
       todos: {

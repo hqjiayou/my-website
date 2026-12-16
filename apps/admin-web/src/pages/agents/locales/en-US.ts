@@ -908,6 +908,8 @@ export default {
           truncated: 'Truncated',
           outputOmitted: 'Knowledge search results are not recorded (see citations).',
           dropped: 'This node’s I/O exceeded the per-run limit and was not stored.',
+          expired: 'Expired',
+          expiredNote: 'I/O excerpt passed its retention period and was cleared; the span structure and timing are kept.',
         },
       },
       todos: {
