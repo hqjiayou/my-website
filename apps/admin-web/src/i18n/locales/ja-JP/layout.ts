@@ -5,6 +5,7 @@ export default {
     emptyMenus: '表示できるメニューがありません',
   },
   header: {
+    workspace: 'ワークスペース',
     subtitle: 'Agent Console',
     logout: 'ログアウト',
     anonymous: '管理者',

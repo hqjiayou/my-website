@@ -5,6 +5,7 @@ export default {
     emptyMenus: 'No menus available',
   },
   header: {
+    workspace: 'Workspace',
     subtitle: 'Agent Console',
     logout: 'Sign out',
     anonymous: 'Admin',

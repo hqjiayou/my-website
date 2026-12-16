@@ -24,6 +24,7 @@ import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useLayoutStore } from '@/stores/layout'
 import { resolveMenuTitle } from '@/utils/menu'
+import { createMenuLabelResolver } from '@/utils/menuLabel'
 import { Select } from '@/components/admin/select'
 
 /** 顶栏壳：面包屑/标题、密度、用户操作与外观设置（无全局假搜索）。 */
@@ -36,7 +37,7 @@ export function Header() {
 
   // 静态 nav（工作区子页等）优先；其余能从后端菜单派生的标题不再双维护
   const titleKey = resolveNavTitleKey(location.pathname)
-  const menuTitle = resolveMenuTitle(menus, location.pathname)
+  const menuTitle = resolveMenuTitle(menus, location.pathname, createMenuLabelResolver(tNav))
   const pageTitle = titleKey ? tNav(titleKey) : menuTitle ?? tLayout('fallbackPageTitle')
 
   return (
@@ -54,12 +55,12 @@ export function Header() {
           <Menu className="h-5 w-5" />
         </button>
 
-        {/* 面包屑：Workspace + 当前页标题（列表页也显示，避免顶栏信息空） */}
+        {/* 面包屑：工作区 + 当前页标题（列表页也显示，避免顶栏信息空） */}
         <nav
           className="mr-auto flex min-w-0 items-center gap-2.5 text-xs text-admin-muted"
           aria-label={tLayout('header.subtitle')}
         >
-          <span className="shrink-0">Workspace</span>
+          <span className="shrink-0">{tLayout('header.workspace')}</span>
           <span aria-hidden>/</span>
           <b className="truncate font-semibold text-admin">{pageTitle}</b>
         </nav>

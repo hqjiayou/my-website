@@ -23,6 +23,10 @@ import {
 
 import type { MenuNodeDto } from '@/types/rbac'
 
+import type { MenuLabelResolver } from './menuLabel'
+
+const keepMenuName: MenuLabelResolver = (_code, name) => name
+
 export interface SidebarLink {
   type: 'link'
   id: string
@@ -83,20 +87,20 @@ function sortMenus(nodes: MenuNodeDto[]): MenuNodeDto[] {
     }))
 }
 
-function toSidebarLink(node: MenuNodeDto): SidebarLink | null {
+function toSidebarLink(node: MenuNodeDto, label: MenuLabelResolver): SidebarLink | null {
   if (!node.path) return null
   return {
     type: 'link',
     id: node.menuCode,
-    label: node.menuName,
+    label: label(node.menuCode, node.menuName),
     path: node.path,
     icon: mapBackendIcon(node.icon),
   }
 }
 
-function toSidebarEntry(node: MenuNodeDto): SidebarEntry | null {
+function toSidebarEntry(node: MenuNodeDto, label: MenuLabelResolver): SidebarEntry | null {
   const childLinks = sortMenus(node.children ?? [])
-    .map(toSidebarLink)
+    .map((child) => toSidebarLink(child, label))
     .filter((item): item is SidebarLink => item != null)
 
   // 单叶子分组（如「智能体 → 智能体」）直接提升为一级，避免空壳折叠层。
@@ -108,18 +112,18 @@ function toSidebarEntry(node: MenuNodeDto): SidebarEntry | null {
     return {
       type: 'group',
       id: node.menuCode,
-      label: node.menuName,
+      label: label(node.menuCode, node.menuName),
       children: childLinks,
     }
   }
 
-  return toSidebarLink(node)
+  return toSidebarLink(node, label)
 }
 
 /** 将后端 menus 树转为侧栏可渲染结构。 */
-export function buildSidebarEntries(menus: MenuNodeDto[]): SidebarEntry[] {
+export function buildSidebarEntries(menus: MenuNodeDto[], label: MenuLabelResolver = keepMenuName): SidebarEntry[] {
   return sortMenus(menus)
-    .map(toSidebarEntry)
+    .map((node) => toSidebarEntry(node, label))
     .filter((entry): entry is SidebarEntry => entry != null)
 }
 
@@ -127,7 +131,11 @@ export function buildSidebarEntries(menus: MenuNodeDto[]): SidebarEntry[] {
  * 从后端菜单树解析顶栏标题（最长 path 前缀匹配）。
  * 用于静态 NAV 未覆盖、但侧栏已有的真实菜单页，避免再维护一份标题表。
  */
-export function resolveMenuTitle(menus: MenuNodeDto[], pathname: string): string | undefined {
+export function resolveMenuTitle(
+  menus: MenuNodeDto[],
+  pathname: string,
+  label: MenuLabelResolver = keepMenuName,
+): string | undefined {
   let best: { pathLength: number; name: string } | undefined
 
   function walk(nodes: MenuNodeDto[]) {
@@ -135,7 +143,7 @@ export function resolveMenuTitle(menus: MenuNodeDto[], pathname: string): string
       const path = node.path?.trim()
       if (path && (pathname === path || pathname.startsWith(`${path}/`))) {
         if (!best || path.length > best.pathLength) {
-          best = { pathLength: path.length, name: node.menuName }
+          best = { pathLength: path.length, name: label(node.menuCode, node.menuName) }
         }
       }
       if (node.children?.length) walk(node.children)

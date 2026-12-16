@@ -14,6 +14,7 @@ import {
   type SidebarGroup,
   type SidebarLink,
 } from '@/utils/menu'
+import { createMenuLabelResolver } from '@/utils/menuLabel'
 
 /** ≥lg 才应用桌面折叠宽；移动端抽屉始终展开宽（220），避免继承 64px 图标栏。 */
 function useDesktopSidebar() {
@@ -38,7 +39,11 @@ export function Sidebar() {
   const sidebarCollapsed = useAdminPreferencesStore((state) => state.preferences.sidebarCollapsed)
   const setSidebarCollapsed = useAdminPreferencesStore((state) => state.setSidebarCollapsed)
   const menus = useAuthStore((state) => state.menus)
-  const sidebarEntries = useMemo(() => buildSidebarEntries(menus), [menus])
+  const { t: tNav } = useTranslation('nav')
+  const sidebarEntries = useMemo(
+    () => buildSidebarEntries(menus, createMenuLabelResolver(tNav)),
+    [menus, tNav],
+  )
   const desktop = useDesktopSidebar()
   const compact = sidebarCollapsed && desktop
   const asideRef = useRef<HTMLElement>(null)

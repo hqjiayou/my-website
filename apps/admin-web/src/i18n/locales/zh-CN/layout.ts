@@ -5,6 +5,7 @@ export default {
     emptyMenus: '暂无可见菜单',
   },
   header: {
+    workspace: '工作区',
     subtitle: 'Agent Console',
     logout: '退出登录',
     anonymous: '管理员',
