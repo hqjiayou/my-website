@@ -85,6 +85,9 @@ class AgentAiMemoryInjectionTest {
     @Mock
     private com.mywebsite.agent.mapper.AgentMapper agentMapper;
 
+    @Mock
+    private com.mywebsite.agent.service.AgentLiveRuntimeBundleService liveBundleService;
+
     private AgentAiServiceImpl service;
 
     @BeforeEach
@@ -107,7 +110,7 @@ class AgentAiMemoryInjectionTest {
                 org.mockito.Mockito.mock(AgentMcpSelectionService.class),
                 agentMapper,
                 org.mockito.Mockito.mock(KnowledgeSpaceResolver.class),
-                org.mockito.Mockito.mock(com.mywebsite.agent.service.AgentLiveRuntimeBundleService.class));
+                liveBundleService);
     }
 
     @AfterEach
@@ -187,6 +190,17 @@ class AgentAiMemoryInjectionTest {
         verify(memoryService, org.mockito.Mockito.never()).storeExtracted(any(Long.class), any(Long.class), any(), any());
     }
 
+    @Test
+    void liveSnapshotMemoryModeWinsOverWorkingCopy() {
+        // V4 BE-2c：有 live 修订时按 live 快照的 memoryMode（OFF），即使工作副本已改回 ON
+        when(liveBundleService.findLiveBundle(10L)).thenReturn(java.util.Optional.of(new com.mywebsite.agent.dto.AgentRuntimeBundle(
+                null, null, null, List.of(), List.of(3L), List.of(), null, List.of(), "OFF")));
+        AgentChatRequest sent = chatWithMemoryMode("ON");
+        assertThat(sent.memories()).isNull();
+        assertThat(sent.memoryEnabled()).isFalse();
+        verify(memoryService, org.mockito.Mockito.never()).storeExtracted(any(Long.class), any(Long.class), any(), any());
+    }
+
     /** V4 BE-2a：按 agent.memory_mode 决定注入 / 抽取；执行层即使回报了抽取结果，非 ON 也不落库。 */
     private AgentChatRequest chatWithMemoryMode(String memoryMode) {
         String subject = SubjectCodes.formatAgentUserSubject(200L);
@@ -212,7 +226,8 @@ class AgentAiMemoryInjectionTest {
         agent.setId(10L);
         agent.setChainKeyEntryIds("[3]");
         agent.setMemoryMode(memoryMode);
-        when(agentMapper.selectById(10L)).thenReturn(agent);
+        // 有 live 修订时链与记忆策略都读 live 快照，不再查 agent 行
+        lenient().when(agentMapper.selectById(10L)).thenReturn(agent);
         when(modelEntryMapper.selectBatchIds(any())).thenReturn(List.of(entry));
         when(modelEntryCipher.decrypt("enc:key-3")).thenReturn("key-3");
 

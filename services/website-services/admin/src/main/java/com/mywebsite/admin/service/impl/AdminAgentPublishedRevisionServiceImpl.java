@@ -183,6 +183,7 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
         agent.setDefaultSkillIds(writeJsonOrNull(snapshot.defaultSkillIds()));
         agent.setChainKeyEntryIds(writeJsonOrNull(snapshot.chainKeyEntryIds()));
         agent.setChainCliEntryIds(writeJsonOrNull(snapshot.chainCliEntryIds()));
+        agent.setMemoryMode(snapshot.memoryMode());
         if (agentMapper.updateById(agent) == 0) {
             throw new BusinessException(ErrorCode.CONFLICT);
         }
@@ -274,7 +275,8 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                 parseEntryIds(agent.getChainKeyEntryIds()),
                 parseEntryIds(agent.getChainCliEntryIds()),
                 mcp,
-                subscribedBaseIds(agent.getId()));
+                subscribedBaseIds(agent.getId()),
+                agent.getMemoryMode());
     }
 
     private List<Long> subscribedBaseIds(long agentId) {
@@ -412,7 +414,8 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                 bundle.chainKeyEntryIds(),
                 bundle.chainCliEntryIds(),
                 new AdminAgentMcpSnapshotDto(bundle.mcp().mode(), bundle.mcp().serverNames()),
-                bundle.knowledgeBaseIds());
+                bundle.knowledgeBaseIds(),
+                bundle.memoryMode());
     }
 
     private static String normalizeNote(String note) {

@@ -116,6 +116,58 @@ class AdminAgentMemoryMvcTest extends AbstractAdminSpringBootTest {
                 .doesNotContain("userId");
     }
 
+    @Test
+    void memoryModeIsPartOfPublishedSnapshotAndRestore() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "mem_snapshot");
+        String ai = "/api/admin/agents/" + agentId + "/ai";
+
+        // 默认 ON 发布 r1：快照 memoryMode=ON，工作副本与 live 同 hash
+        mockMvc.perform(post(ai + "/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.snapshot.memoryMode").value("ON"));
+        mockMvc.perform(get(ai + "/working-copy-snapshot").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(jsonPath("$.data.unpublishedChanges").value(false));
+
+        // 改成 OFF：工作副本出现未发布改动；发布 r2 冻结 OFF
+        setMode(token, ai, "OFF");
+        mockMvc.perform(get(ai + "/working-copy-snapshot").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(jsonPath("$.data.unpublishedChanges").value(true))
+                .andExpect(jsonPath("$.data.snapshot.memoryMode").value("OFF"));
+        mockMvc.perform(post(ai + "/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.snapshot.memoryMode").value("OFF"));
+        String snapshotJson = jdbcTemplate.queryForObject(
+                "SELECT snapshot_json FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 2",
+                String.class, agentId);
+        org.assertj.core.api.Assertions.assertThat(snapshotJson).contains("\"memoryMode\":\"OFF\"");
+        String r1Json = jdbcTemplate.queryForObject(
+                "SELECT snapshot_json FROM agent_ai_published_revision WHERE agent_id = ? AND revision_no = 1",
+                String.class, agentId);
+        org.assertj.core.api.Assertions.assertThat(r1Json).doesNotContain("memoryMode");
+
+        // Restore r1 把 ON 写回工作副本
+        mockMvc.perform(post(ai + "/published-revisions/1/restore").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.workingCopy.memoryMode").value("ON"));
+        mockMvc.perform(get(ai + "/memory-policy").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(jsonPath("$.data.memoryMode").value("ON"));
+    }
+
+    private void setMode(String token, String ai, String mode) throws Exception {
+        mockMvc.perform(put(ai + "/memory-policy")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoryMode\":\"" + mode + "\"}"))
+                .andExpect(status().isOk());
+    }
+
     private void insertMemory(long agentId, long userId, String content, boolean deleted) {
         jdbcTemplate.update(
                 "INSERT INTO agent_user_memory (agent_id, user_id, content, deleted) VALUES (?, ?, ?, ?)",

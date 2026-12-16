@@ -652,7 +652,12 @@ export interface AiAgentRuntimeSnapshot {
   chainCliEntryIds: number[]
   mcp: { mode: string; serverNames: string[] }
   knowledgeBaseIds: number[]
+  /** V4 BE-2c：记忆策略；旧后端 / 旧快照可能缺省，按 ON 处理。 */
+  memoryMode?: AiAgentMemoryMode
 }
+
+/** V4 BE-2a：Agent 记忆策略。 */
+export type AiAgentMemoryMode = 'OFF' | 'READ_ONLY' | 'ON'
 
 /** 已发布修订详情（只读完整 snapshot）。 */
 export interface AiAgentPublishedRevisionDetail extends AiAgentPublishedRevisionListItem {

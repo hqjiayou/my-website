@@ -36,6 +36,9 @@ public final class AgentRuntimeBundleCodec {
             "mcp",
             "knowledgeBaseIds");
 
+    /** 可选根键（V4 BE-2c）：仅非默认值时出现；缺省＝ON。 */
+    private static final String MEMORY_MODE_KEY = "memoryMode";
+
     private static final java.util.Set<String> MCP_KEYS = java.util.Set.of("mode", "serverNames");
 
     private AgentRuntimeBundleCodec() {}
@@ -59,7 +62,7 @@ public final class AgentRuntimeBundleCodec {
         try {
             JsonNode root = CANONICAL.readTree(snapshotJson);
             requireObject(root, "snapshot");
-            requireExactKeys(root, ROOT_KEYS, "snapshot");
+            requireRootKeys(root);
             ObjectNode mcpNode = requireObject(root.get("mcp"), "mcp");
             requireExactKeys(mcpNode, MCP_KEYS, "mcp");
             String mode = textOrNull(mcpNode.get("mode"));
@@ -74,7 +77,8 @@ public final class AgentRuntimeBundleCodec {
                     longList(root.get("chainKeyEntryIds")),
                     longList(root.get("chainCliEntryIds")),
                     new AgentMcpSelection(mode.trim().toUpperCase(java.util.Locale.ROOT), stringList(mcpNode.get("serverNames"))),
-                    longList(root.get("knowledgeBaseIds")));
+                    longList(root.get("knowledgeBaseIds")),
+                    memoryModeOrDefault(root.get(MEMORY_MODE_KEY)));
         } catch (JsonProcessingException | IllegalArgumentException ex) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR);
         }
@@ -106,6 +110,10 @@ public final class AgentRuntimeBundleCodec {
         mcp.set("serverNames", stringArray(bundle.mcp().serverNames()));
         root.set("mcp", mcp);
         root.set("knowledgeBaseIds", longArray(bundle.knowledgeBaseIds()));
+        // 默认 ON 不落键：存量 agent 的工作副本 / live hash 逐字不变，「与 live 同 hash → 409」照旧成立。
+        if (!AgentMemoryModes.ON.equals(bundle.memoryMode())) {
+            root.put(MEMORY_MODE_KEY, bundle.memoryMode());
+        }
         return root;
     }
 
@@ -130,6 +138,28 @@ public final class AgentRuntimeBundleCodec {
             throw new IllegalArgumentException(label + " must be object");
         }
         return (ObjectNode) node;
+    }
+
+    private static void requireRootKeys(JsonNode root) {
+        if (root.has(MEMORY_MODE_KEY)) {
+            java.util.Set<String> withMemory = new java.util.HashSet<>(ROOT_KEYS);
+            withMemory.add(MEMORY_MODE_KEY);
+            requireExactKeys(root, withMemory, "snapshot");
+        } else {
+            requireExactKeys(root, ROOT_KEYS, "snapshot");
+        }
+    }
+
+    /** 显式写入的值必须是闭集成员（含 ON），否则视为损坏快照。 */
+    private static String memoryModeOrDefault(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return AgentMemoryModes.ON;
+        }
+        String raw = node.asText();
+        if (!AgentMemoryModes.ALL.contains(raw)) {
+            throw new IllegalArgumentException("unknown memoryMode " + raw);
+        }
+        return raw;
     }
 
     private static void requireExactKeys(JsonNode node, java.util.Set<String> expected, String label) {

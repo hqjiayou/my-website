@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * Studio Runtime Bundle 闭集快照（Publish 冻结内容，schema v1）。
  *
- * <p>仅含正式对话生效配置：Prompt／技能／双链／MCP／知识订阅。不含 appearance、CMS、
+ * <p>仅含正式对话生效配置：Prompt／技能／双链／MCP／知识订阅／记忆策略（V4 BE-2c）。不含 appearance、CMS、
  * status/kind、平台 MCP 注册表或模型入口本体。
  */
 public record AgentRuntimeBundle(
@@ -17,11 +17,31 @@ public record AgentRuntimeBundle(
         List<Long> chainKeyEntryIds,
         List<Long> chainCliEntryIds,
         AgentMcpSelection mcp,
-        List<Long> knowledgeBaseIds) {
+        List<Long> knowledgeBaseIds,
+        String memoryMode) {
 
+    /**
+     * 仍为 1：{@code memoryMode} 是向后兼容的可选键——默认 ON 不写入规范 JSON，存量快照与 hash 逐字不变，
+     * 旧快照读出即 ON（V4 BE-2c）。
+     */
     public static final int SCHEMA_VERSION = 1;
 
+    /** V81 之前的 8 字段形态：记忆策略取默认 ON。 */
+    public AgentRuntimeBundle(
+            String systemPrompt,
+            BigDecimal temperature,
+            Long promptTemplateId,
+            List<String> defaultSkillIds,
+            List<Long> chainKeyEntryIds,
+            List<Long> chainCliEntryIds,
+            AgentMcpSelection mcp,
+            List<Long> knowledgeBaseIds) {
+        this(systemPrompt, temperature, promptTemplateId, defaultSkillIds, chainKeyEntryIds, chainCliEntryIds,
+                mcp, knowledgeBaseIds, AgentMemoryModes.ON);
+    }
+
     public AgentRuntimeBundle {
+        memoryMode = AgentMemoryModes.normalize(memoryMode);
         temperature = normalizeTemperature(temperature);
         defaultSkillIds = defaultSkillIds == null ? List.of() : List.copyOf(defaultSkillIds);
         chainKeyEntryIds = chainKeyEntryIds == null ? List.of() : List.copyOf(chainKeyEntryIds);

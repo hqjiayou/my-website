@@ -46,7 +46,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
             "chainKeyEntryIds",
             "chainCliEntryIds",
             "mcp",
-            "knowledgeBaseIds");
+            "knowledgeBaseIds",
+            "memoryMode");
 
     @Autowired
     private MockMvc mockMvc;

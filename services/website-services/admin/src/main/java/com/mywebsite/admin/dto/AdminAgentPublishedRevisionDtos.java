@@ -66,7 +66,9 @@ public final class AdminAgentPublishedRevisionDtos {
             List<Long> chainKeyEntryIds,
             List<Long> chainCliEntryIds,
             AdminAgentMcpSnapshotDto mcp,
-            List<Long> knowledgeBaseIds) {}
+            List<Long> knowledgeBaseIds,
+            // V4 BE-2c：记忆策略 OFF / READ_ONLY / ON（旧快照读出为 ON）
+            String memoryMode) {}
 
     public record AdminAgentMcpSnapshotDto(String mode, List<String> serverNames) {}
 

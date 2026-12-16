@@ -601,10 +601,14 @@ public class AgentAiServiceImpl implements AgentAiService {
      * 只记日志、按 INHERIT 继续，绝不拖垮对话主流程。
      */
     /**
-     * 本 agent 的记忆策略（V4 BE-2a）：读工作副本 {@code agent.memory_mode}，缺省 / 脏值按 ON
-     * （＝V81 之前的行为）。agent 行不存在时同样按 ON，由后续校验报错。
+     * 本 agent 的记忆策略（V4 BE-2a/2c）：有 live 修订时以 live 快照为准（与 Prompt / 链同口径），
+     * 否则读工作副本 {@code agent.memory_mode}；缺省 / 脏值按 ON（＝V81 之前的行为）。
      */
     private String memoryModeFor(long agentId) {
+        java.util.Optional<AgentRuntimeBundle> live = liveRuntimeBundleService.findLiveBundle(agentId);
+        if (live.isPresent()) {
+            return live.get().memoryMode();
+        }
         AgentEntity agent = agentMapper.selectById(agentId);
         return AgentMemoryModes.normalize(agent == null ? null : agent.getMemoryMode());
     }
