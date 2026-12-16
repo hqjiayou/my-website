@@ -512,7 +512,17 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(playground.getByTestId('trace-span-tool')).toHaveText('kb_search')
     await expect(playground.getByTestId('trace-span-agent')).toHaveText('Agent execution')
     await expect(playground.getByText(/Prepare context/i)).toHaveCount(0)
-    await expect(playground.getByText(/Input \/ Output|per-node Input/i)).toBeVisible()
+    await expect(playground.getByText(/Input \/ Output|per-node Input/i).first()).toBeVisible()
+
+    // FE-3a：TOOL 节点 I/O 摘录默认折叠，展开可见脱敏 + 截断后的文本，可复制。
+    const io = playground.getByTestId('trace-span-io')
+    await expect(io).toHaveCount(1)
+    await expect(playground.getByTestId('trace-span-input')).toBeHidden()
+    await expect(io.getByTestId('trace-span-io-truncated')).toHaveText('Truncated')
+    await io.locator('summary').click()
+    await expect(playground.getByTestId('trace-span-input')).toContainText('"api_key": "[redacted]"')
+    await expect(playground.getByTestId('trace-span-output')).toContainText('…[truncated]')
+    await expect(playground.getByTestId('trace-span-output-copy')).toBeVisible()
   })
 
   test('Publish: dirty blocks; publish lists revision; repeat publish shows no-change', async ({ page }) => {

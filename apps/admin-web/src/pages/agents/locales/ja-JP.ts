@@ -272,7 +272,7 @@ export default {
       traceFuture:
         '今回の DONE に trace.spans がありません — ライブサマリーのみ表示します。本物の AGENT/TOOL spans があるときだけツリーを描き、PREPARE/MODEL は合成しません。',
       traceTreeNote:
-        '今回の span ツリーは DONE.trace 由来（AGENT + TOOL のみ）。ノード Input / Output とターン横断 Trace は未接続です。',
+        '今回の span ツリーは DONE.trace 由来（AGENT + TOOL のみ）。TOOL ノードを展開すると Input / Output の抜粋（マスク済み、長文は切り詰め）を確認できます。ターン横断 Trace は未接続です。',
       noPermission: 'プレイグラウンドには Prompt の読み取り権限が必要です。',
     },
     build: {
@@ -891,6 +891,14 @@ export default {
           running: '実行中',
           ok: '成功',
           failed: '失敗',
+        },
+        spanIo: {
+          summary: 'Input / Output',
+          input: 'Input',
+          output: 'Output',
+          truncated: '切り詰め済み',
+          outputOmitted: 'ナレッジ検索の結果本文は記録しません（引用を参照）。',
+          dropped: 'このノードの I/O は 1 ターンの記録上限を超えたため保存されていません。',
         },
       },
       todos: {

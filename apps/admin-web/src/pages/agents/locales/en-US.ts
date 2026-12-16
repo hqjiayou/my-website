@@ -273,7 +273,7 @@ export default {
       traceFuture:
         'No DONE.trace spans in this run — showing the live summary only. A span tree appears only when the stream carries real AGENT/TOOL spans; PREPARE/MODEL are never synthesized.',
       traceTreeNote:
-        'This-run span tree from DONE.trace (AGENT + TOOL only). Per-node Input / Output and cross-turn Trace are not wired yet.',
+        'This-run span tree from DONE.trace (AGENT + TOOL only). Expand a TOOL node for its Input / Output excerpt (redacted, long values truncated). Cross-turn Trace is not wired yet.',
       noPermission: 'Prompt read permission is required to use the playground.',
     },
     build: {
@@ -892,6 +892,14 @@ export default {
           running: 'Running',
           ok: 'OK',
           failed: 'Failed',
+        },
+        spanIo: {
+          summary: 'Input / Output',
+          input: 'Input',
+          output: 'Output',
+          truncated: 'Truncated',
+          outputOmitted: 'Knowledge search results are not recorded (see citations).',
+          dropped: 'This node’s I/O exceeded the per-run limit and was not stored.',
         },
       },
       todos: {

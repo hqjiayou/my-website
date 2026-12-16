@@ -1,4 +1,6 @@
+import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { cn } from '@/lib/cn'
 import type { AiAgentSpan, AiAgentTrace, AiCitation, AiRunMeta, AiRunUsage } from '@/types/ai'
@@ -28,7 +30,8 @@ const SPAN_STATUS_CLASS: Record<AiAgentSpan['status'], string> = {
 }
 
 /**
- * 轻量只读 span 树：有真实 spans 才渲染；不画 Input/Output。
+ * 轻量只读 span 树：有真实 spans 才渲染。
+ * TOOL 节点有 I/O 摘录（V4 BE-1d，Preview 才有、已脱敏 + 截断）时折叠展示，可复制；无摘录不画假 I/O。
  * 根 AGENT 在上，其子 TOOL 缩进；挂不到根的 TOOL 仍按到达序列出。
  */
 export function AiTraceSpanTree({
@@ -94,6 +97,7 @@ export function AiTraceSpanTree({
             )}
           </span>
         </div>
+        <AiTraceSpanIo span={span} indent={depth > 0 ? depth * 12 + 12 : 0} />
         {kids.length ? (
           <ul className="mt-0.5 space-y-0.5">
             {kids.map((child, index) => renderSpan(child, depth + 1, index === kids.length - 1))}
@@ -108,6 +112,99 @@ export function AiTraceSpanTree({
       {orderedRoots.map((span, index) => renderSpan(span, 0, index === orderedRoots.length - 1))}
       {orphanTools.map((span, index) => renderSpan(span, orderedRoots.length ? 1 : 0, index === orphanTools.length - 1))}
     </ul>
+  )
+}
+
+function spanIoText(value: unknown): string | null {
+  if (value == null) return null
+  if (typeof value === 'string') return value
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch {
+    return String(value)
+  }
+}
+
+function AiTraceSpanIoBlock({ label, text, testId }: { label: string; text: string; testId: string }) {
+  const { t } = useTranslation('common')
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success(t('actions.copied'))
+    } catch {
+      toast.error(t('error.unknown'))
+    }
+  }
+
+  return (
+    <div className="space-y-0.5">
+      <div className="flex items-center justify-between gap-2 text-admin-muted">
+        <span>{label}</span>
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className="admin-focus-ring inline-flex items-center rounded p-0.5 transition hover:bg-admin-surface-muted"
+          title={t('actions.copy')}
+          aria-label={`${t('actions.copy')} ${label}`}
+          data-testid={`${testId}-copy`}
+        >
+          <Copy className="h-3 w-3" aria-hidden />
+        </button>
+      </div>
+      <pre
+        className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-admin-surface-muted p-1.5 font-mono text-xs leading-snug text-admin"
+        data-testid={testId}
+      >
+        {text}
+      </pre>
+    </div>
+  )
+}
+
+/** 单节点 I/O 摘录：默认折叠；截断 / 省略 / 超预算丢弃都明示，不猜测原文。 */
+function AiTraceSpanIo({ span, indent }: { span: AiAgentSpan; indent: number }) {
+  const { t } = useTranslation('sites')
+  const input = spanIoText(span.input)
+  const output = spanIoText(span.output)
+  const attributes = span.attributes ?? {}
+  const truncated = attributes.ioTruncated === true
+  const omitted = attributes.outputOmitted === true
+  const dropped = attributes.ioDropped === true
+  if (input == null && output == null && !omitted && !dropped) return null
+  return (
+    <details
+      className="mt-0.5 text-xs"
+      style={indent ? { paddingLeft: indent } : undefined}
+      data-testid="trace-span-io"
+    >
+      <summary className="admin-focus-ring cursor-pointer select-none rounded text-admin-muted hover:text-admin">
+        {t('aiWorkspace.preview.run.spanIo.summary')}
+        {truncated ? (
+          <span className="ml-1.5 text-warning-emphasis" data-testid="trace-span-io-truncated">
+            {t('aiWorkspace.preview.run.spanIo.truncated')}
+          </span>
+        ) : null}
+      </summary>
+      <div className="mt-1 space-y-1.5">
+        {input != null ? (
+          <AiTraceSpanIoBlock
+            label={t('aiWorkspace.preview.run.spanIo.input')}
+            text={input}
+            testId="trace-span-input"
+          />
+        ) : null}
+        {output != null ? (
+          <AiTraceSpanIoBlock
+            label={t('aiWorkspace.preview.run.spanIo.output')}
+            text={output}
+            testId="trace-span-output"
+          />
+        ) : null}
+        {omitted ? <p className="text-admin-muted">{t('aiWorkspace.preview.run.spanIo.outputOmitted')}</p> : null}
+        {dropped ? <p className="text-admin-muted">{t('aiWorkspace.preview.run.spanIo.dropped')}</p> : null}
+      </div>
+    </details>
   )
 }
 

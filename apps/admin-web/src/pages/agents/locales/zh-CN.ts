@@ -270,7 +270,7 @@ export default {
       traceNote: '本轮执行摘要：来自当前预览流的真实字段，不是完整 Trace（跨轮 span 与输入输出树尚未接入）。',
       traceFuture:
         '本轮 DONE 无 trace.spans — 仅展示直播摘要。有真实 AGENT/TOOL spans 才画树；永不合成 PREPARE/MODEL。',
-      traceTreeNote: '本轮 span 树来自 DONE.trace（仅 AGENT + TOOL）。节点 Input / Output 与跨轮 Trace 尚未接入。',
+      traceTreeNote: '本轮 span 树来自 DONE.trace（仅 AGENT + TOOL）。TOOL 节点可展开 Input / Output 摘录（已脱敏，超长截断）；跨轮 Trace 尚未接入。',
       noPermission: '没有 Prompt 读取权限，无法试跑。',
     },
     build: {
@@ -879,6 +879,14 @@ export default {
           running: '执行中',
           ok: '成功',
           failed: '失败',
+        },
+        spanIo: {
+          summary: 'Input / Output',
+          input: 'Input',
+          output: 'Output',
+          truncated: '已截断',
+          outputOmitted: '知识检索结果不记录正文（见引用）。',
+          dropped: '本节点 I/O 超出整轮记录上限，未保存。',
         },
       },
       todos: {

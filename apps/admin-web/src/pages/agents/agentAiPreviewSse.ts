@@ -166,8 +166,9 @@ export function toAgentTrace(value: unknown): AiAgentTrace | null {
         span.attributes && typeof span.attributes === 'object' && !Array.isArray(span.attributes)
           ? (span.attributes as Record<string, unknown>)
           : {},
-      input: null,
-      output: null,
+      // BE-1d：只接受文本摘录（服务端已脱敏 + 截断）；其它形状一律视为无 I/O，不渲染猜测内容。
+      input: typeof span.input === 'string' ? span.input : null,
+      output: typeof span.output === 'string' ? span.output : null,
     })
   }
   if (spans.length === 0) return null

@@ -1042,7 +1042,10 @@ export interface AiAgentSpan {
   endedAt?: string | null
   durationMs?: number | null
   attributes?: Record<string, unknown>
-  /** 形状预留；本刀恒 null，UI 不渲染假 I/O。 */
+  /**
+   * 无摘录为 null。ADMIN_PREVIEW 的 TOOL 节点可为脱敏 + 截断后的文本（V4 BE-1d）；
+   * 截断见 attributes.ioTruncated，知识检索省略输出见 attributes.outputOmitted，超预算丢弃见 attributes.ioDropped。
+   */
   input?: unknown
   output?: unknown
 }

@@ -52,9 +52,10 @@ export function buildMockDoneTrace(options: {
       startedAt: '2026-12-10T12:00:00.100Z',
       endedAt: '2026-12-10T12:00:00.180Z',
       durationMs: 80,
-      attributes: { toolCallId, ok: true },
-      input: null,
-      output: null,
+      attributes: { toolCallId, ok: true, ioTruncated: true },
+      // BE-1d：Preview TOOL 节点带脱敏 + 截断后的文本摘录。
+      input: '{"query": "opening hours", "api_key": "[redacted]"}',
+      output: 'Opening hours: 9:00–18:00 …[truncated]',
     })
   }
   return {
