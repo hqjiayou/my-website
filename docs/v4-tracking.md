@@ -45,7 +45,7 @@ source_of_truth: code（dev@3aceb9b）
 | FE-2a | Studio 暗色 | 未开始 | M | 否（V4 无暗色稿，需拍板） |
 | FE-2b | IBM Plex 字体 | 未开始 | M | 是（待 owner 重新确认） |
 | FE-2c | 圆角 4/5/7 与字号 13.5/12.5/11/10.5 档 | 未开始 | M | 否（需先改 DESIGN_SYSTEM 档位） |
-| FE-2d | sonner Toaster 的 V3 皮肤 | 未开始 | S | **是** |
+| FE-2d | sonner Toaster 的 V3 皮肤 | 已完成（batch 2，直推 dev） | S | **是** |
 | FE-2e | `chart-1..4` 色漂移 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-2f | `DataTableRowActions` 的 V3 皮肤 | 已关闭 | — | — |
 | **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 未开始 | L | 部分 |
@@ -58,17 +58,17 @@ source_of_truth: code（dev@3aceb9b）
 | FE-4a | 390px 触控区 <44px | 部分完成（batch 1 PR）：Publish/Playground 命中区已达标；Playground 头折行待 Q6 | S | **是** |
 | FE-4b | UserMenu 下拉的 Esc / 方向键 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-4c | 退出绕过未保存守卫 | 已完成 | — | — |
-| FE-4d | 非 Studio 草稿未登记 dirty store | 未开始 | M | **是** |
+| FE-4d | 非 Studio 草稿未登记 dirty store | 已完成（batch 2，按 Q9 默认：仅弹窗，无页面级 blocker） | M | **是** |
 | **FE-5** | CI 截图闸仍 V3、无 V4 闸 | 未开始 | M | **是** |
 | FE-5a | 增加 Studio V4 截图矩阵（命名与产物） | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-5b | 可选：像素基线 `toHaveScreenshot` | 未开始 | M | 是（有字体一致性前提） |
 | **FE-6** | 硬编码色 / 越档字号 / 无 lint（总项） | 未开始 | M | 部分 |
-| FE-6a | 登录页 41 行 hex + 19 处任意色值 | 未开始 | S | 是（与 FE-1g 取舍） |
+| FE-6a | 登录页 41 行 hex + 19 处任意色值 | 已完成（batch 2，按 Q4 默认：只 token 化、视觉不变） | S | 是（与 FE-1g 取舍） |
 | FE-6b | 35 处 `text-[Npx]` 越档 | 未开始 | M | 否（依赖 FE-2c 决策） |
 | FE-6c | 无 lint / 脚本强制 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 部分完成（batch 1 PR）：①②③已处理，④ROADMAP 未动 | S | **是** |
 | **BE-1** | Java 侧 Trace 落库 | 进行中 | M | 部分 |
-| BE-1a | ERROR 无 DONE 的轮落库 | 未开始 | M | **是** |
+| BE-1a | ERROR 无 DONE 的轮落库 | 已完成（batch 2） | M | **是** |
 | BE-1b | Portal 来源的 Trace 落库/可见性 | 未开始 | M | 否（产品决策） |
 | BE-1c | 跨轮聚合读接口（必要时独立表） | 未开始 | M | 否 |
 | BE-1d | span input/output 的采集、截断与脱敏 | 未开始 | L | 否（Python + Java + 契约） |
@@ -81,8 +81,8 @@ source_of_truth: code（dev@3aceb9b）
 | BE-2e | 用户级记忆存取与注入 | 已完成 | — | — |
 | **BE-3** | 并发发布保护（V78） | 未开始 | M | **是** |
 | BE-3a | 发布号竞争：行锁 + `DuplicateKeyException→409` | 已完成（batch 1 PR，待合并） | S | **是** |
-| BE-3b | 前置条件 `expectedLiveRevisionNo`（Publish / Set-live / Restore） | 部分完成（batch 1 PR）：Publish/Set-live 已有前置条件；Restore 仅加行锁，无前置条件 | S | 是（与 3a 同刀更好） |
-| BE-3c | 前端 409 提示与自动刷新 | 未开始 | S | 否（依赖 3b） |
+| BE-3b | 前置条件 `expectedLiveRevisionNo`（Publish / Set-live / Restore） | 已完成（batch 1 Publish/Set-live；batch 2 补 Restore 前置条件） | S | 是（与 3a 同刀更好） |
+| BE-3c | 前端 409 提示与自动刷新 | 已完成（batch 2） | S | 否（依赖 3b） |
 | BE-3d | PG 并发集成测试 | 已完成（batch 1 PR，待合并） | S | 是 |
 
 ## 2. 前端
@@ -164,7 +164,8 @@ source_of_truth: code（dev@3aceb9b）
   Studio 组件把 `text-[13px]` 之类改成 `text-studio-base`（与 FE-6b 同批）。
 - 验证：e2e `04` 增 `getComputedStyle` 断言；对 prototype.html 做并排截图。
 
-**FE-2d sonner Toaster** — 状态：未开始；体量 S；独立：**是**。
+**FE-2d sonner Toaster** — 状态：**已完成（batch 2）**；体量 S；独立：**是**。
+- **实施记录（batch 2）**：新增 `router/studioPath.ts`（`isAgentStudioPath`，布局与 Toaster 共用）与 `components/admin/appToaster.tsx`（Studio 路由下 Toaster 加 `studio-skin-v4`）；`theme.css` 用 `:root:not(.dark) [data-sonner-toaster].studio-skin-v4` 覆写 sonner 的 `--normal-bg/-border/-text` 与阴影（实测：sonner 的 className 落在 toaster 容器上，变量可继承）。仅浅色，暗色随 Q2。e2e 断言 Studio 内 toast 底/边/字色为 V4 值、非 Studio 页无作用域类。
 - 证据：`src/main.tsx:23` `<Toaster position="top-right" />` 渲染在 body 下，`.studio-skin-v4` 作用域盖不到；Studio 里 Publish / Save / Restore / Set live 都用 `toast.*`（`agentWorkspaceLayout.tsx`、`agentAiPromptPanel.tsx`、`AgentStudioVersionsPane.tsx` 等）。§27 记"Toaster 不处理"是**当时取舍**。
 - 方案：新增 `components/admin/appToaster.tsx`，用路由匹配给 Toaster 挂作用域类（sonner 的 `className` 落在 toaster 容器上，toast 继承 CSS 变量；**实施时需实测变量继承**）：
   ```tsx
@@ -244,7 +245,8 @@ source_of_truth: code（dev@3aceb9b）
 
 **FE-4c 退出绕过守卫** — 状态：**已完成**。证据：`header.tsx:80-110` `useSyncExternalStore(subscribeUnsavedDirty…)`，`unsavedDirty = prop ?? storeDirty`；全局 Header 不传 prop 即走 store；e2e `04` 覆盖。残留（by design，不做）：401/会话过期跳登录页一律放行（`useUnsavedChangesGuard.tsx` "401 / 主动登出进登录页不得被草稿永久卡住"）。
 
-**FE-4d 非 Studio 草稿未登记 dirty store** — 未开始；M；独立：是。
+**FE-4d 非 Studio 草稿未登记 dirty store** — **已完成（batch 2，Q9 取默认：只做弹窗关闭确认，不挂页面级 blocker）**；M；独立：是。
+- **实施记录（batch 2）**：`FormDialog` 增可选 `dirty`：有草稿时按实例 key 登记 dirty store（Studio 离开守卫 / 退出登录确认可见），遮罩 / Esc / 右上角关闭先弹 `common.unsavedChanges` 确认；保存成功与显式"取消"按钮仍直接关。新增 `hooks/useDraftDirty`（打开时快照、结构比较）。已接入：Prompt 模板、链模板、菜单、模型通道（API Key 通道 / 模型条目 / 未归属模型）。e2e（`09`）覆盖未改直接关、Esc/遮罩弹确认、改回原值不拦。**未做**：页面级长表单（settings / mcpServers / knowledgeBases / userEdit）与全局 blocker——属 Q9 的另一选项；其余 FormDialog 调用方（多为删除确认或无本地草稿）未接。
 - 证据：`useUnsavedDirtyKey` 只有 3 处引用（`agentAiPromptPanel`、`agentAiRuntimePanel`、`agentAiChainPresetSection`）；非 Studio 页面**不调用** `useUnsavedChangesGuard`，所以 `beforeunload` 和路由内跳转都不拦；`FormDialog` 有 28 个使用文件，表单草稿关闭即丢。
 - 方案：分两层。①在 `FormDialog` 增可选 `dirty?: boolean` + 关闭时确认（复用 `common.unsavedChanges` 文案）；②对**页面级**长表单（`settingsPage.tsx` 651 行、`mcpServersPage.tsx` 1003 行、`knowledgeBasesPage.tsx` 1062 行、`promptTemplatesPage.tsx`、`userEditPage.tsx`）登记 `useUnsavedDirtyKey`，并在 `layouts/index.tsx` 的非 Studio 分支挂一次 `useUnsavedChangesGuard()`（现仅 Studio 布局调用）：
   ```tsx
@@ -285,7 +287,8 @@ source_of_truth: code（dev@3aceb9b）
 
 ### FE-6 硬编码色 / 越档字号 / 无强制
 
-**FE-6a 登录页** — 未开始；S；独立：是（若 FE-1g 近期要重做登录，则本条并入 1g，别做两遍，见 Q4）。
+**FE-6a 登录页** — **已完成（batch 2，Q4 取默认：单做 token 化、视觉不变；FE-1g 重做时再定配色）**；S；独立：是。
+- **实施记录（batch 2）**：`loginPage.tsx` 全部 hex / `bg-[#…]` / 白色与暗角 rgba 改 `rgb(var(--login-*))`，`theme.css` 新增 50 个 `--login-*`。**与方案差异**：场景现状不随主题变化，为保持视觉不变只在 `:root` 定义，未写占位深色值（深色专用值待 owner 看图）。海草 `PixelSeaweed` 原把 hex 拼进 className（无 `bg-`）从未生效，按"视觉不变"移除死字符串（要上色属视觉变更）。截图对比浅 1440 / 浅 390 / 深 1440：逐像素最大通道差 1/255（渐变取整），无可见差异。FE-6c 基线 hex 67 → 0。
 - 证据（已核对）：`pages/login/loginPage.tsx` 有 41 行真 hex（如 `:192` `linear-gradient(… #dff6ff … #5ec0e8)`、`:198` `bg-[#ffe566]`、`:201` `boxShadow: '12px 0 0 #ffe566, …'`）+ 19 处 `bg-[#…]/text-[#…]` 任意色值；全仓其余文件**零**真 hex 色、零 Tailwind 原生色类。
 - 方案：不改视觉，把场景色抽成 `theme.css` 的 `--login-*` 变量（浅/深成对，规范要求），组件里改 `bg-[rgb(var(--login-sun))]` 与 `style={{ background: 'var(--login-sky)' }}`：
   ```css
@@ -328,7 +331,8 @@ source_of_truth: code（dev@3aceb9b）
 
 **已完成（BE-1e）**：Preview 流式 `DONE.trace` → `AdminAiPreviewServiceImpl.java:~591` `recordPreviewExchange` → `AdminAiConversationServiceImpl.java:126-165` 先落 ASSISTANT 再回填 `trace.conversationId / assistantMessageId`，写入 `agent_ai_message.agent_meta`（TEXT，V21）；读回 `GET …/messages`；测试 `AdminAiManagementMvcTest`、`AgentTraceWireTest`。
 
-**BE-1a ERROR 无 DONE 的轮落库** — 未开始；M；独立：是。
+**BE-1a ERROR 无 DONE 的轮落库** — **已完成（batch 2）**；M；独立：是。
+- **实施记录（batch 2）**：在流转发回调里遇到 `ERROR`（且无 DONE）时解析 `trace`，**只信** `status` ∈ error/cancelled/interrupted 且 `rootSpanId` 在 `spans` 中的树；可信则复用 `recordPreviewExchange` 落 USER + 空 content 的 ASSISTANT（`agent_meta.trace` 为失败树、usage 归零、不记账），并在转发 ERROR **之前**发 `CONVERSATION`（前端读到 ERROR 即停止读流）。**与方案差异**：未新增 `recordPreviewFailure`，复用现有方法；无迁移（`content` 为 `TEXT NOT NULL` 无 CHECK，空串合法）。落库异常只告警不影响 ERROR 透传。前端：会话面板与试聊恢复消息显示"本轮失败"，续聊 history 剔除失败轮（含其 USER）。契约 `AGENT_TRACE_CONTRACT` / `ADMIN_API_CONTRACT` 已同步。MVC 两例（落库 / 无 trace、completed、根 span 缺失均不落）。
 - 证据：`AdminAiPreviewServiceImpl.java:~588` 只在 `StringUtils.hasText(doneReply)` 时落库，注释明写"失败/无 DONE 不落库、不发 CONVERSATION"；契约明说 ERROR 可带 `status=error` 同形 trace，但**不落**。
 - 方案：流转发 lambda 里增加 `errorTrace` 捕获（`"ERROR".equals(event)` 时解析 `trace`，**只信真实根 / 已发生 TOOL**，ADR-0004）；流结束若 `doneReply` 为空且 `errorTrace != null`，调用新增 `AdminAiConversationService.recordPreviewFailure(agentId, conversationId, userMessage, runMeta)`：插入 USER 消息 + 一条 `ROLE_ASSISTANT` 消息，`content=""`，`agent_meta` 带 `trace.status="error"`。
   - 约束：先查 `agent_ai_message.content` 是否 NOT NULL / 有 CHECK；若有，需 **V81** 放宽或用占位文本（但占位会污染历史展示——更倾向放宽）。
@@ -423,7 +427,8 @@ source_of_truth: code（dev@3aceb9b）
   ```
   备选：`SELECT pg_advisory_xact_lock(agentId)`；H2 测试库不支持 `FOR UPDATE` 的差异需在 MVC 测试里用 mock，真并发走 3d 的 PG 测试。`@Transactional` 已在方法上（`:70` `:104`）。
 
-**BE-3b 前置条件** — 未开始；S；独立：是。端点形状（向后兼容，字段可选）：
+**BE-3b 前置条件** — **已完成（batch 1 + batch 2）**；S；独立：是。端点形状（向后兼容，字段可选）：
+- **实施记录（batch 2）**：Restore 接受可选 body `{expectedLiveRevisionNo?, expectedWorkingCopyHash?}`，持锁后比较；live 不符 → 409 + `data.currentLiveRevisionNo`（与 publish/set-live 同形），工作副本哈希不符 → 409 + `data.currentWorkingCopyHash`（`AdminWorkingCopyConflictException`）。前端 Restore 只带 `expectedWorkingCopyHash`。`ADMIN_API_CONTRACT.md` 已更新；MVC 两例。
 - **实施记录（batch 1）**：Publish 与 Set-live 请求体新增可选 `expectedLiveRevisionNo`（从未发布=0，缺省不校验，负数 400），不一致 → 409 + `data.currentLiveRevisionNo`（`AdminLiveRevisionConflictException` + 专用 handler，不改 common）。**未做**：Restore 的 `expectedWorkingCopyHash` 前置条件（Restore 只有 3a 的行锁）。无迁移。
   ```
   POST /api/admin/agents/{agentId}/ai/published-revisions
@@ -436,7 +441,9 @@ source_of_truth: code（dev@3aceb9b）
   `AdminAgentPublishRequest`（现仅 `note`，`AdminAgentPublishedRevisionDtos.java:13`）加 `Integer expectedLiveRevisionNo`；服务端在持锁后比较 `agent.getLiveRevisionNo()`（`null` 与"从未发布"用 `0` 表示）。**不新增列、不新增迁移**；也不复用 `agent.version`（V78 注释已明确不复用）。需同步 `ADMIN_API_CONTRACT.md:24` 与 `API_CHANGE_POLICY.md`（可选字段属兼容变更）。
 - 验证：MVC：期望值不符 → 409 且 `data.currentLiveRevisionNo` 正确；缺省 → 行为同旧；符合 → 成功。
 
-**BE-3c 前端 409 提示** — 未开始；S；独立：否。现状：`AgentStudioVersionsPane.tsx:649-653` 把 409 一律显示"已是线上"（`studio.versions.setLiveAlready`），`agentWorkspaceLayout.tsx:132` 的 Publish 409 提示"无变更"。**两种 409 含义不同**，需用 `data.currentLiveRevisionNo` 区分："与 live 一致"（旧语义）vs "线上版本已变（现为 rN）"（新语义），后者提示并 `invalidateQueries` 刷新 revisions / working-copy-snapshot；API 层 `aiAgentRuntimeApi.ts:131,171` 把 `liveRevisionNo` 作为 `expectedLiveRevisionNo` 传入。i18n 增 zh/en/ja 三条。验证：e2e mock 构造 409 + data，断言文案与刷新。
+**BE-3c 前端 409 提示** — **已完成（batch 2）**；S；独立：否。
+- **实施记录（batch 2）**：`ApiError` 带回 `data`；新增 `pages/agents/revisionConflict.ts` 区分旧 409（`data` 为空：无变更 / 已是线上）与新 409（`data.currentLiveRevisionNo` / `data.currentWorkingCopyHash`）。Publish 与 Set-live 发送 `expectedLiveRevisionNo`（取自页面已加载的 working-copy / revisions），过期 → 专用提示并 `invalidateQueries` 刷新 revisions 与工作副本。i18n zh/en/ja。e2e mock 两例。
+- 原方案：现状：`AgentStudioVersionsPane.tsx:649-653` 把 409 一律显示"已是线上"（`studio.versions.setLiveAlready`），`agentWorkspaceLayout.tsx:132` 的 Publish 409 提示"无变更"。**两种 409 含义不同**，需用 `data.currentLiveRevisionNo` 区分："与 live 一致"（旧语义）vs "线上版本已变（现为 rN）"（新语义），后者提示并 `invalidateQueries` 刷新 revisions / working-copy-snapshot；API 层 `aiAgentRuntimeApi.ts:131,171` 把 `liveRevisionNo` 作为 `expectedLiveRevisionNo` 传入。i18n 增 zh/en/ja 三条。验证：e2e mock 构造 409 + data，断言文案与刷新。
 
 **BE-3d PG 并发集成测试** — 未开始；S；独立：是。放在 `persistence-verify-pg` profile（CI `backend-ci.yml:60` 单独步骤，`AdminAgentPersistenceVerifyPgTest` 同风格）：两个线程用 `CountDownLatch` 同时 `publish` 同一 agent（内容不同需先改工作副本），断言：**一成功一 409、无 500、修订号连续、`live_revision_no` 等于较大者**；再测 `setLive` 与 `publish` 交叉。运行：`mvn -B -ntp -Ppersistence-verify-pg test`（工作目录 `services/website-services`）。
 - **实施记录（batch 1）**：`AdminAgentPublishConcurrencyVerifyPgTest`（tag verifyPg）三例；变异验证：去掉 `FOR UPDATE` 后 2 例失败。本机无 Docker，是对本机 PG 17（`VERIFY_PG_*`）跑的，**CI 的 Testcontainers 路径未在本机验证**。
