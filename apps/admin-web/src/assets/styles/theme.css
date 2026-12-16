@@ -223,6 +223,22 @@ html.dark[data-primary-color='orange'] {
   color: rgb(var(--muted-foreground));
 }
 
+/*
+ * Studio 亮色的 toast（FE-2d）：sonner 的 Toaster 渲染在 body 下，由 AppToaster 在 Studio 路径给容器补挂 .studio-skin-v4。
+ * sonner 自带色板（--normal-*，选择器 [data-sonner-toaster][data-sonner-theme=light]）不读站点 token，这里改指 Studio token：
+ * 白底、v4 --line-strong 边、--ink 字、与账户菜单同一档弹层阴影。success / error 等富色未启用（未开 richColors），不动。
+ * 暗色与非 Studio 不匹配本规则，保持原样。
+ */
+:root:not(.dark) [data-sonner-toaster].studio-skin-v4 {
+  --normal-bg: rgb(var(--card));
+  --normal-border: rgb(var(--border));
+  --normal-text: rgb(var(--foreground));
+}
+
+:root:not(.dark) [data-sonner-toaster].studio-skin-v4 [data-sonner-toast] {
+  box-shadow: var(--shadow-pop);
+}
+
 /* 密度偏好：default 对齐 V3 24px 边距、34px 导航/控件 */
 html[data-density='comfortable'] {
   --admin-page-padding: 1.75rem;

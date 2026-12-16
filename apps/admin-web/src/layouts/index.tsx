@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { matchPath, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 import { applyPreferencesToDocument } from '@/config/preferences'
 import { cn } from '@/lib/cn'
-import { ROUTES } from '@/router/config/routePaths'
+import { isAgentStudioPath } from '@/router/studioPath'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 
 import { Header } from './components/header'
@@ -18,8 +18,7 @@ import { Sidebar } from './components/sidebar'
 /** 进入某个 Agent（/agent/:数字id/**）后由 Agent Studio 接管整屏；列表 /agent 与 /agent/create 不算。 */
 function useIsAgentStudioPath() {
   const { pathname } = useLocation()
-  const match = matchPath({ path: ROUTES.apps.agentDetailPattern, end: false }, pathname)
-  return match != null && /^\d+$/.test(match.params.agentId ?? '')
+  return isAgentStudioPath(pathname)
 }
 
 export function AdminLayout() {

@@ -1858,6 +1858,31 @@ test.describe('Studio debt (knife 20)', () => {
     await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
   })
 
+  test('FE-2d: Studio toasts use Studio v4 tokens in light; the Agents list toaster is unchanged', async ({ page }) => {
+    await setPrefs(page, 'light', 'purple')
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByTestId('studio-publish')).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('studio-publish').click()
+    const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: /Published as revision 1/ })
+    await expect(toastEl).toBeVisible()
+    await expect(page.locator('[data-sonner-toaster]')).toHaveClass(/studio-skin-v4/)
+    const studio = await toastEl.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return { bg: s.backgroundColor, border: s.borderTopColor, color: s.color }
+    })
+    expect(studio).toEqual({ bg: 'rgb(255, 255, 255)', border: 'rgb(212, 212, 216)', color: 'rgb(24, 24, 27)' })
+
+    // 离开 Studio：toaster 不再挂 Studio 作用域（非 Studio 页沿用 sonner 默认色）
+    await page.goto('/agent')
+    await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible({ timeout: 20_000 })
+    const outside = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('[data-sonner-toaster]')).some((el) => el.classList.contains('studio-skin-v4')),
+    )
+    expect(outside).toBe(false)
+  })
+
   async function clearedPlaceholderColors(page: Page, path: string) {
     await page.goto(path)
     const box = page.locator('.cm-content').first()
