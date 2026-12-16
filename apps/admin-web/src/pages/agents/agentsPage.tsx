@@ -28,7 +28,7 @@ import { AgentCreateDialog } from './agentCreateDialog'
 import { Select } from '@/components/admin/select'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
-const AGENT_LIST_KEYS = ['status', 'type'] as const
+const AGENT_LIST_KEYS = ['q', 'status', 'type'] as const
 
 /**
  * Agent 列表（V5 列表模板，DESIGN_SYSTEM §11.7）：页头放新建 → 工具栏（状态 / 类型立即生效，同步 URL；列管理在右）→ 表格（行 36）→ 分页（页码 / 每页同步 URL）。
@@ -46,17 +46,18 @@ export function AgentsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   // V5 列表模板（§11.7）：状态 / 类型 / 页码 / 每页同步 URL（服务端分页）
   const list = useListUrlState(AGENT_LIST_KEYS)
-  const { status: statusFilter, type: agentTypeFilter } = list.values
+  const { q, status: statusFilter, type: agentTypeFilter } = list.values
   const pageNum = list.page
   const pageSize = list.pageSize
 
   const sitesQuery = useQuery({
-    queryKey: ['sites', { pageNum, pageSize, status: statusFilter, agentType: agentTypeFilter }],
+    queryKey: ['sites', { pageNum, pageSize, status: statusFilter, agentType: agentTypeFilter, keyword: q }],
     queryFn: () =>
       agentApi.listSites({
         pageNum,
         pageSize,
         status: statusFilter || undefined,
+        keyword: q.trim() || undefined,
         agentType: agentTypeFilter || undefined,
       }),
   })
@@ -80,7 +81,7 @@ export function AgentsPage() {
   const records = sitesQuery.data?.records ?? []
   const total = sitesQuery.data?.total ?? 0
   const filteredEmpty =
-    !sitesQuery.isPending && !sitesQuery.isError && records.length === 0 && Boolean(statusFilter || agentTypeFilter)
+    !sitesQuery.isPending && !sitesQuery.isError && records.length === 0 && list.hasFilters
 
   const allColumns = useMemo<DataTableColumn<AgentListItem>[]>(
     () => [
@@ -304,6 +305,7 @@ export function AgentsPage() {
       }
       toolbar={
         <ListToolbar
+          search={{ value: q, onChange: (v) => list.setValue('q', v), placeholder: t('list.filters.searchPlaceholder') }}
           filters={
             <>
               <Select

@@ -43,6 +43,8 @@ export interface AgentListQuery {
   pageSize?: number
   status?: string
   agentType?: string
+  /** 名称 / 编码包含匹配（后端 keyword）。 */
+  keyword?: string
 }
 
 export interface AgentListItem {

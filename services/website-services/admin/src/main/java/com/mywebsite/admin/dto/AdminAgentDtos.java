@@ -96,9 +96,20 @@ public final class AdminAgentDtos {
     public record AdminAgentKindUpdateRequest(
             @NotBlank @Size(max = 16) String kind, @NotNull Integer version) {}
 
+    /**
+     * 列表查询。keyword（V5 列表模板搜索框）：对 agentName / agentCode 做不区分大小写的包含匹配，
+     * 两端空白去掉后为空则忽略；超过 64 字符截断（服务层收口）。
+     */
     public record AdminAgentListQuery(
             @Min(1) Integer pageNum,
             @Min(1) @Max(100) Integer pageSize,
             String status,
-            String agentType) {}
+            String agentType,
+            String keyword) {
+
+        /** 兼容旧调用点（无关键词）。 */
+        public AdminAgentListQuery(Integer pageNum, Integer pageSize, String status, String agentType) {
+            this(pageNum, pageSize, status, agentType, null);
+        }
+    }
 }

@@ -47,12 +47,12 @@ export default {
       documents: '{{count}} docs',
     },
     filters: {
+      searchPlaceholder: 'Search name or code',
       allStatus: 'All statuses',
       allAgentType: 'All site types',
       agentType: 'Site type',
       search: 'Search',
       reset: 'Reset',
-      serverOnlyHint: 'Server status/type filters only; name search awaits API.',
     },
     actions: {
       openWorkspace: 'Open',

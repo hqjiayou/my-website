@@ -108,6 +108,14 @@ public class AdminAgentServiceImpl implements AdminAgentService {
                 requireAgentType(query.agentType());
                 wrapper.eq(AdminAgentEntity::getAgentType, query.agentType());
             }
+            if (StringUtils.hasText(query.keyword())) {
+                // 名称或编码包含关键词；LIKE 通配符由 MyBatis-Plus 参数化，不拼接 SQL。
+                String trimmed = query.keyword().trim();
+                String keyword = trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed;
+                wrapper.and(w -> w.like(AdminAgentEntity::getAgentName, keyword)
+                        .or()
+                        .like(AdminAgentEntity::getAgentCode, keyword));
+            }
         }
         wrapper.orderByDesc(AdminAgentEntity::getId);
 

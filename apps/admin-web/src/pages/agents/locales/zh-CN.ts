@@ -47,12 +47,12 @@ export default {
       documents: '{{count}} 篇文档',
     },
     filters: {
+      searchPlaceholder: '搜索名称或编码',
       allStatus: '全部状态',
       allAgentType: '全部站点类型',
       agentType: '站点类型',
       search: '查询',
       reset: '重置',
-      serverOnlyHint: '筛选仅服务端状态/类型；名称搜索待 API。',
     },
     actions: {
       openWorkspace: '打开',

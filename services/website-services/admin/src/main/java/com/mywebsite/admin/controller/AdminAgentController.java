@@ -47,9 +47,10 @@ public class AdminAgentController {
             @RequestParam(required = false) Integer pageNum,
             @RequestParam(required = false) Integer pageSize,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String agentType) {
+            @RequestParam(required = false) String agentType,
+            @RequestParam(required = false) String keyword) {
         PageResult<AdminAgentListItemDto> data =
-                adminAgentService.listSites(new AdminAgentListQuery(pageNum, pageSize, status, agentType));
+                adminAgentService.listSites(new AdminAgentListQuery(pageNum, pageSize, status, agentType, keyword));
         return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, data));
     }
 

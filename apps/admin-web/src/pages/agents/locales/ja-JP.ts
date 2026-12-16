@@ -47,12 +47,12 @@ export default {
       documents: '文書 {{count}} 件',
     },
     filters: {
+      searchPlaceholder: '名前・コードで検索',
       allStatus: 'すべてのステータス',
       allAgentType: 'すべてのサイト種別',
       agentType: 'サイト種別',
       search: '検索',
       reset: 'リセット',
-      serverOnlyHint: 'サーバー側の状態／種別のみ。名前検索は API 待ち。',
     },
     actions: {
       openWorkspace: '開く',

@@ -44,6 +44,7 @@ const agentHttpService = {
       pageSize: query.pageSize ?? 20,
       status: query.status,
       agentType: query.agentType,
+      keyword: query.keyword,
     })
     return httpClient.get<HttpMessageBody<PageResult<AgentListItem>>>(`/admin/agents${qs}`).then(unwrapData)
   },

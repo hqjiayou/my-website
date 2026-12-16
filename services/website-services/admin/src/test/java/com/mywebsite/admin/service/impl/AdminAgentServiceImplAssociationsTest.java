@@ -8,6 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mywebsite.admin.constant.AdminAgentMessageKeys;
 import com.mywebsite.admin.dto.AdminAgentDtos.AdminAgentCreateRequest;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
@@ -212,6 +216,44 @@ class AdminAgentServiceImplAssociationsTest {
         assertThat(detail.promptTemplateId()).isEqualTo(21L);
         assertThat(entity.getPromptSystemPrompt()).isEqualTo("本地提示");
         assertThat(entity.getDefaultSkillIds()).isEqualTo("[\"s1\"]");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listSitesFiltersByKeywordOnNameOrCode() {
+        // V5 列表搜索：关键词去空白后对 agent_name / agent_code 做包含匹配（OR），参数化而非拼接。
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), AdminAgentEntity.class);
+        Page<AdminAgentEntity> page = new Page<>(1, 20);
+        page.setRecords(List.of());
+        page.setTotal(0);
+        when(adminAgentMapper.selectPage(any(), any())).thenReturn(page);
+
+        service.listSites(new AdminAgentListQuery(1, 20, null, null, "  demo  "));
+
+        ArgumentCaptor<LambdaQueryWrapper<AdminAgentEntity>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(adminAgentMapper).selectPage(any(), captor.capture());
+        LambdaQueryWrapper<AdminAgentEntity> wrapper = captor.getValue();
+        String sql = wrapper.getSqlSegment();
+        assertThat(sql).contains("agent_name LIKE").contains("OR").contains("agent_code LIKE");
+        assertThat(wrapper.getParamNameValuePairs().values()).contains("%demo%");
+    }
+
+    @Test
+    void listSitesIgnoresBlankKeyword() {
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), AdminAgentEntity.class);
+        Page<AdminAgentEntity> page = new Page<>(1, 20);
+        page.setRecords(List.of());
+        page.setTotal(0);
+        when(adminAgentMapper.selectPage(any(), any())).thenReturn(page);
+
+        service.listSites(new AdminAgentListQuery(1, 20, null, null, "   "));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<LambdaQueryWrapper<AdminAgentEntity>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(adminAgentMapper).selectPage(any(), captor.capture());
+        assertThat(captor.getValue().getSqlSegment()).doesNotContain("LIKE");
     }
 
     @Test
