@@ -838,13 +838,14 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
 
     /**
      * 观测数据序列化失败不得让已成功的一轮回滚：记日志后存 NULL。
-     * Portal 站点侧剥掉 {@code trace}（仅 ADMIN_PREVIEW 落库；SSE 白名单也不下发）。
+     * Portal 落库保留 {@code trace} 的结构与时钟、清空节点 I/O（V4 BE-1b）；SSE 白名单与站点消息 DTO 仍不下发 trace，
+     * 只在管理端会话页可见。
      */
     private String writeRunMeta(AgentRunMeta runMeta) {
         if (runMeta == null) {
             return null;
         }
-        AgentRunMeta portalMeta = runMeta.withoutTrace();
+        AgentRunMeta portalMeta = runMeta.withPortalTrace();
         if (portalMeta.equals(AgentRunMeta.EMPTY)) {
             return null;
         }

@@ -6,7 +6,7 @@ status: CURRENT
 last_verified: 2026-12-16
 ```
 
-单轮 Agent run 的执行观测 Trace（schemaVersion=1）。**生产方**：`agent-services`（DONE / 失败终态 ERROR）。**持久化**：Java 将 `DONE.trace` 写入 ASSISTANT `agent_ai_message.agent_meta.trace`（嵌 JSON，不建独立 Trace 表）；**仅 ADMIN_PREVIEW** 有非空 `DONE.reply` 时落库，并回填 `conversationId` / `assistantMessageId`。Portal 站点 SSE 白名单不下发 `trace`，Portal 落库剥掉 `trace`。旧消息无 `trace` → null，读侧不得合成树。ERROR 事件可带 `status=error` 同形 trace（形状兼容）。**BE-1a**：ADMIN_PREVIEW 中 ERROR 无 DONE 且带**可信失败 trace**（`status` ∈ error/cancelled/interrupted、`rootSpanId` 在 `spans` 中）时，Java 落 USER + 空 `content` 的 ASSISTANT（`agent_meta.trace` 为该失败树、`usage` 归零、不记账），回填 id 并在 ERROR **之前**发 `CONVERSATION`；无 trace / trace 不可信时仍不落消息。读侧以"ASSISTANT 空 content + 失败 trace"识别失败轮，续聊 history 剔除该轮。
+单轮 Agent run 的执行观测 Trace（schemaVersion=1）。**生产方**：`agent-services`（DONE / 失败终态 ERROR）。**持久化**：Java 将 `DONE.trace` 写入 ASSISTANT `agent_ai_message.agent_meta.trace`（嵌 JSON，不建独立 Trace 表）；ADMIN_PREVIEW 有非空 `DONE.reply` 时落库，并回填 `conversationId` / `assistantMessageId`。**BE-1b（Q5）**：Portal 也落库 `trace`，但**只留结构与时钟**——Java 落库前把所有节点 `input`/`output` 置 null 并去掉 `ioTruncated`/`ioDropped`/`outputOmitted`（Python 本就不为 Portal 采集 I/O）；Portal 站点 SSE 白名单与站点消息 DTO 仍不下发 `trace`，只在管理端会话页（`GET .../conversations/{id}/messages`、`.../traces`，`admin:ai-conversation:list`）可见。旧消息无 `trace` → null，读侧不得合成树。ERROR 事件可带 `status=error` 同形 trace（形状兼容）。**BE-1a**：ADMIN_PREVIEW 中 ERROR 无 DONE 且带**可信失败 trace**（`status` ∈ error/cancelled/interrupted、`rootSpanId` 在 `spans` 中）时，Java 落 USER + 空 `content` 的 ASSISTANT（`agent_meta.trace` 为该失败树、`usage` 归零、不记账），回填 id 并在 ERROR **之前**发 `CONVERSATION`；无 trace / trace 不可信时仍不落消息。读侧以"ASSISTANT 空 content + 失败 trace"识别失败轮，续聊 history 剔除该轮。
 
 ## 粒度与事件
 
@@ -72,7 +72,7 @@ last_verified: 2026-12-16
 
 ## 下一刀（明确未做）
 
-- Portal 用户侧完整 Trace（Portal 节点 I/O 不采集）
+- 终端用户可见的 Portal Trace（不做：Portal trace 只给管理端排障）
 - ERROR 轮（无 DONE）落库
 - Conversations 冒充 Trace / Rollback
 

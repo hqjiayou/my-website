@@ -102,7 +102,22 @@ public record AgentRunMeta(
 
     public static final AgentRunMeta EMPTY = new AgentRunMeta(null, null, null, null);
 
-    /** Portal 落库剥掉 trace（控体积；站点 SSE 白名单也不下发）。bundle 是归属，必须保留。 */
+    /**
+     * Portal 落库（V4 BE-1b / Q5）：保留 trace 的结构与时钟，清空全部节点 I/O；站点 SSE 白名单与站点消息 DTO 仍不下发 trace。
+     * bundle 是归属，必须保留。
+     */
+    public AgentRunMeta withPortalTrace() {
+        if (trace == null) {
+            return this;
+        }
+        AgentTrace stripped = trace.withoutIo();
+        return stripped == trace
+                ? this
+                : new AgentRunMeta(
+                        usage, tools, skillsApplied, searches, model, requestedModel, mode, citations, stripped, bundle);
+    }
+
+    /** 剥掉 trace（保留给只需过程摘要的调用方）。bundle 是归属，必须保留。 */
     public AgentRunMeta withoutTrace() {
         return trace == null
                 ? this

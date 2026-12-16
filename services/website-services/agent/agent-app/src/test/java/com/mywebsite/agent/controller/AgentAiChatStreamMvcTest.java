@@ -250,13 +250,18 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
                                     + "\"tools\":[{\"name\":\"search_site_knowledge\",\"ok\":true}],"
                                     + "\"searches\":[{\"query\":\"hours\",\"hitCount\":2,"
                                     + "\"sources\":[{\"sourceId\":\"kb:4\",\"chunkIndex\":1,\"score\":0.25}]}],"
-                                    + "\"trace\":{\"traceId\":\"must-not-persist\",\"schemaVersion\":1,"
+                                    + "\"trace\":{\"traceId\":\"portal-trace-1\",\"schemaVersion\":1,"
                                     + "\"source\":\"PORTAL\",\"status\":\"completed\","
                                     + "\"startedAt\":\"2026-12-10T12:00:00.000Z\",\"rootSpanId\":\"r1\","
                                     + "\"spans\":[{\"spanId\":\"r1\",\"parentSpanId\":null,\"kind\":\"AGENT\","
                                     + "\"name\":\"Agent execution\",\"status\":\"ok\","
                                     + "\"startedAt\":\"2026-12-10T12:00:00.000Z\",\"attributes\":{},"
-                                    + "\"input\":null,\"output\":null}]}"
+                                    + "\"input\":null,\"output\":null},"
+                                    // 即使执行层误带 I/O，Portal 落库也只留结构与时钟。
+                                    + "{\"spanId\":\"t1\",\"parentSpanId\":\"r1\",\"kind\":\"TOOL\","
+                                    + "\"name\":\"search_site_knowledge\",\"status\":\"ok\",\"durationMs\":40,"
+                                    + "\"attributes\":{\"toolCallId\":\"c1\",\"ok\":true,\"ioTruncated\":true},"
+                                    + "\"input\":\"must-not-persist-in\",\"output\":\"must-not-persist-out\"}]}"
                                     // 执行层回报的 bundle 不采信：归属以 Java prepare 解析为准。
                                     + ",\"bundle\":{\"source\":\"LIVE\",\"revisionNo\":99,\"contentHash\":\"forged\"}}");
                     return null;
@@ -277,12 +282,28 @@ class AgentAiChatStreamMvcTest extends AbstractAgentSpringBootTest {
         assertThat(process.tools()).containsExactly(new AgentAiMessageDto.Process.Tool("search_site_knowledge", true));
         assertThat(process.searches()).containsExactly(new AgentAiMessageDto.Process.Search("hours", 2));
 
-        // Portal 只落过程摘要白名单字段；DONE.trace 不进 agent_meta。
+        // V4 BE-1b：Portal 落 trace 的结构与时钟，节点 I/O 与摘录标记一律清空。
         String agentMeta = jdbcTemplate.queryForObject(
                 "SELECT agent_meta FROM agent_ai_message WHERE conversation_id = ? AND role = 'ASSISTANT'",
                 String.class,
                 conversationId);
-        assertThat(agentMeta).doesNotContain("must-not-persist").doesNotContain("\"trace\"");
+        assertThat(agentMeta).doesNotContain("must-not-persist").doesNotContain("ioTruncated");
+        JsonNode trace = new ObjectMapper().readTree(agentMeta).path("trace");
+        assertThat(trace.path("traceId").asText()).isEqualTo("portal-trace-1");
+        assertThat(trace.path("source").asText()).isEqualTo("PORTAL");
+        assertThat(trace.path("spans")).hasSize(2);
+        JsonNode toolSpan = trace.path("spans").get(1);
+        assertThat(toolSpan.path("name").asText()).isEqualTo("search_site_knowledge");
+        assertThat(toolSpan.path("durationMs").asInt()).isEqualTo(40);
+        assertThat(toolSpan.path("attributes").path("toolCallId").asText()).isEqualTo("c1");
+        assertThat(toolSpan.path("input").isNull()).isTrue();
+        assertThat(toolSpan.path("output").isNull()).isTrue();
+        // 站点用户的消息列表不下发 trace。
+        assertThat(new ObjectMapper()
+                        .findAndRegisterModules()
+                        .writeValueAsString(conversationService.listMessages(10L, 200L, conversationId)))
+                .doesNotContain("portal-trace-1")
+                .doesNotContain("spans");
         // 刀 12：Portal 落库剥 trace 但保留归属；无 live → 工作副本，伪造的 LIVE 被覆盖。
         JsonNode bundle = new ObjectMapper().readTree(agentMeta).path("bundle");
         assertThat(bundle.path("source").asText()).isEqualTo("WORKING_COPY");

@@ -1161,6 +1161,34 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     }
 
     @Test
+    void portalConversationTracesAreVisibleToAdminWithoutIo() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        jdbcTemplate.update(
+                "INSERT INTO agent_user (id, agent_id, username, status) VALUES (920011, ?, 'portal_member', 'ACTIVE')",
+                agentId);
+        jdbcTemplate.update(
+                "INSERT INTO agent_ai_conversation (id, agent_id, agent_user_id, title) VALUES (920031, ?, 920011, 'portal')",
+                agentId);
+        jdbcTemplate.update(
+                "INSERT INTO agent_ai_message (conversation_id, agent_id, role, content) VALUES (920031, ?, 'USER', 'hi')",
+                agentId);
+        // V4 BE-1b：Portal 落库的 trace 只有结构与时钟（agent-app 已清空 I/O）。
+        jdbcTemplate.update(
+                "INSERT INTO agent_ai_message (conversation_id, agent_id, role, content, agent_meta)"
+                        + " VALUES (920031, ?, 'ASSISTANT', 'hello', ?)",
+                agentId,
+                "{\"trace\":" + traceJson("019a0000-0000-7000-8000-0000000000d1", "root-d1").replace("ADMIN_PREVIEW", "PORTAL") + "}");
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/920031/traces")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].trace.source").value("PORTAL"))
+                .andExpect(jsonPath("$.data[0].trace.spans[0].input").value(nullValue()));
+    }
+
+    @Test
     void conversationTracesIsEmptyWhenNoTurnHasTrace() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);

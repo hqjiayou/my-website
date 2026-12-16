@@ -56,6 +56,59 @@ public record AgentTrace(
                 summary);
     }
 
+    /** 摘录相关的 attributes 键：清空 I/O 时一并去掉，避免留下"曾有正文"的暗示。 */
+    private static final java.util.Set<String> IO_ATTRIBUTE_KEYS = java.util.Set.of("ioTruncated", "ioDropped", "outputOmitted");
+
+    /**
+     * 只留结构与时钟（V4 BE-1b / Q5：Portal 落库）：所有节点 input/output 置 null，并去掉摘录标记。
+     * 无任何 I/O 时返回自身。
+     */
+    public AgentTrace withoutIo() {
+        boolean hasIo = spans.stream()
+                .anyMatch(span -> span != null
+                        && (span.input() != null
+                                || span.output() != null
+                                || span.attributes().keySet().stream().anyMatch(IO_ATTRIBUTE_KEYS::contains)));
+        if (!hasIo) {
+            return this;
+        }
+        List<Span> stripped = spans.stream()
+                .map(span -> {
+                    if (span == null) {
+                        return null;
+                    }
+                    Map<String, Object> attributes = new java.util.LinkedHashMap<>(span.attributes());
+                    attributes.keySet().removeAll(IO_ATTRIBUTE_KEYS);
+                    return new Span(
+                            span.spanId(),
+                            span.parentSpanId(),
+                            span.kind(),
+                            span.name(),
+                            span.status(),
+                            span.startedAt(),
+                            span.endedAt(),
+                            span.durationMs(),
+                            attributes,
+                            null,
+                            null);
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        return new AgentTrace(
+                traceId,
+                schemaVersion,
+                source,
+                conversationId,
+                assistantMessageId,
+                status,
+                startedAt,
+                endedAt,
+                durationMs,
+                rootSpanId,
+                stripped,
+                summary);
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Span(
             String spanId,
