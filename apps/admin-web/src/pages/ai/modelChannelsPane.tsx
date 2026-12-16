@@ -651,10 +651,11 @@ function UnassignedEntriesPane({
   return (
     <div className="min-w-0">
       <div className="border-b border-admin-subtle px-6 py-4">
-        <h2 className="text-xl font-semibold tracking-[-0.25px] text-admin">{t('modelChannels.unassigned')}</h2>
-        <p className="mt-1 max-w-3xl text-xs text-admin-muted">{t('modelChannels.unassignedHint')}</p>
+        <h2 className="text-v5-section text-v5-text">{t('modelChannels.unassigned')}</h2>
+        <p className="mt-1 max-w-3xl text-v5-sm text-v5-secondary">{t('modelChannels.unassignedHint')}</p>
       </div>
       <DataTable
+        density="default"
         className="rounded-none border-0"
         columns={columns}
         data={entries}

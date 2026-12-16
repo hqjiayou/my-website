@@ -37,6 +37,7 @@ import {
   adminSecondaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -83,7 +84,6 @@ export function AiKnowledgeBasesPage() {
   const canUpdate = useHasPermission(PERMISSION_CODES.aiKbUpdate)
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [spaceQuery, setSpaceQuery] = useState('')
   const [creating, setCreating] = useState(false)
   const [createName, setCreateName] = useState('')
   const [createOwnerId, setCreateOwnerId] = useState('')
@@ -95,6 +95,18 @@ export function AiKnowledgeBasesPage() {
   const [failuresOpen, setFailuresOpen] = useState(true)
 
   const selectedBaseId = parseBaseId(searchParams.get('base'))
+  // V5 列表模板（§11.7）：空间搜索同步 URL（q），与 base / panel 一起可分享、刷新保留
+  const spaceQuery = searchParams.get('q') ?? ''
+  const setSpaceQuery = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set('q', value)
+        else next.delete('q')
+        return next
+      },
+      { replace: true },
+    )
   const panel = parsePanel(searchParams.get('panel'))
 
   const basesQuery = useQuery({
@@ -345,19 +357,19 @@ export function AiKnowledgeBasesPage() {
             {canUpdate ? (
               <button
                 type="button"
-                className={adminSecondaryButtonClass}
+                className={v5SecondaryButtonClass}
                 disabled={reembedMutation.isPending}
                 onClick={() => setConfirmingReembed(true)}
               >
-                <RefreshCw className="h-4 w-4" aria-hidden />
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                 {reembedMutation.isPending
                   ? t('knowledgeBases.reembed.working')
                   : t('knowledgeBases.reembed.action')}
               </button>
             ) : null}
             {canCreate ? (
-              <button type="button" className={adminPrimaryButtonClass} onClick={openCreate}>
-                <Plus className="h-4 w-4" aria-hidden />
+              <button type="button" className={v5PrimaryButtonClass} onClick={openCreate}>
+                <Plus className="h-3.5 w-3.5" aria-hidden />
                 {t('knowledgeBases.create.action')}
               </button>
             ) : null}
@@ -516,20 +528,17 @@ export function AiKnowledgeBasesPage() {
                 className="admin-field-chrome h-[var(--admin-control-height)] w-full rounded-v5-sm border border-v5-border-input bg-transparent pr-3 pl-8 text-v5-base text-v5-text outline-none placeholder:text-v5-tertiary"
                 value={spaceQuery}
                 onChange={(event) => setSpaceQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && spaceQuery) {
+                    event.preventDefault()
+                    setSpaceQuery('')
+                  }
+                }}
+                data-testid="kb-space-search"
                 placeholder={t('knowledgeBases.searchPlaceholder')}
                 aria-label={t('knowledgeBases.searchPlaceholder')}
               />
             </label>
-            {canCreate ? (
-              <button
-                type="button"
-                className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
-                onClick={openCreate}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                {t('knowledgeBases.create.action')}
-              </button>
-            ) : null}
           </div>
           {basesQuery.isPending ? (
             <div className="space-y-2 p-2" aria-hidden>

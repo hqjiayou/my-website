@@ -97,7 +97,7 @@ export function ModelChannelOauthPane({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-admin-subtle px-6 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-[-0.25px] text-admin">{label}</h2>
+            <h2 className="text-v5-section text-v5-text">{label}</h2>
             <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs text-admin-muted">
               {t('modelChannels.authOauth')}
             </span>

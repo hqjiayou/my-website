@@ -2,6 +2,7 @@ import { RefreshCw, RotateCcw, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { AdminPageHeader } from '@/components/admin/adminPageHeader'
 import { v5FieldClass, v5GhostButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 
@@ -24,15 +25,10 @@ export function ListPage({
   children: ReactNode
   testId?: string
 }) {
+  // 页头与其它页面共用 AdminPageHeader（同一标题字号 / 操作位置），列表模板只多工具栏
   return (
     <section className="flex min-w-0 flex-col" data-testid={testId}>
-      <header className="mb-4 flex min-h-v5-md flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-v5-title text-v5-text">{title}</h1>
-          {description ? <div className="mt-1 max-w-3xl text-v5-sm text-v5-secondary">{description}</div> : null}
-        </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2" data-testid="list-page-actions">{actions}</div> : null}
-      </header>
+      <AdminPageHeader title={title} description={description} action={actions} actionTestId="list-page-actions" />
       {toolbar}
       {children}
     </section>

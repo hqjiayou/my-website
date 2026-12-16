@@ -465,7 +465,7 @@ export function ModelChannelKeyPane({
     <div className="min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-admin-subtle px-6 py-4">
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-[-0.25px] text-admin">
+          <h2 className="flex flex-wrap items-center gap-2 text-v5-section text-v5-text">
             <span className="truncate">{channel.displayName}</span>
             <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs font-medium text-admin-muted">
               {t('modelChannels.authApiKey')}
@@ -536,6 +536,7 @@ export function ModelChannelKeyPane({
           </PermissionGate>
         </div>
         <DataTable
+          density="default"
           className="rounded-none border-0 border-t border-admin-subtle"
           columns={columns}
           data={entries}

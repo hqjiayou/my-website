@@ -226,3 +226,23 @@ test.describe('V5 list template (agents)', () => {
     await page.waitForURL('**/agent/43/agent')
   })
 })
+
+test.describe('V5 list template (knowledge spaces)', () => {
+  test('space search syncs to the URL with the selected space and survives reload; actions live in the page header', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/ai/knowledge-bases')
+    const search = page.getByTestId('kb-space-search')
+    await expect(search).toBeVisible()
+    await expect(page.getByTestId('page-header-actions').getByRole('button', { name: /New/ })).toBeVisible()
+
+    await search.fill('fail')
+    await expect(page).toHaveURL(/[?&]q=fail/)
+    const aside = page.locator('aside').filter({ has: search })
+    await expect(aside.getByText('Fail KB')).toBeVisible()
+    await expect(aside.getByText('Demo KB')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('kb-space-search')).toHaveValue('fail')
+    await page.getByTestId('kb-space-search').press('Escape')
+    await expect(page).not.toHaveURL(/[?&]q=/)
+  })
+})
