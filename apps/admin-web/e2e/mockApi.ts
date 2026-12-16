@@ -551,11 +551,15 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (path === '/admin/agents' && method === 'GET') {
+      const keyword = (url.searchParams.get('keyword') ?? '').toLowerCase()
+      const records = [AGENT, AGENT_B].filter(
+        (a) => !keyword || a.agentName.toLowerCase().includes(keyword) || a.agentCode.toLowerCase().includes(keyword),
+      )
       await json(
         route,
         ok({
-          records: [AGENT, AGENT_B],
-          total: 2,
+          records,
+          total: records.length,
           pageNum: Number(url.searchParams.get('pageNum') ?? 1),
           pageSize: Number(url.searchParams.get('pageSize') ?? 20),
         }),

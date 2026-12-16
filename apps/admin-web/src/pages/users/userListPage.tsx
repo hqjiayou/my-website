@@ -8,6 +8,7 @@ import { rbacApi } from '@/api/rbacApi'
 import { DataTable, DataTableRowActions, FormDialog, StatusTag, type TableRowAction } from '@/components/admin'
 import { v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
 import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
+import { useBulkConfirm } from '@/hooks/useBulkConfirm'
 import { paginate, useListUrlState } from '@/hooks/useListUrlState'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { Select } from '@/components/admin/select'
@@ -36,13 +37,6 @@ export function UserListPage() {
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: 'edit'; id: number } | { kind: 'roles'; id: number } | null
   >(null)
-  const [confirm, setConfirm] = useState<
-    | { kind: 'delete'; id: number; username: string }
-    | { kind: 'bulk'; action: 'enable' | 'disable' | 'delete'; ids: number[] }
-    | null
-  >(null)
-  const [confirmError, setConfirmError] = useState<string | null>(null)
-
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['users', { status }],
     queryFn: () => rbacApi.listUsers(status ? { status } : {}),
@@ -71,36 +65,21 @@ export function UserListPage() {
     },
   })
 
-  const confirmMutation = useMutation({
-    mutationFn: async (target: NonNullable<typeof confirm>) => {
-      if (target.kind === 'delete') {
-        await rbacApi.deleteUser(target.id)
-        return { ok: 1, failed: 0 }
-      }
-      const results = await Promise.allSettled(
-        target.ids.map((id) =>
-          target.action === 'delete'
-            ? rbacApi.deleteUser(id)
-            : rbacApi.updateUserStatus(id, {
-                status: target.action === 'enable' ? USER_STATUS.ACTIVE : USER_STATUS.DISABLED,
-              }),
-        ),
-      )
-      return {
-        ok: results.filter((r) => r.status === 'fulfilled').length,
-        failed: results.filter((r) => r.status === 'rejected').length,
-      }
-    },
-    onSuccess: (result, target) => {
-      setConfirm(null)
-      setConfirmError(null)
+  const bulk = useBulkConfirm<UserDto, BulkAction>({
+    run: (action, user) =>
+      action === 'delete'
+        ? rbacApi.deleteUser(user.id)
+        : rbacApi.updateUserStatus(user.id, {
+            status: action === 'enable' ? USER_STATUS.ACTIVE : USER_STATUS.DISABLED,
+          }),
+    fallbackError: tc('error.unknown'),
+    onDone: (result, target) => {
       setSelectedKeys([])
-      if (target.kind === 'delete') toast.success(t('list.messages.deleted'))
-      else if (result.failed > 0) toast.error(t('list.bulk.partial', result))
+      if (target.single) toast.success(t('list.messages.deleted'))
+      else if (result.failed > 0) toast.error(t('list.bulk.partial', { ok: result.ok, failed: result.failed }))
       else toast.success(t('list.bulk.done', { count: result.ok }))
       invalidate()
     },
-    onError: (err) => setConfirmError(err instanceof Error ? err.message : tc('error.unknown')),
   })
 
   function toggleStatus(id: number, current: string) {
@@ -108,11 +87,8 @@ export function UserListPage() {
     statusMutation.mutate({ id, status: nextStatus })
   }
 
-  const selectedIds = selectedKeys.map(Number)
-  const openBulk = (action: 'enable' | 'disable' | 'delete') => {
-    setConfirmError(null)
-    setConfirm({ kind: 'bulk', action, ids: selectedIds })
-  }
+  const openBulk = (action: BulkAction) =>
+    bulk.open(action, (data ?? []).filter((user) => selectedKeys.includes(user.id)))
 
   return (
     <ListPage
@@ -199,10 +175,7 @@ export function UserListPage() {
                 onEdit={() => setDialog({ kind: 'edit', id: user.id })}
                 onRoles={() => setDialog({ kind: 'roles', id: user.id })}
                 onToggleStatus={() => toggleStatus(user.id, user.status)}
-                onDelete={() => {
-                  setConfirmError(null)
-                  setConfirm({ kind: 'delete', id: user.id, username: user.username })
-                }}
+                onDelete={() => bulk.open('delete', [user], true)}
               />
             ),
           },
@@ -252,29 +225,25 @@ export function UserListPage() {
           <UserRolePage userId={String(dialog.id)} onClose={() => setDialog(null)} />
         </FormDialog>
       ) : null}
-      {confirm ? (
+      {bulk.target ? (
         <ConfirmDialog
-          danger={confirm.kind === 'delete' || confirm.action !== 'enable'}
+          danger={bulk.target.action !== 'enable'}
           title={
-            confirm.kind === 'delete'
+            bulk.target.single
               ? t('list.messages.deleteConfirmTitle')
-              : t(`list.bulk.${confirm.action}Title`, { count: confirm.ids.length })
+              : t(`list.bulk.${bulk.target.action}Title`, { count: bulk.target.items.length })
           }
           description={
-            confirm.kind === 'delete'
-              ? t('list.messages.confirmDelete', { username: confirm.username })
-              : t(`list.bulk.${confirm.action}Body`, { count: confirm.ids.length })
+            bulk.target.single
+              ? t('list.messages.confirmDelete', { username: bulk.target.items[0].username })
+              : t(`list.bulk.${bulk.target.action}Body`, { count: bulk.target.items.length })
           }
-          confirmLabel={
-            confirm.kind === 'delete' || confirm.action === 'delete'
-              ? t('list.actions.delete')
-              : t(`list.actions.${confirm.action}`)
-          }
+          confirmLabel={t(`list.actions.${bulk.target.action}`)}
           cancelLabel={t('list.actions.cancel')}
-          pending={confirmMutation.isPending}
-          error={confirmError}
-          onCancel={() => setConfirm(null)}
-          onConfirm={() => confirmMutation.mutate(confirm)}
+          pending={bulk.pending}
+          error={bulk.error}
+          onCancel={bulk.close}
+          onConfirm={bulk.confirm}
         />
       ) : null}
     </ListPage>
@@ -282,6 +251,8 @@ export function UserListPage() {
 }
 
 const USER_LIST_KEYS = ['q', 'status'] as const
+
+type BulkAction = 'enable' | 'disable' | 'delete'
 
 function UserNameCell({
   user,

@@ -9,6 +9,7 @@ import { DataTable, DataTableRowActions, FormDialog, StatusTag, type TableRowAct
 import { Select } from '@/components/admin/select'
 import { v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
 import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
+import { useBulkConfirm } from '@/hooks/useBulkConfirm'
 import { paginate, useListUrlState } from '@/hooks/useListUrlState'
 import { isSuperAdminRole, PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES, ROLE_STATUS, type RoleDto } from '@/types/rbac'
@@ -35,10 +36,6 @@ export function RoleListPage() {
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: 'edit'; id: number } | { kind: 'permissions'; id: number } | null
   >(null)
-  const [confirm, setConfirm] = useState<
-    { kind: 'delete'; role: RoleDto } | { kind: 'bulk'; action: BulkAction; roles: RoleDto[] } | null
-  >(null)
-  const [confirmError, setConfirmError] = useState<string | null>(null)
 
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['roles', { status }],
@@ -69,41 +66,23 @@ export function RoleListPage() {
     onError: (err: Error) => toast.error(err.message),
   })
 
-  const confirmMutation = useMutation({
-    mutationFn: async (target: NonNullable<typeof confirm>) => {
-      if (target.kind === 'delete') {
-        await rbacApi.deleteRole(target.role.id)
-        return { ok: 1, failed: 0 }
-      }
-      const results = await Promise.allSettled(
-        target.roles.map((role) =>
-          target.action === 'delete'
-            ? rbacApi.deleteRole(role.id)
-            : setStatus(role, target.action === 'enable' ? ROLE_STATUS.ACTIVE : ROLE_STATUS.DISABLED),
-        ),
-      )
-      return {
-        ok: results.filter((r) => r.status === 'fulfilled').length,
-        failed: results.filter((r) => r.status === 'rejected').length,
-      }
-    },
-    onSuccess: (result, target) => {
-      setConfirm(null)
-      setConfirmError(null)
+  const bulk = useBulkConfirm<RoleDto, BulkAction>({
+    run: (action, role) =>
+      action === 'delete'
+        ? rbacApi.deleteRole(role.id)
+        : setStatus(role, action === 'enable' ? ROLE_STATUS.ACTIVE : ROLE_STATUS.DISABLED),
+    fallbackError: tc('error.unknown'),
+    onDone: (result, target) => {
       setSelectedKeys([])
-      if (target.kind === 'delete') toast.success(t('list.messages.deleted'))
-      else if (result.failed > 0) toast.error(t('list.bulk.partial', result))
+      if (target.single) toast.success(t('list.messages.deleted'))
+      else if (result.failed > 0) toast.error(t('list.bulk.partial', { ok: result.ok, failed: result.failed }))
       else toast.success(t('list.bulk.done', { count: result.ok }))
       invalidate()
     },
-    onError: (err) => setConfirmError(err instanceof Error ? err.message : tc('error.unknown')),
   })
 
-  const openBulk = (action: BulkAction) => {
-    const roles = (data ?? []).filter((role) => selectedKeys.includes(role.id))
-    setConfirmError(null)
-    setConfirm({ kind: 'bulk', action, roles })
-  }
+  const openBulk = (action: BulkAction) =>
+    bulk.open(action, (data ?? []).filter((role) => selectedKeys.includes(role.id)))
 
   return (
     <ListPage
@@ -200,10 +179,7 @@ export function RoleListPage() {
                 onEdit={() => setDialog({ kind: 'edit', id: role.id })}
                 onPermissions={() => setDialog({ kind: 'permissions', id: role.id })}
                 onToggleStatus={() => statusMutation.mutate(role)}
-                onDelete={() => {
-                  setConfirmError(null)
-                  setConfirm({ kind: 'delete', role })
-                }}
+                onDelete={() => bulk.open('delete', [role], true)}
               />
             ),
           },
@@ -259,29 +235,25 @@ export function RoleListPage() {
           <RolePermissionPage roleId={String(dialog.id)} onClose={() => setDialog(null)} />
         </FormDialog>
       ) : null}
-      {confirm ? (
+      {bulk.target ? (
         <ConfirmDialog
-          danger={confirm.kind === 'delete' || confirm.action !== 'enable'}
+          danger={bulk.target.action !== 'enable'}
           title={
-            confirm.kind === 'delete'
+            bulk.target.single
               ? t('list.messages.deleteConfirmTitle')
-              : t(`list.bulk.${confirm.action}Title`, { count: confirm.roles.length })
+              : t(`list.bulk.${bulk.target.action}Title`, { count: bulk.target.items.length })
           }
           description={
-            confirm.kind === 'delete'
-              ? t('list.messages.confirmDelete', { roleCode: confirm.role.roleCode })
-              : t(`list.bulk.${confirm.action}Body`, { count: confirm.roles.length })
+            bulk.target.single
+              ? t('list.messages.confirmDelete', { roleCode: bulk.target.items[0].roleCode })
+              : t(`list.bulk.${bulk.target.action}Body`, { count: bulk.target.items.length })
           }
-          confirmLabel={
-            confirm.kind === 'delete' || confirm.action === 'delete'
-              ? t('list.actions.delete')
-              : t(`list.actions.${confirm.action}`)
-          }
+          confirmLabel={t(`list.actions.${bulk.target.action}`)}
           cancelLabel={t('list.actions.cancel')}
-          pending={confirmMutation.isPending}
-          error={confirmError}
-          onCancel={() => setConfirm(null)}
-          onConfirm={() => confirmMutation.mutate(confirm)}
+          pending={bulk.pending}
+          error={bulk.error}
+          onCancel={bulk.close}
+          onConfirm={bulk.confirm}
         />
       ) : null}
     </ListPage>

@@ -9,11 +9,11 @@ import { z } from 'zod'
 
 import { rbacApi } from '@/api/rbacApi'
 import {
-  adminFieldClass,
-  adminFormActionsClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-} from '@/components/admin/controls'
+  v5FieldClass,
+  v5FormActionsClass,
+  v5PrimaryButtonClass,
+  v5SecondaryButtonClass,
+} from '@/components/admin/v5Controls'
 import { AdminPageHeader, FormField, Spinner } from '@/components/admin'
 import { PermissionGate } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
@@ -280,7 +280,7 @@ export function UserEditPage({
   )
 }
 
-const inputClassName = adminFieldClass
+const inputClassName = `w-full ${v5FieldClass}`
 
 
 function FormActions({
@@ -301,15 +301,15 @@ function FormActions({
   permissionCode: string
 }) {
   return (
-    <div className={adminFormActionsClass}>
-      <button type="button" onClick={onCancel} className={adminSecondaryButtonClass}>
+    <div className={v5FormActionsClass}>
+      <button type="button" onClick={onCancel} className={v5SecondaryButtonClass}>
         {cancelLabel}
       </button>
       <PermissionGate code={permissionCode}>
         <button
           type="submit"
           disabled={submitting || disableSubmit}
-          className={adminPrimaryButtonClass}
+          className={v5PrimaryButtonClass}
         >
           {submitting ? <Spinner /> : null}
           {submitting ? savingLabel : saveLabel}

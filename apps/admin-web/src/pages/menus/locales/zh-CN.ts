@@ -21,6 +21,8 @@ export default {
     actions: '操作',
   },
   actions: {
+    expand: '展开「{{name}}」',
+    collapse: '收起「{{name}}」',
     create: '新增菜单',
     createChild: '新增子级',
     edit: '编辑',

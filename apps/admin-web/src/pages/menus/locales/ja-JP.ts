@@ -21,6 +21,8 @@ export default {
     actions: '操作',
   },
   actions: {
+    expand: '「{{name}}」を展開',
+    collapse: '「{{name}}」を折りたたむ',
     create: 'メニュー追加',
     createChild: '子を追加',
     edit: '編集',

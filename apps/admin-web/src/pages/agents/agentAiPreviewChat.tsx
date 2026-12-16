@@ -72,7 +72,7 @@ function PreviewComposerActions({ historyReady }: { historyReady: boolean }) {
         type="button"
         aria-label={t('aiWorkspace.preview.stop')}
         title={t('aiWorkspace.preview.stop')}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin transition hover:bg-admin-surface-muted"
+        className="flex size-v5-md shrink-0 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin transition hover:bg-admin-surface-muted"
         onClick={() => aui.thread.cancelRun()}
       >
         <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
@@ -84,7 +84,7 @@ function PreviewComposerActions({ historyReady }: { historyReady: boolean }) {
       disabled={!historyReady}
       aria-label={t('aiWorkspace.preview.send')}
       title={historyReady ? t('aiWorkspace.preview.send') : t('aiWorkspace.preview.conversation.restoring')}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+      className="flex size-v5-md shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
     >
       <ArrowUp className="h-4 w-4" aria-hidden />
     </ComposerPrimitive.Send>
@@ -1126,7 +1126,7 @@ function PreviewChatThread({
                 <span
                   className={cn(
                     'flex items-center justify-center rounded-full border border-admin bg-admin-surface text-admin-muted',
-                    playground ? 'h-9 w-9' : 'h-11 w-11',
+                    playground ? 'size-v5-md' : 'size-v5-touch',
                   )}
                 >
                   <MessageSquare className={playground ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden />

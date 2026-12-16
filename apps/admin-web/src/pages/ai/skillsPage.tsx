@@ -63,9 +63,9 @@ export function AiSkillsPage() {
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative block min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-admin-muted" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-v5-tertiary" />
           <input
-            className="admin-field-chrome h-9 w-full rounded-lg border border-admin bg-admin-surface pr-3 pl-9 text-sm text-admin outline-none placeholder:text-admin-muted"
+            className="admin-field-chrome h-[var(--admin-control-height)] w-full rounded-v5-sm border border-v5-border-input bg-transparent pr-3 pl-8 text-v5-base text-v5-text outline-none placeholder:text-v5-tertiary"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('skillsShelf.searchPlaceholder')}

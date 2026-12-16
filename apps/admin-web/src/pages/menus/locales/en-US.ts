@@ -21,6 +21,8 @@ export default {
     actions: 'Actions',
   },
   actions: {
+    expand: 'Expand {{name}}',
+    collapse: 'Collapse {{name}}',
     create: 'New menu',
     createChild: 'Add child',
     edit: 'Edit',

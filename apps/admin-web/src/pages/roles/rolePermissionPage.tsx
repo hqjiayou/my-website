@@ -5,7 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
-import { adminFormActionsClass, adminPrimaryButtonClass, adminSecondaryButtonClass } from '@/components/admin/controls'
+import { v5FormActionsClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { AdminPageHeader, Spinner } from '@/components/admin'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
@@ -219,8 +219,8 @@ function RoleMenuEditor({
         </div>
       )}
 
-      <div className={adminFormActionsClass}>
-        <button type="button" onClick={onClose} className={adminSecondaryButtonClass}>
+      <div className={v5FormActionsClass}>
+        <button type="button" onClick={onClose} className={v5SecondaryButtonClass}>
           {t('permissions.actions.cancel')}
         </button>
         {canSave && !protectedRole ? (
@@ -228,7 +228,7 @@ function RoleMenuEditor({
             type="button"
             disabled={saveMutation.isPending}
             onClick={() => saveMutation.mutate()}
-            className={adminPrimaryButtonClass}
+            className={v5PrimaryButtonClass}
           >
             {saveMutation.isPending ? <Spinner /> : null}
             {saveMutation.isPending ? t('permissions.actions.saving') : t('permissions.actions.save')}

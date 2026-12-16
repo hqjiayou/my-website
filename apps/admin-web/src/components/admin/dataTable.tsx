@@ -145,7 +145,7 @@ export function DataTable<T>({
           <thead>
             <tr>
               {showSelection ? (
-                <th className="w-10">
+                <th className="w-10" data-mobile={density ? 'select' : undefined} data-label={density ? t('table.selectPage') : undefined}>
                   <input
                     type="checkbox"
                     className="admin-check"

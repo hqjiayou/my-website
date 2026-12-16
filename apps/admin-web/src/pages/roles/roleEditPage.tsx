@@ -8,12 +8,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { rbacApi } from '@/api/rbacApi'
-import {
-  adminFieldClass,
-  adminFormActionsClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-} from '@/components/admin/controls'
+import { v5FieldClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { AdminPageHeader, FormField, Spinner } from '@/components/admin'
 import { ROUTES } from '@/router/config/routePaths'
 import { ROLE_STATUS } from '@/types/rbac'
@@ -160,7 +155,7 @@ export function RoleEditPage({
               <textarea className={textareaClassName} rows={3} {...createForm.register('description')} />
             </FormField>
             <FormField required label={t('edit.fields.status')} error={createForm.formState.errors.status?.message}>
-              <Select className={inputClassName} {...createForm.register('status')}>
+              <Select className="w-full" {...createForm.register('status')}>
                 <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
                 <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
               </Select>
@@ -189,7 +184,7 @@ export function RoleEditPage({
               <textarea className={textareaClassName} rows={3} {...editForm.register('description')} />
             </FormField>
             <FormField required label={t('edit.fields.status')} error={editForm.formState.errors.status?.message}>
-              <Select className={inputClassName} {...editForm.register('status')}>
+              <Select className="w-full" {...editForm.register('status')}>
                 <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
                 <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
               </Select>
@@ -223,9 +218,10 @@ export function RoleEditPage({
   )
 }
 
-const inputClassName = adminFieldClass
+// V5 表单控件（DESIGN_SYSTEM v5 §5 / §11.8）：28 高、13px、--v5-border-input；多行输入去掉固定高。
+const inputClassName = `w-full ${v5FieldClass}`
 
-const textareaClassName = adminFieldClass
+const textareaClassName = `w-full ${v5FieldClass} h-auto py-1.5`
 
 
 function FormActions({
@@ -242,11 +238,11 @@ function FormActions({
   cancelLabel: string
 }) {
   return (
-    <div className={adminFormActionsClass}>
-      <button type="button" onClick={onCancel} className={adminSecondaryButtonClass}>
+    <div className="mt-5 flex justify-end gap-2">
+      <button type="button" onClick={onCancel} className={v5SecondaryButtonClass}>
         {cancelLabel}
       </button>
-      <button type="submit" disabled={submitting} className={adminPrimaryButtonClass}>
+      <button type="submit" disabled={submitting} className={v5PrimaryButtonClass}>
         {submitting ? <Spinner /> : null}
         {submitting ? savingLabel : saveLabel}
       </button>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -7,16 +7,12 @@ import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
 import { DataTable, DataTableRowActions, FormDialog, Spinner, StatusTag, type TableRowAction } from '@/components/admin'
-import {
-  adminFieldClass,
-  adminFormActionsClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-} from '@/components/admin/controls'
-import { v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { FormField } from '@/components/admin/formField'
+import { v5FieldClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
 import { useListUrlState } from '@/hooks/useListUrlState'
 import { useDraftDirty } from '@/hooks/useDraftDirty'
+import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
@@ -170,20 +166,45 @@ export function MenuTreePage() {
     saveMutation.mutate(draft)
   }
 
-  const filteredRows = useMemo(() => {
-    const keyword = q.trim().toLowerCase()
-    if (!keyword && !status) return rows
-    // 树形筛选：命中行连同祖先一起保留，层级不丢
-    const keep = new Set<number>()
-    const parents = new Map<number, number | null>()
+  // 父子关系：搜索保留祖先、折叠隐藏后代都靠它
+  const parents = useMemo(() => {
+    const map = new Map<number, number | null>()
     const walk = (nodes: MenuNodeDto[], parent: number | null) => {
       for (const node of nodes) {
         if (node.id == null) continue
-        parents.set(node.id, parent)
+        map.set(node.id, parent)
         walk(node.children ?? [], node.id)
       }
     }
     walk(menus, null)
+    return map
+  }, [menus])
+
+  // 折叠状态（本地 UI 状态，不进 URL）；有筛选时忽略折叠，命中项全部展示
+  const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set())
+  const toggleCollapsed = (id: number) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  const filteredRows = useMemo(() => {
+    const keyword = q.trim().toLowerCase()
+    if (!keyword && !status) {
+      if (collapsed.size === 0) return rows
+      return rows.filter((row) => {
+        let id = parents.get(row.id)
+        while (id != null) {
+          if (collapsed.has(id)) return false
+          id = parents.get(id)
+        }
+        return true
+      })
+    }
+    // 树形筛选：命中行连同祖先一起保留，层级不丢
+    const keep = new Set<number>()
     for (const row of rows) {
       const hitText = !keyword || [row.name, row.code, row.path].some((v) => v?.toLowerCase().includes(keyword))
       const hitStatus = !status || (row.status ?? ROLE_STATUS.ACTIVE) === status
@@ -195,7 +216,7 @@ export function MenuTreePage() {
       }
     }
     return rows.filter((row) => keep.has(row.id))
-  }, [rows, menus, q, status])
+  }, [rows, parents, collapsed, q, status])
 
   return (
     <ListPage
@@ -249,28 +270,25 @@ export function MenuTreePage() {
           }}
           dirty={draftDirty}
         >
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="block text-sm text-admin">
-              {t('labels.code')}
+          <div className="grid gap-x-3 gap-y-1 md:grid-cols-2">
+            <FormField label={t('labels.code')} required>
               <input
-                className={`${adminFieldClass} mt-1 font-mono`}
+                className={`${v5FieldClass} w-full font-mono`}
                 value={draft.menuCode}
                 disabled={draft.mode === 'edit'}
                 onChange={(event) => setDraft({ ...draft, menuCode: event.target.value })}
               />
-            </label>
-            <label className="block text-sm text-admin">
-              {t('labels.name')}
+            </FormField>
+            <FormField label={t('labels.name')} required>
               <input
-                className={`${adminFieldClass} mt-1`}
+                className={`${v5FieldClass} w-full`}
                 value={draft.menuName}
                 onChange={(event) => setDraft({ ...draft, menuName: event.target.value })}
               />
-            </label>
-            <label className="block text-sm text-admin">
-              {t('labels.parent')}
+            </FormField>
+            <FormField label={t('labels.parent')}>
               <Select
-                className={`${adminFieldClass} mt-1`}
+                className="w-full"
                 value={draft.parentId}
                 onChange={(event) => setDraft({ ...draft, parentId: event.target.value })}
               >
@@ -282,53 +300,53 @@ export function MenuTreePage() {
                   </option>
                 ))}
               </Select>
-            </label>
-            <label className="block text-sm text-admin">
-              {t('labels.path')}
+            </FormField>
+            <FormField label={t('labels.path')}>
               <input
-                className={`${adminFieldClass} mt-1`}
+                className={`${v5FieldClass} w-full`}
                 value={draft.path}
                 onChange={(event) => setDraft({ ...draft, path: event.target.value })}
               />
-            </label>
-            <label className="block text-sm text-admin">
-              {t('labels.icon')}
+            </FormField>
+            <FormField label={t('labels.icon')}>
               <input
-                className={`${adminFieldClass} mt-1`}
+                className={`${v5FieldClass} w-full`}
                 value={draft.icon}
                 onChange={(event) => setDraft({ ...draft, icon: event.target.value })}
               />
-            </label>
-            <label className="block text-sm text-admin">
-              {t('labels.sort')}
+            </FormField>
+            <FormField label={t('labels.sort')}>
               <input
-                className={`${adminFieldClass} mt-1`}
+                className={`${v5FieldClass} w-full`}
                 inputMode="numeric"
                 value={draft.sort}
                 onChange={(event) => setDraft({ ...draft, sort: event.target.value })}
               />
-            </label>
-            <label className="block text-sm text-admin">
-              {t('labels.status')}
+            </FormField>
+            <FormField label={t('labels.status')}>
               <Select
-                className={`${adminFieldClass} mt-1`}
+                className="w-full"
                 value={draft.status}
                 onChange={(event) => setDraft({ ...draft, status: event.target.value })}
               >
                 <option value={ROLE_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
                 <option value={ROLE_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
               </Select>
-            </label>
+            </FormField>
           </div>
-          {formError ? <p className="mt-3 text-sm text-danger-emphasis">{formError}</p> : null}
-          <div className={adminFormActionsClass}>
+          {formError ? (
+            <p role="alert" className="mt-2 text-v5-sm text-v5-danger">
+              {formError}
+            </p>
+          ) : null}
+          <div className="mt-5 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => {
                 setDraft(null)
                 setFormError(null)
               }}
-              className={adminSecondaryButtonClass}
+              className={v5SecondaryButtonClass}
             >
               {t('actions.cancel')}
             </button>
@@ -336,7 +354,7 @@ export function MenuTreePage() {
               type="button"
               disabled={saveMutation.isPending}
               onClick={handleSave}
-              className={adminPrimaryButtonClass}
+              className={v5PrimaryButtonClass}
             >
               {saveMutation.isPending ? <Spinner /> : null}
               {saveMutation.isPending ? t('actions.saving') : t('actions.save')}
@@ -368,11 +386,29 @@ export function MenuTreePage() {
           {
             id: 'name',
             header: t('labels.name'),
-            cell: (item) => (
-              <span className="font-medium text-v5-text" style={{ paddingLeft: item.depth * 16 }}>
-                {item.name}
-              </span>
-            ),
+            cell: (item) => {
+              const hasChildren = item.node.children.length > 0
+              const isCollapsed = !list.hasFilters && collapsed.has(item.id)
+              return (
+                <span className="flex items-center gap-1 font-medium text-v5-text" style={{ paddingLeft: item.depth * 16 }}>
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      className="inline-grid size-5 shrink-0 place-items-center rounded-v5-xs text-v5-tertiary transition-colors hover:bg-v5-hover hover:text-v5-text disabled:opacity-40"
+                      aria-expanded={!isCollapsed}
+                      aria-label={isCollapsed ? t('actions.expand', { name: item.name }) : t('actions.collapse', { name: item.name })}
+                      disabled={list.hasFilters}
+                      onClick={() => toggleCollapsed(item.id)}
+                    >
+                      <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', !isCollapsed && 'rotate-90')} aria-hidden />
+                    </button>
+                  ) : (
+                    <span className="size-5 shrink-0" aria-hidden />
+                  )}
+                  {item.name}
+                </span>
+              )
+            },
           },
           {
             id: 'code',

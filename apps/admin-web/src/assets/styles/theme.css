@@ -915,8 +915,41 @@ html[data-density='compact'] {
     min-width: 0;
   }
 
+  /* 卡片模式只保留表头里的「全选本页」勾选（有选择列时），其余表头隐藏 */
   .admin-data-table.admin-data-table-v5 thead {
+    display: block;
+  }
+
+  .admin-data-table.admin-data-table-v5 thead:not(:has(th[data-mobile='select'])) {
     display: none;
+  }
+
+  .admin-data-table.admin-data-table-v5 thead tr {
+    display: flex;
+    align-items: center;
+    padding: 0 12px 8px;
+  }
+
+  .admin-data-table.admin-data-table-v5 thead th:nth-child(n) {
+    display: none;
+  }
+
+  .admin-data-table.admin-data-table-v5 thead th[data-mobile='select']:nth-child(n) {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--v5-text-secondary);
+    font-size: 12px;
+  }
+
+  .admin-data-table.admin-data-table-v5 thead th[data-mobile='select']::after {
+    content: attr(data-label);
   }
 
   .admin-data-table.admin-data-table-v5 tbody tr {

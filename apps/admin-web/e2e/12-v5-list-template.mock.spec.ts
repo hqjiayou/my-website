@@ -109,7 +109,7 @@ test.describe('V5 list template (users)', () => {
     const table = page.locator('table.admin-data-table-v5')
     const row = table.locator('tbody tr', { hasText: 'alice' })
     await expect(row).toBeVisible()
-    await expect(table.locator('thead')).toBeHidden()
+    await expect(table.locator('thead th', { hasText: 'Email' })).toBeHidden()
     expect(await row.evaluate((el) => getComputedStyle(el).display)).toBe('grid')
     await expect(row.locator('td[data-mobile="field"][data-label="Email"]')).toContainText('alice@example.com')
     // 勾选 / 标题 / 操作同一行
@@ -125,6 +125,12 @@ test.describe('V5 list template (users)', () => {
     // 搜索框占满一行
     const search = await page.getByTestId('list-search').boundingBox()
     expect(search?.width ?? 0).toBeGreaterThan(300)
+
+    // 卡片模式保留「全选本页」：勾上后批量栏出现，受保护用户不计入
+    const selectAll = table.locator('thead th[data-mobile="select"] input[type=checkbox]')
+    await expect(selectAll).toBeVisible()
+    await selectAll.check()
+    await expect(page.getByTestId('list-bulk-bar')).toContainText('3')
   })
 })
 
@@ -172,6 +178,14 @@ test.describe('V5 list template (menus)', () => {
     await expect(table.locator('tbody tr')).toHaveCount(2)
     await page.getByTestId('list-reset').click()
 
+    // 折叠：收起 Platform 后其子菜单隐藏，再展开恢复
+    const collapse = table.getByRole('button', { name: 'Collapse Platform' })
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    await collapse.click()
+    await expect(table.getByText('Runtime settings', { exact: true })).toHaveCount(0)
+    await table.getByRole('button', { name: 'Expand Platform' }).click()
+    await expect(table.getByText('Runtime settings', { exact: true })).toBeVisible()
+
     // 有子菜单的分组：删除禁用
     const groupRow = table.locator('tbody tr', { hasText: 'admin:menu:system' }).first()
     await groupRow.getByRole('button', { name: /Actions/i }).click()
@@ -195,6 +209,14 @@ test.describe('V5 list template (agents)', () => {
     await expect(page.getByTestId('list-reset')).toBeVisible()
     await page.getByTestId('list-reset').click()
     await expect(page).toHaveURL(/\/agent$/)
+
+    // 关键词走后端 keyword 参数，写进 URL
+    await page.getByTestId('list-search').fill('other')
+    await expect(page).toHaveURL(/[?&]q=other/)
+    await expect(table.getByRole('link', { name: 'Demo Agent' })).toHaveCount(0)
+    await page.reload()
+    await expect(table.getByRole('link', { name: 'Other Agent' })).toBeVisible()
+    await page.getByTestId('list-reset').click()
 
     const row = table.locator('tbody tr', { hasText: 'Other Agent' })
     await expect(row).toBeVisible()

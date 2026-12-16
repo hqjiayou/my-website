@@ -5,7 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
-import { adminFormActionsClass, adminPrimaryButtonClass, adminSecondaryButtonClass } from '@/components/admin/controls'
+import { v5FormActionsClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { AdminPageHeader, Spinner } from '@/components/admin'
 import { cn } from '@/lib/cn'
 import { isSuperAdminRole, useHasPermission } from '@/router/permission'
@@ -283,8 +283,8 @@ function UserRoleEditor({
         {localError ? <p className="mt-3 text-xs text-danger-emphasis">{localError}</p> : null}
       </div>
 
-      <div className={adminFormActionsClass}>
-        <button type="button" onClick={onClose} className={adminSecondaryButtonClass}>
+      <div className={v5FormActionsClass}>
+        <button type="button" onClick={onClose} className={v5SecondaryButtonClass}>
           {t('roles.cancel')}
         </button>
         {canSave && !readOnly ? (
@@ -292,7 +292,7 @@ function UserRoleEditor({
             type="button"
             disabled={saveMutation.isPending}
             onClick={handleSave}
-            className={adminPrimaryButtonClass}
+            className={v5PrimaryButtonClass}
           >
             {saveMutation.isPending ? <Spinner /> : null}
             {saveMutation.isPending ? t('roles.saving') : t('roles.save')}

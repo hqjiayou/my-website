@@ -19,6 +19,7 @@ import {
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { v5GhostButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
@@ -404,7 +405,7 @@ export function AgentAiPromptPanel({
           <div
             className={cn(
               'flex shrink-0 items-center justify-between gap-2 border-b border-admin bg-admin-surface-muted px-2.5',
-              studio ? 'h-8' : 'h-9 px-3',
+              studio ? 'h-v5-md' : 'h-v5-row px-3',
             )}
           >
             {studio ? (
@@ -424,7 +425,7 @@ export function AgentAiPromptPanel({
               {canUpdate ? (
                 <button
                   type="button"
-                  className={adminGhostButtonClass}
+                  className={v5GhostButtonClass}
                   onClick={openFind}
                   title={t('prompts.findShortcut')}
                 >
@@ -437,7 +438,7 @@ export function AgentAiPromptPanel({
                   {dirty ? (
                     <button
                       type="button"
-                      className={adminGhostButtonClass}
+                      className={v5GhostButtonClass}
                       disabled={writeBusy}
                       onClick={discardDraft}
                     >
@@ -447,7 +448,7 @@ export function AgentAiPromptPanel({
                   <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
                     <button
                       type="button"
-                      className={cn(adminPrimaryButtonClass, 'h-8 px-2.5 text-xs')}
+                      className={v5SecondaryButtonClass}
                       disabled={!dirty || writeBusy || temperatureInvalid}
                       onClick={submitDraft}
                     >

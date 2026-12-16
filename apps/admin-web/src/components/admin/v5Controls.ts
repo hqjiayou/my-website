@@ -13,3 +13,6 @@ export const v5DangerButtonClass = `${base} bg-v5-danger text-white hover:opacit
 export const v5XsGhostButtonClass = `${v5GhostButtonClass} h-v5-xs px-2`
 export const v5FieldClass =
   'h-v5-sm rounded-v5-sm border border-v5-border-input bg-transparent px-2.5 text-v5-base text-v5-text placeholder:text-v5-tertiary transition-colors duration-[120ms] outline-none focus:border-v5-accent disabled:text-v5-disabled'
+
+/** V5 表单 / 弹窗底部操作行：右对齐，主操作在最右（§11.8）。 */
+export const v5FormActionsClass = 'mt-5 flex justify-end gap-2'

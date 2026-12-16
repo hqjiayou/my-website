@@ -1,7 +1,7 @@
 import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react'
 
 type FormFieldProps = {
-  /** label 文案（上置，12px/500，DS §8）。 */
+  /** label 文案（上置，12px/500，--v5-text-secondary，DS v5 §8）。 */
   label: ReactNode
   /** 必填：label 后加 danger 色 `*`（纯呈现，校验仍由各页既有逻辑负责）。 */
   required?: boolean
@@ -49,21 +49,21 @@ export function FormField({
 
   return (
     <div className={className}>
-      <label htmlFor={labelFor} className="mb-1.5 block text-xs font-medium text-admin-muted">
+      <label htmlFor={labelFor} className="mb-1.5 block text-v5-sm font-medium text-v5-secondary">
         {label}
         {required ? (
           <>
             {' '}
-            <span className="text-danger-emphasis">*</span>
+            <span className="text-v5-danger">*</span>
           </>
         ) : null}
       </label>
       {control}
       <div className="mt-1 min-h-4">
         {error ? (
-          <p className="text-xs text-danger-emphasis">{error}</p>
+          <p className="text-v5-sm text-v5-danger">{error}</p>
         ) : help ? (
-          <p className="text-xs text-admin-muted">{help}</p>
+          <p className="text-v5-sm text-v5-tertiary">{help}</p>
         ) : null}
       </div>
     </div>
