@@ -2235,3 +2235,29 @@ test.describe('Versions name resolution (knife 21)', () => {
     expect(hits).toEqual({ templates: 1, entries: 1, bases: 1 })
   })
 })
+
+test.describe('FE-3e: Studio memory panel', () => {
+  test('memory row shows policy + count; drawer saves mode to the working copy; no memory content', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+
+    await expect(page.getByTestId('studio-cap-memory-trail')).toHaveText('On · 3 items')
+    await page.getByRole('button', { name: /^Memory/ }).click()
+    await expect(page).toHaveURL(/[?&]cap=memory/)
+    const panel = page.getByTestId('studio-memory-panel')
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('radio', { name: /^On/ })).toBeChecked()
+    await expect(panel.getByTestId('studio-memory-stats')).toContainText('3 memories · 2 users')
+    await expect(panel).toContainText('memory content is not shown')
+
+    // 受控单选：选中态随保存回写，用 click 再断言最终状态
+    await panel.getByRole('radio', { name: /^Off/ }).click()
+    await expect(page.getByText('Memory policy saved to the working copy')).toBeVisible()
+    await expect(panel.getByRole('radio', { name: /^Off/ })).toBeChecked()
+
+    await closeStudioCapDrawer(page)
+    await expect(page.getByTestId('studio-cap-memory-trail')).toHaveText('Off · 3 items')
+  })
+})

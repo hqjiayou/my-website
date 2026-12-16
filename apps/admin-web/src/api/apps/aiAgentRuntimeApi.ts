@@ -5,6 +5,8 @@ import type { PageResult } from '@/types/site'
 import type { HttpMessageBody } from '@/types/rbac'
 import type {
   AiAgentChain,
+  AiAgentMemoryPolicy,
+  AiAgentMemorySummary,
   AiAgentPromptConfig,
   AiAgentPromptConfigUpdateInput,
   AiAgentPublishInput,
@@ -104,6 +106,26 @@ export const aiAgentRuntimeApi = {
         `${aiBase(agentId)}/chain/save-as-template`,
         { mode, name },
       )
+      .then(unwrapData)
+  },
+
+  /** V4 BE-2a：记忆策略（工作副本字段，发布后对 Portal 生效）。 */
+  getMemoryPolicy(agentId: number): Promise<AiAgentMemoryPolicy> {
+    return httpClient
+      .get<HttpMessageBody<AiAgentMemoryPolicy>>(`${aiBase(agentId)}/memory-policy`)
+      .then(unwrapData)
+  },
+
+  updateMemoryPolicy(agentId: number, input: AiAgentMemoryPolicy): Promise<AiAgentMemoryPolicy> {
+    return httpClient
+      .put<HttpMessageBody<AiAgentMemoryPolicy>, AiAgentMemoryPolicy>(`${aiBase(agentId)}/memory-policy`, input)
+      .then(unwrapData)
+  },
+
+  /** V4 BE-2b：记忆计数摘要（不含正文）。 */
+  getMemorySummary(agentId: number): Promise<AiAgentMemorySummary> {
+    return httpClient
+      .get<HttpMessageBody<AiAgentMemorySummary>>(`${aiBase(agentId)}/memories/summary`)
       .then(unwrapData)
   },
 

@@ -28,6 +28,8 @@ export const queryKeys = {
         ['sites', agentId, 'ai', 'conversations', ...rest] as const,
       runtime: (agentId: number) => ['sites', agentId, 'ai', 'runtime'] as const,
       mcpSelection: (agentId: number) => ['sites', agentId, 'ai', 'mcp-selection'] as const,
+      memoryPolicy: (agentId: number) => ['sites', agentId, 'ai', 'memory-policy'] as const,
+      memorySummary: (agentId: number) => ['sites', agentId, 'ai', 'memory-summary'] as const,
       mcpReady: (agentId: number) => ['sites', agentId, 'ai', 'mcp-ready'] as const,
       publishedRevisions: (agentId: number) =>
         ['sites', agentId, 'ai', 'published-revisions'] as const,

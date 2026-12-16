@@ -428,6 +428,9 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     [43, emptyPrompt(43)],
   ])
   let mcpSelection = { mode: 'INHERIT' as string, serverNames: [] as string[] }
+  // V4 BE-2a/2b：记忆策略（工作副本）与计数摘要（不含正文）
+  let memoryMode = 'ON'
+  const memorySummary = { memoryCount: 3, userCount: 2, lastCreatedAt: '2026-12-10T03:00:00Z' }
   const knowledgeBases = [
     { ...KNOWLEDGE_BASE_OWNED, linkedAgentIds: [] as number[] },
     { ...KNOWLEDGE_BASE_OTHER, linkedAgentIds: [] as number[] },
@@ -451,6 +454,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       chainCliEntryIds: number[]
       mcp: { mode: string; serverNames: string[] }
       knowledgeBaseIds: number[]
+      memoryMode?: string
     }
   }
   const revisionsByAgent = new Map<number, MockPublishedRevision[]>()
@@ -471,6 +475,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       chainCliEntryIds: sameChainAgent ? [...chainState.cliEntryIds] : [],
       mcp: { mode: mcpSelection.mode, serverNames: [...mcpSelection.serverNames] },
       knowledgeBaseIds,
+      memoryMode,
     }
   }
 
@@ -734,6 +739,17 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(next))
       return
     }
+    if (/\/ai\/memory-policy$/.test(path)) {
+      if (method === 'PUT') {
+        memoryMode = (request.postDataJSON() as { memoryMode: string }).memoryMode
+      }
+      await json(route, ok({ memoryMode }))
+      return
+    }
+    if (/\/ai\/memories\/summary$/.test(path)) {
+      await json(route, ok({ memoryMode, ...memorySummary }))
+      return
+    }
     if (/\/ai\/prompt(\/|$)/.test(path)) {
       const agentId = Number(path.split('/')[3])
       await json(route, ok(promptByAgent.get(agentId) ?? emptyPrompt(agentId)))
@@ -881,6 +897,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
         }
       }
       mcpSelection = { mode: snapshot.mcp.mode, serverNames: [...snapshot.mcp.serverNames] }
+      memoryMode = snapshot.memoryMode ?? 'ON'
       for (const base of knowledgeBases) {
         if (base.agentId === agentId) continue
         const wanted = snapshot.knowledgeBaseIds.includes(base.id)

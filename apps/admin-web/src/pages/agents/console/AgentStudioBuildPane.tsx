@@ -16,6 +16,8 @@ import { modelIdFromSpec } from '@/utils/modelSpec'
 
 import { AgentAiPromptPanel } from '../agentAiPromptPanel'
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
+import { AgentConfigMemoryPanel } from './AgentConfigMemoryPanel'
+import { memoryModeLabelKey } from './memoryModes'
 
 const AgentConfigToolsPage = lazy(() =>
   import('./AgentConfigToolsPage').then((m) => ({ default: m.AgentConfigToolsPage })),
@@ -30,7 +32,7 @@ const AgentConfigModelsPage = lazy(() =>
 const CHAIN_ORDER: AiChainMode[] = ['CLI', 'KEY']
 
 const STUDIO_CAP_PARAM = 'cap'
-type StudioCapability = 'tools' | 'knowledge' | 'models'
+type StudioCapability = 'tools' | 'knowledge' | 'models' | 'memory'
 
 /** 原型 .caps：共享边框 + 行间分割，避免每行一张独立卡。 */
 const capsShellClass = 'overflow-hidden rounded-md border border-admin bg-admin-surface'
@@ -38,7 +40,7 @@ const capRowClass =
   'flex w-full items-center gap-2 border-b border-admin-subtle px-3 py-2.5 text-left last:border-b-0'
 
 function parseStudioCapability(value: string | null): StudioCapability | null {
-  if (value === 'tools' || value === 'knowledge' || value === 'models') return value
+  if (value === 'tools' || value === 'knowledge' || value === 'models' || value === 'memory') return value
   return null
 }
 
@@ -108,6 +110,11 @@ export function AgentStudioBuildPane() {
     queryFn: () => aiApi.getMcpSelection(site.id),
     enabled: canPrompt,
   })
+  const memorySummaryQuery = useQuery({
+    queryKey: queryKeys.sites.ai.memorySummary(site.id),
+    queryFn: () => aiApi.getMemorySummary(site.id),
+    enabled: canPrompt,
+  })
   const knowledgeBasesQuery = useQuery({
     queryKey: queryKeys.sites.ai.knowledgeBases(site.id),
     queryFn: () => aiApi.listKnowledgeBases(site.id),
@@ -143,9 +150,20 @@ export function AgentStudioBuildPane() {
         ? t('studio.build.capabilities.knowledge')
         : capability === 'models'
           ? t('studio.build.model.title')
-          : null
+          : capability === 'memory'
+            ? t('studio.build.capabilities.memory')
+            : null
 
   const entryById = new Map((modelEntriesQuery.data ?? []).map((entry) => [entry.id, entry]))
+
+  const memoryTrail = memorySummaryQuery.isPending
+    ? t('aiWorkspace.loading')
+    : memorySummaryQuery.data
+      ? t('studio.build.capabilities.memoryTrail', {
+          mode: t(memoryModeLabelKey(memorySummaryQuery.data.memoryMode)),
+          count: memorySummaryQuery.data.memoryCount,
+        })
+      : ''
 
   let toolsTrail = t('studio.build.capabilities.toolsHint')
   if (canPrompt) {
@@ -276,15 +294,22 @@ export function AgentStudioBuildPane() {
                 <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
               </button>
             ) : null}
-            <div aria-disabled="true" className={cn(capRowClass, 'opacity-70')}>
-              <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-              <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                <span className="shrink-0 text-sm font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
-                <span className="shrink-0 rounded-md bg-admin-surface-muted px-2 py-0.5 text-xs font-medium text-admin-muted">
-                  {t('studio.build.capabilities.memoryFuture')}
+            {canPrompt ? (
+              <button
+                type="button"
+                className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
+                onClick={() => openCapability('memory')}
+              >
+                <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                  <span className="shrink-0 text-sm font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
+                  <span className="min-w-0 truncate text-xs text-admin-muted" data-testid="studio-cap-memory-trail">
+                    {memoryTrail}
+                  </span>
                 </span>
-              </span>
-            </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+              </button>
+            ) : null}
           </div>
         </BuildSection>
       </div>
@@ -302,6 +327,8 @@ export function AgentStudioBuildPane() {
                 <AgentConfigToolsPage variant="studio" />
               ) : capability === 'knowledge' ? (
                 <AgentConfigKnowledgePage variant="studio" />
+              ) : capability === 'memory' ? (
+                <AgentConfigMemoryPanel agentId={site.id} />
               ) : (
                 <AgentConfigModelsPage variant="studio" />
               )}

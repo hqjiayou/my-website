@@ -659,6 +659,18 @@ export interface AiAgentRuntimeSnapshot {
 /** V4 BE-2a：Agent 记忆策略。 */
 export type AiAgentMemoryMode = 'OFF' | 'READ_ONLY' | 'ON'
 
+export interface AiAgentMemoryPolicy {
+  memoryMode: AiAgentMemoryMode
+}
+
+/** V4 BE-2b：记忆治理摘要——只有计数与时间，不含正文与用户标识（Q8 默认）。 */
+export interface AiAgentMemorySummary {
+  memoryMode: AiAgentMemoryMode
+  memoryCount: number
+  userCount: number
+  lastCreatedAt: string | null
+}
+
 /** 已发布修订详情（只读完整 snapshot）。 */
 export interface AiAgentPublishedRevisionDetail extends AiAgentPublishedRevisionListItem {
   snapshotSchemaVersion: number
