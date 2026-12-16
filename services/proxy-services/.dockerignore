@@ -47,3 +47,8 @@ bin
 .bmad
 _bmad
 _bmad-output
+
+# Go tests are not needed to build the server binary.
+**/*_test.go
+**/testdata
+plugins

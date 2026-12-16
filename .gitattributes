@@ -1,0 +1,6 @@
+# services/proxy-services 是上游 CLIProxyAPI 的 vendor 副本（见该目录 docs/LOCAL_PATCHES.md）。
+# 不计入语言统计，GitHub 的 diff 默认折叠。
+services/proxy-services/** linguist-vendored=true
+services/proxy-services/** linguist-generated=true
+# 本地补丁清单是本项目维护的文档，保留在统计和 diff 里。
+services/proxy-services/docs/LOCAL_PATCHES.md -linguist-vendored -linguist-generated
