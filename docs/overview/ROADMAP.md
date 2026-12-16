@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: REFERENCE
 status: CURRENT
-last_verified: 2026-12-01
+last_verified: 2026-12-16
 ```
 
 未完成工程 / 产品工作以 **GitHub Issues** 为唯一跟踪源。本文只保留 Issue 号 + 短状态，不复制完整 TODO。
@@ -41,11 +41,15 @@ last_verified: 2026-12-01
 
 | 主题 | 状态 | Issue |
 |------|------|-------|
-| Portal 双模式（CLI / Key）切换 | 进行中（UoW-1 后端 PR #109、UoW-2 前端 PR #114 已合入 dev） | [#110](https://github.com/hqjiayou/my-website/issues/110) |
+| Portal 双模式（CLI / Key）切换 | RESOLVED（Issue 已于 2026-10-30 关闭） | [#110](https://github.com/hqjiayou/my-website/issues/110) |
 | 知识库向量按嵌入模型分库，检索跨库合并 | 未做 | [#126](https://github.com/hqjiayou/my-website/issues/126) |
-| 试聊与接入模型不一致、切换后无响应 | 调查已记录；对应改动在工作区，未提交 | [#127](https://github.com/hqjiayou/my-website/issues/127) |
-| CLI 代理按账号限制在途请求与成功请求间隔 | 已实现（资格过滤；补丁见 `services/proxy-services/docs/LOCAL_PATCHES.md`） | [#152](https://github.com/hqjiayou/my-website/issues/152) |
-| 同一会话按轮切换对话模型 | 进行中 | [#153](https://github.com/hqjiayou/my-website/issues/153) |
+| 试聊与接入模型不一致、切换后无响应 | RESOLVED（Issue 已于 2026-10-30 关闭） | [#127](https://github.com/hqjiayou/my-website/issues/127) |
+| CLI 代理按账号限制在途请求与成功请求间隔 | 已实现，Issue 仍 open（资格过滤；补丁见 `services/proxy-services/docs/LOCAL_PATCHES.md`） | [#152](https://github.com/hqjiayou/my-website/issues/152) |
+| 同一会话按轮切换对话模型 | RESOLVED（Issue 已于 2026-11-02 关闭） | [#153](https://github.com/hqjiayou/my-website/issues/153) |
+
+| Admin V4 视觉与 Agent Studio 收尾（Trace / Memory / 并发发布 / 全站 V4 token） | 已完成（2026-12-16 直推 dev；逐项状态与提交见 [`../v4-tracking.md`](../v4-tracking.md)，该文档是 V4 的唯一跟踪源） | — |
+| 设计规范与强制机制 | V4 部分已落地（hex / 任意字号棘轮基线 0）；Issue 仍 open | [#148](https://github.com/hqjiayou/my-website/issues/148) |
+| CMS / Content / Media / Appearance 去留 | 待决策 | [#294](https://github.com/hqjiayou/my-website/issues/294) |
 
 ## 建议下一阶段顺序
 
