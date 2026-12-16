@@ -1963,8 +1963,9 @@ test.describe('Studio debt (knife 20)', () => {
     await openStudioBuild(page)
     await page.locator('.cm-content').first().click()
     await page.keyboard.press('ControlOrMeta+F')
-    await page.locator('.cm-search input[name="search"]').fill('a')
-    await page.locator('.cm-search button[name="next"]').click()
+    // V4 查找栏（替代默认 .cm-search 面板）
+    await page.locator('.cm-v4-search input[main-field]').fill('a')
+    await page.keyboard.press('Enter')
     const match = page.locator('.cm-searchMatch:not(.cm-searchMatch-selected)').first()
     await expect(match).toBeVisible()
     const matchBg = await bgOf(match)

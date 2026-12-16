@@ -916,3 +916,207 @@ html[data-density='compact'] {
   --login-foam: 255 255 255; /* #fff，浪花 / 光束 / 水纹高光 */
   --login-vignette: 4 28 42; /* 暗角 */
 }
+
+/*
+ * Prompt 编辑器 V4 查找 / 替换栏（markdownPromptSearchPanel.ts）。
+ * 替代 CodeMirror 默认未样式化的 .cm-search；只用 token，控件高 28（sm 档），圆角 6（--admin-radius-sm）。
+ */
+.cm-editor .cm-panels.cm-panels-bottom:has(.cm-v4-search),
+.cm-editor .cm-panels.cm-panels-top:has(.cm-v4-search) {
+  background-color: rgb(var(--card-muted));
+  color: rgb(var(--foreground));
+  border-top: 1px solid rgb(var(--border-subtle));
+  border-bottom: 0;
+}
+
+.cm-v4-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  font-family: var(--font-sans, inherit);
+  font-size: var(--text-v4-sm);
+}
+
+.cm-v4-search-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cm-v4-search-replace {
+  padding-left: 0;
+}
+
+.cm-v4-search-field {
+  display: flex;
+  flex: 1 1 160px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 360px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--admin-radius-sm);
+  background-color: rgb(var(--card));
+  color: rgb(var(--muted-foreground));
+}
+
+.cm-v4-search-field:focus-within {
+  border-color: rgb(var(--primary));
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.cm-v4-search-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.cm-v4-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: rgb(var(--foreground));
+  font: inherit;
+  font-size: var(--text-v4-sm);
+}
+
+.cm-v4-search-count {
+  flex-shrink: 0;
+  min-width: 40px;
+  padding: 0 4px;
+  color: rgb(var(--muted-foreground));
+  font-size: var(--text-v4-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cm-v4-search-count:empty {
+  min-width: 0;
+  padding: 0;
+}
+
+.cm-v4-search-count.is-empty {
+  color: rgb(var(--muted-foreground));
+}
+
+.cm-v4-search-btn,
+.cm-v4-search-expand {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--admin-radius-sm);
+  background: transparent;
+  color: rgb(var(--muted-foreground));
+  cursor: pointer;
+}
+
+span.cm-v4-search-expand {
+  cursor: default;
+}
+
+.cm-v4-search-btn:hover:not(:disabled),
+.cm-v4-search-chip:hover,
+.cm-v4-search-text-btn:hover:not(:disabled) {
+  background-color: rgb(var(--accent));
+  color: rgb(var(--foreground));
+}
+
+.cm-v4-search-btn:disabled,
+.cm-v4-search-text-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.cm-v4-search-expand svg {
+  transition: transform 120ms ease;
+}
+
+.cm-v4-search-expand.is-open svg {
+  transform: rotate(90deg);
+}
+
+.cm-v4-search-close {
+  margin-left: auto;
+}
+
+.cm-v4-search-toggles {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid rgb(var(--border-subtle));
+}
+
+.cm-v4-search-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-v4-sm);
+  background: transparent;
+  color: rgb(var(--muted-foreground));
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--text-v4-sm);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cm-v4-search-chip-word {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cm-v4-search-chip[aria-pressed='true'] {
+  border-color: rgb(var(--border));
+  background-color: rgb(var(--sidebar-accent));
+  color: rgb(var(--foreground));
+  font-weight: 600;
+}
+
+.cm-v4-search-text-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--admin-radius-sm);
+  background-color: rgb(var(--card));
+  color: rgb(var(--foreground));
+  font: inherit;
+  font-size: var(--text-v4-sm);
+  cursor: pointer;
+}
+
+.cm-v4-search :is(button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .cm-v4-search-row {
+    flex-wrap: wrap;
+  }
+
+  .cm-v4-search-field {
+    max-width: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { highlightSelectionMatches, openSearchPanel, searchKeymap } from '@codemirror/search'
+import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import { oneDark } from '@codemirror/theme-one-dark'
 import {
@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 
 import { limitInsertToMaxLength, shouldApplyExternalValue } from './markdownPromptEditorLogic'
+import { createV4SearchPanel } from './markdownPromptSearchPanel'
 
 export type MarkdownPromptEditorHandle = {
   openFind: () => void
@@ -157,6 +158,8 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
       markdown(),
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
       highlightSelectionMatches(),
+      // V4 查找 / 替换栏，替代默认未样式化的 .cm-search 面板；面板显示在编辑器顶部。
+      search({ top: false, createPanel: createV4SearchPanel }),
       EditorView.lineWrapping,
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
       maxLengthFilter(maxLength),

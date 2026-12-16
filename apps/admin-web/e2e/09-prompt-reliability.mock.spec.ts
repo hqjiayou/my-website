@@ -170,3 +170,59 @@ test.describe('FE-4d: FormDialog unsaved draft guard', () => {
     await expect(editor).toHaveCount(0)
   })
 })
+
+test.describe('Prompt V4 search bar (mock API)', () => {
+  test('find button opens the V4 search bar; count, toggles, replace row, Esc', async ({ page }, testInfo) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent')
+    const promptBox = page.locator('.cm-content').first()
+    await expect(promptBox).toBeVisible()
+    await promptBox.click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type('\nHelpful helper helps.')
+
+    await page.getByRole('button', { name: /^Find$|^查找$|^検索$/ }).first().click()
+    const bar = page.getByTestId('prompt-search-bar')
+    await expect(bar).toBeVisible()
+    // 默认的 CodeMirror 面板不再出现
+    await expect(page.locator('.cm-search')).toHaveCount(0)
+    const input = bar.locator('input[main-field]')
+    await expect(input).toBeFocused()
+
+    await input.fill('help')
+    const count = bar.locator('.cm-v4-search-count')
+    await expect(count).toHaveText(/^1\/\d+$/)
+    const total = Number((await count.textContent())!.split('/')[1])
+    expect(total).toBeGreaterThan(1)
+    await page.keyboard.press('Enter')
+    await expect(count).toHaveText(`2/${total}`)
+    await page.keyboard.press('Shift+Enter')
+    await expect(count).toHaveText(`1/${total}`)
+
+    const matchCase = bar.locator('[data-option=caseSensitive]')
+    await matchCase.click()
+    await expect(matchCase).toHaveAttribute('aria-pressed', 'true')
+
+    await expect(bar.locator('.cm-v4-search-replace')).toBeHidden()
+    await bar.locator('button.cm-v4-search-expand').click()
+    await expect(bar.locator('.cm-v4-search-replace')).toBeVisible()
+    await expect(bar.getByRole('button', { name: /^(Replace all|全部替换|すべて置換)$/ })).toBeVisible()
+
+    await input.fill('no-such-text-xyz')
+    await expect(count).toHaveText(/No results|无结果|結果なし/)
+
+    await input.fill('help')
+    await testInfo.attach('prompt-search-bar', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await input.focus()
+    await page.keyboard.press('Escape')
+    await expect(bar).toHaveCount(0)
+    await expect(promptBox).toBeFocused()
+
+    await page.keyboard.press('ControlOrMeta+f')
+    await expect(bar).toBeVisible()
+  })
+})
