@@ -16,6 +16,7 @@ import {
   adminSecondaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import type { AiChainPreset } from '@/types/ai'
@@ -42,6 +43,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiModelUpdate)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const draftDirty = useDraftDirty(draft)
   const [deleting, setDeleting] = useState<AiChainPreset | null>(null)
 
   // 页头 CTA 通过递增 createNonce 打开新建草稿；在 render 中对齐 props，避免 effect 内同步 setState。
@@ -340,6 +342,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
           }
           closeLabel={t('settings.chainPresets.cancel')}
           onClose={() => setDraft(null)}
+          dirty={draftDirty}
         >
           <div className="space-y-4">
             <FormField required label={t('settings.chainPresets.name')}>

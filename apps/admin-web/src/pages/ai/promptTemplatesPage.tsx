@@ -16,6 +16,7 @@ import {
   adminSecondaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiPromptTemplate } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
@@ -58,6 +59,7 @@ export function AiPromptTemplatesPage() {
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiPromptUpdate)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const draftDirty = useDraftDirty(draft)
   const [deleting, setDeleting] = useState<AiPromptTemplate | null>(null)
 
   const templatesQuery = useQuery({
@@ -214,6 +216,7 @@ export function AiPromptTemplatesPage() {
           closeLabel={t('promptTemplates.cancel')}
           onClose={() => setDraft(null)}
           placement="end"
+          dirty={draftDirty}
         >
           <div className="space-y-4">
             <FormField

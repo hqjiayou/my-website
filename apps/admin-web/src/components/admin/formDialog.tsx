@@ -1,11 +1,19 @@
 import { X, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { setUnsavedDirtyKey } from '@/hooks/unsavedDirtyStore'
 import { cn } from '@/lib/cn'
+
+import { adminFormActionsClass, adminPrimaryButtonClass, adminSecondaryButtonClass } from './controls'
 
 import { focusInitialInPanel, registerModalLayer } from './modalLayer'
 
-/** 系统管理增删改共用的浮层。普通弹窗点遮罩或按 Esc 关闭；危险确认必须显式选择。 */
+/**
+ * 系统管理增删改共用的浮层。普通弹窗点遮罩或按 Esc 关闭；危险确认必须显式选择。
+ * `dirty`（V4 FE-4d）：有未保存草稿时登记 dirty store（Studio 离开守卫 / 退出登录确认可见），
+ * 遮罩、Esc、右上角关闭先弹"未保存"确认；调用方保存成功后直接调 onClose 不经确认。
+ */
 export function FormDialog({
   title,
   description,
@@ -15,6 +23,7 @@ export function FormDialog({
   size,
   placement = 'center',
   danger = false,
+  dirty = false,
   children,
 }: {
   title: string
@@ -25,6 +34,7 @@ export function FormDialog({
   size?: 's' | 'm' | 'l'
   placement?: 'center' | 'end'
   danger?: boolean
+  dirty?: boolean
   children: ReactNode
 }) {
   const resolvedSize = size ?? (wide ? 'l' : 'm')
@@ -37,9 +47,27 @@ export function FormDialog({
   // 避免弹层因回调换引用而反复注销/重登记（重登记会把焦点拉回标题，输入框失焦）。
   const onCloseRef = useRef(onClose)
 
+  const { t } = useTranslation('common')
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const dirtyRef = useRef(dirty)
+
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  useEffect(() => {
+    dirtyRef.current = dirty
+  }, [dirty])
+
+  // 每个弹窗实例一个 key；卸载（保存成功 / 放弃）即清除，避免残留标记卡住导航。
+  const dirtyKey = `form-dialog:${titleId}`
+  useEffect(() => {
+    setUnsavedDirtyKey(dirtyKey, dirty)
+    return () => setUnsavedDirtyKey(dirtyKey, false)
+  }, [dirtyKey, dirty])
+
+  // Esc 经弹层栈回调进来，同样走 requestClose（读 ref，免得登记随 dirty 变化重做）。
+  const requestCloseRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     previouslyFocused.current =
@@ -48,7 +76,7 @@ export function FormDialog({
     // 危险确认：Esc 由栈顶吞掉且不关闭，避免绕过显式确认；嵌套时只处理最上层。
     const release = registerModalLayer({
       panel,
-      onEscape: danger ? null : () => onCloseRef.current(),
+      onEscape: danger ? null : () => requestCloseRef.current(),
     })
     const focusTimer = window.setTimeout(() => {
       if (panel) focusInitialInPanel(panel, titleRef.current)
@@ -74,8 +102,16 @@ export function FormDialog({
 
   function requestClose() {
     if (danger) return
+    if (dirtyRef.current) {
+      setConfirmingDiscard(true)
+      return
+    }
     onCloseRef.current()
   }
+
+  useEffect(() => {
+    requestCloseRef.current = requestClose
+  })
 
   return (
     <div
@@ -140,6 +176,33 @@ export function FormDialog({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
       </div>
+      {/* 草稿在确认期间被清空（如异步保存完成）则不再显示确认 */}
+      {confirmingDiscard && dirty ? (
+        <FormDialog
+          title={t('unsavedChanges.title')}
+          closeLabel={t('unsavedChanges.stay')}
+          onClose={() => setConfirmingDiscard(false)}
+          size="s"
+          danger
+        >
+          <p className="text-sm text-admin">{t('unsavedChanges.body')}</p>
+          <div className={adminFormActionsClass}>
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setConfirmingDiscard(false)}>
+              {t('unsavedChanges.stay')}
+            </button>
+            <button
+              type="button"
+              className={adminPrimaryButtonClass}
+              onClick={() => {
+                setConfirmingDiscard(false)
+                onCloseRef.current()
+              }}
+            >
+              {t('unsavedChanges.leave')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
     </div>
   )
 }

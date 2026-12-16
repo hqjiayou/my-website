@@ -129,3 +129,44 @@ test.describe('Prompt reliability (mock API)', () => {
     await expect(page.getByRole('button', { name: 'Discard changes' })).toBeVisible()
   })
 })
+
+test.describe('FE-4d: FormDialog unsaved draft guard', () => {
+  test('pristine dialog closes directly; dirty dialog asks before Esc / overlay discard', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/ai/prompt-templates')
+
+    const editor = page.getByRole('dialog', { name: 'New prompt template' })
+    const confirm = page.getByRole('dialog', { name: 'Unsaved changes' })
+
+    // 未改动：Esc 直接关闭，不弹确认。
+    await page.getByRole('button', { name: 'New template' }).first().click()
+    await expect(editor).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await expect(confirm).toHaveCount(0)
+
+    // 改动后 Esc：弹确认，"继续编辑"保留草稿。
+    await page.getByRole('button', { name: 'New template' }).first().click()
+    await editor.getByLabel('Name').fill('draft name')
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(editor.getByLabel('Name')).toHaveValue('draft name')
+
+    // 改回原值即不再 dirty：Esc 直接关。
+    await editor.getByLabel('Name').fill('')
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await expect(confirm).toHaveCount(0)
+
+    // 点遮罩（抽屉左侧空白）：确认后"放弃并离开"关闭。
+    await page.getByRole('button', { name: 'New template' }).first().click()
+    await editor.getByLabel('Name').fill('another draft')
+    await page.mouse.click(40, 300)
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole('button', { name: 'Discard and leave' }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(editor).toHaveCount(0)
+  })
+})

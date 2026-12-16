@@ -24,6 +24,7 @@ import {
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { cn } from '@/lib/cn'
 import { PermissionGate } from '@/router/permission'
 import type {
@@ -90,6 +91,7 @@ export function ModelChannelFormDialog({
           baseUrl: '',
         },
   )
+  const draftDirty = useDraftDirty(draft)
 
   const saveMutation = useMutation({
     mutationFn: (body: AiModelChannelWriteInput) =>
@@ -140,6 +142,7 @@ export function ModelChannelFormDialog({
         if (saveMutation.isPending) return
         onClose()
       }}
+      dirty={draftDirty}
     >
       <form
         onSubmit={(event) => {
@@ -257,6 +260,7 @@ export function ModelChannelKeyPane({
   const [editingChannel, setEditingChannel] = useState(false)
   const [deletingChannel, setDeletingChannel] = useState(false)
   const [draft, setDraft] = useState<ModelEntryDraft | null>(null)
+  const entryDraftDirty = useDraftDirty(draft)
   const [formTouched, setFormTouched] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<AiModelEntry | null>(null)
 
@@ -572,6 +576,7 @@ export function ModelChannelKeyPane({
             if (saveMutation.isPending) return
             setDraft(null)
           }}
+          dirty={entryDraftDirty}
         >
           <form
             onSubmit={(event) => {

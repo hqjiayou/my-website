@@ -16,6 +16,7 @@ import {
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { useHasPermission } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
@@ -44,6 +45,7 @@ export function MenuTreePage() {
   const canUpdate = useHasPermission(PERMISSION_CODES.menuUpdate)
   const canDelete = useHasPermission(PERMISSION_CODES.menuDelete)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const draftDirty = useDraftDirty(draft)
   const [deleting, setDeleting] = useState<{ id: number; name: string } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -195,6 +197,7 @@ export function MenuTreePage() {
             setDraft(null)
             setFormError(null)
           }}
+          dirty={draftDirty}
         >
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block text-sm text-admin">

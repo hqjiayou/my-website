@@ -25,6 +25,7 @@ import {
   adminSecondaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import type {
@@ -498,6 +499,7 @@ function UnassignedEntriesPane({
   const { t } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<UnassignedDraft | null>(null)
+  const draftDirty = useDraftDirty(draft)
   const [formTouched, setFormTouched] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<AiModelEntry | null>(null)
 
@@ -680,6 +682,7 @@ function UnassignedEntriesPane({
             if (saveMutation.isPending) return
             setDraft(null)
           }}
+          dirty={draftDirty}
         >
           <form
             onSubmit={(event) => {
