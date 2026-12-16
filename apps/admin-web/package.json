@@ -23,7 +23,7 @@
     "test:e2e:visual": "playwright test -c playwright.visual.config.ts"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.17",
+    "@assistant-ui/react": "^0.15.40",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
