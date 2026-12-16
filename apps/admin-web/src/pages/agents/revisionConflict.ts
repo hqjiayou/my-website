@@ -15,6 +15,15 @@ export function readStaleLiveRevision(error: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 }
 
+/** Restore 的工作副本前置条件过期（别处已保存改动）：返回当前 hash；其余情况返回 null。 */
+export function readStaleWorkingCopy(error: unknown): string | null {
+  if (!isApiError(error) || error.status !== 409) return null
+  const data = error.data
+  if (data == null || typeof data !== 'object') return null
+  const value = (data as { currentWorkingCopyHash?: unknown }).currentWorkingCopyHash
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
 /** 把「live 修订号（null＝从未发布）」转成前置条件取值；未加载到时返回 undefined（不带前置条件，行为同旧客户端）。 */
 export function toExpectedLiveRevisionNo(liveRevisionNo: number | null | undefined, loaded: boolean): number | undefined {
   if (!loaded) return undefined

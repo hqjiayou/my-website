@@ -22,8 +22,20 @@ public final class AdminAgentPublishedRevisionDtos {
     /** Set-live body：可选；语义同 {@link AdminAgentPublishRequest#expectedLiveRevisionNo()}。 */
     public record AdminAgentSetLiveRequest(@Min(0) Integer expectedLiveRevisionNo) {}
 
+    /**
+     * Restore body：可选；两个前置条件互相独立，缺省/null＝不校验。
+     * {@code expectedLiveRevisionNo} 语义同 {@link AdminAgentPublishRequest#expectedLiveRevisionNo()}；
+     * {@code expectedWorkingCopyHash}＝调用方所看到的工作副本 {@code contentHash}（working-copy-snapshot 返回值），
+     * 与服务端当前工作副本不一致 → 409，响应 {@code data.currentWorkingCopyHash} 给出当前值（防止覆盖别处刚保存的改动）。
+     */
+    public record AdminAgentRestoreRequest(
+            @Min(0) Integer expectedLiveRevisionNo, @Size(max = 128) String expectedWorkingCopyHash) {}
+
     /** live 前置条件不符的 409 响应 data。 */
     public record AdminAgentLiveRevisionConflictDto(int currentLiveRevisionNo) {}
+
+    /** 工作副本前置条件不符的 409 响应 data。 */
+    public record AdminAgentWorkingCopyConflictDto(String currentWorkingCopyHash) {}
 
     public record AdminAgentPublishedRevisionListItemDto(
             Integer revisionNo,

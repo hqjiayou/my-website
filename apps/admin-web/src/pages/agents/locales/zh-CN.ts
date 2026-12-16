@@ -327,6 +327,7 @@ export default {
       restoreSuccess: '已从 r{{revisionNo}} 恢复工作副本；线上版本未变。',
       restoreSkippedKb: '快照中有 {{count}} 个知识空间已不存在，已跳过。',
       restoreFailed: '恢复失败',
+      restoreStale: '工作副本已在别处保存了新改动，未执行恢复。已刷新，请确认后再恢复。',
       setLive: '设为线上',
       setLiveHint: '把线上版本切到该修订；工作副本不变，随时可再切回。',
       setLiveConfirmTitle: '把 r{{revisionNo}} 设为线上？',

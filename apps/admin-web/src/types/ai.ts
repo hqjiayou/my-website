@@ -618,6 +618,15 @@ export interface AiAgentPublishInput {
   expectedLiveRevisionNo?: number | null
 }
 
+/**
+ * Restore body：可选前置条件。`expectedWorkingCopyHash`＝调用方看到的工作副本 `contentHash`；
+ * 与当前不一致（别处已保存改动）→ 409，响应 `data.currentWorkingCopyHash` 给出当前值。
+ */
+export interface AiAgentRestoreInput {
+  expectedLiveRevisionNo?: number | null
+  expectedWorkingCopyHash?: string | null
+}
+
 /** Set-live body：可选前置条件，语义同 {@link AiAgentPublishInput.expectedLiveRevisionNo}。 */
 export interface AiAgentSetLiveInput {
   expectedLiveRevisionNo?: number | null

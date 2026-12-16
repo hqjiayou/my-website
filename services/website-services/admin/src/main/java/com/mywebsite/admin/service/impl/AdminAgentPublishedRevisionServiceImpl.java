@@ -12,6 +12,7 @@ import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRuntime
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
 import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.exception.AdminLiveRevisionConflictException;
+import com.mywebsite.admin.exception.AdminWorkingCopyConflictException;
 import com.mywebsite.admin.entity.AdminAiKnowledgeBaseEntity;
 import com.mywebsite.admin.entity.AdminAiKnowledgeBaseSubscriptionEntity;
 import com.mywebsite.admin.mapper.AdminAgentMapper;
@@ -161,8 +162,17 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
 
     @Override
     @Transactional
-    public AdminAgentRestoreResultDto restore(long agentId, int revisionNo) {
+    public AdminAgentRestoreResultDto restore(
+            long agentId, int revisionNo, Integer expectedLiveRevisionNo, String expectedWorkingCopyHash) {
         AdminAgentEntity agent = requireAgentForUpdate(agentId);
+        requireExpectedLive(agent, expectedLiveRevisionNo);
+        // 持锁后比对工作副本 hash（与 working-copy-snapshot 同算法）：别处刚保存的改动不会被 Restore 悄悄覆盖。
+        if (StringUtils.hasText(expectedWorkingCopyHash)) {
+            String currentHash = AgentRuntimeBundleCodec.contentHash(assembleWorkingCopyBundle(agent));
+            if (!expectedWorkingCopyHash.equals(currentHash)) {
+                throw new AdminWorkingCopyConflictException(currentHash);
+            }
+        }
         AgentRuntimeBundle snapshot = AgentRuntimeBundleCodec.parse(requireRevision(agentId, revisionNo).getSnapshotJson());
 
         // 只写工作副本列；live_revision_* 保持原值（updateById 带回的是刚读出的同值），修订行不动。

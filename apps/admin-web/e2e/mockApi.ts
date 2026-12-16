@@ -847,6 +847,18 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
         await json(route, fail('mock: published revision not found', 1004), 404)
         return
       }
+      const restoreBody =
+        (request.postDataJSON() as { expectedLiveRevisionNo?: number | null; expectedWorkingCopyHash?: string | null } | null) ?? {}
+      const restoreLiveNo = existing.find((item) => item.live)?.revisionNo ?? 0
+      if (restoreBody.expectedLiveRevisionNo != null && restoreBody.expectedLiveRevisionNo !== restoreLiveNo) {
+        await json(route, { ...fail('common.error.conflict', 1005), data: { currentLiveRevisionNo: restoreLiveNo } }, 409)
+        return
+      }
+      const currentHash = mockContentHash(buildWorkingSnapshot(agentId))
+      if (restoreBody.expectedWorkingCopyHash && restoreBody.expectedWorkingCopyHash !== currentHash) {
+        await json(route, { ...fail('common.error.conflict', 1005), data: { currentWorkingCopyHash: currentHash } }, 409)
+        return
+      }
       // 只写工作副本；live 标记与修订列表保持不变。
       const { snapshot } = row
       promptByAgent.set(agentId, {

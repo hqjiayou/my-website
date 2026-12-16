@@ -568,6 +568,72 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
     }
 
     @Test
+    void restoreStaleWorkingCopyHashConflictsAndKeepsWorkingCopy() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "restore_hash_stale");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        String seenHash = workingCopyHash(token, agentId);
+
+        // 别处保存了改动：调用方手里的 hash 过期
+        updatePrompt(token, agentId, "saved elsewhere", "0.50", "skill-b");
+        String currentHash = workingCopyHash(token, agentId);
+        assertThat(currentHash).isNotEqualTo(seenHash);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedWorkingCopyHash\":\"" + seenHash + "\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentWorkingCopyHash").value(currentHash));
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT prompt_system_prompt FROM agent WHERE id = ?", String.class, agentId))
+                .isEqualTo("saved elsewhere");
+
+        // 用最新 hash 再试 → 成功写回 r1
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedWorkingCopyHash\":\"" + currentHash + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.restoredRevisionNo").value(1));
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT prompt_system_prompt FROM agent WHERE id = ?", String.class, agentId))
+                .isEqualTo("published prompt");
+    }
+
+    @Test
+    void restoreExpectedLiveMismatchConflictsWithCurrentLive() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "restore_live_stale");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentLiveRevisionNo").value(1));
+
+        // 缺省 body（旧客户端）行为不变
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    private String workingCopyHash(String token, long agentId) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/working-copy-snapshot")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        return MAPPER.readTree(result.getResponse().getContentAsString())
+                .path("data")
+                .path("contentHash")
+                .asText();
+    }
+
+    @Test
     void workingCopySnapshotWithoutLiveIsUnpublished() throws Exception {
         String token = tokenFor(500L);
         long agentId = createAgent(token, "wc_nolive");

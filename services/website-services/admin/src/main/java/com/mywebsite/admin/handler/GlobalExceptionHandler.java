@@ -1,7 +1,9 @@
 package com.mywebsite.admin.handler;
 
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentLiveRevisionConflictDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopyConflictDto;
 import com.mywebsite.admin.exception.AdminLiveRevisionConflictException;
+import com.mywebsite.admin.exception.AdminWorkingCopyConflictException;
 import com.mywebsite.common.api.HttpMessageBody;
 import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
@@ -37,6 +39,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(GlobalExceptionHttpStatus.fromBusinessCode(ex.getCode()))
                 .body(new HttpMessageBody<>(
                         ex.getCode(), message, new AdminAgentLiveRevisionConflictDto(ex.getCurrentLiveRevisionNo())));
+    }
+
+    @ExceptionHandler(AdminWorkingCopyConflictException.class)
+    public ResponseEntity<HttpMessageBody<AdminAgentWorkingCopyConflictDto>> handleWorkingCopyConflict(
+            AdminWorkingCopyConflictException ex) {
+        String message = localizedMessageService.getMessage(ex.getMessageKey(), ex.getMessageArgs());
+        return ResponseEntity.status(GlobalExceptionHttpStatus.fromBusinessCode(ex.getCode()))
+                .body(new HttpMessageBody<>(
+                        ex.getCode(), message, new AdminAgentWorkingCopyConflictDto(ex.getCurrentWorkingCopyHash())));
     }
 
     @ExceptionHandler(BusinessException.class)

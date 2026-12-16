@@ -3,6 +3,7 @@ package com.mywebsite.admin.controller;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishRequest;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionDetailDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentPublishedRevisionListItemDto;
+import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreRequest;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentRestoreResultDto;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentSetLiveRequest;
 import com.mywebsite.admin.dto.AdminAgentPublishedRevisionDtos.AdminAgentWorkingCopySnapshotDto;
@@ -84,11 +85,16 @@ public class AdminAgentPublishedRevisionController {
 
     @PostMapping(PUBLISHED_REVISIONS + "/{revisionNo}/restore")
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
-    @Operation(summary = "Restore：把已发布修订快照写回工作副本（不切 live、不删修订）")
+    @Operation(summary = "Restore：把已发布修订快照写回工作副本（不切 live、不删修订；可选 expectedLiveRevisionNo / expectedWorkingCopyHash 前置条件）")
     public ResponseEntity<HttpMessageBody<AdminAgentRestoreResultDto>> restore(
-            @PathVariable long agentId, @PathVariable int revisionNo) {
+            @PathVariable long agentId,
+            @PathVariable int revisionNo,
+            @Valid @RequestBody(required = false) AdminAgentRestoreRequest request) {
+        Integer expectedLive = request == null ? null : request.expectedLiveRevisionNo();
+        String expectedHash = request == null ? null : request.expectedWorkingCopyHash();
         return ResponseEntity.ok(new HttpMessageBody<>(
-                ResponseMessages.SUCCESS, publishedRevisionService.restore(agentId, revisionNo)));
+                ResponseMessages.SUCCESS,
+                publishedRevisionService.restore(agentId, revisionNo, expectedLive, expectedHash)));
     }
 
     @GetMapping("/working-copy-snapshot")

@@ -330,6 +330,7 @@ export default {
       restoreSuccess: 'Working copy restored from r{{revisionNo}}. Live is unchanged.',
       restoreSkippedKb: '{{count}} knowledge space(s) from the snapshot no longer exist and were skipped.',
       restoreFailed: 'Restore failed',
+      restoreStale: 'The working copy was saved elsewhere, so nothing was restored. Refreshed — review and try again.',
       setLive: 'Set live',
       setLiveHint: 'Point live at this revision. The working copy is unchanged and you can switch back any time.',
       setLiveConfirmTitle: 'Set r{{revisionNo}} live?',

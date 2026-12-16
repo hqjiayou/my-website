@@ -25,7 +25,7 @@ import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
-import { readStaleLiveRevision, toExpectedLiveRevisionNo } from '../revisionConflict'
+import { readStaleLiveRevision, readStaleWorkingCopy, toExpectedLiveRevisionNo } from '../revisionConflict'
 import {
   collapseSameLines,
   describeChanges,
@@ -592,7 +592,11 @@ export function AgentStudioVersionsPane() {
 
   // 写回的是已持久化工作副本；Prompt/链/MCP/知识订阅都可能变，整棵 agent AI 子树（含工作副本快照）+ 详情（version）一并失效。
   const restoreMutation = useMutation({
-    mutationFn: (revisionNo: number) => aiApi.restorePublishedRevision(site.id, revisionNo),
+    // 前置条件取当前看到的工作副本 hash（BE-3b）：别处刚保存的改动不会被 Restore 悄悄覆盖。
+    mutationFn: (revisionNo: number) =>
+      aiApi.restorePublishedRevision(site.id, revisionNo, {
+        expectedWorkingCopyHash: workingCopyQuery.isSuccess ? workingCopyQuery.data.contentHash : undefined,
+      }),
     meta: { skipGlobalErrorToast: true },
     onSettled: () => setRestoreTarget(null),
     onSuccess: (result) => {
@@ -604,6 +608,20 @@ export function AgentStudioVersionsPane() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.detail(site.id) })
     },
     onError: (error: unknown) => {
+      if (readStaleWorkingCopy(error) !== null) {
+        // 工作副本已在别处变更：整棵 AI 子树（含工作副本快照与各编辑器）刷新后再让用户决定。
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.root(site.id) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.detail(site.id) })
+        toast.error(t('studio.versions.restoreStale'))
+        return
+      }
+      const currentLive = readStaleLiveRevision(error)
+      if (currentLive !== null) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(site.id) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(site.id) })
+        toast.error(t('studio.versions.setLiveStale', { revisionNo: currentLive }))
+        return
+      }
       toast.error(error instanceof Error ? error.message : t('studio.versions.restoreFailed'))
     },
   })

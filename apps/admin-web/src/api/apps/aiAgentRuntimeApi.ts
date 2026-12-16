@@ -10,6 +10,7 @@ import type {
   AiAgentPublishInput,
   AiAgentPublishedRevisionDetail,
   AiAgentPublishedRevisionListItem,
+  AiAgentRestoreInput,
   AiAgentRestoreResult,
   AiAgentSetLiveInput,
   AiAgentSetLiveResult,
@@ -159,9 +160,16 @@ export const aiAgentRuntimeApi = {
   },
 
   /** Restore：把已发布修订快照写回工作副本；不改 live、不删修订。 */
-  restorePublishedRevision(agentId: number, revisionNo: number): Promise<AiAgentRestoreResult> {
+  restorePublishedRevision(
+    agentId: number,
+    revisionNo: number,
+    input: AiAgentRestoreInput = {},
+  ): Promise<AiAgentRestoreResult> {
     return httpClient
-      .post<HttpMessageBody<AiAgentRestoreResult>>(`${aiBase(agentId)}/published-revisions/${revisionNo}/restore`)
+      .post<HttpMessageBody<AiAgentRestoreResult>, AiAgentRestoreInput>(
+        `${aiBase(agentId)}/published-revisions/${revisionNo}/restore`,
+        input,
+      )
       .then(unwrapData)
   },
 

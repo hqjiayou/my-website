@@ -613,17 +613,17 @@ test.describe('Agent Console V2 (mock API)', () => {
   })
 
   /** 绕过 UI 直接打 mock（模拟“别处”的操作）：页面里的请求同样经过 page.route。 */
-  async function postFromElsewhere(page: Page, path: string, body: unknown = {}) {
+  async function postFromElsewhere(page: Page, path: string, body: unknown = {}, method = 'POST') {
     return page.evaluate(
-      async ({ url, payload }) => {
+      async ({ url, payload, verb }) => {
         const res = await fetch(url, {
-          method: 'POST',
+          method: verb,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         })
         return res.status
       },
-      { url: '/api/admin/agents/42/ai' + path, payload: body },
+      { url: '/api/admin/agents/42/ai' + path, payload: body, verb: method },
     )
   }
 
@@ -707,6 +707,48 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(r1).toHaveAttribute('data-live', 'true')
     await expect(r2).toHaveAttribute('data-live', 'false')
     await expect(page.getByText('This revision is already live')).toHaveCount(0)
+  })
+
+  test('BE-3b: Restore sends the seen working-copy hash; a save elsewhere blocks the overwrite and refreshes', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    const editor = page.locator('.cm-content').first()
+    await expect(editor).toContainText('You are a helpful assistant.', { timeout: 20_000 })
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1/)).toBeVisible()
+    await editor.click()
+    await page.keyboard.type(' mine-marker')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
+
+    const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
+    await nav.getByRole('link', { name: 'Versions' }).click()
+    await expect(page.getByTestId('studio-workingcopy-status')).toHaveAttribute('data-state', 'unpublished')
+
+    // 别处保存了新的 Prompt；本页的工作副本 hash 过期
+    expect(
+      await postFromElsewhere(
+        page,
+        '/prompt',
+        { systemPrompt: 'Saved elsewhere.', temperature: 0.2, promptTemplateId: null, defaultSkillIds: [] },
+        'PUT',
+      ),
+    ).toBe(200)
+
+    const restoreBody = page.waitForRequest(
+      (req) => req.method() === 'POST' && /\/restore$/.test(new URL(req.url()).pathname),
+    )
+    await page.getByTestId('studio-version-restore-1').click()
+    await page.getByTestId('studio-restore-confirm').click()
+    expect((await restoreBody).postDataJSON()).toHaveProperty('expectedWorkingCopyHash')
+    await expect(page.getByText(/saved elsewhere, so nothing was restored/)).toBeVisible()
+
+    // 没被覆盖：Build 里是别处保存的内容
+    await nav.getByRole('link', { name: 'Build' }).click()
+    await expect(page.locator('.cm-content').first()).toContainText('Saved elsewhere.')
   })
 
   test('Set live: only moves the live pointer; confirm dialog; live row has no button', async ({ page }) => {

@@ -329,6 +329,7 @@ export default {
       restoreSuccess: 'r{{revisionNo}} から作業コピーを復元しました。live は変わりません。',
       restoreSkippedKb: 'スナップショット内の {{count}} 件のナレッジスペースは存在しないためスキップしました。',
       restoreFailed: '復元に失敗しました',
+      restoreStale: '作業コピーが別の場所で保存されたため、復元しませんでした。再読み込みしたので、確認してからやり直してください。',
       setLive: 'live にする',
       setLiveHint: 'live をこのリビジョンに切り替えます。作業コピーは変わらず、いつでも元に戻せます。',
       setLiveConfirmTitle: 'r{{revisionNo}} を live にしますか？',
