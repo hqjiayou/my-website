@@ -117,7 +117,7 @@ V3 浅色语义（与 `theme.css` / reference 对齐；RGB 三元组制式不变
 
 **<sm 触控（刀 20）**：顶栏 / 全局 Header 的账户头像按钮视觉不变，<sm 用 `max-sm:before:*` 伪元素把可点区扩到纵向 44（横向 Studio 52、全局 ≥120，已 ≥44）；不靠放大按钮本体，因此 hover 底、焦点环与顶栏 44 高都不受影响。
 
-**Studio 结构与密度（刀 19）**：只用既有档位。标题带一行装下「名称 · 状态 · live 版本 · 草稿态」，meta（code / 更新时间）≥sm 靠右；Playground 头 36（<sm 48），新预览图标化；Runs 卡片 `px-3 py-2 gap-1`、卡片间距 6；元信息归属 chip（圆角 6、`font-mono` 12）与用量同行。<sm 的触控目标（标题带 Tab、Playground 头三个按钮、「查看本轮」、Runs 卡片/返回/打开 Playground/分页）统一 `min-h-11` / `min-w-11`；≥sm 保持紧凑。凡是触到的 `rounded`/`rounded-sm`（4px）顺手落到 `rounded-md`（6），未新增 4/5 圆角。详见 `design/v4/IMPLEMENTATION.md` §29。
+**Studio 结构与密度（刀 19）**：只用既有档位。标题带一行装下「名称 · 状态 · live 版本 · 草稿态」，meta（code / 更新时间）≥sm 靠右；Playground 头 36（<sm 折行为两行共 64：首行 48 放视图切换与按钮，模型行单独占第二行 16，Q6），新预览图标化；Runs 卡片 `px-3 py-2 gap-1`、卡片间距 6；元信息归属 chip（圆角 6、`font-mono` 12）与用量同行。<sm 的触控目标（标题带 Tab、Playground 头三个按钮、「查看本轮」、Runs 卡片/返回/打开 Playground/分页）统一 `min-h-11` / `min-w-11`；≥sm 保持紧凑。凡是触到的 `rounded`/`rounded-sm`（4px）顺手落到 `rounded-md`（6），未新增 4/5 圆角。详见 `design/v4/IMPLEMENTATION.md` §29。
 
 **已知不由 token 管的项**：`Save` 禁用态靠 `opacity` 变灰，不是 token。
 

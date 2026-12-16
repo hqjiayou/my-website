@@ -1280,8 +1280,20 @@ test.describe('Agent Console V2 (mock API)', () => {
         const closeBox = (await playground.getByRole('button', { name: 'Collapse playground' }).boundingBox())!
         expect(closeBox.width).toBeGreaterThanOrEqual(44)
         expect(closeBox.height).toBeGreaterThanOrEqual(44)
+        // Q6：<sm 头折行，模型行单独一行且占满宽；头高 48 + 16 = 64
+        const headBox = (await playground.getByTestId('playground-head').boundingBox())!
+        expect(Math.round(headBox.height)).toBe(64)
+        const modelBox = (await playground.getByTestId('playground-model-line').boundingBox())!
+        expect(modelBox.y).toBeGreaterThanOrEqual(newBox.y + newBox.height - 1)
+        expect(modelBox.y + modelBox.height).toBeLessThanOrEqual(headBox.y + headBox.height + 1)
+        expect(modelBox.width).toBeGreaterThan(headBox.width - 24)
       } else {
         expect(newBox.width).toBeLessThanOrEqual(36)
+        // ≥sm 仍单行 36 高，模型行与按钮同排
+        const headBox = (await playground.getByTestId('playground-head').boundingBox())!
+        expect(Math.round(headBox.height)).toBe(36)
+        const modelBox = (await playground.getByTestId('playground-model-line').boundingBox())!
+        expect(Math.abs(modelBox.y + modelBox.height / 2 - (newBox.y + newBox.height / 2))).toBeLessThanOrEqual(2)
       }
       // 键盘焦点可见：Tab 进入后命中 :focus-visible 且有轮廓
       await playground.getByRole('button', { name: 'This run' }).focus()

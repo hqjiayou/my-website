@@ -1222,7 +1222,11 @@ function PreviewChatThread({
       <AssistantRuntimeProvider runtime={runtime}>
         <div className="flex h-full min-h-0 flex-1 flex-col">
           {/* <sm 头高 48，切换/新对话/收起均 ≥44 触控；≥sm 保持 36 紧凑头。 */}
-          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-admin-subtle px-2.5 max-sm:h-12">
+          {/* Q6：<sm 折行，模型行单独占第二行（头高 48 → 64，+16），不再被截成 "API key openai:gp…"。 */}
+          <div
+            className="flex h-9 shrink-0 items-center gap-2 border-b border-admin-subtle px-2.5 max-sm:h-16 max-sm:flex-wrap max-sm:content-center max-sm:gap-y-0"
+            data-testid="playground-head"
+          >
             <div
               role="group"
               aria-label={t('studio.playground.view')}
@@ -1245,7 +1249,12 @@ function PreviewChatThread({
                 </button>
               ))}
             </div>
-            {modelLine}
+            <div
+              className="flex min-w-0 flex-1 max-sm:order-last max-sm:basis-full"
+              data-testid="playground-model-line"
+            >
+              {modelLine}
+            </div>
             {/* 图标化：把横向空间还给模型行（原先被截成 "API key openai:gp…"）；名称走 aria-label / title。 */}
             <button
               type="button"
