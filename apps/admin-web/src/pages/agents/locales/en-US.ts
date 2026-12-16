@@ -639,6 +639,7 @@ export default {
       noTraceHint: 'Conversation records, not full traces: replies with run metadata show model, usage and tools.',
       backToList: 'Back to conversations',
       noRunMeta: 'No run metadata: conversation record only, not a full trace.',
+      failedTurn: 'This turn failed without a reply (expand the trace for details).',
       messagesError: 'Failed to load messages.',
       messagesEmpty: 'No messages in this conversation.',
       roleUser: 'User',

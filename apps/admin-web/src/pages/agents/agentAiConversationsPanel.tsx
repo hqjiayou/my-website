@@ -10,6 +10,7 @@ import { cn } from '@/lib/cn'
 import type { AiConversationListItem } from '@/types/ai'
 
 import { AiRunMetaSummary } from './agentAiRunMeta'
+import { isFailedAssistantTurn } from './failedTurn'
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
 
 const PAGE_SIZE = 20
@@ -428,7 +429,13 @@ export function AgentAiConversationsPanel({
                               : 'rounded-bl-md border border-admin bg-admin-surface',
                           )}
                         >
-                          <p className={cn('whitespace-pre-wrap break-words', isUser && 'text-left')}>{item.content}</p>
+                          {isFailedAssistantTurn(item) ? (
+                            <p className="italic text-admin-muted" data-failed-turn>
+                              {t('aiWorkspace.conversations.failedTurn')}
+                            </p>
+                          ) : (
+                            <p className={cn('whitespace-pre-wrap break-words', isUser && 'text-left')}>{item.content}</p>
+                          )}
                         </div>
                         {item.role === 'ASSISTANT' ? (
                           item.agentMeta ? (

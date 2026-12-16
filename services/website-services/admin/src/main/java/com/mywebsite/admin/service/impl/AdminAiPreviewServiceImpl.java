@@ -26,6 +26,7 @@ import com.mywebsite.admin.service.AdminAiPreviewService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mywebsite.agent.client.AgentClient;
 import com.mywebsite.agent.dto.AgentChatHistoryMessage;
@@ -33,6 +34,7 @@ import com.mywebsite.agent.dto.AgentChatRequest;
 import com.mywebsite.agent.dto.AgentExperienceLessonItem;
 import com.mywebsite.agent.dto.AgentModelSelection;
 import com.mywebsite.agent.dto.AgentRunMeta;
+import com.mywebsite.agent.dto.AgentTrace;
 import com.mywebsite.agent.dto.AgentUsageRecord;
 import com.mywebsite.agent.dto.AgentMcpSelection;
 import com.mywebsite.agent.service.AgentExperienceLessonService;
@@ -572,11 +574,31 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
         AtomicReference<AgentRunMeta> doneMeta = new AtomicReference<>();
         AtomicReference<String> doneReply = new AtomicReference<>("");
         AtomicBoolean usageRecorded = new AtomicBoolean(false);
+        AtomicBoolean failureRecorded = new AtomicBoolean(false);
         try {
             agentClient.chatStream(agentRequest, (event, dataJson) -> {
                 if ("DONE".equals(event)) {
                     doneMeta.set(parseDoneRunMeta(dataJson));
                     doneReply.set(parseDoneReply(dataJson));
+                }
+                // BE-1a：ERROR 失败终态且未拿到 DONE 回复时，只要带了可信的失败 trace，就把这一轮落库（空助手内容 +
+                // agent_meta.trace.status=error），并在转发 ERROR 之前先发 CONVERSATION，让前端续写同一会话。
+                if ("ERROR".equals(event)
+                        && !StringUtils.hasText(doneReply.get())
+                        && failureRecorded.compareAndSet(false, true)) {
+                    Long failedConversationId =
+                            recordPreviewFailureQuietly(agentId, conversationId, agentRequest.message(), dataJson);
+                    if (failedConversationId != null) {
+                        try {
+                            emitter.send(SseEmitter.event()
+                                    .name("CONVERSATION")
+                                    .data(
+                                            "{\"conversationId\":\"" + failedConversationId + "\"}",
+                                            MediaType.APPLICATION_JSON));
+                        } catch (IOException ex) {
+                            throw new ClientDisconnectedException(ex);
+                        }
+                    }
                 }
                 try {
                     emitter.send(SseEmitter.event().name(event).data(dataJson, MediaType.APPLICATION_JSON));
@@ -585,7 +607,8 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
                 }
             });
             recordPreviewUsage(agentId, usageEntryId, mode, doneMeta.get(), usageStartedNanos, usageRecorded);
-            // 与 agent-app 同口径：只有拿到非空 DONE 回复才落库；失败/无 DONE 不落库、不发 CONVERSATION。
+            // 成功轮：只有拿到非空 DONE 回复才落库。失败轮（ERROR + 可信 trace）已在上面的 ERROR 分支落库；
+            // 无 trace 的失败 / 无 DONE 仍不落库、不发 CONVERSATION。
             if (StringUtils.hasText(doneReply.get())) {
                 // 预览不带附件：落库的用户消息即下发给执行层的已 trim 文本。
                 long persistedId = conversationService.recordPreviewExchange(
@@ -620,6 +643,54 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
             log.warn("admin ai preview stream forwarding failed", ex);
             sendEventQuietly(emitter, "ERROR", "{\"errorCode\":\"SYSTEM_ERROR\"}");
             emitter.complete();
+        }
+    }
+
+    /**
+     * 失败轮落库（BE-1a）：只在 ERROR 携带可信失败 trace 时落——status 为 error / cancelled / interrupted、
+     * 有根 span 且根 span 在 spans 里（只信真实根 / 已发生 TOOL，ADR-0004；无 trace 或坏数据一律不落，与旧口径一致）。
+     * 落 USER 原文 + 空内容 ASSISTANT（agent_meta 只带 trace 与工作副本归属，无 usage），不记用量。
+     * 落库失败只记日志：不影响 ERROR 照常下发。返回会话 id；未落库返回 null。
+     */
+    private Long recordPreviewFailureQuietly(long agentId, Long conversationId, String userMessage, String dataJson) {
+        AgentTrace trace = parseFailureTrace(dataJson);
+        if (trace == null) {
+            return null;
+        }
+        try {
+            AgentRunMeta failureMeta = new AgentRunMeta(null, null, null, null, null, null, null, null, trace);
+            return conversationService.recordPreviewExchange(
+                    agentId, conversationId, userMessage, "", withWorkingCopyBundle(failureMeta));
+        } catch (RuntimeException ex) {
+            log.warn("admin ai preview failed turn was not stored", ex);
+            return null;
+        }
+    }
+
+    private static final Set<String> FAILURE_TRACE_STATUSES = Set.of("error", "cancelled", "interrupted");
+
+    /** ERROR 载荷里的 trace；不可信（无根 / 状态不是失败终态 / 坏 JSON）返回 null。 */
+    private AgentTrace parseFailureTrace(String dataJson) {
+        try {
+            JsonNode node = objectMapper.readTree(dataJson).path("trace");
+            if (!node.isObject()) {
+                return null;
+            }
+            AgentTrace trace = objectMapper
+                    .readerFor(AgentTrace.class)
+                    .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .readValue(node);
+            if (trace == null
+                    || trace.status() == null
+                    || !FAILURE_TRACE_STATUSES.contains(trace.status())
+                    || trace.rootSpanId() == null
+                    || trace.spans().stream().noneMatch(span -> trace.rootSpanId().equals(span.spanId()))) {
+                return null;
+            }
+            return trace;
+        } catch (IOException | IllegalArgumentException ex) {
+            log.warn("admin ai preview ERROR carried malformed trace, failed turn not stored", ex);
+            return null;
         }
     }
 

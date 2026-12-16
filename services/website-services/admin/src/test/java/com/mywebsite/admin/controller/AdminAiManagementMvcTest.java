@@ -970,6 +970,81 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("MODEL_ENTRY_UNAVAILABLE")));
     }
 
+    private void stubPreviewError(String errorJson) {
+        doAnswer(invocation -> {
+                    awaitPreviewGate();
+                    AgentStreamListener listener = invocation.getArgument(1);
+                    listener.onEvent("START", "{}");
+                    listener.onEvent("TEXT_DELTA", "{\"delta\":\"partial\"}");
+                    listener.onEvent("ERROR", errorJson);
+                    return null;
+                })
+                .when(agentClient)
+                .chatStream(any(), any());
+    }
+
+    private static final String ERROR_TRACE_JSON =
+            """
+            {"errorCode":"MODEL_ERROR","message":"upstream failed","trace":{
+              "traceId":"019a0000-0000-7000-8000-0000000000ee","schemaVersion":1,"source":"ADMIN_PREVIEW",
+              "status":"error","startedAt":"2026-12-10T12:00:00.000Z","endedAt":"2026-12-10T12:00:01.000Z",
+              "durationMs":1000,"rootSpanId":"root-ee",
+              "spans":[{"spanId":"root-ee","parentSpanId":null,"kind":"AGENT","name":"Agent execution",
+                "status":"error","startedAt":"2026-12-10T12:00:00.000Z","endedAt":"2026-12-10T12:00:01.000Z",
+                "durationMs":1000,"attributes":{},"input":null,"output":null}]}}
+            """;
+
+    @Test
+    void previewErrorWithTracePersistsFailedTurnAndAnnouncesConversation() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        createPreviewEntry(token, agentId, "preview-error-trace", "openai:muse-wonder-1.0", true);
+        stubPreviewError(ERROR_TRACE_JSON.replace("\n", ""));
+
+        String sse = streamPreview(token, agentId, "{\"message\":\"will fail\"}");
+        long conversationId = conversationIdFrom(sse);
+        // CONVERSATION 在 ERROR 之前（前端读到 ERROR 即停止读流）
+        assertThat(sse.indexOf("event:CONVERSATION")).isLessThan(sse.indexOf("event:ERROR"));
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].role").value("USER"))
+                .andExpect(jsonPath("$.data[0].content").value("will fail"))
+                .andExpect(jsonPath("$.data[1].role").value("ASSISTANT"))
+                .andExpect(jsonPath("$.data[1].content").value(""))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.status").value("error"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.conversationId").value(String.valueOf(conversationId)))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.assistantMessageId").isNotEmpty())
+                // 失败轮不记账：usage 归零（AgentRunMeta 规范化后的空用量）
+                .andExpect(jsonPath("$.data[1].agentMeta.usage.requests").value(0));
+    }
+
+    @Test
+    void previewErrorWithoutTrustedTraceStoresNothing() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        createPreviewEntry(token, agentId, "preview-error-notrace", "openai:muse-wonder-1.0", true);
+
+        // 无 trace
+        stubPreviewError("{\"errorCode\":\"MODEL_ERROR\",\"message\":\"boom\"}");
+        String sse = streamPreview(token, agentId, "{\"message\":\"no trace\"}");
+        assertThat(sse).contains("event:ERROR").doesNotContain("event:CONVERSATION");
+
+        // trace 声称 completed（不是失败终态）、或根 span 不在 spans 里：都不可信，不落
+        stubPreviewError(ERROR_TRACE_JSON.replace("\n", "").replaceFirst("\"status\":\"error\"", "\"status\":\"completed\""));
+        sse = streamPreview(token, agentId, "{\"message\":\"claims completed\"}");
+        assertThat(sse).doesNotContain("event:CONVERSATION");
+        stubPreviewError(ERROR_TRACE_JSON.replace("\n", "").replace("\"rootSpanId\":\"root-ee\"", "\"rootSpanId\":\"missing\""));
+        sse = streamPreview(token, agentId, "{\"message\":\"bad root\"}");
+        assertThat(sse).doesNotContain("event:CONVERSATION");
+
+        Integer conversations = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM agent_ai_conversation WHERE agent_id = ?", Integer.class, agentId);
+        assertThat(conversations).isZero();
+    }
+
     @Test
     void previewDoneWithToolTracePersistsToolSpanAndToolCallId() throws Exception {
         String token = tokenFor(500L);

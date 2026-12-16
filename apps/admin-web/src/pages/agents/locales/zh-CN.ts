@@ -633,6 +633,7 @@ export default {
       noTraceHint: '会话记录而非完整 Trace：带运行元数据的回复会显示模型、用量与工具。',
       backToList: '返回会话列表',
       noRunMeta: '无运行元数据：仅会话记录，非完整 Trace。',
+      failedTurn: '本轮失败，未产生回复（可展开 Trace 查看原因）。',
       messagesError: '消息加载失败。',
       messagesEmpty: '该会话暂无消息。',
       roleUser: '用户',

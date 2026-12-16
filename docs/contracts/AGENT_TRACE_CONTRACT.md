@@ -6,7 +6,7 @@ status: CURRENT
 last_verified: 2026-12-11
 ```
 
-单轮 Agent run 的执行观测 Trace（schemaVersion=1）。**生产方**：`agent-services`（DONE / 失败终态 ERROR）。**持久化**：Java 将 `DONE.trace` 写入 ASSISTANT `agent_ai_message.agent_meta.trace`（嵌 JSON，不建独立 Trace 表）；**仅 ADMIN_PREVIEW** 有非空 `DONE.reply` 时落库，并回填 `conversationId` / `assistantMessageId`。Portal 站点 SSE 白名单不下发 `trace`，Portal 落库剥掉 `trace`。旧消息无 `trace` → null，读侧不得合成树。ERROR 事件可带 `status=error` 同形 trace（形状兼容）；无 DONE 的失败轮仍不落消息。
+单轮 Agent run 的执行观测 Trace（schemaVersion=1）。**生产方**：`agent-services`（DONE / 失败终态 ERROR）。**持久化**：Java 将 `DONE.trace` 写入 ASSISTANT `agent_ai_message.agent_meta.trace`（嵌 JSON，不建独立 Trace 表）；**仅 ADMIN_PREVIEW** 有非空 `DONE.reply` 时落库，并回填 `conversationId` / `assistantMessageId`。Portal 站点 SSE 白名单不下发 `trace`，Portal 落库剥掉 `trace`。旧消息无 `trace` → null，读侧不得合成树。ERROR 事件可带 `status=error` 同形 trace（形状兼容）。**BE-1a**：ADMIN_PREVIEW 中 ERROR 无 DONE 且带**可信失败 trace**（`status` ∈ error/cancelled/interrupted、`rootSpanId` 在 `spans` 中）时，Java 落 USER + 空 `content` 的 ASSISTANT（`agent_meta.trace` 为该失败树、`usage` 归零、不记账），回填 id 并在 ERROR **之前**发 `CONVERSATION`；无 trace / trace 不可信时仍不落消息。读侧以"ASSISTANT 空 content + 失败 trace"识别失败轮，续聊 history 剔除该轮。
 
 ## 粒度与事件
 
@@ -14,7 +14,7 @@ last_verified: 2026-12-11
 |----|------|
 | 粒度 | 单轮 run（ADMIN_PREVIEW 为首要；`source` 亦可为 `PORTAL`） |
 | 流式 | **不**加 `SPAN_*` 事件；整棵树挂在最终 `DONE.data.trace` |
-| 失败 | 无 Provider → HTTP 503 `EXTERNAL_DEPENDENCY_BLOCKED`（无 SSE DONE）；中途失败 → `ERROR`，可带 `status=error` 的同形 `trace`（仅真实根 / 已发生 TOOL），**不得** `completed` + 假满树（ADR-0004） |
+| 失败 | 无 Provider → HTTP 503 `EXTERNAL_DEPENDENCY_BLOCKED`（无 SSE DONE）；中途失败 → `ERROR`，可带 `status=error` 的同形 `trace`（仅真实根 / 已发生 TOOL），**不得** `completed` + 假满树（ADR-0004）；带可信失败 trace 的 ADMIN_PREVIEW 失败轮会落库（见上文 BE-1a） |
 | 生产节点 | 仅 `AGENT` 根 + 真实发生的 `TOOL`；禁止 `PREPARE` / `MODEL` 等半真实 kind |
 | I/O | `input` / `output` 默认 `null`（形状预留） |
 | 对齐 | TOOL span 的 `attributes.toolCallId` 必须对上本轮 `TOOL_START` / `TOOL_RESULT` |

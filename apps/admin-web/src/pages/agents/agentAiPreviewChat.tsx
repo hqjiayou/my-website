@@ -53,6 +53,7 @@ import {
 import { shouldClearUiModelEntryOnUnavailable } from './agentAiPreviewRunGuards'
 import { PreviewVisualizationPart } from './agentAiPreviewCards'
 import { AiRunMetaSummary, AiRunUsageLine } from './agentAiRunMeta'
+import { isFailedAssistantTurn, withoutFailedTurns } from './failedTurn'
 
 type PlaygroundView = 'chat' | 'trace'
 
@@ -402,7 +403,7 @@ function writeStoredConversationId(agentId: number, conversationId: number | nul
 }
 
 function toPreviewHistory(messages: AiMessage[]): AiPreviewHistoryMessage[] {
-  return messages
+  return withoutFailedTurns(messages)
     .filter((item) => item.role === 'USER' || item.role === 'ASSISTANT')
     .map((item) => ({ role: item.role, content: item.content.trim().slice(0, 8000) }))
     .filter((item) => item.content)
@@ -1092,7 +1093,13 @@ function PreviewChatThread({
                       <span className="text-xs font-semibold text-admin">
                         {isUser ? t('aiWorkspace.preview.roleUser') : t('aiWorkspace.preview.roleAssistant')}
                       </span>
-                      <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-admin">{item.content}</p>
+                      {isFailedAssistantTurn(item) ? (
+                        <p className="mt-1.5 text-sm italic leading-6 text-admin-muted" data-failed-turn>
+                          {t('aiWorkspace.conversations.failedTurn')}
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-admin">{item.content}</p>
+                      )}
                       {item.role === 'ASSISTANT' ? (
                         item.agentMeta ? (
                           <AiRunMetaSummary meta={item.agentMeta} />
