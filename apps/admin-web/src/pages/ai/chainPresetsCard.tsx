@@ -293,7 +293,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                                 )}
                               >
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="truncate text-[13px] font-semibold text-admin">
+                                  <span className="truncate text-v4-base font-semibold text-admin">
                                     {entryLabel(entryId)}
                                   </span>
                                   {primary && !missing ? (

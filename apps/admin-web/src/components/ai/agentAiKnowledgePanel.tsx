@@ -759,7 +759,7 @@ export function AgentAiKnowledgePanel({
                 {t('aiWorkspace.knowledge.contentLabel')}
               </span>
               <textarea
-                className={`${adminFieldClass} min-h-[24rem] flex-1 resize-y font-mono text-[13px] leading-6`}
+                className={`${adminFieldClass} min-h-[24rem] flex-1 resize-y font-mono text-v4-base leading-6`}
                 value={editor.content}
                 onChange={(event) => setEditor({ ...editor, content: event.target.value })}
                 required

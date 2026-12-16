@@ -530,7 +530,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
                 {visibleKeys.map((apiKey) => (
                   <li key={apiKey} className="flex items-center gap-3 py-1.5">
                     <span className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-admin bg-admin-surface-muted py-1 pl-3 pr-1">
-                      <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{maskApiKey(apiKey)}</span>
+                      <span className="min-w-0 flex-1 truncate font-mono text-v4-base">{maskApiKey(apiKey)}</span>
                       <ApiKeyCopyButton value={apiKey} />
                     </span>
                     {canUpdate ? (

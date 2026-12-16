@@ -748,7 +748,7 @@ function McpServersCard() {
                           <span className="block truncate text-sm font-medium">
                             {draft.name.trim() || t('settings.mcp.unnamed')}
                           </span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-admin-muted">
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-v4-micro text-admin-muted">
                             <span className="font-mono">{draft.transport}</span>
                             {!draft.enabled ? (
                               <StatusTag

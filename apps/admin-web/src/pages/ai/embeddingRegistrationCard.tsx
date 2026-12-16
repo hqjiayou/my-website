@@ -149,7 +149,7 @@ export function EmbeddingRegistrationCard({ baseId }: { baseId?: number }) {
           <h3 className="text-sm font-semibold text-admin">
             {t('settings.embeddingRegistration.title')}
           </h3>
-          <span className="rounded-md bg-admin-surface-muted px-2 py-0.5 font-mono text-[11px] tabular-nums text-admin-muted">
+          <span className="rounded-md bg-admin-surface-muted px-2 py-0.5 font-mono text-v4-xs tabular-nums text-admin-muted">
             {rows.length}/{MAX_EMBEDDING_CLASSES}
           </span>
         </div>
@@ -211,7 +211,7 @@ export function EmbeddingRegistrationCard({ baseId }: { baseId?: number }) {
                     {row.className != null ? (
                       <>
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-mono text-[13px] font-medium text-admin">
+                          <span className="truncate font-mono text-v4-base font-medium text-admin">
                             {row.className}
                           </span>
                           {!row.enabled ? (

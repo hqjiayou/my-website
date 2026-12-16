@@ -454,7 +454,7 @@ function ChannelNavItem({
       <span className="flex w-full items-center gap-2">
         <span
           className={cn(
-            'min-w-0 flex-1 truncate text-[13px]',
+            'min-w-0 flex-1 truncate text-v4-base',
             selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted',
           )}
         >
