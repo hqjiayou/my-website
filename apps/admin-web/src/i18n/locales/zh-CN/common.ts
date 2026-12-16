@@ -44,6 +44,11 @@ export default {
     discardConfirm: '放弃',
   },
   unsavedChanges: {
+    bar: '有未保存的更改',
+    discard: '放弃更改',
+    save: '保存',
+    saving: '保存中…',
+    shortcut: '⌘S 保存',
     title: '有未保存的修改',
     body: '当前配置尚未保存。离开将丢弃这些修改。',
     stay: '继续编辑',

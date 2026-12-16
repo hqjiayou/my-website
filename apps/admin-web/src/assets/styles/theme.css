@@ -611,6 +611,13 @@ html[data-density='compact'] {
   margin-inline: auto;
 }
 
+/* V5 设置模板：单列 720px（§11.7） */
+.admin-content-settings {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
 .admin-content-doc {
   width: 100%;
   max-width: 880px;

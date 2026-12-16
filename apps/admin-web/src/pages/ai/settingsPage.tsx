@@ -6,17 +6,18 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { AdminPageHeader, CopyableText, FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
+import { CopyableText, FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
   adminDangerGhostButtonSmClass,
   adminFieldClass,
   adminFormActionsClass,
-  adminGhostButtonClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { v5FieldClass, v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { SettingsPage, SettingsSaveBar, SettingsSection } from '@/components/page'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -115,18 +116,18 @@ function GatewayAccessKeysCard() {
   }
 
   return (
-    <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-admin">{t('settings.gatewayKeys.title')}</h3>
-          <p className="mt-1 text-sm text-admin-muted">{t('settings.gatewayKeys.description')}</p>
-        </div>
+    <SettingsSection
+      testId="settings-gateway-keys"
+      title={t('settings.gatewayKeys.title')}
+      description={t('settings.gatewayKeys.description')}
+      actions={
         <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
-          <button type="button" className={adminPrimaryButtonClass} onClick={openIssueDialog}>
+          <button type="button" className={v5PrimaryButtonClass} onClick={openIssueDialog}>
             {t('settings.gatewayKeys.issue')}
           </button>
         </PermissionGate>
-      </div>
+      }
+    >
 
       {issuedKey ? (
         <div className="rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
@@ -284,7 +285,7 @@ function GatewayAccessKeysCard() {
           </div>
         </FormDialog>
       ) : null}
-    </article>
+    </SettingsSection>
   )
 }
 
@@ -386,13 +387,30 @@ function RuntimeConfigCard() {
     saveMutation.mutate(buildInput(parsed))
   }
 
+  const dirty =
+    !!data &&
+    (dsn.trim() !== '' ||
+      geminiKey.trim() !== '' ||
+      embeddingModel !== (data.aiEmbeddingModel ?? '') ||
+      dimensions !== (data.aiEmbeddingDimensions == null ? '' : String(data.aiEmbeddingDimensions)))
+
+  function discardChanges() {
+    if (!data) return
+    setEmbeddingModel(data.aiEmbeddingModel ?? '')
+    setDimensions(data.aiEmbeddingDimensions == null ? '' : String(data.aiEmbeddingDimensions))
+    setDsn('')
+    setGeminiKey('')
+  }
+
   const pushStatus = data?.lastPushStatus ?? null
   const pendingDimensions = parsedDimensions()
 
   return (
-    <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
-      <h3 className="text-base font-semibold text-admin">{t('settings.runtimeConfig.title')}</h3>
-      <p className="text-sm text-admin-muted">{t('settings.runtimeConfig.description')}</p>
+    <SettingsSection
+      testId="settings-runtime-config"
+      title={t('settings.runtimeConfig.title')}
+      description={t('settings.runtimeConfig.description')}
+    >
 
       {isPending ? (
         <div className="space-y-4" aria-hidden>
@@ -420,13 +438,13 @@ function RuntimeConfigCard() {
         </div>
       ) : data ? (
         <>
-          <div className="space-y-2 rounded-lg border border-admin px-4 py-3">
+          <div className="space-y-2 rounded-v5-sm border border-v5-border px-4 py-3">
             {data.configVersion === 0 ? (
-              <p className="text-sm text-admin-muted">{t('settings.runtimeConfig.pushNone')}</p>
+              <p className="text-v5-sm text-v5-secondary">{t('settings.runtimeConfig.pushNone')}</p>
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-admin">{t('settings.runtimeConfig.pushTitle')}</span>
+                  <span className="text-v5-sm font-medium text-v5-text">{t('settings.runtimeConfig.pushTitle')}</span>
                   {pushStatus === 'APPLIED' ? (
                     <StatusTag
                       status="APPLIED"
@@ -441,16 +459,16 @@ function RuntimeConfigCard() {
                     <StatusTag status="FAILED" tone="danger" label={t('settings.runtimeConfig.pushFailed')} />
                   ) : null}
                   {data.lastPushedAt ? (
-                    <span className="text-xs text-admin-muted">
+                    <span className="text-v5-label text-v5-tertiary">
                       {t('settings.runtimeConfig.lastPushAtTag')} {new Date(data.lastPushedAt).toLocaleString()}
                     </span>
                   ) : null}
                 </div>
-                {data.lastPushMessage ? <p className="text-xs text-admin-muted">{data.lastPushMessage}</p> : null}
+                {data.lastPushMessage ? <p className="text-v5-label text-v5-tertiary">{data.lastPushMessage}</p> : null}
                 {(pushStatus === 'BLOCKED' || pushStatus === 'FAILED') && canUpdate ? (
                   <button
                     type="button"
-                    className={adminGhostButtonClass}
+                    className={v5GhostButtonClass}
                     disabled={retryMutation.isPending}
                     onClick={() => retryMutation.mutate()}
                   >
@@ -482,7 +500,7 @@ function RuntimeConfigCard() {
               }
             >
               <input
-                className={adminFieldClass}
+                className={cn(v5FieldClass, 'w-full')}
                 type="password"
                 autoComplete="new-password"
                 value={dsn}
@@ -499,7 +517,7 @@ function RuntimeConfigCard() {
               help={t('settings.runtimeConfig.embeddingModelHint')}
             >
               <input
-                className={adminFieldClass}
+                className={cn(v5FieldClass, 'w-full')}
                 value={embeddingModel}
                 disabled={!canUpdate}
                 onChange={(event) => setEmbeddingModel(event.target.value)}
@@ -510,7 +528,7 @@ function RuntimeConfigCard() {
               help={t('settings.runtimeConfig.dimensionsHint')}
             >
               <input
-                className={adminFieldClass}
+                className={cn(v5FieldClass, 'w-full')}
                 type="number"
                 min={1}
                 max={10000}
@@ -531,7 +549,7 @@ function RuntimeConfigCard() {
               }
             >
               <input
-                className={adminFieldClass}
+                className={cn(v5FieldClass, 'w-full')}
                 type="password"
                 autoComplete="new-password"
                 value={geminiKey}
@@ -540,14 +558,14 @@ function RuntimeConfigCard() {
                 onChange={(event) => setGeminiKey(event.target.value)}
               />
             </FormField>
-            <PermissionGate code={PERMISSION_CODES.aiRuntimeConfigUpdate}>
-              <div className={adminFormActionsClass}>
-                <button type="submit" disabled={saveMutation.isPending} className={adminPrimaryButtonClass}>
-                  {saveMutation.isPending ? <Spinner /> : null}
-                  {saveMutation.isPending ? t('settings.saving') : t('settings.save')}
-                </button>
-              </div>
-            </PermissionGate>
+            <SettingsSaveBar
+              id="ai-runtime-config"
+              dirty={dirty}
+              canSave={canUpdate}
+              saving={saveMutation.isPending}
+              onSave={handleSubmit}
+              onDiscard={discardChanges}
+            />
           </form>
         </>
       ) : null}
@@ -587,7 +605,7 @@ function RuntimeConfigCard() {
           </div>
         </FormDialog>
       ) : null}
-    </article>
+    </SettingsSection>
   )
 }
 
@@ -595,12 +613,12 @@ function RuntimeConfigCard() {
 function MovedOutLinkCard(props: { title: string; hint: string; to: string }) {
   const { t } = useTranslation('aiAdmin')
   return (
-    <article className="flex flex-wrap items-center gap-3 rounded-xl border border-admin bg-admin-surface p-5">
+    <article className="flex flex-wrap items-center gap-3 rounded-v5-md border border-v5-border px-5 py-3">
       <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-semibold text-admin">{props.title}</h3>
-        <p className="text-sm text-admin-muted">{props.hint}</p>
+        <h2 className="text-v5-base font-medium text-v5-text">{props.title}</h2>
+        <p className="text-v5-sm text-v5-secondary">{props.hint}</p>
       </div>
-      <Link to={props.to} className={cn(adminGhostButtonClass, 'inline-flex shrink-0 items-center gap-1')}>
+      <Link to={props.to} className={v5GhostButtonClass}>
         {t('settings.movedGo')}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden />
       </Link>
@@ -617,9 +635,7 @@ export function AiSettingsPage() {
   const { t } = useTranslation('aiAdmin')
 
   return (
-    <section className="admin-content-form">
-      <AdminPageHeader title={t('settings.pageTitle')} description={t('settings.pageDescription')} />
-      <div className="space-y-4">
+    <SettingsPage title={t('settings.pageTitle')} description={t('settings.pageDescription')}>
         <MovedOutLinkCard
           title={t('settings.title')}
           hint={t('settings.movedEntriesHint')}
@@ -645,7 +661,6 @@ export function AiSettingsPage() {
           hint={t('settings.movedChainPresetsHint')}
           to={`${ROUTES.ai.modelEntries}?tab=chains`}
         />
-      </div>
-    </section>
+    </SettingsPage>
   )
 }

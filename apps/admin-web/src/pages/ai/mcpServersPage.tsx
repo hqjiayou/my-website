@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowDown, ArrowUp, Info, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { AdminPageHeader, FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
+import { FormDialog, FormField, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
   adminDangerGhostButtonSmClass,
@@ -16,8 +16,10 @@ import {
   adminSecondaryButtonClass,
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
+import { v5GhostButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
+import { SettingsPage, SettingsSaveBar } from '@/components/page'
 import { cn } from '@/lib/cn'
-import { PermissionGate, useHasPermission } from '@/router/permission'
+import { useHasPermission } from '@/router/permission'
 import type {
   AiMcpSecretKvInput,
   AiMcpServerEntry,
@@ -533,6 +535,9 @@ function McpServersCard() {
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiRuntimeConfigUpdate)
   const [drafts, setDrafts] = useState<EntryDraft[]>([])
+  // 已保存基线：用于 dirty 判断与「放弃更改」；保存成功后更新为提交时的草稿。
+  const [baselineDrafts, setBaselineDrafts] = useState<EntryDraft[]>([])
+  const savingDraftsRef = useRef<EntryDraft[]>([])
   const [syncedVersion, setSyncedVersion] = useState<number | null>(null)
   const [selectedLocalId, setSelectedLocalId] = useState<number | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -550,6 +555,7 @@ function McpServersCard() {
     mutationFn: (servers: AiMcpServerEntryInput[]) => aiApi.updateMcpConfig(servers),
     onSuccess: () => {
       toast.success(t('settings.saved'))
+      setBaselineDrafts(savingDraftsRef.current)
       void queryClient.invalidateQueries({ queryKey: ['ai', 'mcp-config'] })
       void queryClient.invalidateQueries({ queryKey: ['ai', 'runtime-config'] })
     },
@@ -571,6 +577,7 @@ function McpServersCard() {
   if (data && data.configVersion !== syncedVersion) {
     const next = data.servers.map(draftFromEntry)
     setDrafts(next)
+    setBaselineDrafts(next)
     setSyncedVersion(data.configVersion)
     setSelectedLocalId(next[0]?.localId ?? null)
   }
@@ -597,6 +604,18 @@ function McpServersCard() {
     })
   }
 
+  const dirty = !!data && JSON.stringify(drafts) !== JSON.stringify(baselineDrafts)
+
+  function saveDrafts(list: EntryDraft[]) {
+    savingDraftsRef.current = list
+    saveMutation.mutate(list.map(buildEntryInput))
+  }
+
+  function discardChanges() {
+    setDrafts(baselineDrafts)
+    setSelectedLocalId(baselineDrafts[0]?.localId ?? null)
+  }
+
   function addDraft() {
     const created = emptyEntryDraft()
     setDrafts((current) => [...current, created])
@@ -614,7 +633,7 @@ function McpServersCard() {
       setClearAllOpen(true)
       return
     }
-    saveMutation.mutate(drafts.map(buildEntryInput))
+    saveDrafts(drafts)
   }
 
   function handleImport() {
@@ -725,7 +744,7 @@ function McpServersCard() {
               ) : null}
             </div>
           ) : (
-            <div className="@container/mcp grid items-start gap-4 @[48rem]:grid-cols-[16rem_minmax(0,1fr)]">
+            <div className="@container/mcp grid items-start gap-4 @[40rem]:grid-cols-[12rem_minmax(0,1fr)]">
               <aside className="rounded-xl border border-admin bg-admin-surface p-2">
                 <nav className="space-y-1" aria-label={t('settings.mcp.title')}>
                   {drafts.map((draft, index) => {
@@ -764,7 +783,7 @@ function McpServersCard() {
                           <div className="flex shrink-0 flex-col gap-0.5 pt-1">
                             <button
                               type="button"
-                              className={cn(adminGhostButtonClass, 'h-7 w-7 px-0')}
+                              className={cn(v5GhostButtonClass, 'size-v5-md px-0')}
                               disabled={index === 0}
                               aria-label={t('settings.mcp.moveUp')}
                               onClick={() => moveDraft(index, -1)}
@@ -773,7 +792,7 @@ function McpServersCard() {
                             </button>
                             <button
                               type="button"
-                              className={cn(adminGhostButtonClass, 'h-7 w-7 px-0')}
+                              className={cn(v5GhostButtonClass, 'size-v5-md px-0')}
                               disabled={index === drafts.length - 1}
                               aria-label={t('settings.mcp.moveDown')}
                               onClick={() => moveDraft(index, 1)}
@@ -837,28 +856,21 @@ function McpServersCard() {
             </div>
           )}
 
-          <PermissionGate code={PERMISSION_CODES.aiRuntimeConfigUpdate}>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {drafts.length === 0 ? null : (
-                <button
-                  type="button"
-                  className={adminSecondaryButtonClass}
-                  onClick={() => setImportOpen(true)}
-                >
-                  {t('settings.mcp.importJson')}
-                </button>
-              )}
-              <button
-                type="button"
-                className={adminPrimaryButtonClass}
-                disabled={saveMutation.isPending}
-                onClick={handleSave}
-              >
-                {saveMutation.isPending ? <Spinner /> : null}
-                {saveMutation.isPending ? t('settings.saving') : t('settings.save')}
+          {drafts.length === 0 || !canUpdate ? null : (
+            <div className="flex justify-end">
+              <button type="button" className={v5SecondaryButtonClass} onClick={() => setImportOpen(true)}>
+                {t('settings.mcp.importJson')}
               </button>
             </div>
-          </PermissionGate>
+          )}
+          <SettingsSaveBar
+            id="ai-mcp-config"
+            dirty={dirty}
+            canSave={canUpdate}
+            saving={saveMutation.isPending}
+            onSave={handleSave}
+            onDiscard={discardChanges}
+          />
         </>
       ) : null}
 
@@ -949,7 +961,7 @@ function McpServersCard() {
               disabled={saveMutation.isPending}
               onClick={() => {
                 setClearAllOpen(false)
-                saveMutation.mutate(drafts.map(buildEntryInput))
+                saveDrafts(drafts)
               }}
             >
               {t('settings.mcp.clearAllConfirmAction')}
@@ -991,14 +1003,13 @@ function McpServersCard() {
   )
 }
 
-/** MCP 独立页：注册表整表保存；页头只留标题，不放概念说明。 */
+/** MCP 独立页（V5 设置模板）：注册表整表保存，改动后吸底保存栏 + ⌘S，未保存离开有确认。 */
 export function AiMcpServersPage() {
   const { t } = useTranslation('aiAdmin')
 
   return (
-    <section className="admin-content-data">
-      <AdminPageHeader className="mb-3" title={t('settings.mcp.title')} />
+    <SettingsPage title={t('settings.mcp.title')}>
       <McpServersCard />
-    </section>
+    </SettingsPage>
   )
 }

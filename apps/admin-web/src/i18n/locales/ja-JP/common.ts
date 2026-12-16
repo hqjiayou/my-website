@@ -44,6 +44,11 @@ export default {
     discardConfirm: '破棄',
   },
   unsavedChanges: {
+    bar: '未保存の変更があります',
+    discard: '変更を破棄',
+    save: '保存',
+    saving: '保存中…',
+    shortcut: '⌘S で保存',
     title: '未保存の変更があります',
     body: '設定はまだ保存されていません。離れると変更は破棄されます。',
     stay: '編集を続ける',

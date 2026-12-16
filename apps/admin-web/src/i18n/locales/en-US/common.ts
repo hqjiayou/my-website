@@ -44,6 +44,11 @@ export default {
     discardConfirm: 'Discard',
   },
   unsavedChanges: {
+    bar: 'You have unsaved changes',
+    discard: 'Discard',
+    save: 'Save',
+    saving: 'Saving…',
+    shortcut: '⌘S to save',
     title: 'Unsaved changes',
     body: 'Your edits are not saved yet. Leaving will discard them.',
     stay: 'Keep editing',

@@ -75,9 +75,9 @@ source_of_truth: code（dev）
 | 模型 API | ☑ | ☑ | ☑ | ☐ | ☑ | ☐ | 页头统一 AdminPageHeader V5、渠道/Key 表 DataTable density=default、分区标题 v5-section；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-model-entries.png`；OAuth 面板原生表格与渠道表单仍旧控件（未完） |
 | 知识空间 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › knowledge spaces`（搜索进 URL `q` + 刷新保留、Esc 清空、页头操作区统一）；去掉侧栏重复新建按钮；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-kb.png`；统计卡片未 V5 |
 | Prompt 模板 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| MCP | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | 草稿式整表保存编辑器，归入设置模板（保存栏 + 离开守卫）迁移；本步仅页头 V5 |
+| MCP | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 设置模板（720 单列、吸底保存栏 + ⌘S、放弃更改、离开守卫）；e2e `13 › MCP registry`（改动出栏、放弃还原、⌘S 保存后刷新保留）；截图 `scratch/v5/compare/s1-ai-mcp-1440-{light,dark}-before-after.png`、`s1-ai-mcp-390-light-dark.png`；条目编辑器内表单仍是旧控件、列表在 720 下上下堆叠 |
 | Skills | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 运行设置（AI 设置） | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
+| 运行设置（AI 设置） | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 设置模板 + SettingsSection 分区；运行配置 dirty 吸底保存栏、⌘S、放弃、离开确认；e2e `13 › AI settings`（720 宽、放弃还原、⌘S 保存后刷新保留、离开确认 继续编辑/放弃并离开）；截图 `scratch/v5/compare/s1-ai-settings-1440-{light,dark}-before-after.png`、`s1-ai-settings-390-light-dark.png`；经验沉淀 / 嵌入登记卡片内部仍旧样式 |
 | AI 用量 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 实验与评测 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 系统设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |

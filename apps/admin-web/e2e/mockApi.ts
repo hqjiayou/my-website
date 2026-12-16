@@ -414,6 +414,22 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
   const me = buildMe(permissions, roles)
   const promptWriteDelayMs = options.promptWriteDelayMs ?? 0
   let promptPutFailOnce = options.promptPutFailOnce === true
+  // 设置模板 e2e：运行配置 / MCP 注册表按页会话有状态，保存后版本 +1、回读即新值。
+  let runtimeConfig = {
+    retrievalDatabaseUrlConfigured: true,
+    retrievalDatabaseUrlMasked: 'postgresql://***@db:5432/rag',
+    aiEmbeddingModel: 'text-embedding-3-small',
+    aiEmbeddingDimensions: 1536,
+    geminiApiKeyConfigured: false,
+    geminiApiKeyHint: null as string | null,
+    configVersion: 3,
+    lastPushStatus: 'APPLIED' as string | null,
+    lastPushMessage: null as string | null,
+    lastPushedAt: '2026-12-16T09:00:00Z' as string | null,
+    version: 3,
+    updatedAt: '2026-12-16T09:00:00Z' as string | null,
+  }
+  let mcpConfig = structuredClone(MCP_CONFIG)
   let chainState = { agentId: 42, keyEntryIds: [1], cliEntryIds: [] as number[] }
   const emptyPrompt = (agentId: number) => ({
     agentId,
@@ -1153,8 +1169,40 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(mcpSelection))
       return
     }
+    if (path === '/admin/ai/runtime-config') {
+      if (method === 'PUT') {
+        const body = request.postDataJSON() as {
+          aiEmbeddingModel?: string | null
+          aiEmbeddingDimensions?: number | null
+        }
+        runtimeConfig = {
+          ...runtimeConfig,
+          aiEmbeddingModel: body.aiEmbeddingModel ?? null,
+          aiEmbeddingDimensions: body.aiEmbeddingDimensions ?? null,
+          configVersion: runtimeConfig.configVersion + 1,
+          version: runtimeConfig.configVersion + 1,
+        }
+      }
+      await json(route, ok(runtimeConfig))
+      return
+    }
     if (path === '/admin/ai/mcp-config' || /\/mcp-config/.test(path)) {
-      await json(route, ok(MCP_CONFIG))
+      if (method === 'PUT') {
+        const body = request.postDataJSON() as { servers: Array<Record<string, unknown>> }
+        mcpConfig = {
+          ...mcpConfig,
+          servers: body.servers.map((server) => ({
+            ...MCP_CONFIG.servers[0],
+            ...server,
+            urlConfigured: false,
+            urlHint: null,
+            headers: [],
+            env: [],
+          })) as typeof MCP_CONFIG.servers,
+          configVersion: mcpConfig.configVersion + 1,
+        }
+      }
+      await json(route, ok(mcpConfig))
       return
     }
     if (/\/mcp-ready/.test(path) || /\/mcp/.test(path)) {
