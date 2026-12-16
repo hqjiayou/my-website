@@ -50,6 +50,7 @@ from agent_services.agent.skill_tools import SkillLoadCollector, merge_skills_ap
 from agent_services.agent.skills import SkillDefinition
 from agent_services.agent.todo_tools import TodoStore
 from agent_services.agent.toolset_factory import execution_needs_agent_context
+from agent_services.agent.trace_io import DEFAULT_IO_MAX_CHARS
 from agent_services.agent.visualization import VisualizationCollector
 from agent_services.api.errors import external_failure_message
 from agent_services.retrieval.store import RetrievedChunk
@@ -179,12 +180,17 @@ async def stream_chat_events(
     skill_load_collector: SkillLoadCollector | None = None,
     trace_source: TraceSource = TraceSource.PORTAL,
     conversation_id: str | None = None,
+    trace_io_max_chars: int = DEFAULT_IO_MAX_CHARS,
 ) -> AsyncIterator[AgentStreamEvent]:
     resolved_budget = budget or RunBudget()
     window_chars = resolved_stream_window_chars(resolved_budget)
     recorder = RunTraceRecorder(
         source=trace_source,
         conversation_id=conversation_id,
+        # 节点 I/O 只为 Admin 预览调试采集；Portal 不采（BE-1d / Q7）。
+        io_max_chars=(
+            trace_io_max_chars if trace_source == TraceSource.ADMIN_PREVIEW else 0
+        ),
     )
     # 摘要与主 run 共用 RunUsage，计入同一 AGENT_MAX_* 总账（Issue #198）。
     run_usage = RunUsage()
@@ -472,6 +478,7 @@ async def _emit_agent_stream(
                     recorder.on_tool_start(
                         tool_call_id=event.tool_call_id,
                         tool_name=event.part.tool_name,
+                        args=event.part.args,
                     )
                 yield AgentStreamEvent(
                     type=AgentStreamEventType.TOOL_START,
@@ -489,6 +496,8 @@ async def _emit_agent_stream(
                         tool_call_id=event.tool_call_id,
                         tool_name=event.part.tool_name,
                         ok=ok,
+                        content=event.part.content,
+                        omit_output=event.part.tool_name == SEARCH_TOOL_NAME,
                     )
                 # 返回正文只收进 grounding 语料，不进事件流（§21.4 不变）。
                 content_text = tool_content_text(event.part.content)

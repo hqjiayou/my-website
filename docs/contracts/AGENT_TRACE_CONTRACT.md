@@ -3,7 +3,7 @@
 ```yaml
 artifact_type: CONTRACT
 status: CURRENT
-last_verified: 2026-12-11
+last_verified: 2026-12-16
 ```
 
 单轮 Agent run 的执行观测 Trace（schemaVersion=1）。**生产方**：`agent-services`（DONE / 失败终态 ERROR）。**持久化**：Java 将 `DONE.trace` 写入 ASSISTANT `agent_ai_message.agent_meta.trace`（嵌 JSON，不建独立 Trace 表）；**仅 ADMIN_PREVIEW** 有非空 `DONE.reply` 时落库，并回填 `conversationId` / `assistantMessageId`。Portal 站点 SSE 白名单不下发 `trace`，Portal 落库剥掉 `trace`。旧消息无 `trace` → null，读侧不得合成树。ERROR 事件可带 `status=error` 同形 trace（形状兼容）。**BE-1a**：ADMIN_PREVIEW 中 ERROR 无 DONE 且带**可信失败 trace**（`status` ∈ error/cancelled/interrupted、`rootSpanId` 在 `spans` 中）时，Java 落 USER + 空 `content` 的 ASSISTANT（`agent_meta.trace` 为该失败树、`usage` 归零、不记账），回填 id 并在 ERROR **之前**发 `CONVERSATION`；无 trace / trace 不可信时仍不落消息。读侧以"ASSISTANT 空 content + 失败 trace"识别失败轮，续聊 history 剔除该轮。
@@ -16,7 +16,7 @@ last_verified: 2026-12-11
 | 流式 | **不**加 `SPAN_*` 事件；整棵树挂在最终 `DONE.data.trace` |
 | 失败 | 无 Provider → HTTP 503 `EXTERNAL_DEPENDENCY_BLOCKED`（无 SSE DONE）；中途失败 → `ERROR`，可带 `status=error` 的同形 `trace`（仅真实根 / 已发生 TOOL），**不得** `completed` + 假满树（ADR-0004）；带可信失败 trace 的 ADMIN_PREVIEW 失败轮会落库（见上文 BE-1a） |
 | 生产节点 | 仅 `AGENT` 根 + 真实发生的 `TOOL`；禁止 `PREPARE` / `MODEL` 等半真实 kind |
-| I/O | `input` / `output` 默认 `null`（形状预留） |
+| I/O | `input` / `output` 默认 `null`。**BE-1d**：仅 `ADMIN_PREVIEW` 的 TOOL 节点带**文本摘录**（字符串）：`input`=工具参数、`output`=工具返回；先按敏感键名（password/secret/token/api_key/authorization/cookie/credential…）把值替换为 `[redacted]`，再按 `AGENT_TRACE_IO_MAX_CHARS`（默认 2000，`0` 关闭）截断并追加 `…[truncated]`、标 `attributes.ioTruncated=true`；知识检索（`search_site_knowledge`）不摘录输出，标 `attributes.outputOmitted=true`（引用另走 citations）。AGENT 根恒 `null`；Portal 恒不采集。Java 落库前再兜底：单字段 `AGENT_TRACE_IO_STORE_MAX_CHARS`（默认 4000）截断同上，整树 I/O 总预算 `AGENT_TRACE_IO_STORE_MAX_TOTAL_CHARS`（默认 64000）超出的节点 I/O 置 `null` 并标 `attributes.ioDropped=true`。`schemaVersion` 仍为 1（字段形状不变，只是可非空） |
 | 对齐 | TOOL span 的 `attributes.toolCallId` 必须对上本轮 `TOOL_START` / `TOOL_RESULT` |
 
 ## DONE.trace 形状（schemaVersion=1）
@@ -72,10 +72,10 @@ last_verified: 2026-12-11
 
 ## 下一刀（明确未做）
 
-- Portal 用户侧完整 Trace；节点 I/O 正文
+- Portal 用户侧完整 Trace（Portal 节点 I/O 不采集）
 - ERROR 轮（无 DONE）落库
 - 跨轮 Trace / Conversations 冒充 Trace / Rollback
 
-已落地：Python 生产 DONE.trace；Java Preview `agent_meta.trace` 落库／读回；admin-web 有真实 spans 才画轻量树（禁止假 PREPARE/MODEL）。
+已落地：Python 生产 DONE.trace；Java Preview `agent_meta.trace` 落库／读回；admin-web 有真实 spans 才画轻量树（禁止假 PREPARE/MODEL）；Preview TOOL 节点 I/O 摘录（BE-1d）。
 
 实现与测：Python `schemas/trace.py` / `run_trace.py` / `tests/test_trace_contract.py`；Java `AgentTrace` + Preview `agent_meta.trace` 落库／`GET .../messages` 读回（`AdminAiManagementMvcTest`、`AgentTraceWireTest`）；admin-web Inspector / e2e `04`。

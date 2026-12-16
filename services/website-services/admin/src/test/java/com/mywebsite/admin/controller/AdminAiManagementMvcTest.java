@@ -1,6 +1,7 @@
 package com.mywebsite.admin.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -1092,6 +1093,44 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].kind").value("TOOL"))
                 .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].name").value("search_site_knowledge"))
                 .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].attributes.toolCallId").value("call-42"));
+    }
+
+    @Test
+    void previewToolSpanIoIsCappedBeforePersisting() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        createPreviewEntry(token, agentId, "preview-trace-io", "openai:muse-wonder-1.0", true);
+        stubPreviewDoneWithTrace(
+                "with io",
+                """
+                {
+                  "traceId":"019a0000-0000-7000-8000-0000000000ab",
+                  "schemaVersion":1,
+                  "source":"ADMIN_PREVIEW",
+                  "status":"completed",
+                  "rootSpanId":"root-ab",
+                  "spans":[
+                    {"spanId":"root-ab","parentSpanId":null,"kind":"AGENT","name":"Agent execution",
+                     "status":"ok","attributes":{},"input":null,"output":null},
+                    {"spanId":"tool-ab","parentSpanId":"root-ab","kind":"TOOL","name":"ping",
+                     "status":"ok","attributes":{"toolCallId":"call-io","ok":true},
+                     "input":"q=hi","output":"%s"}
+                  ]
+                }
+                """.formatted("x".repeat(5000)));
+
+        String sse = streamPreview(token, agentId, "{\"message\":\"big io\"}");
+        long conversationId = conversationIdFrom(sse);
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/messages")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[0].input").value(nullValue()))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].input").value("q=hi"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].output")
+                        .value("x".repeat(4000) + "…[truncated]"))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].attributes.ioTruncated").value(true))
+                .andExpect(jsonPath("$.data[1].agentMeta.trace.spans[1].attributes.toolCallId").value("call-io"));
     }
 
     @Test

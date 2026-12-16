@@ -19,11 +19,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mywebsite.agent.dto.AgentRunMeta;
+import com.mywebsite.agent.dto.AgentTraceIoLimiter;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -43,16 +45,23 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
     private final AdminAiMessageMapper messageMapper;
     private final AdminAgentMapper adminAgentMapper;
     private final ObjectMapper objectMapper;
+    /** 落库前 Trace 节点 I/O 单字段 / 整树字符上限（V4 BE-1d 兜底，见 AgentTraceIoLimiter）。 */
+    private final int traceIoMaxChars;
+    private final int traceIoMaxTotalChars;
 
     public AdminAiConversationServiceImpl(
             AdminAiConversationMapper conversationMapper,
             AdminAiMessageMapper messageMapper,
             AdminAgentMapper adminAgentMapper,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            @Value("${mywebsite.agent.trace-io-max-chars:4000}") int traceIoMaxChars,
+            @Value("${mywebsite.agent.trace-io-max-total-chars:64000}") int traceIoMaxTotalChars) {
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
         this.adminAgentMapper = adminAgentMapper;
         this.objectMapper = objectMapper;
+        this.traceIoMaxChars = traceIoMaxChars;
+        this.traceIoMaxTotalChars = traceIoMaxTotalChars;
     }
 
     @Override
@@ -178,8 +187,8 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
         return message;
     }
 
-    /** Preview 落库：把会话 / 助手消息 id 写进 trace（Python 常缺省）。无 trace 时原样返回。 */
-    private static AgentRunMeta withTraceRefs(AgentRunMeta runMeta, Long conversationId, Long assistantMessageId) {
+    /** Preview 落库：把会话 / 助手消息 id 写进 trace（Python 常缺省），并兜底限长节点 I/O。无 trace 时原样返回。 */
+    private AgentRunMeta withTraceRefs(AgentRunMeta runMeta, Long conversationId, Long assistantMessageId) {
         if (runMeta == null || runMeta.trace() == null) {
             return runMeta;
         }
@@ -195,7 +204,8 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
                 runMeta.requestedModel(),
                 runMeta.mode(),
                 runMeta.citations(),
-                runMeta.trace().withRefs(cid, mid),
+                AgentTraceIoLimiter.limit(
+                        runMeta.trace().withRefs(cid, mid), traceIoMaxChars, traceIoMaxTotalChars),
                 runMeta.bundle());
     }
 

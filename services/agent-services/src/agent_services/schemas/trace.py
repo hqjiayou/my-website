@@ -111,9 +111,9 @@ class Trace(BaseModel):
                 item.pop("durationMs", None)
             if not item.get("attributes"):
                 item["attributes"] = {}
-            # input/output 恒写出 null（形状预留）
-            item["input"] = None
-            item["output"] = None
+            # input/output 恒写出键：无摘录为 null；有则为脱敏+截断文本（BE-1d）
+            item.setdefault("input", None)
+            item.setdefault("output", None)
             cleaned_spans.append(item)
         payload["spans"] = cleaned_spans
         return payload

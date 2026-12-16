@@ -169,6 +169,11 @@ class Settings(BaseSettings):
     agent_memory_extraction_enabled: bool = Field(
         default=True, validation_alias="AGENT_MEMORY_EXTRACTION_ENABLED"
     )
+    # Admin 预览 Trace 中 TOOL 节点 input/output 摘录的单字段上限（字符，V4 BE-1d）。
+    # 超出截断并追加 …[truncated]；0 关闭采集。Portal 不采集。
+    agent_trace_io_max_chars: int = Field(
+        default=2000, ge=0, validation_alias="AGENT_TRACE_IO_MAX_CHARS"
+    )
     # 已批准经验条目（Issue #184 UoW-4）的组装开关：请求带 experienceLessons 时
     # 组装为 # Experience lessons 段。关闭后即使请求带条目也不注入，系统提示与
     # 未启用时逐字一致，供 UoW-5 做 lessons 关/开两轮对照。

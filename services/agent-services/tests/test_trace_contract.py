@@ -61,8 +61,15 @@ def _assert_no_unimplemented_kinds(trace: dict[str, object]) -> None:
         assert isinstance(span, dict)
         assert span["kind"] in _ALLOWED_KINDS
         assert span["kind"] not in {"PREPARE", "MODEL", "RETRIEVAL", "ERROR"}
-        assert span.get("input") is None
-        assert span.get("output") is None
+        assert "input" in span and "output" in span
+        if span["kind"] == SpanKind.AGENT.value:
+            # 根节点无 I/O 证据，恒 null。
+            assert span["input"] is None
+            assert span["output"] is None
+        else:
+            # TOOL：null 或脱敏+截断后的文本摘录（BE-1d）。
+            assert span["input"] is None or isinstance(span["input"], str)
+            assert span["output"] is None or isinstance(span["output"], str)
 
 
 async def test_t1_done_trace_includes_real_tool_span_aligned_to_sse() -> None:

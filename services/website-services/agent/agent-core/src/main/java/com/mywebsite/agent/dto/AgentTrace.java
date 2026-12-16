@@ -10,7 +10,7 @@ import java.util.Map;
  * {@code docs/contracts/AGENT_TRACE_CONTRACT.md} 对齐。
  *
  * <p>生产节点仅 {@code AGENT} 根 + 真实发生的 {@code TOOL}；禁止合成 PREPARE/MODEL 等半真实 kind。
- * {@code input}/{@code output} 形状预留，本刀恒为 null。持久化嵌在 ASSISTANT {@code agent_meta.trace}。
+ * {@code input}/{@code output}：无摘录为 null；ADMIN_PREVIEW 的 TOOL 节点可带脱敏+截断后的文本摘录（V4 BE-1d，落库前经 {@link AgentTraceIoLimiter} 兜底）。持久化嵌在 ASSISTANT {@code agent_meta.trace}。
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AgentTrace(
@@ -79,7 +79,7 @@ public record AgentTrace(
             startedAt = blankToNull(startedAt);
             endedAt = blankToNull(endedAt);
             attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
-            // Jackson 把 JSON null 解成 NullNode；对外统一成 Java null（形状预留、本刀无正文）。
+            // Jackson 把 JSON null 解成 NullNode；对外统一成 Java null。
             input = input == null || input.isNull() ? null : input;
             output = output == null || output.isNull() ? null : output;
         }

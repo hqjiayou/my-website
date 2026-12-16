@@ -72,6 +72,8 @@ last_verified: 2026-10-30
 | `AGENT_CONNECT_TIMEOUT_MS` | 否 | `2000` | HttpAgentClient |
 | `AGENT_READ_TIMEOUT_MS` | 否 | `120000` | 须大于工具超时 30s，并与站点 SSE 120s 对齐；POST 读超时不重试，避免对话副作用执行两次 |
 | `AGENT_RETRY_MAX_ATTEMPTS` | 否 | `1` | |
+| `AGENT_TRACE_IO_STORE_MAX_CHARS` | 否 | `4000` | admin 落库 Preview Trace 前，TOOL 节点 `input`/`output` 单字段字符上限（V4 BE-1d 兜底，超出截断加 `…[truncated]` 并标 `ioTruncated`）；`<=0` 不保留 I/O |
+| `AGENT_TRACE_IO_STORE_MAX_TOTAL_CHARS` | 否 | `64000` | 同上，整棵树 I/O 总字符预算；超出预算的节点 I/O 置 null 并标 `ioDropped` |
 | `AI_MODEL_ENTRY_SECRET` | 否 | `local-dev-model-entry-secret`（`application-local.yml`） | 模型入口 api_key 的 AES-GCM 口令；生产必须换成独立口令。空则明文兼容旧行。模型入口双模式（KEY/CLI，Flyway V35）由后台「模型入口」维护，不走环境变量 |
 | `PROXY_SERVICES_BASE_URL` | 否 | `http://127.0.0.1:8317`（根 compose 的 admin 为 `http://proxy-services:8317`） | admin 访问 proxy-services 的根地址 |
 | `PROXY_INTERNAL_SERVICE_TOKEN` | 否 | 空；`application-local.yml` 与本地 Compose 默认 `（本地自设随机值，无默认值）` | 与 `services/proxy-services/.env` 同名变量相同，形式与 `AGENT_INTERNAL_SERVICE_TOKEN` 一致。Compose 把它注入进程为 `MANAGEMENT_PASSWORD`。空则后台只能看进程是否可达 |
@@ -137,6 +139,7 @@ admin-web 请求会带 `Accept-Language`（取自用户偏好，默认 `zh-CN`�
 | `AGENT_BACKGROUND_TASK_TIMEOUT_SECONDS` | 否 | `300` | 单个后台子任务墙钟超时；子任务请求上限沿用 `AGENT_SUBAGENT_MAX_REQUESTS`，用量记任务记录、不并主 run、不入 Java 用量表 |
 | `AGENT_BACKGROUND_TASK_TTL_SECONDS` | 否 | `3600` | 已结束后台任务的结果保留时长，过期后 get/list 不再可见；注册表仅进程内存，进程重启全部丢失（v1，持久化属 v2） |
 | `AGENT_MEMORY_EXTRACTION_ENABLED` | 否 | `true` | |
+| `AGENT_TRACE_IO_MAX_CHARS` | 否 | `2000` | 仅 Admin 预览：DONE.trace 中 TOOL 节点 `input`/`output` 摘录单字段字符上限（V4 BE-1d）；先按敏感键名脱敏为 `[redacted]`，超出截断加 `…[truncated]` 并标 `ioTruncated`；知识检索输出不摘录（`outputOmitted`）；`0` 关闭；Portal 恒不采集 |
 | `AGENT_EXPERIENCE_LESSONS_ENABLED` | 否 | `true` | 已批准经验条目（Issue #184）的组装开关；关闭后请求带 `experienceLessons` 也不注入，系统提示与未启用时逐字一致，供 lessons 关/开对照 |
 | `MCP_SERVERS_JSON` | 否 | 空 | MCP 客户端配置 JSON 数组；缺失 → `mcpStatus=DISABLED`。字段：`enabled`/`headers`/`toolPrefix`/`initTimeoutSeconds`/`transport`（`http` 默认，`sse` 或 url 以 `/sse` 结尾；`stdio` 及其它值跳过并告警）。非法 JSON → `INVALID_CONFIG`（进程可起）。已配置但连接失败 → chat `503 MCP_UNAVAILABLE`。页面保存过注册表后以 `agent_runtime_config.mcp_servers_json` 为准（热替换；保存空数组后不再回退本变量；从未保存时本变量仍是基线）。深检 `GET /internal/v1/mcp/ready`；`restrict=true` 时只探重复 query `onlyNames`（列表空＝不探），缺省探全局启用集 |
 | `AGENT_MAX_REQUESTS` | 否 | `20` | 单轮最大模型请求数；`<=0` 不限。超限 → chat `422`，`errorCode=AGENT_BUDGET_EXCEEDED` |

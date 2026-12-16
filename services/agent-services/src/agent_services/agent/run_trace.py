@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from agent_services.agent.trace_io import excerpt
 from agent_services.schemas.trace import (
     Span,
     SpanKind,
@@ -58,6 +59,8 @@ class RunTraceRecorder:
     _tools: dict[str, Span] = field(default_factory=dict)
     _tool_order: list[str] = field(default_factory=list)
     _snapshot: Trace | None = None
+    # TOOL span I/O 摘录上限（字符）；0 = 不采集（Portal 恒为 0，见 BE-1d）。
+    io_max_chars: int = 0
 
     def __post_init__(self) -> None:
         self._root = Span(
@@ -71,12 +74,18 @@ class RunTraceRecorder:
             output=None,
         )
 
-    def on_tool_start(self, *, tool_call_id: str, tool_name: str) -> None:
+    def on_tool_start(
+        self, *, tool_call_id: str, tool_name: str, args: object = None
+    ) -> None:
         if self._snapshot is not None or not tool_call_id:
             return
         if tool_call_id in self._tools:
             return
         now = _utc_now()
+        attrs: dict[str, Any] = {"toolCallId": tool_call_id}
+        tool_input, truncated = excerpt(args, self.io_max_chars)
+        if truncated:
+            attrs["ioTruncated"] = True
         span = Span(
             spanId=_new_id(),
             parentSpanId=self.root_span_id,
@@ -84,14 +93,22 @@ class RunTraceRecorder:
             name=tool_name or "tool",
             status=SpanStatus.RUNNING,
             startedAt=_iso(now),
-            attributes={"toolCallId": tool_call_id},
-            input=None,
+            attributes=attrs,
+            input=tool_input,
             output=None,
         )
         self._tools[tool_call_id] = span
         self._tool_order.append(tool_call_id)
 
-    def on_tool_result(self, *, tool_call_id: str, tool_name: str, ok: bool) -> None:
+    def on_tool_result(
+        self,
+        *,
+        tool_call_id: str,
+        tool_name: str,
+        ok: bool,
+        content: object = None,
+        omit_output: bool = False,
+    ) -> None:
         if self._snapshot is not None or not tool_call_id:
             return
         now = _utc_now()
@@ -108,6 +125,14 @@ class RunTraceRecorder:
         attrs = dict(existing.attributes)
         attrs["toolCallId"] = tool_call_id
         attrs["ok"] = ok
+        tool_output: str | None = None
+        if omit_output and self.io_max_chars > 0:
+            # 知识检索正文不落 trace（引用另走 citations / searches），只标记省略。
+            attrs["outputOmitted"] = True
+        else:
+            tool_output, truncated = excerpt(content, self.io_max_chars)
+            if truncated:
+                attrs["ioTruncated"] = True
         self._tools[tool_call_id] = Span(
             spanId=existing.span_id,
             parentSpanId=existing.parent_span_id,
@@ -118,8 +143,8 @@ class RunTraceRecorder:
             endedAt=_iso(now),
             durationMs=_duration_ms(started, now),
             attributes=attrs,
-            input=None,
-            output=None,
+            input=existing.input,
+            output=tool_output,
         )
 
     def finish(

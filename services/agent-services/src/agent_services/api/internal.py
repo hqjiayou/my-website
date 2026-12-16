@@ -870,6 +870,7 @@ async def internal_chat_stream(request: Request, body: ChatRequest) -> Streaming
                 TraceSource.ADMIN_PREVIEW if body.preview else TraceSource.PORTAL
             ),
             conversation_id=body.conversation_id,
+            trace_io_max_chars=request.app.state.settings.agent_trace_io_max_chars,
         ):
             yield event.to_sse()
 

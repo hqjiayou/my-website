@@ -72,6 +72,9 @@ mywebsite:
     read-timeout-ms: ${AGENT_READ_TIMEOUT_MS:120000}
     internal-service-token: ${AGENT_INTERNAL_SERVICE_TOKEN:}
     retry-max-attempts: ${AGENT_RETRY_MAX_ATTEMPTS:1}
+    # Preview Trace 节点 I/O 落库兜底（V4 BE-1d）：单字段字符上限 / 整棵树 I/O 总字符预算
+    trace-io-max-chars: ${AGENT_TRACE_IO_STORE_MAX_CHARS:4000}
+    trace-io-max-total-chars: ${AGENT_TRACE_IO_STORE_MAX_TOTAL_CHARS:64000}
   proxy-services:
     base-url: ${PROXY_SERVICES_BASE_URL:http://127.0.0.1:8317}
     management-key: ${PROXY_INTERNAL_SERVICE_TOKEN:}
