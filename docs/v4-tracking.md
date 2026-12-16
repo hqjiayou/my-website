@@ -33,53 +33,53 @@ source_of_truth: code（dev@3aceb9b）
 
 | ID | 条目 | 状态 | 体量 | 独立 |
 |---|---|---|---|---|
-| **FE-1** | 非 Studio 页面迁移 V4（总项） | 大部分完成（batch 5）：壳与亮色 token 全站外推（FE-1b）；逐页核对 Studio 约定；剩越档字号（FE-6b，待 FE-2c） | L | 否 |
+| **FE-1** | 非 Studio 页面迁移 V4（总项） | 已完成（batch 5）：壳与亮色 token 全站外推；越档字号随 FE-6b 归并 | L | 否 |
 | FE-1a | 取得 V4 设计稿（按 4 种骨架出原型） | 已关闭（Q1 拍板：以 DESIGN_SYSTEM / admin-web-design.mdc / Studio V4 样式为设计源，不另出稿） | — | — |
 | FE-1b | 全局壳（侧栏 / 顶栏 / 工作面） | 已完成（batch 5，208ef9ae）：顶栏 44、工作面贴边、V4 亮色 token 全站生效（主色预设仅暗色） | M | 否 |
 | FE-1c | `/agent` 列表 + `/agent/create` | 已完成（batch 5）：随 FE-1b 换壳换色；逐页核对无 4px 圆角 / 任意值残留，无需改码 | M | 否 |
-| FE-1d | 平台页（`/ai/*`、模型 API 等） | 部分完成（batch 5，50093895、e2fa6923）：4px 圆角落到 6；剩 `text-[Npx]` 越档（FE-6b） | L | 否 |
-| FE-1e | 观测页（用量、会话、Harness Lab、运营文件） | 部分完成（batch 5，44f236db）：骨架圆角落到 6；其余随 FE-1b；剩越档字号（FE-6b） | M | 否 |
+| FE-1d | 平台页（`/ai/*`、模型 API 等） | 已完成（batch 5）：4px 圆角落到 6（50093895、e2fa6923）；越档字号归并（9deda1b1） | L | 否 |
+| FE-1e | 观测页（用量、会话、Harness Lab、运营文件） | 已完成（batch 5）：骨架圆角落到 6（44f236db）；越档字号归并（9deda1b1） | M | 否 |
 | FE-1f | 系统页（用户 / 角色 / 权限 / 菜单） | 已完成（batch 5）：随 FE-1b 换壳换色；核对无 4px 圆角 / 任意值残留 | M | 否 |
-| FE-1g | 登录页 | 部分完成：主色随 FE-1b 为 V4 墨色；像素风场景（有意的 `rounded-sm` 像素块与 `--login-*` token）保留，未重做 | S | 否 |
-| **FE-2** | 视觉项未落地（总项） | 未开始 | L | 部分 |
+| FE-1g | 登录页 | 已完成（按现状收尾）：主色随 FE-1b 为 V4 墨色；像素风场景按要求保留；kicker 字号改 token（91ad4c90） | S | 否 |
+| **FE-2** | 视觉项未落地（总项） | 已完成 / 按拍板关闭 | L | 部分 |
 | FE-2a | Studio 暗色 | 已关闭（Q2 拍板：只做亮色，暗色保持 V3） | — | — |
 | FE-2b | IBM Plex 字体 | 已关闭（Q3 拍板：不引入，沿用设计文档字体） | — | — |
-| FE-2c | 圆角 4/5/7 与字号 13.5/12.5/11/10.5 档 | 未开始 | M | 否（需先改 DESIGN_SYSTEM 档位） |
+| FE-2c | 圆角 4/5/7 与字号 13.5/12.5/11/10.5 档 | 已完成（45ede028）：V4 档全站采用，`theme.css` token `rounded-v4-xs/sm/md`、`text-v4-2xs/xs/sm/base`，补 `text-v4-micro` 10 / `text-v4-title` 20 | M | 否 |
 | FE-2d | sonner Toaster 的 V3 皮肤 | 已完成（batch 2，直推 dev） | S | **是** |
 | FE-2e | `chart-1..4` 色漂移 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-2f | `DataTableRowActions` 的 V3 皮肤 | 已关闭 | — | — |
-| **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 进行中（batch 4：3a/3c/3e 已完成；3b、3d 未做，见下） | L | 部分 |
+| **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 已完成（3a–3e） | L | 部分 |
 | FE-3a | 节点 I/O 正文 | 已完成（batch 4，直推 dev，1e74461a） | M | 否（依赖 BE-1d 与脱敏决策） |
 | FE-3b | MODEL 等更多 span 类型 | 已完成（batch 5，5178963d）：pydantic-ai WrapperModel 逐次真实计时，`schemaVersion=2`，v1 仍可读 | M | 否（需改契约） |
 | FE-3c | 跨轮 Trace 视图 | 已完成（batch 4，直推 dev） | M | 否（依赖 BE-1c） |
 | FE-3d | Portal 用户侧 Trace | 已完成（batch 5，5f7c8225）：管理端会话页展示 Portal Trace（结构与耗时，无 I/O）；终端用户侧不展示 | M | 否（依赖 BE-1b + 产品决策） |
 | FE-3e | Studio Memory 面板 | 已完成（batch 4，直推 dev，4fc4eef6） | M | 否（依赖 BE-2a/2b） |
-| **FE-4** | 窄屏触控 / 键盘 / 退出守卫 / 草稿登记（总项） | 进行中 | M | 是 |
+| **FE-4** | 窄屏触控 / 键盘 / 退出守卫 / 草稿登记（总项） | 已完成（4a–4d） | M | 是 |
 | FE-4a | 390px 触控区 <44px | 已完成：batch 1 命中区达标；Playground 头 <sm 折行（Q6，bd3d7f45） | S | **是** |
 | FE-4b | UserMenu 下拉的 Esc / 方向键 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-4c | 退出绕过未保存守卫 | 已完成 | — | — |
 | FE-4d | 非 Studio 草稿未登记 dirty store | 已完成（batch 2，按 Q9 默认：仅弹窗，无页面级 blocker） | M | **是** |
-| **FE-5** | CI 截图闸仍 V3、无 V4 闸 | 未开始 | M | **是** |
+| **FE-5** | CI 截图闸仍 V3、无 V4 闸 | 部分完成：FE-5a 已完成；FE-5b 为可选项，未做 | M | **是** |
 | FE-5a | 增加 Studio V4 截图矩阵（命名与产物） | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-5b | 可选：像素基线 `toHaveScreenshot` | 未开始 | M | 是（有字体一致性前提） |
-| **FE-6** | 硬编码色 / 越档字号 / 无 lint（总项） | 未开始 | M | 部分 |
+| **FE-6** | 硬编码色 / 越档字号 / 无 lint（总项） | 已完成 | M | 部分 |
 | FE-6a | 登录页 41 行 hex + 19 处任意色值 | 已完成（batch 2，按 Q4 默认：只 token 化、视觉不变） | S | 是（与 FE-1g 取舍） |
-| FE-6b | 35 处 `text-[Npx]` 越档 | 未开始 | M | 否（依赖 FE-2c 决策） |
+| FE-6b | 35 处 `text-[Npx]` 越档 | 已完成（9deda1b1、2542732b、91ad4c90）：全部归并到 token，`off-scale-px` 基线降为 0 | M | 否 |
 | FE-6c | 无 lint / 脚本强制 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 部分完成（batch 1 PR）：①②③已处理，④ROADMAP 未动 | S | **是** |
-| **BE-1** | Java 侧 Trace 落库 | 进行中（1a/1c/1d/1e 已完成；1b 按 Q5 默认未做） | M | 部分 |
+| **BE-1** | Java 侧 Trace 落库 | 已完成（1a–1e） | M | 部分 |
 | BE-1a | ERROR 无 DONE 的轮落库 | 已完成（batch 2） | M | **是** |
 | BE-1b | Portal 来源的 Trace 落库/可见性 | 已完成（batch 5，be52a1aa）：Portal 落库结构与时钟，不含节点 I/O，仅管理端可见 | M | 否（产品决策） |
 | BE-1c | 跨轮聚合读接口（必要时独立表） | 已完成（batch 4，只读接口、不建表，a15c483b） | M | 否 |
 | BE-1d | span input/output 的采集、截断与脱敏 | 已完成（batch 4，按 Q7 默认，7402558f） | L | 否（Python + Java + 契约） |
 | BE-1e | Preview DONE.trace 落库 + 读回 | 已完成 | — | — |
-| **BE-2** | Memory 后端 | 进行中（2a/2b/2c 已完成；2d 按 Q8 默认不加） | L | 部分 |
+| **BE-2** | Memory 后端 | 已完成（2a–2e） | L | 部分 |
 | BE-2a | 按 Agent 的记忆开关/策略（现为硬编码开启） | 已完成（batch 4，V81，d4501c8b） | M | 是 |
 | BE-2b | 管理端查看与治理接口 + 权限种子 | 已完成（batch 4，按 Q8 默认只给计数，不加权限种子，ee1109b5） | M | 是（依赖 2a 的字段更好） |
 | BE-2c | 纳入已发布快照（Runtime Bundle） | 已完成（batch 4，默认 ON 不写入 JSON、旧 hash 不变，0faedfce） | M | 否（依赖 2a；注意 hash 兼容） |
 | BE-2d | 保留/脱敏/审计策略 | 已完成（batch 5，80d09aab）：V82 审计表 + 审计接口；记忆保留期可配，默认不自动删除 | S | 否 |
 | BE-2e | 用户级记忆存取与注入 | 已完成 | — | — |
-| **BE-3** | 并发发布保护（V78） | 未开始 | M | **是** |
+| **BE-3** | 并发发布保护（V78） | 已完成（3a–3d） | M | **是** |
 | BE-3a | 发布号竞争：行锁 + `DuplicateKeyException→409` | 已完成（batch 1 PR，待合并） | S | **是** |
 | BE-3b | 前置条件 `expectedLiveRevisionNo`（Publish / Set-live / Restore） | 已完成（batch 1 Publish/Set-live；batch 2 补 Restore 前置条件） | S | 是（与 3a 同刀更好） |
 | BE-3c | 前端 409 提示与自动刷新 | 已完成（batch 2） | S | 否（依赖 3b） |
@@ -490,6 +490,10 @@ owner 对开放问题的拍板（覆盖 `4.1 的保守默认）：
 - **Q1–Q3（FE-1 / FE-2a / FE-2b）**：非 Studio 页面以现有 `DESIGN_SYSTEM.md`、`.cursor/rules/admin-web-design.mdc` 与 Studio V4 样式为设计源（即 Q1 的 C：把 Studio 的壳与 token 外推），**只做亮色**（不做新暗色），字体沿用设计文档（不引入 IBM Plex）；逐页迁移、更新截图、token 棘轮保持 0 hex。
 
 - **batch 3 页面迁移（FE-1，续于 batch 5）**：FE-1b 208ef9ae（全局壳 + 全站亮色 token）；FE-1d 50093895、e2fa6923；FE-1e 44f236db；FE-1c / FE-1f 核对后无需改码。截图只提交 FE-1b 的有意变更，其余重生成截图属渲染噪声已还原。hex 棘轮保持 0。**未做**：FE-6b 的 35 处越档 `text-[Npx]`（依赖 FE-2c 圆角 / 字号档决策，owner 未拍板）、登录页重设计。
+
+- **FE-2c 拍板（按推荐执行）**：V4 圆角 / 字号档全站采用，均定义为 token。FE-6b 归并：10→`text-v4-micro`（10，不变）、10.5→`text-v4-2xs`（不变）、11→`text-v4-xs`（不变）、13→`text-v4-base`（13.5，+0.5）、19→`text-v4-title`（20，+1）。登录像素风场景保留；暗色保持现状；设计系统允许的 10 / 14 圆角不动。
+
+**V4 收尾时仍开放（非阻塞）**：FE-5b 像素基线（可选项，依赖字体一致性，IBM Plex 已决定不做）；FE-DOC-1 的 ④ ROADMAP 文档订正；Q4 登录页是否按 V4 重设计（现按现状收尾）；Q10 / Q11 流程与分支清理问题。
 
 ## 5. 开放问题（需 owner 回答）
 
