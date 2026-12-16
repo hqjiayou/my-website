@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import type { AiAgentSpan, AiAgentTrace, AiCitation, AiRunMeta, AiRunUsage } from '@/types/ai'
 
+import { displayableTraceSpans } from './agentAiTraceSpans'
+
 /** spec（provider:model）取冒号后模型段，与执行层回报的裸 model_name 同口径比较。 */
 function modelPartOfSpec(spec: string): string {
   const idx = spec.indexOf(':')
@@ -18,11 +20,6 @@ function usageHasAny(usage: AiRunUsage): boolean {
   )
 }
 
-/** 仅 AGENT + TOOL；其它 kind 丢弃，禁止 PREPARE/MODEL 假树。 */
-export function displayableTraceSpans(trace: AiAgentTrace | null | undefined): AiAgentSpan[] {
-  if (!trace?.spans?.length) return []
-  return trace.spans.filter((span) => span.kind === 'AGENT' || span.kind === 'TOOL')
-}
 
 const SPAN_STATUS_CLASS: Record<AiAgentSpan['status'], string> = {
   running: 'text-info-emphasis',

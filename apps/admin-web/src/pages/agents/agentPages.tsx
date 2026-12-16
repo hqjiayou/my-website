@@ -38,8 +38,19 @@ function agentPanelPage(permission: string, Panel: ComponentType<{ agentId: numb
   }
 }
 
-export const AgentPromptPage = agentPanelPage(PERMISSION_CODES.aiPromptRead, AgentAiPromptPanel)
-export const AgentKnowledgePage = agentPanelPage(PERMISSION_CODES.aiKbList, AgentAiKnowledgePanel)
+// HOC 产物不直接导出（react-refresh 只认导出的组件函数），由下方具名组件包一层。
+const PromptPanelPage = agentPanelPage(PERMISSION_CODES.aiPromptRead, AgentAiPromptPanel)
+const KnowledgePanelPage = agentPanelPage(PERMISSION_CODES.aiKbList, AgentAiKnowledgePanel)
+const RuntimePanelPage = agentPanelPage(PERMISSION_CODES.aiPromptRead, AgentAiRuntimePanel)
+
+export function AgentPromptPage() {
+  return <PromptPanelPage />
+}
+
+export function AgentKnowledgePage() {
+  return <KnowledgePanelPage />
+}
+
 /** Runs：studio run-card 密度；平台 `/ai/conversations` 仍用 panel 默认列表。 */
 export function AgentConversationsPage() {
   const { t } = useTranslation('sites')
@@ -60,4 +71,7 @@ export function AgentConversationsPage() {
     </section>
   )
 }
-export const AgentRuntimePage = agentPanelPage(PERMISSION_CODES.aiPromptRead, AgentAiRuntimePanel)
+
+export function AgentRuntimePage() {
+  return <RuntimePanelPage />
+}

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, Settings2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -95,7 +95,10 @@ export function AgentAiPromptPanel({
 
   const server = configQuery.data
   const serverDraft = server ? draftFromConfig(server) : null
-  serverDraftRef.current = serverDraft
+  // 供事件回调里的 setDraft 更新器读取最新服务端草稿；在 effect 里同步，不在渲染期写 ref。
+  useEffect(() => {
+    serverDraftRef.current = serverDraft
+  })
   const current = draft ?? serverDraft
   const dirty =
     canUpdate &&

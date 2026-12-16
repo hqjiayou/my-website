@@ -771,9 +771,13 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     }
     if (/\/ai\/published-revisions$/.test(path) && method === 'GET') {
       const agentId = Number(path.split('/')[3])
-      const list = (revisionsByAgent.get(agentId) ?? []).map(
-        ({ snapshot: _snapshot, snapshotSchemaVersion: _schema, ...item }) => item,
-      )
+      // 列表接口不带快照正文（与后端一致）
+      const list = (revisionsByAgent.get(agentId) ?? []).map((revision) => {
+        const item: Record<string, unknown> = { ...revision }
+        delete item.snapshot
+        delete item.snapshotSchemaVersion
+        return item
+      })
       await json(route, ok(list))
       return
     }

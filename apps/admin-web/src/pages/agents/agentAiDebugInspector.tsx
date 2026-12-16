@@ -19,7 +19,8 @@ import type {
   AiSearchSummary,
 } from '@/types/ai'
 import { isSameModel, modelIdFromSpec } from '@/utils/modelSpec'
-import { AiRunUsageLine, AiTraceSpanTree, displayableTraceSpans } from './agentAiRunMeta'
+import { AiRunUsageLine, AiTraceSpanTree } from './agentAiRunMeta'
+import { displayableTraceSpans } from './agentAiTraceSpans'
 import { skillCatalogDescription } from './agentAiSkillCatalogText'
 
 export interface ToolCallTrace {
