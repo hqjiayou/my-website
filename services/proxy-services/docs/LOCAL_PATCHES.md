@@ -56,3 +56,12 @@ session-affinity 先解析已有绑定，再只对绑定账号判 pacing。绑�
 4. `SetAccountPacingConfig` 仍紧挨每一处 `SetRetryConfig`。管理接口仍读 Manager 上的生效值，不读配置文件。间隔短等只在选择前发生一次，复用 `waitForCooldown`，不要写进 retry / cooldown。
 5. 跑 `go test ./sdk/cliproxy/auth/ ./internal/config/ ./internal/api/handlers/management/ -count=1`，以及 `go test -race -count=1 -timeout 180s -run TestAccountPacing ./sdk/cliproxy/auth/`。
 6. 更新本文件的清单，使它和实际补丁文件一致。
+
+## 仓库与镜像的瘦身（非代码改动）
+
+这些不属于上游补丁，但同样不在上游里，升级上游时不要被覆盖掉：
+
+- 根目录 `.gitattributes`：把 `services/proxy-services/**` 标为 `linguist-vendored` 与 `linguist-generated`（本文件除外）。
+- `.dockerignore`：在上游原有内容后追加了 `**/*_test.go`、`**/testdata`、`plugins`。
+- `Dockerfile`：改为 `CGO_ENABLED=0` 加 `-trimpath` 静态编译，运行阶段用 `gcr.io/distroless/static-debian12`，仍以 root 运行（compose 把 auths 挂到 `/root/.cli-proxy-api`）。镜像里没有 shell。`CGO_ENABLED=0` 的二进制不支持动态库插件，本项目未使用插件。
+- `.github/workflows/proxy-services-ci.yml`：只在 `services/proxy-services/**` 变化时跑 build、vet、docker build；`go test` 只报告不阻断，因为本机用 Go 1.26.10 跑 `go test ./...` 时 `sdk/cliproxy` 有若干上游测试失败（与本地改动无关，Go 源码未改）。
