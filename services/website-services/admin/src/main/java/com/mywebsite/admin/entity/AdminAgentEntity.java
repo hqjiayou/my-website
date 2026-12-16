@@ -56,6 +56,9 @@ public class AdminAgentEntity extends AbstractAuditableEntity {
     /** V78：live 修订号（与 liveRevisionId 同步；不复用 version 乐观锁）。 */
     private Integer liveRevisionNo;
 
+    /** V81：记忆策略 OFF / READ_ONLY / ON（V4 BE-2a，默认 ON）。 */
+    private String memoryMode;
+
     public String getAgentCode() {
         return agentCode;
     }
@@ -182,5 +185,13 @@ public class AdminAgentEntity extends AbstractAuditableEntity {
 
     public void setLiveRevisionNo(Integer liveRevisionNo) {
         this.liveRevisionNo = liveRevisionNo;
+    }
+
+    public String getMemoryMode() {
+        return memoryMode;
+    }
+
+    public void setMemoryMode(String memoryMode) {
+        this.memoryMode = memoryMode;
     }
 }

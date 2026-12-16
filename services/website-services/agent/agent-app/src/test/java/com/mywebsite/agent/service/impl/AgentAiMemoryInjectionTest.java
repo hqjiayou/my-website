@@ -171,6 +171,59 @@ class AgentAiMemoryInjectionTest {
     }
 
     @Test
+    void readOnlyMemoryModeInjectsButNeverExtractsOrStores() {
+        AgentChatRequest sent = chatWithMemoryMode("READ_ONLY");
+        assertThat(sent.memories()).containsExactly("m0");
+        assertThat(sent.memoryEnabled()).isFalse();
+        verify(memoryService, org.mockito.Mockito.never()).storeExtracted(any(Long.class), any(Long.class), any(), any());
+    }
+
+    @Test
+    void offMemoryModeNeitherInjectsNorExtracts() {
+        AgentChatRequest sent = chatWithMemoryMode("OFF");
+        assertThat(sent.memories()).isNull();
+        assertThat(sent.memoryEnabled()).isFalse();
+        verify(memoryService, org.mockito.Mockito.never()).recentContents(any(Long.class), any(Long.class));
+        verify(memoryService, org.mockito.Mockito.never()).storeExtracted(any(Long.class), any(Long.class), any(), any());
+    }
+
+    /** V4 BE-2a：按 agent.memory_mode 决定注入 / 抽取；执行层即使回报了抽取结果，非 ON 也不落库。 */
+    private AgentChatRequest chatWithMemoryMode(String memoryMode) {
+        String subject = SubjectCodes.formatAgentUserSubject(200L);
+        AuthContext.set(new AuthenticatedUser(TokenAudience.AGENT, subject, "u", 10L, Set.of()));
+        when(rateLimitService.tryAcquire(10L, subject)).thenReturn(true);
+        lenient().when(localizedMessageService.currentLanguageTag()).thenReturn("zh-CN");
+        lenient().when(knowledgeDocumentMapper.selectList(any())).thenReturn(List.of());
+        when(conversationService.prepare(10L, 200L, null))
+                .thenReturn(new ChatPreparation(conversation(77L), List.of(), null, List.of(), null));
+        lenient().when(memoryService.recentContents(10L, 200L)).thenReturn(List.of("m0"));
+        when(agentClient.chat(any()))
+                .thenReturn(new AgentChatResponse(
+                        "reply", "77", "LIVE", List.of(), AgentRunMeta.EMPTY, List.of(), List.of("should not store")));
+        AgentAiModelEntryEntity entry = new AgentAiModelEntryEntity();
+        entry.setId(3L);
+        entry.setAgentId(10L);
+        entry.setModelSpec("google:test-model");
+        entry.setApiKey("enc:key-3");
+        entry.setEnabled(true);
+        entry.setDefaultEntry(true);
+        entry.setMode("KEY");
+        com.mywebsite.agent.entity.AgentEntity agent = new com.mywebsite.agent.entity.AgentEntity();
+        agent.setId(10L);
+        agent.setChainKeyEntryIds("[3]");
+        agent.setMemoryMode(memoryMode);
+        when(agentMapper.selectById(10L)).thenReturn(agent);
+        when(modelEntryMapper.selectBatchIds(any())).thenReturn(List.of(entry));
+        when(modelEntryCipher.decrypt("enc:key-3")).thenReturn("key-3");
+
+        service.chat(10L, new AgentAiChatRequestDto("hello", null, null, null, "KEY"));
+
+        ArgumentCaptor<AgentChatRequest> captor = ArgumentCaptor.forClass(AgentChatRequest.class);
+        verify(agentClient).chat(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
     void streamDoneStoresExtractedMemoriesWithTheReply() {
         AgentAiConversationEntity conversation = conversation(77L);
         ChatPreparation preparation = new ChatPreparation(conversation, List.of(), null, List.of(), null);

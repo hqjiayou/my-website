@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS agent (
     default_skill_ids   CLOB,
     live_revision_id    BIGINT,
     live_revision_no    INTEGER,
+    memory_mode         VARCHAR(16) NOT NULL DEFAULT 'ON',
     created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by          BIGINT,
     updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

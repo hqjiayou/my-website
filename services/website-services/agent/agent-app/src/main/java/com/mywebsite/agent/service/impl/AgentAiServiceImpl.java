@@ -11,6 +11,7 @@ import com.mywebsite.agent.client.AgentClient;
 import com.mywebsite.agent.dto.AgentAttachmentDto;
 import com.mywebsite.agent.dto.AgentChatRequest;
 import com.mywebsite.agent.dto.AgentDocumentContext;
+import com.mywebsite.agent.dto.AgentMemoryModes;
 import com.mywebsite.agent.dto.AgentChatResponse;
 import com.mywebsite.agent.dto.AgentCitation;
 import com.mywebsite.agent.dto.AgentExperienceLessonItem;
@@ -261,7 +262,10 @@ public class AgentAiServiceImpl implements AgentAiService {
         String mode = normalizeChatMode(request.mode());
         ChatPreparation preparation =
                 conversationService.prepare(agentId, agentUserId, request.conversationId());
-        List<String> memories = memoryService.recentContents(agentId, agentUserId);
+        String memoryMode = memoryModeFor(agentId);
+        List<String> memories = AgentMemoryModes.injects(memoryMode)
+                ? memoryService.recentContents(agentId, agentUserId)
+                : List.of();
         List<AgentExperienceLessonItem> experienceLessons = approvedExperienceLessons();
         BuiltChatRequest built = buildAgentRequest(
                 agentId,
@@ -270,6 +274,7 @@ public class AgentAiServiceImpl implements AgentAiService {
                 validated.documents(),
                 preparation,
                 memories,
+                AgentMemoryModes.extracts(memoryMode),
                 experienceLessons,
                 mcpWireNames(agentId),
                 mode,
@@ -437,7 +442,10 @@ public class AgentAiServiceImpl implements AgentAiService {
         String mode = normalizeChatMode(request.mode());
         ChatPreparation preparation =
                 conversationService.prepare(agentId, agentUserId, request.conversationId());
-        List<String> memories = memoryService.recentContents(agentId, agentUserId);
+        String memoryMode = memoryModeFor(agentId);
+        List<String> memories = AgentMemoryModes.injects(memoryMode)
+                ? memoryService.recentContents(agentId, agentUserId)
+                : List.of();
         List<AgentExperienceLessonItem> experienceLessons = approvedExperienceLessons();
         BuiltChatRequest built =
                 buildAgentRequest(
@@ -447,6 +455,7 @@ public class AgentAiServiceImpl implements AgentAiService {
                         validated.documents(),
                         preparation,
                         memories,
+                        AgentMemoryModes.extracts(memoryMode),
                         experienceLessons,
                         mcpWireNames(agentId),
                         mode,
@@ -490,6 +499,7 @@ public class AgentAiServiceImpl implements AgentAiService {
             List<AgentDocumentContext> documents,
             ChatPreparation preparation,
             List<String> memories,
+            boolean memoryExtractionEnabled,
             List<AgentExperienceLessonItem> experienceLessons,
             List<String> mcpServerNames,
             String mode,
@@ -525,7 +535,9 @@ public class AgentAiServiceImpl implements AgentAiService {
                 knowledgeSnippets(agentId, message),
                 attachments.isEmpty() ? null : attachments,
                 memories == null || memories.isEmpty() ? null : memories,
-                Boolean.TRUE,
+                // memoryEnabled 在执行层只决定「本轮是否抽取新记忆」（还受全局 env 约束）；
+                // 按 agent 记忆策略（V4 BE-2a）：仅 ON 抽取，READ_ONLY / OFF 不抽取。
+                Boolean.valueOf(memoryExtractionEnabled),
                 chain.size() > 1 ? List.copyOf(chain.subList(1, chain.size())) : null,
                 documents == null || documents.isEmpty() ? null : documents,
                 embedding == null ? null : embedding.embeddingSpec(),
@@ -588,6 +600,15 @@ public class AgentAiServiceImpl implements AgentAiService {
      * 缺席）、OFF → 空列表、CUSTOM → 名字列表。失败隔离同经验条目：查库失败
      * 只记日志、按 INHERIT 继续，绝不拖垮对话主流程。
      */
+    /**
+     * 本 agent 的记忆策略（V4 BE-2a）：读工作副本 {@code agent.memory_mode}，缺省 / 脏值按 ON
+     * （＝V81 之前的行为）。agent 行不存在时同样按 ON，由后续校验报错。
+     */
+    private String memoryModeFor(long agentId) {
+        AgentEntity agent = agentMapper.selectById(agentId);
+        return AgentMemoryModes.normalize(agent == null ? null : agent.getMemoryMode());
+    }
+
     private List<String> mcpWireNames(long agentId) {
         try {
             return liveRuntimeBundleService
@@ -670,8 +691,11 @@ public class AgentAiServiceImpl implements AgentAiService {
                 citations,
                 requestedModelSpec,
                 mode);
-        memoryService.storeExtracted(
-                agentId, agentUserId, preparation.conversation().getId(), extractedMemories);
+        // 记忆策略非 ON 时执行层本就不抽取；这里再兜一道，避免任何回报的抽取结果被写入。
+        if (AgentMemoryModes.extracts(memoryModeFor(agentId))) {
+            memoryService.storeExtracted(
+                    agentId, agentUserId, preparation.conversation().getId(), extractedMemories);
+        }
     }
 
     private static List<AgentAttachmentDto> toAgentAttachments(List<AgentAiAttachmentDto> attachments) {
