@@ -48,12 +48,12 @@ source_of_truth: code（dev@3aceb9b）
 | FE-2d | sonner Toaster 的 V3 皮肤 | 已完成（batch 2，直推 dev） | S | **是** |
 | FE-2e | `chart-1..4` 色漂移 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-2f | `DataTableRowActions` 的 V3 皮肤 | 已关闭 | — | — |
-| **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 未开始 | L | 部分 |
-| FE-3a | 节点 I/O 正文 | 未开始 | M | 否（依赖 BE-1d 与脱敏决策） |
-| FE-3b | MODEL 等更多 span 类型 | 未开始 | M | 否（需改契约） |
-| FE-3c | 跨轮 Trace 视图 | 未开始 | M | 否（依赖 BE-1c） |
-| FE-3d | Portal 用户侧 Trace | 未开始 | M | 否（依赖 BE-1b + 产品决策） |
-| FE-3e | Studio Memory 面板 | 未开始 | M | 否（依赖 BE-2a/2b） |
+| **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 进行中（batch 4：3a/3c/3e 已完成；3b、3d 未做，见下） | L | 部分 |
+| FE-3a | 节点 I/O 正文 | 已完成（batch 4，直推 dev，1e74461a） | M | 否（依赖 BE-1d 与脱敏决策） |
+| FE-3b | MODEL 等更多 span 类型 | 未开始（batch 4 跳过：需真实逐次调用计时证据 + schemaVersion=2 契约变更，不属保守默认范围） | M | 否（需改契约） |
+| FE-3c | 跨轮 Trace 视图 | 已完成（batch 4，直推 dev） | M | 否（依赖 BE-1c） |
+| FE-3d | Portal 用户侧 Trace | 未开始（batch 4 按 Q5 默认跳过：Portal Trace 不在范围） | M | 否（依赖 BE-1b + 产品决策） |
+| FE-3e | Studio Memory 面板 | 已完成（batch 4，直推 dev，4fc4eef6） | M | 否（依赖 BE-2a/2b） |
 | **FE-4** | 窄屏触控 / 键盘 / 退出守卫 / 草稿登记（总项） | 进行中 | M | 是 |
 | FE-4a | 390px 触控区 <44px | 部分完成（batch 1 PR）：Publish/Playground 命中区已达标；Playground 头折行待 Q6 | S | **是** |
 | FE-4b | UserMenu 下拉的 Esc / 方向键 | 已完成（batch 1 PR，待合并） | S | **是** |
@@ -67,17 +67,17 @@ source_of_truth: code（dev@3aceb9b）
 | FE-6b | 35 处 `text-[Npx]` 越档 | 未开始 | M | 否（依赖 FE-2c 决策） |
 | FE-6c | 无 lint / 脚本强制 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 部分完成（batch 1 PR）：①②③已处理，④ROADMAP 未动 | S | **是** |
-| **BE-1** | Java 侧 Trace 落库 | 进行中 | M | 部分 |
+| **BE-1** | Java 侧 Trace 落库 | 进行中（1a/1c/1d/1e 已完成；1b 按 Q5 默认未做） | M | 部分 |
 | BE-1a | ERROR 无 DONE 的轮落库 | 已完成（batch 2） | M | **是** |
-| BE-1b | Portal 来源的 Trace 落库/可见性 | 未开始 | M | 否（产品决策） |
-| BE-1c | 跨轮聚合读接口（必要时独立表） | 未开始 | M | 否 |
-| BE-1d | span input/output 的采集、截断与脱敏 | 未开始 | L | 否（Python + Java + 契约） |
+| BE-1b | Portal 来源的 Trace 落库/可见性 | 未开始（batch 4 按 Q5 默认跳过） | M | 否（产品决策） |
+| BE-1c | 跨轮聚合读接口（必要时独立表） | 已完成（batch 4，只读接口、不建表，a15c483b） | M | 否 |
+| BE-1d | span input/output 的采集、截断与脱敏 | 已完成（batch 4，按 Q7 默认，7402558f） | L | 否（Python + Java + 契约） |
 | BE-1e | Preview DONE.trace 落库 + 读回 | 已完成 | — | — |
-| **BE-2** | Memory 后端 | 进行中 | L | 部分 |
-| BE-2a | 按 Agent 的记忆开关/策略（现为硬编码开启） | 未开始 | M | 是 |
-| BE-2b | 管理端查看与治理接口 + 权限种子 | 未开始 | M | 是（依赖 2a 的字段更好） |
-| BE-2c | 纳入已发布快照（Runtime Bundle） | 未开始 | M | 否（依赖 2a；注意 hash 兼容） |
-| BE-2d | 保留/脱敏/审计策略 | 未开始 | S | 否 |
+| **BE-2** | Memory 后端 | 进行中（2a/2b/2c 已完成；2d 按 Q8 默认不加） | L | 部分 |
+| BE-2a | 按 Agent 的记忆开关/策略（现为硬编码开启） | 已完成（batch 4，V81，d4501c8b） | M | 是 |
+| BE-2b | 管理端查看与治理接口 + 权限种子 | 已完成（batch 4，按 Q8 默认只给计数，不加权限种子，ee1109b5） | M | 是（依赖 2a 的字段更好） |
+| BE-2c | 纳入已发布快照（Runtime Bundle） | 已完成（batch 4，默认 ON 不写入 JSON、旧 hash 不变，0faedfce） | M | 否（依赖 2a；注意 hash 兼容） |
+| BE-2d | 保留/脱敏/审计策略 | 未开始（Q8 默认不加 TTL / 删除审计） | S | 否 |
 | BE-2e | 用户级记忆存取与注入 | 已完成 | — | — |
 | **BE-3** | 并发发布保护（V78） | 未开始 | M | **是** |
 | BE-3a | 发布号竞争：行锁 + `DuplicateKeyException→409` | 已完成（batch 1 PR，待合并） | S | **是** |
@@ -339,12 +339,12 @@ source_of_truth: code（dev@3aceb9b）
   - Preview 的 `history` 由前端持有并回传（见 `AdminAiPreviewDtos` 注释），所以空 ASSISTANT 行**不会污染模型上下文**；但 Runs 列表/Conversations 读侧要把 `trace.status=error` 的助手行渲染成"失败轮"而不是空气泡。
 - 验证：新增 `AdminAiManagementMvcTest` 用例（ERROR 事件带 trace → 落库 1 条 USER + 1 条 `agent_meta.trace.status=error`；无 trace 的 ERROR 仍不落）；e2e `04` 增 Runs 展示失败轮。
 
-**BE-1b Portal 来源 Trace** — 未开始；M；独立：否（产品决策 Q5）。
+**BE-1b Portal 来源 Trace** — 未开始（batch 4 按 Q5 默认跳过）；M；独立：否（产品决策 Q5）。
 - 证据：契约"Portal 站点 SSE 白名单不转发 `trace`，Portal 落库剥掉 `trace`"；`AgentAiConversationServiceImpl.java:~835` 传 `runMeta.trace()` 前已剥除。
 - 方案（推荐）：**落库但不下发给终端用户**：Portal 落库保留 `trace`，SSE 白名单仍不转发；管理端 `AdminAiConversationController`（平台"会话"页）读 `source=PORTAL` 会话时可见 Trace，权限沿用 `admin:ai-conversation:list`（现有权限码，见 `admin/src/main` 引用）。风险：Portal 流量大，`agent_meta` 体积增长，需配 BE-1d 的体积上限与保留期（见 Q5/Q7）。
 - 验证：Portal 对话后 DB 中 `agent_meta.trace` 存在；Portal 接口响应与 SSE **不含** `trace`（回归断言）；管理端会话详情可读。
 
-**BE-1c 跨轮聚合读接口** — 未开始；M；独立：否（FE-3c 的后端）。
+**BE-1c 跨轮聚合读接口** — 已完成（batch 4：按"先不建表"方案落地）；M；独立：否（FE-3c 的后端）。
 - 现状：trace 嵌在每条 ASSISTANT 的 `agent_meta` 里，无独立表；契约禁止"Conversations 冒充 Trace"。
 - 方案（先不建表）：新增只读 `GET /api/admin/agents/{agentId}/ai/conversations/{conversationId}/traces`，按 `message.id` 升序返回 `[{messageId, trace}]`（只含有 trace 的助手行），读权限与会话详情一致。仅当出现按 `traceId` / 时间 / 状态的**检索**需求或 `agent_meta` 过大时，再建表（**V82**，示例）：
   ```sql
@@ -366,7 +366,7 @@ source_of_truth: code（dev@3aceb9b）
   需配回填与双写期，**不建议现在做**。
 - 验证：MVC 测试 + 空会话 / 无 trace 旧消息返回空数组。
 
-**BE-1d span input/output 采集** — 未开始；L；独立：否。
+**BE-1d span input/output 采集** — 已完成（batch 4，按 Q7 默认）；L；独立：否。
 - 现状：`input/output` 形状已预留恒 `null`（`types/ai.ts:1001-1003`、契约"默认 null"）。
 - 方案：Python `run_trace.py` 在 TOOL span 采集参数与结果摘要，**服务端截断**（建议 input/output 各 ≤2KB，整条 trace ≤64KB，超出写 `"…[truncated]"` 并在 `attributes.truncated=true`），**脱敏**（复用 `mcp_tools.py` 的内部凭据 denylist 思路；知识库检索结果只存 id + 摘要）；Java 侧写前再校验体积；契约更新 `I/O` 段。不升 schemaVersion（字段已存在）。
 - 阻塞：数据治理决策（Q7：是否允许把用户消息内容的工具入参落库）。
@@ -378,7 +378,7 @@ source_of_truth: code（dev@3aceb9b）
 
 **缺口（Studio 层）**——核对发现：`AgentAiServiceImpl:~525` `memoryEnabled` 被**硬编码** `Boolean.TRUE`；抽取开关只有全局 env `agent_memory_extraction_enabled`（`api/internal.py:603`）；Admin Preview 不读不写记忆；管理端没有任何记忆接口；发布快照 `AgentRuntimeBundle`（`SCHEMA_VERSION=1`）不含记忆策略。
 
-**BE-2a 按 Agent 的记忆开关/策略** — 未开始；M；独立：是。
+**BE-2a 按 Agent 的记忆开关/策略** — 已完成（batch 4）；M；独立：是。
 - 方案：**V81** 给 `agent` 增列（工作副本字段，与 Prompt 等同级）：
   ```sql
   ALTER TABLE agent
@@ -389,12 +389,12 @@ source_of_truth: code（dev@3aceb9b）
   默认 `ON` 保持现行为（存量零变化）。Java：`AgentAiServiceImpl` 按 `memory_mode` 决定是否取 `recentContents`、传 `memoryEnabled` 与"本轮是否抽取"（需给 Python 请求增 `memoryExtractionEnabled` 字段，缺省沿用全局 env）；管理端：`PUT /api/admin/agents/{agentId}/ai/memory-policy`，body `{ "memoryMode": "OFF|READ_ONLY|ON" }`，权限 `admin:agent:update`（复用，不新增）；`GET` 并入现有 runtime/工作副本读取 DTO。
 - 验证：MVC 测试三种模式；Python `test_*` 增"不抽取时 `extracted_memories=[]`"；存量迁移后 `memory_mode='ON'` 行为等价（`MigrationBackfillVerifyPgTest` 增断言）。
 
-**BE-2b 管理端查看与治理** — 未开始；M；独立：是。
+**BE-2b 管理端查看与治理** — 已完成（batch 4，按 Q8 默认）；M；独立：是。
 - 方案：`GET /api/admin/agents/{agentId}/ai/memories?page=&size=&userId=`（分页，`PAGINATION_CONTRACT` 口径）返回 `id / userId / content(截断展示) / sourceConversationId / createdAt`；`DELETE …/memories/{memoryId}`；`DELETE …/memories?userId=`（按用户清空）。权限新增 `admin:ai-memory:list`、`admin:ai-memory:update`（沿用现有 `list/read/update` 命名，如 `admin:ai-conversation:list`、`admin:ai-model:update`） → **V81（或 V82）种子迁移**，参照 `V17/V18/V46` 的种子写法，并同步 RBAC 种子数断言与 H2 镜像。审计：删除写 `log.info` 含操作人（现有 `currentUserIdSupplier`）。
 - 注意：用户记忆属个人数据，管理端默认只展示摘要，不提供导出；Q8。
 - 验证：MVC 权限用例（无权限 403）；非本 agent 的 memoryId 返回 NOT_FOUND。
 
-**BE-2c 纳入已发布快照** — 未开始；M；独立：否（依赖 2a）。
+**BE-2c 纳入已发布快照** — 已完成（batch 4）；M；独立：否（依赖 2a）。
 - ⚠ **hash 陷阱**：`AgentRuntimeBundleCodec.contentHash` 对规范化 JSON 取 SHA-256，**新增字段会让所有存量 agent 的"工作副本 vs live"判定变成"有未发布改动"**，并让"与 live 同 hash → 409"失效。方案：新增字段 `memoryMode` 在值为默认 `ON` 时**不写入规范 JSON**（缺省即默认），仅非默认才写；`SCHEMA_VERSION` 保持 1（向后兼容、读侧缺省为 ON）。必须有"存量 bundle 的 hash 不变"的单测。
 - 验证：`AgentRuntimeBundleCodec` 单测（默认值 hash 与改动前逐字相同）；Publish → live 切换后 Portal 按 live 的 `memoryMode` 生效；Restore 把 `memoryMode` 回写工作副本。
 
@@ -467,16 +467,27 @@ source_of_truth: code（dev@3aceb9b）
 **批 4 — 新能力、跨 Java/Python/前端，需产品与数据治理决策**
 - **BE-2a/2b → BE-2c → FE-3e**（Memory：开关→治理→进快照→面板）；**BE-1d → FE-3a**（节点 I/O）；**BE-1b → FE-3d**（Portal Trace）；**BE-1c → FE-3c**（跨轮）；**FE-3b**（MODEL span）。
 
+### 4.1 batch 4 执行记录（2026-12-16，直推 dev，无 PR）
+
+owner 未回答 Q5/Q7/Q8，按以下**保守默认**实施；owner 改主意时按条回滚或追加：
+
+- **Q7（BE-1d / FE-3a）节点 I/O**：只在 `ADMIN_PREVIEW` 采集 TOOL 节点 I/O，Portal 恒不采；先按敏感键名脱敏为 `[redacted]`，再截断并追加 `…[truncated]`、标 `attributes.ioTruncated`。上限可配置：Python `AGENT_TRACE_IO_MAX_CHARS`（默认 2000，0 关闭）；Java 落库兜底 `AGENT_TRACE_IO_STORE_MAX_CHARS`（默认 4000）与整树预算 `AGENT_TRACE_IO_STORE_MAX_TOTAL_CHARS`（默认 64000，超出置 null 标 `ioDropped`）。知识检索输出不摘录（`outputOmitted`）。`schemaVersion` 仍为 1。**未做保留期**（90 天清理需另定）。
+- **Q8（BE-2b）记忆治理**：管理端默认**不能读用户记忆正文**，只给 `{memoryMode, memoryCount, userCount, lastCreatedAt}`；不加删除/导出接口、不加新权限码与种子迁移（复用 `admin:ai-prompt:read/update`）；BE-2d（TTL / 删除审计）不做。文档未要求审计通道，故未建。
+- **Q5（BE-1b / FE-3d）Portal Trace**：不在范围，未做；Portal SSE 仍剥 `trace`，Portal 落库仍不留 trace。
+- **FE-3b（MODEL span）**：未做。契约禁止无证据的半真实 kind，需先拿到 pydantic-ai 逐次模型调用的真实计时证据，并升 `schemaVersion=2`（Python / Java / admin-web 三端同时改），超出本批保守范围。
+- Flyway：本批只新增 **V81**（`agent.memory_mode`），未改既有迁移。
+- 顺带修复：dev 上 admin-web 既有 7 个 lint 错误（c3d69b12，恢复 admin-web-ci 后续步骤）；agent-services-ci 既有红（`.env.example` 漏项、ruff import 排序、pip-audit 的 dnspython / OpenTelemetry 漏洞，7eb91bab、5c339722）。
+
 ## 5. 开放问题（需 owner 回答）
 
 - **Q1（FE-1a）** V4 稿怎么来：A AI 辅助出 6 张骨架稿 / B 你提供外部稿 / C 把 Studio 的壳外推到全局壳？推荐 A。
 - **Q2（FE-2a）** Studio 暗色：①反相 zinc 新设计 ②继续沿用 V3 暗色（接受暗色仍是紫主色）③暂时禁用 Studio 皮肤的暗色分支。V4 原型无暗色稿。
 - **Q3（FE-2b）** IBM Plex：§27 你曾拍板"本轮不引入"，现在是否仍要做？做的话仅 Studio 还是全局？接受等宽单元格变宽约 9% 吗？
 - **Q4（FE-6a / FE-1g）** 登录页近期会按 V4 重做吗？会的话 FE-6a 并入 FE-1g，不单做。
-- **Q5（BE-1b / FE-3d）** Portal 对话的 Trace：是否落库？是否让**终端用户**可见，还是只让管理端排障可见（推荐后者）？
+- **Q5（BE-1b / FE-3d）**（batch 4 暂按"不做"默认，见 §4.1）Portal 对话的 Trace：是否落库？是否让**终端用户**可见，还是只让管理端排障可见（推荐后者）？
 - **Q6（FE-4a）** 接受 390 下 Playground 头为容纳模型行而增高 16px 吗？
-- **Q7（BE-1d）** 是否允许把工具入参/结果（可能含用户内容）落库？大小上限与保留期怎么定（提议每 span ≤2KB、整条 ≤64KB、保留 90 天）？
-- **Q8（BE-2b/2d）** 管理员能否查看终端用户的记忆全文？是否需要 TTL 与删除审计？
+- **Q7（BE-1d）**（batch 4 已按"仅 Preview + 脱敏 + 可配置截断"默认实施，保留期未定，见 §4.1）是否允许把工具入参/结果（可能含用户内容）落库？大小上限与保留期怎么定（提议每 span ≤2KB、整条 ≤64KB、保留 90 天）？
+- **Q8（BE-2b/2d）**（batch 4 已按"只给计数、不加 TTL/审计"默认实施，见 §4.1）管理员能否查看终端用户的记忆全文？是否需要 TTL 与删除审计？
 - **Q9（FE-4d）** 非 Studio 页面的草稿保护范围：只做 `FormDialog` 关闭确认，还是连页面级长表单一起做（会在全局挂 blocker）？
 - **Q10（流程）** 本文按仓库约定只是 DRAFT。是否把批 1–2 各条开成 GitHub Issue（#148 UoW-3/4、#294 已存在相关项，可挂靠）？本文要入库还是只作讨论稿？
 - **Q11（分支）** 14 条 12 月初的 `harness*` 远端分支与现 `dev` 历史**不共祖**（dev 已被压缩为 4 个提交）。它们是否已被 dev 吸收、可否清理？这决定 V4 收尾是否要为它们留 eval 通道。
