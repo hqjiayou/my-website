@@ -131,7 +131,7 @@ function GatewayAccessKeysCard() {
       {issuedKey ? (
         <div className="rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
           <p className="font-medium">{t('settings.gatewayKeys.oneTimeWarning')}</p>
-          <div className="mt-2 flex items-center gap-2 rounded bg-admin-surface px-3 py-2">
+          <div className="mt-2 flex items-center gap-2 rounded-md bg-admin-surface px-3 py-2">
             <CopyableText value={issuedKey.apiKey} className="font-mono text-xs" />
           </div>
           <button
