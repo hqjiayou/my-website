@@ -50,12 +50,12 @@ source_of_truth: code（dev@3aceb9b）
 | FE-2f | `DataTableRowActions` 的 V3 皮肤 | 已关闭 | — | — |
 | **FE-3** | 完整 Trace 树 / Memory 面板（总项） | 进行中（batch 4：3a/3c/3e 已完成；3b、3d 未做，见下） | L | 部分 |
 | FE-3a | 节点 I/O 正文 | 已完成（batch 4，直推 dev，1e74461a） | M | 否（依赖 BE-1d 与脱敏决策） |
-| FE-3b | MODEL 等更多 span 类型 | 未开始（batch 4 跳过：需真实逐次调用计时证据 + schemaVersion=2 契约变更，不属保守默认范围） | M | 否（需改契约） |
+| FE-3b | MODEL 等更多 span 类型 | 已完成（batch 5，5178963d）：pydantic-ai WrapperModel 逐次真实计时，`schemaVersion=2`，v1 仍可读 | M | 否（需改契约） |
 | FE-3c | 跨轮 Trace 视图 | 已完成（batch 4，直推 dev） | M | 否（依赖 BE-1c） |
-| FE-3d | Portal 用户侧 Trace | 未开始（batch 4 按 Q5 默认跳过：Portal Trace 不在范围） | M | 否（依赖 BE-1b + 产品决策） |
+| FE-3d | Portal 用户侧 Trace | 已完成（batch 5，5f7c8225）：管理端会话页展示 Portal Trace（结构与耗时，无 I/O）；终端用户侧不展示 | M | 否（依赖 BE-1b + 产品决策） |
 | FE-3e | Studio Memory 面板 | 已完成（batch 4，直推 dev，4fc4eef6） | M | 否（依赖 BE-2a/2b） |
 | **FE-4** | 窄屏触控 / 键盘 / 退出守卫 / 草稿登记（总项） | 进行中 | M | 是 |
-| FE-4a | 390px 触控区 <44px | 部分完成（batch 1 PR）：Publish/Playground 命中区已达标；Playground 头折行待 Q6 | S | **是** |
+| FE-4a | 390px 触控区 <44px | 已完成：batch 1 命中区达标；Playground 头 <sm 折行（Q6，bd3d7f45） | S | **是** |
 | FE-4b | UserMenu 下拉的 Esc / 方向键 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-4c | 退出绕过未保存守卫 | 已完成 | — | — |
 | FE-4d | 非 Studio 草稿未登记 dirty store | 已完成（batch 2，按 Q9 默认：仅弹窗，无页面级 blocker） | M | **是** |
@@ -69,7 +69,7 @@ source_of_truth: code（dev@3aceb9b）
 | FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 部分完成（batch 1 PR）：①②③已处理，④ROADMAP 未动 | S | **是** |
 | **BE-1** | Java 侧 Trace 落库 | 进行中（1a/1c/1d/1e 已完成；1b 按 Q5 默认未做） | M | 部分 |
 | BE-1a | ERROR 无 DONE 的轮落库 | 已完成（batch 2） | M | **是** |
-| BE-1b | Portal 来源的 Trace 落库/可见性 | 未开始（batch 4 按 Q5 默认跳过） | M | 否（产品决策） |
+| BE-1b | Portal 来源的 Trace 落库/可见性 | 已完成（batch 5，be52a1aa）：Portal 落库结构与时钟，不含节点 I/O，仅管理端可见 | M | 否（产品决策） |
 | BE-1c | 跨轮聚合读接口（必要时独立表） | 已完成（batch 4，只读接口、不建表，a15c483b） | M | 否 |
 | BE-1d | span input/output 的采集、截断与脱敏 | 已完成（batch 4，按 Q7 默认，7402558f） | L | 否（Python + Java + 契约） |
 | BE-1e | Preview DONE.trace 落库 + 读回 | 已完成 | — | — |
@@ -77,7 +77,7 @@ source_of_truth: code（dev@3aceb9b）
 | BE-2a | 按 Agent 的记忆开关/策略（现为硬编码开启） | 已完成（batch 4，V81，d4501c8b） | M | 是 |
 | BE-2b | 管理端查看与治理接口 + 权限种子 | 已完成（batch 4，按 Q8 默认只给计数，不加权限种子，ee1109b5） | M | 是（依赖 2a 的字段更好） |
 | BE-2c | 纳入已发布快照（Runtime Bundle） | 已完成（batch 4，默认 ON 不写入 JSON、旧 hash 不变，0faedfce） | M | 否（依赖 2a；注意 hash 兼容） |
-| BE-2d | 保留/脱敏/审计策略 | 未开始（Q8 默认不加 TTL / 删除审计） | S | 否 |
+| BE-2d | 保留/脱敏/审计策略 | 已完成（batch 5，80d09aab）：V82 审计表 + 审计接口；记忆保留期可配，默认不自动删除 | S | 否 |
 | BE-2e | 用户级记忆存取与注入 | 已完成 | — | — |
 | **BE-3** | 并发发布保护（V78） | 未开始 | M | **是** |
 | BE-3a | 发布号竞争：行锁 + `DuplicateKeyException→409` | 已完成（batch 1 PR，待合并） | S | **是** |
@@ -210,9 +210,9 @@ source_of_truth: code（dev@3aceb9b）
 | ID | 做什么 | 依赖 / 阻塞 | 体量 |
 |---|---|---|---|
 | FE-3a | 节点 I/O 正文：树节点展开显示 `input/output`（截断、折叠、复制） | BE-1d（Python 采集 + 脱敏 + Java 体积上限）；契约形状已预留，**不必升 schemaVersion** | M |
-| FE-3b | 增加 `MODEL`（LLM 调用）span 与 token/耗时 | 契约现禁止"半真实 kind"（PREPARE/MODEL）；要先拿到 pydantic-ai 真实逐次调用的计时证据，再升 `schemaVersion=2` | M |
+| FE-3b | 增加 `MODEL`（LLM 调用）span 与 token/耗时 | **已完成（batch 5）**：`TimedModel` 包裹运行模型，request / request_stream 逐次记录真实起止；不记模型 I/O；`schemaVersion=2` | M |
 | FE-3c | 跨轮 Trace：Runs 卡点开看整段会话的多轮树 | BE-1c 聚合读接口；`Conversations 冒充 Trace` 仍禁止 | M |
-| FE-3d | Portal 用户侧 Trace | BE-1b + 产品决策（Q5）：Portal SSE 白名单现已剥掉 `trace` | M |
+| FE-3d | Portal 用户侧 Trace | **已完成（batch 5，Q5）**：只在管理端会话页可见；Portal SSE 白名单仍剥 `trace` | M |
 | FE-3e | Studio Memory 面板（替换"未来态"占位） | BE-2a/2b；占位行改成真实计数 + 开关 + 查看入口 | M |
 
 方案要点：
@@ -339,7 +339,7 @@ source_of_truth: code（dev@3aceb9b）
   - Preview 的 `history` 由前端持有并回传（见 `AdminAiPreviewDtos` 注释），所以空 ASSISTANT 行**不会污染模型上下文**；但 Runs 列表/Conversations 读侧要把 `trace.status=error` 的助手行渲染成"失败轮"而不是空气泡。
 - 验证：新增 `AdminAiManagementMvcTest` 用例（ERROR 事件带 trace → 落库 1 条 USER + 1 条 `agent_meta.trace.status=error`；无 trace 的 ERROR 仍不落）；e2e `04` 增 Runs 展示失败轮。
 
-**BE-1b Portal 来源 Trace** — 未开始（batch 4 按 Q5 默认跳过）；M；独立：否（产品决策 Q5）。
+**BE-1b Portal 来源 Trace** — **已完成（batch 5，Q5 拍板）**：落库只留结构与时钟（`AgentRunMeta.withPortalTrace()` → `AgentTrace.withoutIo()`），管理端会话页可见，终端用户不可见；M；独立：否（产品决策 Q5）。
 - 证据：契约"Portal 站点 SSE 白名单不转发 `trace`，Portal 落库剥掉 `trace`"；`AgentAiConversationServiceImpl.java:~835` 传 `runMeta.trace()` 前已剥除。
 - 方案（推荐）：**落库但不下发给终端用户**：Portal 落库保留 `trace`，SSE 白名单仍不转发；管理端 `AdminAiConversationController`（平台"会话"页）读 `source=PORTAL` 会话时可见 Trace，权限沿用 `admin:ai-conversation:list`（现有权限码，见 `admin/src/main` 引用）。风险：Portal 流量大，`agent_meta` 体积增长，需配 BE-1d 的体积上限与保留期（见 Q5/Q7）。
 - 验证：Portal 对话后 DB 中 `agent_meta.trace` 存在；Portal 接口响应与 SSE **不含** `trace`（回归断言）；管理端会话详情可读。
@@ -398,7 +398,7 @@ source_of_truth: code（dev@3aceb9b）
 - ⚠ **hash 陷阱**：`AgentRuntimeBundleCodec.contentHash` 对规范化 JSON 取 SHA-256，**新增字段会让所有存量 agent 的"工作副本 vs live"判定变成"有未发布改动"**，并让"与 live 同 hash → 409"失效。方案：新增字段 `memoryMode` 在值为默认 `ON` 时**不写入规范 JSON**（缺省即默认），仅非默认才写；`SCHEMA_VERSION` 保持 1（向后兼容、读侧缺省为 ON）。必须有"存量 bundle 的 hash 不变"的单测。
 - 验证：`AgentRuntimeBundleCodec` 单测（默认值 hash 与改动前逐字相同）；Publish → live 切换后 Portal 按 live 的 `memoryMode` 生效；Restore 把 `memoryMode` 回写工作副本。
 
-**BE-2d 保留/脱敏/审计** — 未开始；S；独立：否。现状：每 (agent,user) 保留最近 50 条（应用层）、软删除、会话删除后 `source_conversation_id` 置空。待定：是否加 TTL（`created_at < now()-N` 清理任务）、是否记录删除审计表。需 Q8 决策，默认**不加**。
+**BE-2d 保留/脱敏/审计** — **已完成（batch 5，Q8 拍板）**：Flyway V82 `agent_memory_audit_log`（VIEW_SUMMARY / UPDATE_POLICY / RETENTION_PURGE，不记正文与终端用户标识）；`GET .../ai/memories/audit`（`admin:ai-prompt:read`）；`AGENT_MEMORY_RETENTION_DAYS` 默认 0＝不自动删除，>0 时定时软删除并审计条数。S；独立：否。以下为原记录：现状：每 (agent,user) 保留最近 50 条（应用层）、软删除、会话删除后 `source_conversation_id` 置空。待定：是否加 TTL（`created_at < now()-N` 清理任务）、是否记录删除审计表。需 Q8 决策，默认**不加**。
 
 ### BE-3 并发发布保护（V78）
 
@@ -478,16 +478,27 @@ owner 未回答 Q5/Q7/Q8，按以下**保守默认**实施；owner 改主意时�
 - Flyway：本批只新增 **V81**（`agent.memory_mode`），未改既有迁移。
 - 顺带修复：dev 上 admin-web 既有 7 个 lint 错误（c3d69b12，恢复 admin-web-ci 后续步骤）；agent-services-ci 既有红（`.env.example` 漏项、ruff import 排序、pip-audit 的 dnspython / OpenTelemetry 漏洞，7eb91bab、5c339722）。
 
+### 4.2 batch 5 执行记录（2026-12-16，owner 拍板"按推荐来"，直推 dev，无 PR）
+
+owner 对开放问题的拍板（覆盖 `4.1 的保守默认）：
+
+- **Q5（BE-1b / FE-3d）**：Portal 对话落库 Trace，**只留结构与时钟**，不含工具 / 模型 I/O；沿用现有 Trace 契约与上限；只在管理端会话页可见，终端用户不可见。提交 be52a1aa、5f7c8225。
+- **FE-3b**：只在 Python 能真实测得逐次调用计时的地方加 MODEL span。实测可行（pydantic-ai `WrapperModel` 包住运行模型，`request` / `request_stream` 起止即真实计时，流式在流读完或出错时结束），故实施；Python / Java / admin-web 三端升 `schemaVersion=2`，v1 旧 Trace 仍可读（v1 中出现 MODEL 由读侧丢弃）。不记模型 I/O。提交 5178963d。
+- **Q8 / BE-2d**：管理端记忆查看 / 操作写审计（V82）；记忆保留期可配，**默认不自动删除**。提交 80d09aab。
+- **Q7 保留期**：Trace 节点 I/O 摘录默认保留 **30 天**（`AGENT_TRACE_IO_RETENTION_DAYS`，`<=0` 关闭）；定时任务只清摘录字段（input/output 置 null、标 `ioExpired`），Trace 保留。提交 36dee72b。
+- **Q6（FE-4a）**：采纳文档推荐——<sm 时 Playground 头 `flex-wrap`、模型行单独一行，头高 +16（48 → 64）。提交 bd3d7f45。
+- **Q1–Q3（FE-1 / FE-2a / FE-2b）**：非 Studio 页面以现有 `DESIGN_SYSTEM.md`、`.cursor/rules/admin-web-design.mdc` 与 Studio V4 样式为设计源（即 Q1 的 C：把 Studio 的壳与 token 外推），**只做亮色**（不做新暗色），字体沿用设计文档（不引入 IBM Plex）；逐页迁移、更新截图、token 棘轮保持 0 hex。
+
 ## 5. 开放问题（需 owner 回答）
 
-- **Q1（FE-1a）** V4 稿怎么来：A AI 辅助出 6 张骨架稿 / B 你提供外部稿 / C 把 Studio 的壳外推到全局壳？推荐 A。
-- **Q2（FE-2a）** Studio 暗色：①反相 zinc 新设计 ②继续沿用 V3 暗色（接受暗色仍是紫主色）③暂时禁用 Studio 皮肤的暗色分支。V4 原型无暗色稿。
-- **Q3（FE-2b）** IBM Plex：§27 你曾拍板"本轮不引入"，现在是否仍要做？做的话仅 Studio 还是全局？接受等宽单元格变宽约 9% 吗？
+- **Q1（FE-1a）** **已拍板（batch 5）**：以 DESIGN_SYSTEM / admin-web-design.mdc / Studio V4 样式为设计源（C）。 V4 稿怎么来：A AI 辅助出 6 张骨架稿 / B 你提供外部稿 / C 把 Studio 的壳外推到全局壳？推荐 A。
+- **Q2（FE-2a）** **已拍板（batch 5）**：只做亮色，不新做暗色。 Studio 暗色：①反相 zinc 新设计 ②继续沿用 V3 暗色（接受暗色仍是紫主色）③暂时禁用 Studio 皮肤的暗色分支。V4 原型无暗色稿。
+- **Q3（FE-2b）** **已拍板（batch 5）**：不引入 IBM Plex，沿用设计文档字体。 IBM Plex：§27 你曾拍板"本轮不引入"，现在是否仍要做？做的话仅 Studio 还是全局？接受等宽单元格变宽约 9% 吗？
 - **Q4（FE-6a / FE-1g）** 登录页近期会按 V4 重做吗？会的话 FE-6a 并入 FE-1g，不单做。
-- **Q5（BE-1b / FE-3d）**（batch 4 暂按"不做"默认，见 §4.1）Portal 对话的 Trace：是否落库？是否让**终端用户**可见，还是只让管理端排障可见（推荐后者）？
-- **Q6（FE-4a）** 接受 390 下 Playground 头为容纳模型行而增高 16px 吗？
-- **Q7（BE-1d）**（batch 4 已按"仅 Preview + 脱敏 + 可配置截断"默认实施，保留期未定，见 §4.1）是否允许把工具入参/结果（可能含用户内容）落库？大小上限与保留期怎么定（提议每 span ≤2KB、整条 ≤64KB、保留 90 天）？
-- **Q8（BE-2b/2d）**（batch 4 已按"只给计数、不加 TTL/审计"默认实施，见 §4.1）管理员能否查看终端用户的记忆全文？是否需要 TTL 与删除审计？
+- **Q5（BE-1b / FE-3d）** **已拍板并完成（batch 5）**：落库结构与时钟，仅管理端可见。（batch 4 暂按"不做"默认，见 §4.1）Portal 对话的 Trace：是否落库？是否让**终端用户**可见，还是只让管理端排障可见（推荐后者）？
+- **Q6（FE-4a）** **已拍板并完成（batch 5）**：接受 +16px。 接受 390 下 Playground 头为容纳模型行而增高 16px 吗？
+- **Q7（BE-1d）** **已拍板并完成（batch 5）**：摘录保留 30 天（可配），到期只清摘录。（batch 4 已按"仅 Preview + 脱敏 + 可配置截断"默认实施，保留期未定，见 §4.1）是否允许把工具入参/结果（可能含用户内容）落库？大小上限与保留期怎么定（提议每 span ≤2KB、整条 ≤64KB、保留 90 天）？
+- **Q8（BE-2b/2d）** **已拍板并完成（batch 5）**：加审计；保留期可配，默认不自动删除；正文仍不可读。（batch 4 已按"只给计数、不加 TTL/审计"默认实施，见 §4.1）管理员能否查看终端用户的记忆全文？是否需要 TTL 与删除审计？
 - **Q9（FE-4d）** 非 Studio 页面的草稿保护范围：只做 `FormDialog` 关闭确认，还是连页面级长表单一起做（会在全局挂 blocker）？
 - **Q10（流程）** 本文按仓库约定只是 DRAFT。是否把批 1–2 各条开成 GitHub Issue（#148 UoW-3/4、#294 已存在相关项，可挂靠）？本文要入库还是只作讨论稿？
 - **Q11（分支）** 14 条 12 月初的 `harness*` 远端分支与现 `dev` 历史**不共祖**（dev 已被压缩为 4 个提交）。它们是否已被 dev 吸收、可否清理？这决定 V4 收尾是否要为它们留 eval 通道。
