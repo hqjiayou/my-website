@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 
-import { RouteFallback } from '@/components/page'
+import { PageErrorBoundary, RouteFallback } from '@/components/page'
 import { cn } from '@/lib/cn'
 
 /**
@@ -10,10 +10,14 @@ import { cn } from '@/lib/cn'
  * studio：Agent Studio 全屏，去掉页 padding 由 Studio 自己排版。
  */
 export function MainContainer({ studio = false }: { studio?: boolean }) {
+  const { pathname } = useLocation()
   return (
     <main className={cn('admin-main', studio && 'admin-main-studio')}>
       <Suspense fallback={<RouteFallback />}>
-        <Outlet />
+        {/* 页面崩溃只替换内容区（保留侧栏/顶栏）；出错后换路由即复位。 */}
+        <PageErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </PageErrorBoundary>
       </Suspense>
     </main>
   )

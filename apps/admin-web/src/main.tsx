@@ -7,6 +7,7 @@ import '@/i18n'
 import '@/stores/adminPreferencesStore'
 import '@/assets/styles/globals.css'
 import { AppToaster } from '@/components/admin/appToaster'
+import { RootErrorPage } from '@/components/page/pageErrorBoundary'
 import { createAppQueryClient } from '@/utils/http/queryClient'
 import App from './App.tsx'
 
@@ -17,6 +18,7 @@ const queryClient = createAppQueryClient()
 const router = createBrowserRouter([
   {
     path: '*',
+    errorElement: <RootErrorPage />,
     element: (
       <>
         <App />

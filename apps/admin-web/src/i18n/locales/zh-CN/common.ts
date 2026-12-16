@@ -57,6 +57,18 @@ export default {
     server: '服务器错误，请稍后重试',
     unknown: '请求失败',
   },
+  errorState: {
+    title: '加载失败',
+    description: '数据没有加载出来，请重试；一直失败的话，把下方详情发给管理员。',
+    details: '查看详情',
+    retry: '重试',
+  },
+  errorPage: {
+    title: '页面出错了',
+    description: '这个页面遇到意外错误，已停止显示。可以重试，或返回首页。',
+    retry: '重试',
+    backHome: '返回首页',
+  },
   forbidden: {
     title: '无权限访问',
     description: '您没有访问此页面的权限。如需开通，请联系系统管理员。',

@@ -1,10 +1,11 @@
-import { AlertCircle, RefreshCw } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/page/errorState'
+import { isRawErrorText } from '@/components/page/errorText'
 import { cn } from '@/lib/cn'
 
-import { adminFilterFieldClass, adminSecondaryButtonClass } from './controls'
+import { adminFilterFieldClass } from './controls'
 import { DataTableEmptyState } from './table/DataTableEmptyState'
 import { DataTableSortHeader } from './table/DataTableSortHeader'
 import { shouldIgnoreRowClick, sortClientPageRows, toggleSortOrder } from './table/tableHelpers'
@@ -202,16 +203,12 @@ export function DataTable<T>({
             ) : isError ? (
               <tr>
                 <td colSpan={colSpan} className="py-10">
-                  <div className="flex flex-col items-center justify-center gap-2 text-center">
-                    <AlertCircle className="h-6 w-6 text-admin-danger" />
-                    <p className="text-sm text-admin">{errorMessage ?? t('table.error')}</p>
-                    {onRetry ? (
-                      <button type="button" onClick={onRetry} className={adminSecondaryButtonClass}>
-                        <RefreshCw className="h-4 w-4" />
-                        {t('table.retry')}
-                      </button>
-                    ) : null}
-                  </div>
+                  <ErrorState
+                    compact
+                    title={errorMessage && !isRawErrorText(errorMessage) ? errorMessage : t('table.error')}
+                    detail={errorMessage && isRawErrorText(errorMessage) ? errorMessage : null}
+                    onRetry={onRetry}
+                  />
                 </td>
               </tr>
             ) : displayRows.length === 0 ? (

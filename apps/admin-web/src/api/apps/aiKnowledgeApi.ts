@@ -181,6 +181,8 @@ export const aiKnowledgeApi = {
     return httpClient
       .get<HttpMessageBody<AiKnowledgeBase[]>>(`/admin/ai/knowledge-bases`)
       .then(unwrapData)
+      // 防御：接口返回 null 或缺字段时不让页面崩（P0-1）
+      .then((list) => (Array.isArray(list) ? list : []).map((base) => ({ ...base, linkedAgentIds: base.linkedAgentIds ?? [] })))
   },
 
   linkKnowledgeBase(baseId: number, targetAgentId: number): Promise<void> {
@@ -199,6 +201,8 @@ export const aiKnowledgeApi = {
     return httpClient
       .get<HttpMessageBody<AiKnowledgeOverview>>(`/admin/ai/knowledge-overview`)
       .then(unwrapData)
+      // 防御：缺数组字段时补空，避免 overview.recentFailures.length 崩溃（P0-1）
+      .then((o) => ({ ...o, sites: o?.sites ?? [], recentFailures: o?.recentFailures ?? [] }))
   },
 
   reindexFailedKnowledge(): Promise<{ attempted: number; succeeded: number }> {

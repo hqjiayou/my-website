@@ -57,6 +57,18 @@ export default {
     server: 'Server error. Please try again.',
     unknown: 'Request failed',
   },
+  errorState: {
+    title: 'Failed to load',
+    description: 'The data could not be loaded. Retry, or send the details below to an administrator if it keeps failing.',
+    details: 'Show details',
+    retry: 'Retry',
+  },
+  errorPage: {
+    title: 'Something went wrong',
+    description: 'This page hit an unexpected error and stopped rendering. Retry, or go back home.',
+    retry: 'Retry',
+    backHome: 'Back to home',
+  },
   forbidden: {
     title: 'Access denied',
     description: 'You do not have permission to view this page. Contact an administrator if you need access.',

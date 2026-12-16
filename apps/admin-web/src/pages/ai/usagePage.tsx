@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { AdminPageHeader, DataTable, FilterTabs, StatusTag, type DataTableColumn } from '@/components/admin'
+import { ErrorState } from '@/components/page/errorState'
 import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import type { AiUsageByAgent, AiUsageByModel, AiUsageDaily, AiUsageRecent, AiUsageSource } from '@/types/ai'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -29,7 +30,7 @@ export function AiUsagePage() {
   const [source, setSource] = useState<SourceFilter>('ALL')
   const [days, setDays] = useState<string>('14')
 
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: queryKeys.ai.usage(source, Number(days)),
     queryFn: () =>
       aiApi.getAiUsage({
@@ -206,14 +207,14 @@ export function AiUsagePage() {
         </div>
       </div>
 
-      {isError ? (
+      {isError && data ? (
         <div
           role="alert"
           className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
         >
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
-            {data ? t('usage.refreshFailed') : t('usage.loadError')}
+            {t('usage.refreshFailed')}
           </p>
           <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void refetch()}>
             {t('retry')}
@@ -221,45 +222,57 @@ export function AiUsagePage() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          label={t('usage.totalCalls')}
-          value={statsPlaceholder ? '—' : formatCount(totals.calls)}
+      {/* P1-7：首次加载失败只出一个整页错误态，不在每个区块重复报错。 */}
+      {isError && !data ? (
+        <ErrorState
+          className="rounded-xl border border-admin"
+          title={t('usage.loadError')}
+          detail={error instanceof Error ? error.message : null}
+          onRetry={() => void refetch()}
         />
-        <StatCard
-          label={t('usage.totalPromptTokens')}
-          value={statsPlaceholder ? '—' : formatCount(totals.promptTokens)}
-        />
-        <StatCard
-          label={t('usage.totalCompletionTokens')}
-          value={statsPlaceholder ? '—' : formatCount(totals.completionTokens)}
-        />
-        <StatCard
-          label={t('usage.totalUnknownCalls')}
-          value={statsPlaceholder ? '—' : formatCount(totals.unknownTokenCalls)}
-        />
-      </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatCard
+              label={t('usage.totalCalls')}
+              value={statsPlaceholder ? '—' : formatCount(totals.calls)}
+            />
+            <StatCard
+              label={t('usage.totalPromptTokens')}
+              value={statsPlaceholder ? '—' : formatCount(totals.promptTokens)}
+            />
+            <StatCard
+              label={t('usage.totalCompletionTokens')}
+              value={statsPlaceholder ? '—' : formatCount(totals.completionTokens)}
+            />
+            <StatCard
+              label={t('usage.totalUnknownCalls')}
+              value={statsPlaceholder ? '—' : formatCount(totals.unknownTokenCalls)}
+            />
+          </div>
 
-      <UsageSection icon={CalendarDays} title={t('usage.dailyTitle')} hint={t('usage.dailyHint')}>
-        <DataTable columns={dailyColumns} data={data?.daily ?? []} rowKey={(row) => row.date} {...tableState} />
-      </UsageSection>
+          <UsageSection icon={CalendarDays} title={t('usage.dailyTitle')} hint={t('usage.dailyHint')}>
+            <DataTable columns={dailyColumns} data={data?.daily ?? []} rowKey={(row) => row.date} {...tableState} />
+          </UsageSection>
 
-      <UsageSection icon={Bot} title={t('usage.byAgentTitle')}>
-        <DataTable columns={byAgentColumns} data={data?.byAgent ?? []} rowKey={(row) => row.agentId ?? 'none'} {...tableState} />
-      </UsageSection>
+          <UsageSection icon={Bot} title={t('usage.byAgentTitle')}>
+            <DataTable columns={byAgentColumns} data={data?.byAgent ?? []} rowKey={(row) => row.agentId ?? 'none'} {...tableState} />
+          </UsageSection>
 
-      <UsageSection icon={Cpu} title={t('usage.byModelTitle')}>
-        <DataTable
-          columns={byModelColumns}
-          data={data?.byModel ?? []}
-          rowKey={(row) => row.entryId ?? 'none'}
-          {...tableState}
-        />
-      </UsageSection>
+          <UsageSection icon={Cpu} title={t('usage.byModelTitle')}>
+            <DataTable
+              columns={byModelColumns}
+              data={data?.byModel ?? []}
+              rowKey={(row) => row.entryId ?? 'none'}
+              {...tableState}
+            />
+          </UsageSection>
 
-      <UsageSection icon={History} title={t('usage.recentTitle')}>
-        <DataTable columns={recentColumns} data={data?.recent ?? []} rowKey={(row) => row.id} {...tableState} />
-      </UsageSection>
+          <UsageSection icon={History} title={t('usage.recentTitle')}>
+            <DataTable columns={recentColumns} data={data?.recent ?? []} rowKey={(row) => row.id} {...tableState} />
+          </UsageSection>
+        </>
+      )}
     </section>
   )
 }
