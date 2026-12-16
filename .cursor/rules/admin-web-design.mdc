@@ -6,6 +6,8 @@ alwaysApply: false
 
 # admin-web 设计规范（执行约束）
 
+> **V5（2026-12-16 起现行，取代 V4）**：新增或改页按 `docs/admin-web/design/v5/DESIGN_SYSTEM.md`（Linear 视觉 / Langfuse 工作台 / LobeHub Agent 配置，亮暗双主题，Inter；字号 11/12/13/15/18/24、圆角 4/6/8/12、控件 24/28/32）。下文 V4/V3 数值描述迁移前的现状，逐页迁移时以 V5 为准；跟踪见 `docs/v5-tracking.md`。
+
 新增或修改任何页面、组件、布局元素前，先读 `docs/admin-web/DESIGN_SYSTEM.md`（成文规格）并对照现行视觉权威：**V4（Agent Studio 范围，见 `docs/admin-web/design/v4/`，原型 `prototype.html`）为现行**；尚未迁移的页面暂按 `DESIGN_SYSTEM.md` 中的 V3 数值（对照 `docs/admin-web/design/v3/reference.html`），迁移时以 V4 为准。V2 任务书与原型、`design-preview.html`、`UI_STYLE_AGENT.md` 已于 2026-12-14 移除（见 git 历史），不作验收基准。本文只放硬约束与自检清单，细节以规范文档与 V4 / V3 设计稿为准。
 
 ## 硬约束

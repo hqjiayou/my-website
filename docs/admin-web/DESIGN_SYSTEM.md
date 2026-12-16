@@ -1,5 +1,8 @@
 # admin-web 设计规范
 
+> **V5（2026-12-16）**：现行视觉权威改为 [`design/v5/DESIGN_SYSTEM.md`](./design/v5/DESIGN_SYSTEM.md)（Linear 视觉 / Langfuse 工作台 / LobeHub Agent 配置，亮暗双主题，Inter）。下文为 V3/V4 现状数值，逐页迁移完成前作对照用；新增或改页按 V5。
+
+
 > 状态：**现行视觉权威＝V4（Agent Studio，2026-12-14 用户决策）；V3 降为历史/参考**。V4 见 [`design/v4/README.md`](./design/v4/README.md)（原型 `prototype.html`，实施记录 `IMPLEMENTATION.md`）；V3 见 [`design/v3/README.md`](./design/v3/README.md)（`reference.html` 保留不删）。切换前本文写「V3（2026-03-09）现行视觉权威」。  
 > **V4 实际落地范围（以代码为准）**：Agent Studio（`/agent/:数字id/**`）的壳层与结构——`layouts/index.tsx` 对该路径隐藏全局侧栏/顶栏且工作面无 margin／圆角、顶栏 **44**、左栏 `--admin-sidebar-width`（**220**）、Playground **23rem = 368**、Build／Runs／Versions／Settings 结构与密度（IMPLEMENTATION 刀 1–21）——以及 Studio **亮色** token 皮肤（§2.1）。**V4 稿已有但未落地（仍按 V3 数值）**：IBM Plex 字体、圆角 4/5/7 与 13.5/12.5/11/10.5 字号档。**V4 稿没有暗色**：Studio 暗色沿用 V3 值，需另行设计。**尚未迁移**：全局壳（侧栏 220／折叠 64／顶栏 52／工作面 margin 8＋radius 9／内容 padding 24）、`/agent` 列表、`/agent/create`、平台／观测／系统页、登录。  
 > **FE-1b（2026-12-16，owner 拍板以 Studio V4 样式为设计源、只做亮色、不引入 Plex）**：全局壳外推 Studio——顶栏 **44**、工作面贴边（`--admin-workspace-margin`／`--admin-workspace-radius` 为 0，仅左侧 1px `border-admin` 分隔），侧栏 220／折叠 64 不变；§2.1 的 V4 亮色 token 皮肤**全站亮色生效**（选择器 `:root:not(.dark)`，压过主色预设，预设只在暗色生效，外观抽屉在所有页面给说明）。暗色仍为 V3。页内结构（内容 padding、控件高、圆角／字阶）仍按下文数值，逐页迁移时核对。  

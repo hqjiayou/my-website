@@ -1,12 +1,14 @@
 ---
 artifact_type: IMPLEMENTATION_PLAN
-status: CURRENT
+status: SUPERSEDED
 owner: admin-web / website-services（V4 收尾）
 last_verified: 2026-12-16
 source_of_truth: code（dev@3aceb9b）
 ---
 
 # V4 收尾跟踪与改动方案（docs/v4-tracking.md）
+
+> **已被 V5 取代（2026-12-16）**：后续设计工作见 [`v5-tracking.md`](./v5-tracking.md) 与 [`admin-web/design/v5/`](./admin-web/design/v5/README.md)。本文只作 V4 历史记录。
 
 > **性质**：本文是 V4 收尾的**唯一跟踪源**（Q10 已拍板：不逐项开 Issue，以本文为准；`ROADMAP.md` 的 V4 行指向本文）。V4 已收尾，后续只在本文追加执行记录与状态。
 > **验证基线**：`dev@3aceb9b`（2026-12-15 21:52 JST）。下面每条"证据"都已在该提交的代码里逐条核对（路径:行号）。
