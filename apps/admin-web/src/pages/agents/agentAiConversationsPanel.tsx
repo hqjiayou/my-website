@@ -38,7 +38,15 @@ function formatFullTime(value: string) {
 type DetailView = 'messages' | 'trace'
 
 /** 跨轮 Trace（V4 FE-3c）：逐轮列出助手消息上真实落库的 trace；无 trace 的轮次不出现，不合成树。 */
-function ConversationTraceList({ agentId, conversationId }: { agentId: number; conversationId: number }) {
+function ConversationTraceList({
+  agentId,
+  conversationId,
+  source,
+}: {
+  agentId: number
+  conversationId: number
+  source: AiConversationListItem['source'] | null
+}) {
   const { t } = useTranslation('sites')
   const { t: tCommon } = useTranslation('common')
   const { data, isPending, isError, error, refetch } = useQuery({
@@ -72,6 +80,12 @@ function ConversationTraceList({ agentId, conversationId }: { agentId: number; c
   }
   return (
     <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" data-testid="runs-trace-list">
+      {source === 'PORTAL' ? (
+        // V4 BE-1b / FE-3d：Portal 只落结构与时钟，明示无 I/O，避免误以为"漏了"。
+        <li role="note" className="text-xs text-admin-muted" data-testid="runs-trace-portal-note">
+          {t('aiWorkspace.conversations.portalTraceNote')}
+        </li>
+      ) : null}
       {turns.map((turn, index) => (
         <li
           key={turn.messageId}
@@ -463,7 +477,7 @@ export function AgentAiConversationsPanel({
                 </div>
               </div>
               {detailView === 'trace' && selectedId != null ? (
-                <ConversationTraceList agentId={agentId} conversationId={selectedId} />
+                <ConversationTraceList agentId={agentId} conversationId={selectedId} source={selected?.source ?? null} />
               ) : messagesPending ? (
                 <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
               ) : messagesError ? (

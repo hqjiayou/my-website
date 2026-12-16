@@ -258,7 +258,7 @@ export default {
       openPlaygroundHint:
         'Open the playground to see the live preview this-run summary. Historical conversations are not a full Trace.',
       historicalTraceFuture:
-        'Trace lists only turns whose meta.trace.spans is present (preview turns); older and Portal turns have none, and no tree is synthesized.',
+        'Trace lists only turns whose meta.trace.spans is present (preview turns, and Portal turns without I/O); older turns have none, and no tree is synthesized.',
     },
     playground: {
       title: 'Playground',
@@ -663,6 +663,7 @@ export default {
       turnLabel: 'Turn {{n}}',
       tracesEmpty: 'No turn in this conversation has a recorded trace.',
       tracesError: 'Failed to load traces.',
+      portalTraceNote: 'Portal turns record structure and timing only — tool and model inputs/outputs are never stored. Visible to admins only.',
       messagesEmpty: 'No messages in this conversation.',
       roleUser: 'User',
       roleAssistant: 'Assistant',

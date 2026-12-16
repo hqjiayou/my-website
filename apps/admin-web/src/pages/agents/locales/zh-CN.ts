@@ -256,7 +256,7 @@ export default {
       openPlayground: '打开试跑',
       openPlaygroundHint: '打开右侧试跑查看当前预览的「本轮执行」摘要。历史会话没有完整 Trace，不能冒充。',
       historicalTraceFuture:
-        'Trace 只列出 meta.trace.spans 存在的轮次（试聊轮）；更早的轮次与 Portal 轮没有记录，不合成树。',
+        'Trace 只列出 meta.trace.spans 存在的轮次（试聊轮，以及不含输入输出的 Portal 轮）；更早的轮次没有记录，不合成树。',
     },
     playground: {
       title: '试跑',
@@ -657,6 +657,7 @@ export default {
       turnLabel: '第 {{n}} 轮',
       tracesEmpty: '本会话没有记录 Trace 的轮次。',
       tracesError: 'Trace 加载失败。',
+      portalTraceNote: 'Portal 轮次只记录结构与耗时，不保存工具或模型的输入输出；仅管理端可见。',
       messagesEmpty: '该会话暂无消息。',
       roleUser: '用户',
       roleAssistant: '助手',

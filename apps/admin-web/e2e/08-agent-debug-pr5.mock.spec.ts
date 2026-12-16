@@ -187,6 +187,21 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     ).toBeVisible()
   })
 
+  test('FE-3d: platform conversations show Portal trace structure without I/O', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/ai/conversations')
+    await expect(page.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible({
+      timeout: 20_000,
+    })
+    await page.getByRole('button', { name: /Portal user chat/ }).click()
+    await page.getByTestId('runs-view-trace').click()
+    await expect(page.getByTestId('runs-trace-portal-note')).toContainText('structure and timing only')
+    const turn = page.getByTestId('runs-trace-turn')
+    await expect(turn).toHaveCount(1)
+    await expect(turn.getByTestId('trace-span-tool')).toHaveText('search_site_knowledge')
+    await expect(turn.getByTestId('trace-span-io')).toHaveCount(0)
+  })
+
   test('debug hidden without prompt permission', async ({ page }) => {
     await loginWithMocks(page, {
       permissions: ['admin:agent:list', 'admin:ai-model:read', 'admin:ai-kb:list', 'admin:agent:detail'],

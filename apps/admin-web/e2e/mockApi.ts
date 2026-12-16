@@ -967,8 +967,35 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (/\/conversations\/\d+\/traces$/.test(path) && method === 'GET') {
-      // V4 BE-1c：只含带 trace 的助手消息；agent 42 给一轮真实 AGENT+TOOL 树，其余为空。
+      // V4 BE-1c：只含带 trace 的助手消息；agent 42 / 会话 101（预览）给一轮带 I/O 的 AGENT+TOOL 树，
+      // 会话 102（Portal，BE-1b）只有结构与时钟；其余为空。
       const agentId = Number(path.split('/')[3])
+      const conversationId = Number(/conversations\/(\d+)\/traces$/.exec(path)?.[1])
+      if (agentId === 42 && conversationId === 102) {
+        await json(
+          route,
+          ok([
+            {
+              messageId: 12,
+              createdAt: '2026-11-08T12:00:00Z',
+              trace: {
+                traceId: '019a0000-0000-7000-8000-0000000000f1',
+                schemaVersion: 1,
+                source: 'PORTAL',
+                status: 'completed',
+                startedAt: '2026-11-08T11:59:59Z',
+                durationMs: 700,
+                rootSpanId: 'root-f1',
+                spans: [
+                  { spanId: 'root-f1', parentSpanId: null, kind: 'AGENT', name: 'Agent execution', status: 'ok', attributes: {}, input: null, output: null },
+                  { spanId: 'tool-f1', parentSpanId: 'root-f1', kind: 'TOOL', name: 'search_site_knowledge', status: 'ok', durationMs: 40, attributes: { toolCallId: 'p1', ok: true }, input: null, output: null },
+                ],
+              },
+            },
+          ]),
+        )
+        return
+      }
       await json(
         route,
         ok(

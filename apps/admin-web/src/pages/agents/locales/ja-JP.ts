@@ -257,7 +257,7 @@ export default {
       openPlaygroundHint:
         '右側のプレイグラウンドで現在のプレビュー「今回の実行」サマリーを見ます。履歴会話は完全な Trace ではありません。',
       historicalTraceFuture:
-        'Trace には meta.trace.spans があるターン（プレビュー）のみ表示します。以前のターンや Portal のターンには記録がなく、偽ツリーは作りません。',
+        'Trace には meta.trace.spans があるターン（プレビュー、および入出力なしの Portal ターン）のみ表示します。以前のターンには記録がなく、偽ツリーは作りません。',
     },
     playground: {
       title: 'プレイグラウンド',
@@ -662,6 +662,7 @@ export default {
       turnLabel: '{{n}} ターン目',
       tracesEmpty: 'この会話には Trace が記録されたターンがありません。',
       tracesError: 'Trace の読み込みに失敗しました。',
+      portalTraceNote: 'Portal のターンは構造と所要時間のみを記録し、ツールやモデルの入出力は保存しません。管理者のみ閲覧できます。',
       messagesEmpty: 'この会話にはメッセージがありません。',
       roleUser: 'ユーザー',
       roleAssistant: 'アシスタント',
