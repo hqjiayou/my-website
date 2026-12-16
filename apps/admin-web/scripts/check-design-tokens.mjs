@@ -20,6 +20,11 @@ const BASELINE_PATH = join(ROOT, 'scripts', 'design-token-baseline.json')
 export const RULES = [
   ['hex', /['"\x60(\[:,\s]#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g],
   ['off-scale-px', /\btext-\[[0-9.]+px\]/g],
+  // V5（DESIGN_SYSTEM v5）：只允许 V5 档位的 token 名；任意值圆角 rounded-[Npx] 计入棘轮
+  ['v5-off-scale-text', /\btext-v5-(?!(?:label|sm|base|section|title|display|bg|sidebar|elevated|text|secondary|tertiary|disabled|primary|primary-fg|accent|danger|success|warning|info)\b)[\w-]+/g],
+  ['v5-off-scale-radius', /\brounded(?:-[trblse]{1,2})?-v5-(?!(?:xs|sm|md|lg)\b)[\w-]+/g],
+  ['v5-off-scale-size', /\b(?:h|min-h|max-h|w|size)-v5-(?!(?:xs|sm|md|touch|row|row-dense)\b)[\w-]+/g],
+  ['off-scale-radius', /\brounded(?:-[trblse]{1,2})?-\[[0-9.]+px\]/g],
 ]
 
 function walk(dir, out = []) {

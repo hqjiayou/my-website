@@ -398,7 +398,7 @@ export function AgentAiPromptPanel({
           className={cn(
             'flex min-w-0 flex-col overflow-hidden border border-admin',
             // studio：外壳随「高级」增高；编辑区固定高度且只让 CodeMirror 滚，禁止外层再出一条滚动条。
-            studio ? 'shrink-0 rounded-md' : 'min-h-[320px] rounded-[9px]',
+            studio ? 'shrink-0 rounded-md' : 'min-h-[320px] rounded-v5-md',
           )}
         >
           <div

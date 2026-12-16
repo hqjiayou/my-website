@@ -152,7 +152,7 @@ function GatewayAccessKeysCard() {
         </div>
       ) : keys.length === 0 ? (
         <div className="flex flex-col items-center px-4 py-10 text-center">
-          <span className="flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-admin-surface-muted text-admin-muted">
+          <span className="flex h-[52px] w-[52px] items-center justify-center rounded-v5-lg bg-admin-surface-muted text-admin-muted">
             <KeyRound className="h-6 w-6" aria-hidden />
           </span>
           <p className="mt-3 text-sm font-medium text-admin">{t('settings.gatewayKeys.empty')}</p>

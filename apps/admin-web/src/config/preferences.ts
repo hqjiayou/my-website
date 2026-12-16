@@ -110,6 +110,7 @@ export function applyPreferencesToDocument(preferences: AdminPreferences) {
 
   root.classList.toggle('dark', effectiveTheme === 'dark')
   root.dataset.themeMode = preferences.themeMode
+  root.dataset.theme = effectiveTheme
   root.dataset.fontSize = preferences.fontSize
   root.dataset.density = preferences.pageDensity
   root.dataset.primaryColor = preferences.primaryColor

@@ -1354,7 +1354,8 @@ test.describe('Agent Console V2 (mock API)', () => {
 /** 刀 17a/17b：Studio 亮色 v4 token 皮肤（作用域 .studio-skin-v4，弹层经 UserMenu 的 skinClassName 归属）。 */
 const INK = 'rgb(24, 24, 27)'
 // 取自改动前 HEAD 构建里 Studio 暗色 Publish 的 computed background-color。
-const V3_DARK_PRIMARY = 'rgb(151, 140, 232)'
+/** V5（2026-12-16）：暗色取代 V3，主按钮为中性墨色 #E6E6E7，不再随主色预设变化。 */
+const V5_DARK_PRIMARY = 'rgb(230, 230, 231)'
 
 async function setPrefs(page: Page, themeMode: 'light' | 'dark', primaryColor: 'purple' | 'green') {
   await page.addInitScript(
@@ -1481,12 +1482,12 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect(await bgOf(newAgent)).toBe(INK)
   })
 
-  test('dark: Studio keeps the V3 dark primary and the skin class overrides nothing', async ({ page }) => {
+  test('dark: Studio uses the V5 dark primary and the skin class overrides nothing', async ({ page }) => {
     await setPrefs(page, 'dark', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
     await expect(page.locator('html')).toHaveClass(/dark/)
-    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(V3_DARK_PRIMARY)
+    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(V5_DARK_PRIMARY)
     // 作用域元素上的 token 与 html 上完全一致（暗色下该类不产生任何覆盖）
     const same = await page.locator('.studio-skin-v4').first().evaluate((node) => {
       const skin = getComputedStyle(node)
@@ -1552,19 +1553,16 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await expectContrast('composer placeholder', colors, 4.5)
   })
 
-  test('dark: Playground composer placeholder is unchanged from before the skin rule', async ({ page }) => {
+  test('dark (V5): Playground composer placeholder stays readable (>= 4.5:1) on the V5 dark surface', async ({ page }) => {
     await setPrefs(page, 'dark', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
     const composer = page.getByRole('complementary', { name: 'Playground' }).getByPlaceholder('Preview message…')
     await expect(composer).toBeVisible()
-    // 基线取自改动前 HEAD(0c55fd53) 构建：Tailwind preflight 的 currentColor 50%（对 24 26 33 为 4.64）。
-    expect(await composer.evaluate((node) => getComputedStyle(node, '::placeholder').color)).toBe(
-      'oklab(0.946474 0.00051567 -0.00542253 / 0.5)',
-    )
     const colors = await readTextColors(composer, '::placeholder')
-    expect(colors.fg.map(Math.round)).toEqual([130, 132, 137])
-    expect(colors.bg.map(Math.round)).toEqual([24, 26, 33])
+    // V5 暗色内容底 #0F1011
+    expect(colors.bg.map(Math.round)).toEqual([15, 16, 17])
+    await expectContrast('dark composer placeholder', colors, 4.5)
   })
 
   test('light (FE-1b): outside Studio the placeholder uses the V4 muted token too', async ({ page }) => {

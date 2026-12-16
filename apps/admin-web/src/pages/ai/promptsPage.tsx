@@ -13,7 +13,7 @@ export function AiPromptsPage() {
       <AdminPageHeader title={t('prompts.title')} description={t('prompts.description')} />
       <AiAgentScope>
         {(agentId) => (
-          <div className="rounded-[14px] border border-admin bg-admin-surface p-5">
+          <div className="rounded-v5-lg border border-admin bg-admin-surface p-5">
             <AgentAiPromptPanel agentId={agentId} />
           </div>
         )}

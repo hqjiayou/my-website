@@ -4,7 +4,8 @@
  */
 
 :root {
-  font-family: Inter, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  font-family: var(--v5-font-sans); /* V5：自托管 Inter（@fontsource-variable/inter，main.tsx 引入）+ 苹方 / 思源黑体；不用 IBM Plex */
+  font-feature-settings: 'cv11', 'ss01';
   line-height: 1.5;
   font-weight: 400;
 }

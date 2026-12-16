@@ -198,7 +198,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
       {presetsQuery.isPending ? (
         <div className="space-y-2" aria-hidden>
           {[1, 2, 3].map((n) => (
-            <div key={n} className="admin-skeleton h-14 w-full rounded-[10px]" />
+            <div key={n} className="admin-skeleton h-14 w-full rounded-v5-md" />
           ))}
         </div>
       ) : presetsQuery.isError ? (
@@ -286,7 +286,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                               ) : null}
                               <div
                                 className={cn(
-                                  'rounded-[10px] border border-admin bg-admin-surface px-3 py-2',
+                                  'rounded-v5-md border border-admin bg-admin-surface px-3 py-2',
                                   primary && !missing && 'border-primary/50 bg-primary/5',
                                   disabled && 'border-dashed opacity-55',
                                   missing && 'border-dashed border-warning/40 bg-warning-muted',

@@ -1157,7 +1157,7 @@ function PreviewChatThread({
       <ComposerPrimitive.Root
         className={cn(
           'mx-auto shrink-0 rounded-md border border-admin',
-          playground ? 'mb-2.5 w-[calc(100%-16px)] p-2' : 'mb-[22px] w-[min(720px,calc(100%-48px))] rounded-[9px] p-3',
+          playground ? 'mb-2.5 w-[calc(100%-16px)] p-2' : 'mb-[22px] w-[min(720px,calc(100%-48px))] rounded-v5-md p-3',
         )}
       >
         <ComposerPrimitive.Quote className="mb-2 flex items-start gap-2 rounded-md border border-admin bg-admin-surface-muted px-2.5 py-2">
