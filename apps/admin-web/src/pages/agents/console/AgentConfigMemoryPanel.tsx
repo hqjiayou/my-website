@@ -74,7 +74,7 @@ export function AgentConfigMemoryPanel({ agentId }: { agentId: number }) {
                   value={mode}
                   checked={checked}
                   onChange={() => saveMutation.mutate(mode)}
-                  className="mt-1"
+                  className="admin-v4-radio mt-1"
                 />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-admin">{t(memoryModeLabelKey(mode))}</span>

@@ -361,6 +361,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                   <label key={entry.id} className="flex cursor-pointer items-center gap-2 text-sm text-admin">
                     <input
                       type="checkbox"
+                      className="admin-v4-checkbox"
                       checked={draft.entryIds.includes(entry.id)}
                       onChange={() => toggleMember(entry.id)}
                     />

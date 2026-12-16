@@ -1167,3 +1167,73 @@ button.admin-v4-select:disabled {
     min-height: 36px;
   }
 }
+
+/*
+ * Linear 风格自定义单选 / 复选（记忆模式、链路预设候选、渠道「显示已停用」）。
+ * 14px，发丝边 --border，选中为墨色 --primary 底 + 白色标记；焦点环 --ring。
+ */
+input.admin-v4-checkbox,
+input.admin-v4-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid rgb(var(--border));
+  background-color: rgb(var(--card));
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms;
+}
+
+input.admin-v4-checkbox {
+  border-radius: var(--radius-v4-xs);
+}
+
+input.admin-v4-radio {
+  border-radius: 999px;
+}
+
+input.admin-v4-checkbox:hover:not(:disabled),
+input.admin-v4-radio:hover:not(:disabled) {
+  border-color: rgb(var(--muted-foreground));
+}
+
+input.admin-v4-checkbox:checked,
+input.admin-v4-radio:checked {
+  border-color: rgb(var(--primary));
+  background-color: rgb(var(--primary));
+}
+
+input.admin-v4-checkbox:checked::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  margin-top: -1px;
+  border-left: 1.5px solid rgb(var(--primary-foreground));
+  border-bottom: 1.5px solid rgb(var(--primary-foreground));
+  transform: rotate(-45deg);
+}
+
+input.admin-v4-radio:checked::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: rgb(var(--primary-foreground));
+}
+
+input.admin-v4-checkbox:focus-visible,
+input.admin-v4-radio:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+input.admin-v4-checkbox:disabled,
+input.admin-v4-radio:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

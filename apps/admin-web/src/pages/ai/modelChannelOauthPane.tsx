@@ -220,7 +220,7 @@ export function ModelChannelOauthPane({
             <label className="flex items-center gap-2 text-xs text-admin-muted">
               <input
                 type="checkbox"
-                className="admin-focus-ring h-3.5 w-3.5 rounded border-admin"
+                className="admin-v4-checkbox"
                 checked={showDisabled}
                 onChange={(event) => setShowDisabled(event.target.checked)}
               />
