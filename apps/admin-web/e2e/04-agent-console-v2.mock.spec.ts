@@ -221,7 +221,8 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent')
 
     const otherRow = page.getByRole('row', { name: /Other Agent/ })
-    await expect(otherRow.getByRole('button', { name: /Open|打开|開く/ })).toBeVisible()
+    // V5：行内不再有「打开」按钮（名称链接 / 行点击 / Enter 进 Studio），只留 ⋯
+    await expect(otherRow.getByRole('button', { name: /^(Open|打开|開く)$/ })).toHaveCount(0)
     await otherRow.getByRole('button', { name: 'More actions for Other Agent' }).click()
     await expect(page.getByRole('menuitem', { name: /Configure|配置|設定/ }).first()).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /Set kind|设为/i }).first()).toBeVisible()

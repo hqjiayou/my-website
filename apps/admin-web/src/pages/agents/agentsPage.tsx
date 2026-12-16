@@ -7,21 +7,17 @@ import { toast } from 'sonner'
 
 import { agentApi } from '@/api'
 import {
-  AdminPageHeader,
   DataTable,
   DataTableColumnMenu,
   DataTableRowActions,
-  DataTableToolbar,
   StatusTag,
   useColumnVisibility,
   type DataTableColumn,
   type TableRowAction,
 } from '@/components/admin'
-import {
-  adminFilterFieldClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonSmClass,
-} from '@/components/admin/controls'
+import { v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { ListPage, ListToolbar } from '@/components/page'
+import { useListUrlState } from '@/hooks/useListUrlState'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
@@ -32,11 +28,11 @@ import { AgentCreateDialog } from './agentCreateDialog'
 import { Select } from '@/components/admin/select'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
+const AGENT_LIST_KEYS = ['status', 'type'] as const
 
 /**
- * Agent 列表（V3 标杆，暂行：列表页尚未迁移 V4）：Page Header → Toolbar → Table → Pagination。
- * 默认五列：身份 / 状态 / 模型链 / 能力配置 / 操作。无假统计卡、无健康度指标。
- * 列表由 `.admin-main` 滚动（不挂 `.admin-page-fill`）。
+ * Agent 列表（V5 列表模板，DESIGN_SYSTEM §11.7）：页头放新建 → 工具栏（状态 / 类型立即生效，同步 URL；列管理在右）→ 表格（行 36）→ 分页（页码 / 每页同步 URL）。
+ * 名称为真实链接；行点击 / Enter 进 Studio；次要动作收进 ⋯。
  */
 export function AgentsPage() {
   const { t } = useTranslation('sites')
@@ -48,10 +44,11 @@ export function AgentsPage() {
   const canKnowledge = useHasPermission(PERMISSION_CODES.aiKbList)
   const canConfig = canPrompt || canModel || canKnowledge
   const [createOpen, setCreateOpen] = useState(false)
-  const [pageNum, setPageNum] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
-  const [statusFilter, setStatusFilter] = useState('')
-  const [agentTypeFilter, setAgentTypeFilter] = useState('')
+  // V5 列表模板（§11.7）：状态 / 类型 / 页码 / 每页同步 URL（服务端分页）
+  const list = useListUrlState(AGENT_LIST_KEYS)
+  const { status: statusFilter, type: agentTypeFilter } = list.values
+  const pageNum = list.page
+  const pageSize = list.pageSize
 
   const sitesQuery = useQuery({
     queryKey: ['sites', { pageNum, pageSize, status: statusFilter, agentType: agentTypeFilter }],
@@ -94,26 +91,20 @@ export function AgentsPage() {
         className: 'w-[30%] min-w-0',
         headerClassName: 'w-[30%]',
         cell: (row) => (
-          <div className="flex min-w-0 items-center gap-2.5 py-0.5">
+          <div className="flex min-w-0 items-center gap-2">
             <span
-              className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-md border border-admin bg-admin-surface-muted text-admin"
+              className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-v5-xs border border-v5-border text-v5-secondary"
               aria-hidden
             >
-              <Bot className="h-4 w-4" strokeWidth={2} />
+              <Bot className="h-3 w-3" strokeWidth={2} />
             </span>
-            <div className="min-w-0">
-              <Link
-                to={ROUTES.apps.agent(row.id)}
-                className="admin-focus-ring block truncate text-sm font-semibold text-admin hover:underline"
-              >
-                {row.agentName}
-              </Link>
-              <p className="mt-0.5 truncate font-mono text-xs text-admin-muted">
-                {row.agentCode}
-                <span className="mx-1 text-admin-muted/70">·</span>
-                {t(`list.kind.${row.agentKind}`)}
-              </p>
-            </div>
+            <Link
+              to={ROUTES.apps.agent(row.id)}
+              className="admin-focus-ring min-w-0 truncate font-medium text-v5-text hover:underline"
+            >
+              {row.agentName}
+            </Link>
+            <span className="min-w-0 truncate font-mono text-v5-sm text-v5-tertiary">{row.agentCode}</span>
           </div>
         ),
       },
@@ -135,16 +126,13 @@ export function AgentsPage() {
         cell: (row) => {
           const hasChain = row.chainKeyCount > 0 || row.chainCliCount > 0
           if (!hasChain) {
-            return <p className="truncate text-xs text-admin-muted">{t('list.associations.chainNone')}</p>
+            return <span className="block truncate text-v5-secondary">{t('list.associations.chainNone')}</span>
           }
           const counts = `CLI ${row.chainCliCount} · KEY ${row.chainKeyCount}`
           return (
-            <div className="min-w-0">
-              <p className="truncate font-mono text-xs text-admin" title={counts}>
-                {counts}
-              </p>
-              <p className="mt-0.5 truncate text-xs text-admin-muted">{t('list.associations.chainConfigured')}</p>
-            </div>
+            <span className="block truncate font-mono text-v5-sm text-v5-text" title={t('list.associations.chainConfigured')}>
+              {counts}
+            </span>
           )
         },
       },
@@ -162,14 +150,10 @@ export function AgentsPage() {
             spaces: row.subscriptionCount,
           })
           return (
-            <div className="min-w-0">
-              <p className="truncate text-sm text-admin" title={promptText}>
-                {promptText}
-              </p>
-              <p className="mt-0.5 truncate text-xs text-admin-muted" title={skillsText}>
-                {skillsText}
-              </p>
-            </div>
+            <span className="block truncate" title={`${promptText} · ${skillsText}`}>
+              <span className="text-v5-text">{promptText}</span>
+              <span className="text-v5-tertiary"> · {skillsText}</span>
+            </span>
           )
         },
       },
@@ -237,10 +221,10 @@ export function AgentsPage() {
       },
       {
         id: 'actions',
-        header: t('list.columns.actions'),
+        header: <span className="sr-only">{t('list.columns.actions')}</span>,
         hideable: false,
-        className: 'w-[15%] whitespace-nowrap',
-        headerClassName: 'w-[15%] whitespace-nowrap',
+        className: 'w-12',
+        headerClassName: 'w-12',
         cell: (row) => {
           const configPath = canConfig
             ? firstAgentConfigPath(row.id, { canModel, canPrompt, canKnowledge })
@@ -269,26 +253,15 @@ export function AgentsPage() {
               })
             }
           }
+          // V5：打开 Studio 由名称链接 / 行点击 / Enter 承担，行内只留 ⋯
+          if (moreActions.length === 0) return null
           return (
-            <div
-              className="inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {/* 主操作进 Studio；配置等次要动作收入 ⋯，避免行内双 CTA */}
-              <button
-                type="button"
-                className={adminSecondaryButtonSmClass}
-                onClick={() => navigate(ROUTES.apps.agent(row.id))}
-              >
-                {t('list.actions.openWorkspace')}
-              </button>
-              {moreActions.length > 0 ? (
-                <DataTableRowActions
-                  row={row}
-                  actions={moreActions}
-                  label={t('list.actions.moreFor', { name: row.agentName })}
-                />
-              ) : null}
+            <div className="flex justify-end">
+              <DataTableRowActions
+                row={row}
+                actions={moreActions}
+                label={t('list.actions.moreFor', { name: row.agentName })}
+              />
             </div>
           )
         },
@@ -303,47 +276,41 @@ export function AgentsPage() {
   })
   const visibleColumns = columnVisibility.visibleColumns as DataTableColumn<AgentListItem>[]
 
-  function resetFilters() {
-    setStatusFilter('')
-    setAgentTypeFilter('')
-    setPageNum(1)
-  }
+  const columnMenu = (
+    <DataTableColumnMenu
+      columns={allColumns.map((column) => ({
+        id: column.id,
+        label: column.id === 'actions' ? t('list.columns.actions') : column.header,
+        hideable: column.hideable,
+        visible: columnVisibility.isVisible(column.id),
+      }))}
+      onToggle={columnVisibility.toggle}
+      onReset={columnVisibility.reset}
+    />
+  )
 
   return (
-    <section className="admin-content-data">
-      <AdminPageHeader
-        className="mb-4"
-        title={t('list.title')}
-        description={t('list.description')}
-        action={
-          <PermissionGate code={PERMISSION_CODES.agentCreate}>
-            <button type="button" onClick={() => setCreateOpen(true)} className={adminPrimaryButtonClass}>
-              <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-              {t('list.createSite')}
-            </button>
-          </PermissionGate>
-        }
-      />
-
-      <div className="admin-table-toolbar mb-3">
-        <DataTableToolbar
-          layout="list"
-          value=""
-          onChange={() => undefined}
-          onReset={resetFilters}
-          onRefresh={() => void sitesQuery.refetch()}
-          isRefreshing={sitesQuery.isFetching && !sitesQuery.isPending}
-          showSearch={false}
+    <ListPage
+      testId="agents-list"
+      title={t('list.title')}
+      description={t('list.description')}
+      actions={
+        <PermissionGate code={PERMISSION_CODES.agentCreate}>
+          <button type="button" onClick={() => setCreateOpen(true)} className={v5PrimaryButtonClass}>
+            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
+            {t('list.createSite')}
+          </button>
+        </PermissionGate>
+      }
+      toolbar={
+        <ListToolbar
           filters={
             <>
               <Select
-                className={adminFilterFieldClass}
+                className="w-32"
                 aria-label={t('list.columns.status')}
                 value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(event.target.value)
-                  setPageNum(1)
-                }}
+                onChange={(event) => list.setValue('status', event.target.value)}
               >
                 <option value="">{t('list.filters.allStatus')}</option>
                 {SITE_STATUS_VALUES.map((status) => (
@@ -353,13 +320,10 @@ export function AgentsPage() {
                 ))}
               </Select>
               <Select
-                className={adminFilterFieldClass}
+                className="w-36"
                 aria-label={t('list.filters.agentType')}
                 value={agentTypeFilter}
-                onChange={(event) => {
-                  setAgentTypeFilter(event.target.value)
-                  setPageNum(1)
-                }}
+                onChange={(event) => list.setValue('type', event.target.value)}
               >
                 <option value="">{t('list.filters.allAgentType')}</option>
                 {SITE_TYPE_PRESETS.map((preset) => (
@@ -370,23 +334,16 @@ export function AgentsPage() {
               </Select>
             </>
           }
-          trailing={
-            <DataTableColumnMenu
-              columns={allColumns.map((column) => ({
-                id: column.id,
-                label: column.header,
-                hideable: column.hideable,
-                visible: columnVisibility.isVisible(column.id),
-              }))}
-              onToggle={columnVisibility.toggle}
-              onReset={columnVisibility.reset}
-            />
-          }
+          canReset={list.hasFilters}
+          onReset={list.reset}
+          onRefresh={() => void sitesQuery.refetch()}
+          refreshing={sitesQuery.isFetching && !sitesQuery.isPending}
+          end={columnMenu}
         />
-      </div>
-
+      }
+    >
       <DataTable
-        className="rounded-none border-0"
+        density="default"
         tableClassName="table-fixed"
         columns={visibleColumns}
         data={records}
@@ -401,29 +358,26 @@ export function AgentsPage() {
         emptyAction={
           filteredEmpty ? undefined : (
             <PermissionGate code={PERMISSION_CODES.agentCreate}>
-              <button type="button" onClick={() => setCreateOpen(true)} className={adminPrimaryButtonClass}>
-                <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+              <button type="button" onClick={() => setCreateOpen(true)} className={v5PrimaryButtonClass}>
+                <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
                 {t('list.emptyAction')}
               </button>
             </PermissionGate>
           )
         }
-        onClearFilters={filteredEmpty ? resetFilters : undefined}
+        onClearFilters={filteredEmpty ? list.reset : undefined}
         onRowClick={(row) => navigate(ROUTES.apps.agent(row.id))}
         pagination={{
           page: pageNum,
           pageSize,
           total,
-          onPageChange: setPageNum,
+          onPageChange: list.setPage,
           pageSizeOptions: PAGE_SIZE_OPTIONS,
-          onPageSizeChange: (next) => {
-            setPageSize(next)
-            setPageNum(1)
-          },
+          onPageSizeChange: list.setPageSize,
         }}
       />
 
       {createOpen ? <AgentCreateDialog onClose={() => setCreateOpen(false)} /> : null}
-    </section>
+    </ListPage>
   )
 }

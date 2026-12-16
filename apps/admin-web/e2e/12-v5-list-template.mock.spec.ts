@@ -178,3 +178,29 @@ test.describe('V5 list template (menus)', () => {
     await expect(page.getByRole('menuitem', { name: /^Delete/ })).toBeDisabled()
   })
 })
+
+test.describe('V5 list template (agents)', () => {
+  test('filters and page size sync to the URL and survive reload; Enter on a row opens Studio', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent')
+    const table = page.locator('table.admin-data-table-v5')
+    await expect(table.getByRole('link', { name: 'Demo Agent' })).toBeVisible()
+    await expect(page.getByTestId('list-page-actions').getByRole('button', { name: 'New' })).toBeVisible()
+
+    await page.getByRole('combobox', { name: 'Status' }).click()
+    await page.getByRole('option').nth(1).click()
+    await expect(page).toHaveURL(/[?&]status=/)
+    await page.reload()
+    await expect(page).toHaveURL(/[?&]status=/)
+    await expect(page.getByTestId('list-reset')).toBeVisible()
+    await page.getByTestId('list-reset').click()
+    await expect(page).toHaveURL(/\/agent$/)
+
+    const row = table.locator('tbody tr', { hasText: 'Other Agent' })
+    await expect(row).toBeVisible()
+    await expect.poll(async () => Math.round((await row.boundingBox())?.height ?? 0)).toBe(36)
+    await row.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForURL('**/agent/43/agent')
+  })
+})
