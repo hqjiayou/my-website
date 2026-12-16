@@ -13,11 +13,11 @@ export type PreviewSseFrameOptions = {
   skillsMissing?: string[]
   includeThinking?: boolean
   includeToolRound?: boolean
-  /** 为 true 时 DONE 附带 schemaVersion=1 真实 AGENT+TOOL spans（禁止假 PREPARE/MODEL）。 */
+  /** 为 true 时 DONE 附带 schemaVersion=2 真实 AGENT+MODEL+TOOL spans（禁止假 PREPARE）。 */
   includeTrace?: boolean
 }
 
-/** 契约对齐的最小 DONE.trace（AGENT 根 + 可选 TOOL）。 */
+/** 契约对齐的最小 DONE.trace（schemaVersion=2：AGENT 根 + 两次真实计时的 MODEL + 可选 TOOL）。 */
 export function buildMockDoneTrace(options: {
   toolName?: string
   toolCallId?: string
@@ -42,6 +42,19 @@ export function buildMockDoneTrace(options: {
       output: null,
     },
   ]
+  spans.push({
+    spanId: 'span-model-1',
+    parentSpanId: rootSpanId,
+    kind: 'MODEL',
+    name: 'Model call',
+    status: 'ok',
+    startedAt: '2026-12-10T12:00:00.010Z',
+    endedAt: '2026-12-10T12:00:00.090Z',
+    durationMs: 80,
+    attributes: { requestIndex: 1, model: 'muse-wonder-1.0', inputTokens: 120, outputTokens: 12 },
+    input: null,
+    output: null,
+  })
   if (includeTool) {
     spans.push({
       spanId: 'span-tool-1',
@@ -58,9 +71,22 @@ export function buildMockDoneTrace(options: {
       output: 'Opening hours: 9:00–18:00 …[truncated]',
     })
   }
+  spans.push({
+    spanId: 'span-model-2',
+    parentSpanId: rootSpanId,
+    kind: 'MODEL',
+    name: 'Model call',
+    status: 'ok',
+    startedAt: '2026-12-10T12:00:00.200Z',
+    endedAt: '2026-12-10T12:00:01.150Z',
+    durationMs: 950,
+    attributes: { requestIndex: 2, model: 'muse-wonder-1.0' },
+    input: null,
+    output: null,
+  })
   return {
     traceId: '019a0000-0000-7000-8000-0000000000aa',
-    schemaVersion: 1,
+    schemaVersion: 2,
     source: 'ADMIN_PREVIEW',
     status: 'completed',
     startedAt: '2026-12-10T12:00:00.000Z',

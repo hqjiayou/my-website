@@ -1,9 +1,11 @@
-"""单轮 Agent run 的 Trace / Span 契约（schemaVersion=1）。
+"""单轮 Agent run 的 Trace / Span 契约（生产 schemaVersion=2；读侧兼容 1）。
 
 粒度 = 一次 stream/chat 执行（ADMIN_PREVIEW 为首要消费者；PORTAL 预留）。
 DONE 携带整棵 trace；不引入 SPAN_* 流式事件。
-schemaVersion=1 生产节点仅 AGENT 根 + 真实发生的 TOOL；禁止 PREPARE/MODEL 半真实节点。
-input/output 默认 null（形状预留）。Python 不落库（ADR-0005）。
+schemaVersion=2（V4 FE-3b）生产节点：AGENT 根 + 真实发生的 TOOL + 真实计时的 MODEL（每次模型请求一个，
+时钟来自 TimedModel 对实际请求的观测）；仍禁止 PREPARE 等无证据节点。
+schemaVersion=1 为旧形状（仅 AGENT + TOOL），读侧继续接受。
+input/output 默认 null；仅 ADMIN_PREVIEW 的 TOOL 节点可带摘录（BE-1d），MODEL 恒 null。Python 不落库（ADR-0005）。
 """
 
 from enum import StrEnum
@@ -26,10 +28,11 @@ class TraceStatus(StrEnum):
 
 
 class SpanKind(StrEnum):
-    """schemaVersion=1 仅生产 AGENT / TOOL。其余 kind 未实现，不得出现在 DONE.trace。"""
+    """AGENT / TOOL / MODEL（MODEL 自 schemaVersion=2）。其余 kind 未实现，不得出现在 DONE.trace。"""
 
     AGENT = "AGENT"
     TOOL = "TOOL"
+    MODEL = "MODEL"
 
 
 class SpanStatus(StrEnum):
@@ -75,7 +78,7 @@ class Span(BaseModel):
 
 class Trace(BaseModel):
     trace_id: str = Field(alias="traceId")
-    schema_version: Literal[1] = Field(default=1, alias="schemaVersion")
+    schema_version: Literal[1, 2] = Field(default=2, alias="schemaVersion")
     source: TraceSource
     conversation_id: str | None = Field(default=None, alias="conversationId")
     assistant_message_id: str | None = Field(default=None, alias="assistantMessageId")

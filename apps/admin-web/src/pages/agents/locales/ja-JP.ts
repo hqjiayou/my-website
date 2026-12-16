@@ -270,9 +270,9 @@ export default {
       thisRunTitle: '今回の実行',
       traceNote: '現在のプレビューストリーム由来の今回の実行サマリーです。完全な Trace ではありません。ターン横断の Trace は「実行履歴 → Trace」で確認できます。',
       traceFuture:
-        '今回の DONE に trace.spans がありません — ライブサマリーのみ表示します。本物の AGENT/TOOL spans があるときだけツリーを描き、PREPARE/MODEL は合成しません。',
+        '今回の DONE に trace.spans がありません — ライブサマリーのみ表示します。本物の AGENT/TOOL spans があるときだけツリーを描き、PREPARE は合成せず、MODEL ノードは実際に計測したモデル呼び出しのみです。',
       traceTreeNote:
-        '今回の span ツリーは DONE.trace 由来（AGENT + TOOL のみ）。TOOL ノードを展開すると Input / Output の抜粋（マスク済み、長文は切り詰め）を確認できます。ターン横断の Trace は「実行履歴 → Trace」で確認できます。',
+        '今回の span ツリーは DONE.trace 由来（AGENT、TOOL、計測済みの MODEL 呼び出し）。TOOL ノードを展開すると Input / Output の抜粋（マスク済み、長文は切り詰め）を確認できます。ターン横断の Trace は「実行履歴 → Trace」で確認できます。',
       noPermission: 'プレイグラウンドには Prompt の読み取り権限が必要です。',
     },
     build: {
@@ -899,6 +899,7 @@ export default {
           ok: '成功',
           failed: '失敗',
         },
+        modelSpanTokens: '入力 {{input}} / 出力 {{output}} tok',
         spanIo: {
           summary: 'Input / Output',
           input: 'Input',

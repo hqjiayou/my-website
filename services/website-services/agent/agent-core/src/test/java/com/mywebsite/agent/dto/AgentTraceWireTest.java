@@ -79,6 +79,40 @@ class AgentTraceWireTest {
     }
 
     @Test
+    void schemaVersion2WithModelSpansRoundTripsUnchanged() throws Exception {
+        String json =
+                """
+                {
+                  "traceId": "t2",
+                  "schemaVersion": 2,
+                  "source": "PORTAL",
+                  "status": "completed",
+                  "startedAt": "2026-12-16T00:00:00.000Z",
+                  "rootSpanId": "root-2",
+                  "spans": [
+                    {"spanId": "root-2", "parentSpanId": null, "kind": "AGENT", "name": "Agent execution",
+                     "status": "ok", "attributes": {}, "input": null, "output": null},
+                    {"spanId": "m-1", "parentSpanId": "root-2", "kind": "MODEL", "name": "Model call",
+                     "status": "ok", "startedAt": "2026-12-16T00:00:00.010Z", "endedAt": "2026-12-16T00:00:00.910Z",
+                     "durationMs": 900,
+                     "attributes": {"requestIndex": 1, "model": "gpt-x", "inputTokens": 120, "outputTokens": 30},
+                     "input": null, "output": null}
+                  ]
+                }
+                """;
+
+        AgentTrace trace = mapper.readValue(json, AgentTrace.class);
+        assertThat(trace.schemaVersion()).isEqualTo(2);
+        AgentTrace.Span model = trace.spans().get(1);
+        assertThat(model.kind()).isEqualTo("MODEL");
+        assertThat(model.durationMs()).isEqualTo(900);
+        assertThat(model.attributes()).containsEntry("model", "gpt-x").containsEntry("inputTokens", 120);
+        assertThat(mapper.readValue(mapper.writeValueAsString(trace), AgentTrace.class)).isEqualTo(trace);
+        // Portal 落库清 I/O 时 MODEL 节点结构与时钟保留。
+        assertThat(trace.withoutIo()).isSameAs(trace);
+    }
+
+    @Test
     void runMetaDeserializesTraceFromDonePayload() throws Exception {
         String done =
                 """

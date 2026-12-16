@@ -1023,11 +1023,12 @@ export interface AiCitation {
 }
 
 /**
- * schemaVersion=1 单轮 Trace（AGENT 根 + 真实 TOOL）。
+ * 单轮 Trace：schemaVersion=1（AGENT 根 + 真实 TOOL）或 2（另含真实计时的 MODEL，V4 FE-3b）。
  * 与 `docs/contracts/AGENT_TRACE_CONTRACT.md` / Python `schemas/trace.py` 对齐。
- * 读侧不得合成 PREPARE/MODEL；无 spans 不画树。
+ * 读侧不得合成 PREPARE / MODEL；v1 里出现 MODEL 视为坏数据丢弃；无 spans 不画树。
  */
-export type AiAgentSpanKind = 'AGENT' | 'TOOL'
+export type AiAgentSpanKind = 'AGENT' | 'TOOL' | 'MODEL'
+export type AiAgentTraceSchemaVersion = 1 | 2
 export type AiAgentSpanStatus = 'running' | 'ok' | 'error'
 export type AiAgentTraceStatus = 'running' | 'completed' | 'error' | 'cancelled' | 'interrupted'
 export type AiAgentTraceSource = 'ADMIN_PREVIEW' | 'PORTAL'
@@ -1052,7 +1053,7 @@ export interface AiAgentSpan {
 
 export interface AiAgentTrace {
   traceId: string
-  schemaVersion: 1
+  schemaVersion: AiAgentTraceSchemaVersion
   source: AiAgentTraceSource
   status: AiAgentTraceStatus
   startedAt: string

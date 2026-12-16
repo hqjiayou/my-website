@@ -525,6 +525,11 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(playground.getByTestId('trace-span-tree')).toBeVisible()
     await expect(playground.getByTestId('trace-span-tool')).toHaveText('kb_search')
     await expect(playground.getByTestId('trace-span-agent')).toHaveText('Agent execution')
+    // FE-3b：schemaVersion=2 的 MODEL 节点按真实回报展示模型名 / 耗时 / token，缺的不补。
+    await expect(playground.getByTestId('trace-span-model')).toHaveCount(2)
+    const modelFacts = playground.getByTestId('trace-span-model-facts')
+    await expect(modelFacts.first()).toHaveText('muse-wonder-1.0 · 80 ms · in 120 / out 12 tok')
+    await expect(modelFacts.nth(1)).toHaveText('muse-wonder-1.0 · 950 ms')
     await expect(playground.getByText(/Prepare context/i)).toHaveCount(0)
     await expect(playground.getByText(/Input \/ Output|per-node Input/i).first()).toBeVisible()
 

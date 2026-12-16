@@ -271,9 +271,9 @@ export default {
       thisRunTitle: 'This run',
       traceNote: 'This-run summary from the live preview stream — not a full Trace. Cross-turn traces live under Runs → Trace.',
       traceFuture:
-        'No DONE.trace spans in this run — showing the live summary only. A span tree appears only when the stream carries real AGENT/TOOL spans; PREPARE/MODEL are never synthesized.',
+        'No DONE.trace spans in this run — showing the live summary only. A span tree appears only when the stream carries real AGENT/TOOL spans; PREPARE is never synthesized and MODEL nodes appear only for really timed model calls.',
       traceTreeNote:
-        'This-run span tree from DONE.trace (AGENT + TOOL only). Expand a TOOL node for its Input / Output excerpt (redacted, long values truncated). Cross-turn traces live under Runs → Trace.',
+        'This-run span tree from DONE.trace (AGENT, TOOL, and timed MODEL calls). Expand a TOOL node for its Input / Output excerpt (redacted, long values truncated). Cross-turn traces live under Runs → Trace.',
       noPermission: 'Prompt read permission is required to use the playground.',
     },
     build: {
@@ -900,6 +900,7 @@ export default {
           ok: 'OK',
           failed: 'Failed',
         },
+        modelSpanTokens: 'in {{input}} / out {{output}} tok',
         spanIo: {
           summary: 'Input / Output',
           input: 'Input',

@@ -1,4 +1,4 @@
-"""单轮执行 Trace 组装：仅 AGENT 根 + 真实 TOOL（对齐 SSE toolCallId）。"""
+"""单轮执行 Trace 组装（schemaVersion=2）：AGENT 根 + 真实 TOOL（对齐 SSE toolCallId）+ 真实计时的 MODEL。"""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from agent_services.schemas.trace import (
 )
 
 _AGENT_SPAN_NAME = "Agent execution"
+_MODEL_SPAN_NAME = "Model call"
+TRACE_SCHEMA_VERSION = 2
 
 
 def _utc_now() -> datetime:
@@ -58,6 +60,9 @@ class RunTraceRecorder:
     _root: Span = field(init=False)
     _tools: dict[str, Span] = field(default_factory=dict)
     _tool_order: list[str] = field(default_factory=list)
+    _models: dict[str, Span] = field(default_factory=dict)
+    # 子节点按真实开始顺序排列：("tool", toolCallId) / ("model", key)
+    _child_order: list[tuple[str, str]] = field(default_factory=list)
     _snapshot: Trace | None = None
     # TOOL span I/O 摘录上限（字符）；0 = 不采集（Portal 恒为 0，见 BE-1d）。
     io_max_chars: int = 0
@@ -99,6 +104,7 @@ class RunTraceRecorder:
         )
         self._tools[tool_call_id] = span
         self._tool_order.append(tool_call_id)
+        self._child_order.append(("tool", tool_call_id))
 
     def on_tool_result(
         self,
@@ -147,6 +153,68 @@ class RunTraceRecorder:
             output=tool_output,
         )
 
+    def on_model_start(self) -> str | None:
+        """一次真实模型请求开始；返回句柄供 on_model_end 收尾。已 finish 后返回 None。"""
+        if self._snapshot is not None:
+            return None
+        index = len(self._models) + 1
+        key = f"model-{index}"
+        self._models[key] = Span(
+            spanId=_new_id(),
+            parentSpanId=self.root_span_id,
+            kind=SpanKind.MODEL,
+            name=_MODEL_SPAN_NAME,
+            status=SpanStatus.RUNNING,
+            startedAt=_iso(_utc_now()),
+            attributes={"requestIndex": index},
+            input=None,
+            output=None,
+        )
+        self._child_order.append(("model", key))
+        return key
+
+    def on_model_end(
+        self,
+        key: str | None,
+        *,
+        ok: bool,
+        model_name: str | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> None:
+        if key is None or self._snapshot is not None:
+            return
+        existing = self._models.get(key)
+        if existing is None or existing.status != SpanStatus.RUNNING:
+            return
+        now = _utc_now()
+        started = (
+            datetime.fromisoformat(existing.started_at.replace("Z", "+00:00"))
+            if existing.started_at
+            else now
+        )
+        attrs = dict(existing.attributes)
+        if model_name:
+            attrs["model"] = model_name
+        # 只写该次响应真实带回的 token；缺省不补 0。
+        if isinstance(input_tokens, int) and input_tokens > 0:
+            attrs["inputTokens"] = input_tokens
+        if isinstance(output_tokens, int) and output_tokens > 0:
+            attrs["outputTokens"] = output_tokens
+        self._models[key] = Span(
+            spanId=existing.span_id,
+            parentSpanId=existing.parent_span_id,
+            kind=SpanKind.MODEL,
+            name=existing.name,
+            status=SpanStatus.OK if ok else SpanStatus.ERROR,
+            startedAt=existing.started_at,
+            endedAt=_iso(now),
+            durationMs=_duration_ms(started, now),
+            attributes=attrs,
+            input=None,
+            output=None,
+        )
+
     def finish(
         self,
         status: TraceStatus,
@@ -171,11 +239,11 @@ class RunTraceRecorder:
             output=None,
         )
         spans: list[Span] = [self._root]
-        for tool_call_id in self._tool_order:
-            spans.append(self._tools[tool_call_id])
+        for kind, key in self._child_order:
+            spans.append(self._tools[key] if kind == "tool" else self._models[key])
         self._snapshot = Trace(
             traceId=self.trace_id,
-            schemaVersion=1,
+            schemaVersion=TRACE_SCHEMA_VERSION,
             source=self.source,
             conversationId=self.conversation_id,
             assistantMessageId=None,

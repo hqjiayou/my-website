@@ -1,7 +1,7 @@
-"""Trace 契约（schemaVersion=1）：DONE.trace 真实 spans；ADR-0004 诚实失败。
+"""Trace 契约（schemaVersion=2）：DONE.trace 真实 spans；ADR-0004 诚实失败。
 
 T1 带工具：≥1 TOOL 且 toolCallId 对齐 TOOL_* 事件。
-T2 无工具：无假 TOOL。
+T2 无工具：无假 TOOL；MODEL 节点只来自真实模型请求（V4 FE-3b）。
 T7 无 Provider：503/ERROR，不得 completed + 假满树。
 另：禁止出现未实现的 PREPARE 等 kind。
 """
@@ -21,7 +21,7 @@ from agent_services.app import create_app
 from agent_services.schemas.stream import AgentStreamEvent, AgentStreamEventType
 from agent_services.schemas.trace import SpanKind, TraceSource, TraceStatus
 
-_ALLOWED_KINDS = {SpanKind.AGENT.value, SpanKind.TOOL.value}
+_ALLOWED_KINDS = {SpanKind.AGENT.value, SpanKind.TOOL.value, SpanKind.MODEL.value}
 
 
 def _ping_toolset() -> FunctionToolset:
@@ -60,9 +60,9 @@ def _assert_no_unimplemented_kinds(trace: dict[str, object]) -> None:
     for span in trace["spans"]:  # type: ignore[index]
         assert isinstance(span, dict)
         assert span["kind"] in _ALLOWED_KINDS
-        assert span["kind"] not in {"PREPARE", "MODEL", "RETRIEVAL", "ERROR"}
+        assert span["kind"] not in {"PREPARE", "RETRIEVAL", "ERROR"}
         assert "input" in span and "output" in span
-        if span["kind"] == SpanKind.AGENT.value:
+        if span["kind"] in (SpanKind.AGENT.value, SpanKind.MODEL.value):
             # 根节点无 I/O 证据，恒 null。
             assert span["input"] is None
             assert span["output"] is None
@@ -98,7 +98,7 @@ async def test_t1_done_trace_includes_real_tool_span_aligned_to_sse() -> None:
     done = events[-1]
     trace = done.data["trace"]
     assert isinstance(trace, dict)
-    assert trace["schemaVersion"] == 1
+    assert trace["schemaVersion"] == 2
     assert trace["source"] == TraceSource.ADMIN_PREVIEW.value
     assert trace["status"] == TraceStatus.COMPLETED.value
     assert trace["traceId"]
@@ -119,6 +119,18 @@ async def test_t1_done_trace_includes_real_tool_span_aligned_to_sse() -> None:
     assert tool_spans[0]["name"] == "ping"
     assert tool_spans[0]["parentSpanId"] == trace["rootSpanId"]
     assert tool_spans[0]["attributes"]["ok"] is True
+
+    # FE-3b：一次带工具的 run = 2 次模型请求（调工具 → 拿结果后作答），按真实先后与 TOOL 交错。
+    kinds = [span["kind"] for span in spans[1:]]
+    assert kinds == [SpanKind.MODEL.value, SpanKind.TOOL.value, SpanKind.MODEL.value]
+    model_spans = [span for span in spans if span["kind"] == SpanKind.MODEL.value]
+    assert [span["attributes"]["requestIndex"] for span in model_spans] == [1, 2]
+    for span in model_spans:
+        assert span["parentSpanId"] == trace["rootSpanId"]
+        assert span["status"] == "ok"
+        assert isinstance(span["durationMs"], int)
+        assert span["endedAt"] >= span["startedAt"]
+    assert model_spans[0]["endedAt"] <= tool_spans[0]["startedAt"]
     _assert_no_unimplemented_kinds(trace)
 
 
@@ -136,8 +148,9 @@ async def test_t2_done_trace_without_tools_has_no_fake_tool_span() -> None:
     assert trace["status"] == TraceStatus.COMPLETED.value
     spans = trace["spans"]
     assert isinstance(spans, list)
-    assert len(spans) == 1
-    assert spans[0]["kind"] == SpanKind.AGENT.value
+    # 无工具：AGENT 根 + 恰好一次真实模型请求。
+    assert [span["kind"] for span in spans] == [SpanKind.AGENT.value, SpanKind.MODEL.value]
+    assert spans[1]["attributes"]["model"] == "function::stream_fn"
     assert all(span["kind"] != SpanKind.TOOL.value for span in spans)
     assert all(span["name"] != "web_search" for span in spans)
     _assert_no_unimplemented_kinds(trace)
@@ -184,6 +197,10 @@ async def test_stream_error_trace_is_error_not_completed_fake_tree() -> None:
     assert isinstance(spans, list)
     assert spans[0]["kind"] == SpanKind.AGENT.value
     assert all(span["kind"] != SpanKind.TOOL.value for span in spans)
+    # 失败的那次模型请求如实记为 error，不标 ok、不补 token。
+    model_spans = [span for span in spans if span["kind"] == SpanKind.MODEL.value]
+    assert model_spans and all(span["status"] == "error" for span in model_spans)
+    assert all("inputTokens" not in span["attributes"] for span in model_spans)
     _assert_no_unimplemented_kinds(trace)
 
 
@@ -204,6 +221,7 @@ def test_chat_stream_done_includes_trace_when_live() -> None:
         body = response.read().decode("utf-8")
 
     assert "event: DONE" in body
-    assert '"schemaVersion": 1' in body or '"schemaVersion":1' in body
+    assert '"schemaVersion": 2' in body or '"schemaVersion":2' in body
+    assert '"kind": "MODEL"' in body or '"kind":"MODEL"' in body
     assert '"kind": "AGENT"' in body or '"kind":"AGENT"' in body
     assert "PREPARE" not in body

@@ -6,10 +6,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 单轮 Agent run 的执行观测 Trace（schemaVersion=1），与 Python {@code schemas/trace.py} /
+ * 单轮 Agent run 的执行观测 Trace（生产 schemaVersion=2，旧数据 1 原样可读），与 Python {@code schemas/trace.py} /
  * {@code docs/contracts/AGENT_TRACE_CONTRACT.md} 对齐。
  *
- * <p>生产节点仅 {@code AGENT} 根 + 真实发生的 {@code TOOL}；禁止合成 PREPARE/MODEL 等半真实 kind。
+ * <p>生产节点：{@code AGENT} 根 + 真实发生的 {@code TOOL} + 真实计时的 {@code MODEL}（schemaVersion=2，V4 FE-3b，
+ * 每次模型请求一个）；禁止合成 PREPARE 等无证据 kind。Java 不改写 kind / schemaVersion，原样落库与读回。
  * {@code input}/{@code output}：无摘录为 null；ADMIN_PREVIEW 的 TOOL 节点可带脱敏+截断后的文本摘录（V4 BE-1d，落库前经 {@link AgentTraceIoLimiter} 兜底）。持久化嵌在 ASSISTANT {@code agent_meta.trace}。
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

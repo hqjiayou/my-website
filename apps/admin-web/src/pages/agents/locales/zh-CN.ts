@@ -269,8 +269,8 @@ export default {
       thisRunTitle: '本轮执行',
       traceNote: '本轮执行摘要：来自当前预览流的真实字段，不是完整 Trace。跨轮 Trace 见「运行记录 → Trace」。',
       traceFuture:
-        '本轮 DONE 无 trace.spans — 仅展示直播摘要。有真实 AGENT/TOOL spans 才画树；永不合成 PREPARE/MODEL。',
-      traceTreeNote: '本轮 span 树来自 DONE.trace（仅 AGENT + TOOL）。TOOL 节点可展开 Input / Output 摘录（已脱敏，超长截断）；跨轮 Trace 见「运行记录 → Trace」。',
+        '本轮 DONE 无 trace.spans — 仅展示直播摘要。有真实 AGENT/TOOL spans 才画树；永不合成 PREPARE，MODEL 节点只来自真实计时的模型调用。',
+      traceTreeNote: '本轮 span 树来自 DONE.trace（AGENT、TOOL 与真实计时的 MODEL 调用）。TOOL 节点可展开 Input / Output 摘录（已脱敏，超长截断）；跨轮 Trace 见「运行记录 → Trace」。',
       noPermission: '没有 Prompt 读取权限，无法试跑。',
     },
     build: {
@@ -887,6 +887,7 @@ export default {
           ok: '成功',
           failed: '失败',
         },
+        modelSpanTokens: '入 {{input}} / 出 {{output}} tok',
         spanIo: {
           summary: 'Input / Output',
           input: 'Input',

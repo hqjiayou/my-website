@@ -85,9 +85,15 @@ export function AiTraceSpanTree({
             {span.status === 'running' ? (
               <span className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-info" aria-hidden />
             ) : null}
-            <span className="truncate" data-testid={span.kind === 'TOOL' ? 'trace-span-tool' : 'trace-span-agent'}>
+            <span
+              className="truncate"
+              data-testid={
+                span.kind === 'TOOL' ? 'trace-span-tool' : span.kind === 'MODEL' ? 'trace-span-model' : 'trace-span-agent'
+              }
+            >
               {span.name}
             </span>
+            {span.kind === 'MODEL' ? <ModelSpanFacts span={span} /> : null}
           </span>
           <span className={cn('shrink-0', SPAN_STATUS_CLASS[span.status])}>
             {t(
@@ -112,6 +118,31 @@ export function AiTraceSpanTree({
       {orderedRoots.map((span, index) => renderSpan(span, 0, index === orderedRoots.length - 1))}
       {orphanTools.map((span, index) => renderSpan(span, orderedRoots.length ? 1 : 0, index === orphanTools.length - 1))}
     </ul>
+  )
+}
+
+/** MODEL 节点只展示服务端真实回报的模型名 / 耗时 / token；缺什么就不写什么。 */
+function ModelSpanFacts({ span }: { span: AiAgentSpan }) {
+  const { t } = useTranslation('sites')
+  const attributes = span.attributes ?? {}
+  const facts: string[] = []
+  if (typeof attributes.model === 'string' && attributes.model) facts.push(attributes.model)
+  if (typeof span.durationMs === 'number') facts.push(`${span.durationMs} ms`)
+  const inputTokens = typeof attributes.inputTokens === 'number' ? attributes.inputTokens : null
+  const outputTokens = typeof attributes.outputTokens === 'number' ? attributes.outputTokens : null
+  if (inputTokens != null || outputTokens != null) {
+    facts.push(
+      t('aiWorkspace.preview.run.modelSpanTokens', {
+        input: inputTokens ?? '—',
+        output: outputTokens ?? '—',
+      }),
+    )
+  }
+  if (facts.length === 0) return null
+  return (
+    <span className="truncate text-admin-muted" data-testid="trace-span-model-facts">
+      {facts.join(' · ')}
+    </span>
   )
 }
 

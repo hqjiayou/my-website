@@ -9,7 +9,12 @@ import {
   previewStreamEndBoundary,
   shouldClearUiModelEntryOnUnavailable,
 } from '../src/pages/agents/agentAiPreviewRunGuards.ts'
-import { consumePreviewSse, parseSseBlock, type ConsumePreviewSseOptions } from '../src/pages/agents/agentAiPreviewSse.ts'
+import {
+  consumePreviewSse,
+  parseSseBlock,
+  toAgentTrace,
+  type ConsumePreviewSseOptions,
+} from '../src/pages/agents/agentAiPreviewSse.ts'
 
 type AgentEvent = Parameters<ConsumePreviewSseOptions['onAgentEvent']>[0]
 
@@ -321,4 +326,40 @@ test('代际守卫：Agent 切换（isCurrent=false）后旧流事件与快照�
   assert.equal(snapshots.length, 1)
   assert.equal(textOfSnapshot(snapshots[0]), 'old agent')
   assert.equal(cancelled, true)
+})
+
+function traceOf(schemaVersion: unknown, kinds: string[]) {
+  return {
+    traceId: 't',
+    schemaVersion,
+    source: 'PORTAL',
+    status: 'completed',
+    startedAt: '2026-12-16T00:00:00Z',
+    rootSpanId: 'r',
+    spans: kinds.map((kind, index) => ({
+      spanId: index === 0 ? 'r' : 's' + index,
+      parentSpanId: index === 0 ? null : 'r',
+      kind,
+      name: kind === 'MODEL' ? 'Model call' : kind,
+      status: 'ok',
+      attributes: {},
+      input: 'leak?',
+      output: null,
+    })),
+  }
+}
+
+test('toAgentTrace：v1 仍可读；v2 接受真实 MODEL；v1 里的 MODEL 与未知版本丢弃（FE-3b）', () => {
+  const v1 = toAgentTrace(traceOf(1, ['AGENT', 'TOOL', 'MODEL']))
+  assert.ok(v1)
+  assert.equal(v1.schemaVersion, 1)
+  assert.deepEqual(v1.spans.map((span) => span.kind), ['AGENT', 'TOOL'])
+
+  const v2 = toAgentTrace(traceOf(2, ['AGENT', 'MODEL', 'TOOL', 'PREPARE']))
+  assert.ok(v2)
+  assert.equal(v2.schemaVersion, 2)
+  assert.deepEqual(v2.spans.map((span) => span.kind), ['AGENT', 'MODEL', 'TOOL'])
+
+  assert.equal(toAgentTrace(traceOf(3, ['AGENT'])), null)
+  assert.equal(toAgentTrace(traceOf('2', ['AGENT'])), null)
 })

@@ -48,6 +48,7 @@ from agent_services.agent.runtime import (
 )
 from agent_services.agent.skill_tools import SkillLoadCollector, merge_skills_applied
 from agent_services.agent.skills import SkillDefinition
+from agent_services.agent.timed_model import TimedModel
 from agent_services.agent.todo_tools import TodoStore
 from agent_services.agent.toolset_factory import execution_needs_agent_context
 from agent_services.agent.trace_io import DEFAULT_IO_MAX_CHARS
@@ -240,8 +241,9 @@ async def stream_chat_events(
     run_kwargs = build_run_kwargs(prompt_profile, list(harness.memory), resolved_budget)
     run_kwargs["usage"] = run_usage
     identity = model_identity_line(model)
+    # FE-3b：主 run 的模型套一层真实计时，每次请求记一个 MODEL span（不碰模型 I/O）。
     agent = build_agent(
-        model,
+        TimedModel(model, recorder),
         f"{system_prompt}\n\n{identity}" if identity else system_prompt,
         toolsets,
         resolved_budget,

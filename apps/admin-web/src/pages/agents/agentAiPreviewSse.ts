@@ -126,14 +126,20 @@ const TRACE_STATUSES = new Set<AiAgentTraceStatus>([
   'cancelled',
   'interrupted',
 ])
-const SPAN_KINDS = new Set<AiAgentSpanKind>(['AGENT', 'TOOL'])
+/** v1 只有 AGENT/TOOL；v2 起才有真实计时的 MODEL（FE-3b）。 */
+const SPAN_KINDS_BY_VERSION: Record<1 | 2, Set<AiAgentSpanKind>> = {
+  1: new Set<AiAgentSpanKind>(['AGENT', 'TOOL']),
+  2: new Set<AiAgentSpanKind>(['AGENT', 'TOOL', 'MODEL']),
+}
 const SPAN_STATUSES = new Set<AiAgentSpanStatus>(['running', 'ok', 'error'])
 
-/** DONE.trace：仅接受 schemaVersion=1 且含 AGENT/TOOL spans；坏数据整棵丢弃，禁止合成树。 */
+/** DONE.trace：接受 schemaVersion=1（AGENT/TOOL）与 2（另含 MODEL）；坏数据整棵丢弃，禁止合成树。 */
 export function toAgentTrace(value: unknown): AiAgentTrace | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  if (raw.schemaVersion !== 1) return null
+  if (raw.schemaVersion !== 1 && raw.schemaVersion !== 2) return null
+  const schemaVersion = raw.schemaVersion
+  const spanKinds = SPAN_KINDS_BY_VERSION[schemaVersion]
   if (typeof raw.traceId !== 'string' || !raw.traceId.trim()) return null
   if (typeof raw.rootSpanId !== 'string' || !raw.rootSpanId.trim()) return null
   if (typeof raw.startedAt !== 'string' || !raw.startedAt.trim()) return null
@@ -146,7 +152,7 @@ export function toAgentTrace(value: unknown): AiAgentTrace | null {
     if (!item || typeof item !== 'object') continue
     const span = item as Record<string, unknown>
     if (typeof span.spanId !== 'string' || !span.spanId.trim()) continue
-    if (typeof span.kind !== 'string' || !SPAN_KINDS.has(span.kind as AiAgentSpanKind)) continue
+    if (typeof span.kind !== 'string' || !spanKinds.has(span.kind as AiAgentSpanKind)) continue
     if (typeof span.name !== 'string' || !span.name.trim()) continue
     if (typeof span.status !== 'string' || !SPAN_STATUSES.has(span.status as AiAgentSpanStatus)) continue
     spans.push({
@@ -175,7 +181,7 @@ export function toAgentTrace(value: unknown): AiAgentTrace | null {
 
   return {
     traceId: raw.traceId.trim(),
-    schemaVersion: 1,
+    schemaVersion,
     source: raw.source as AiAgentTraceSource,
     status: raw.status as AiAgentTraceStatus,
     startedAt: raw.startedAt.trim(),
