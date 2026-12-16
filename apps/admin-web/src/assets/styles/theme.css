@@ -1185,6 +1185,18 @@ button.admin-v4-select:disabled {
   }
 }
 
+/* V5 P0-4：数字输入去掉系统 spinner（键盘上下键仍可调），外观与文本输入一致。 */
+input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 /*
  * Linear 风格自定义单选 / 复选（记忆模式、链路预设候选、渠道「显示已停用」）。
  * 14px，发丝边 --border，选中为墨色 --primary 底 + 白色标记；焦点环 --ring。
