@@ -1,12 +1,20 @@
 package com.mywebsite.admin.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemoryPolicyDto;
+import com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemorySummaryDto;
 import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.mapper.AdminAgentMapper;
 import com.mywebsite.admin.service.AdminAgentMemoryService;
 import com.mywebsite.agent.dto.AgentMemoryModes;
+import com.mywebsite.agent.entity.AgentUserMemoryEntity;
+import com.mywebsite.agent.mapper.AgentUserMemoryMapper;
 import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -22,9 +30,43 @@ public class AdminAgentMemoryServiceImpl implements AdminAgentMemoryService {
     private static final Logger log = LoggerFactory.getLogger(AdminAgentMemoryServiceImpl.class);
 
     private final AdminAgentMapper agentMapper;
+    private final AgentUserMemoryMapper memoryMapper;
 
-    public AdminAgentMemoryServiceImpl(AdminAgentMapper agentMapper) {
+    public AdminAgentMemoryServiceImpl(AdminAgentMapper agentMapper, AgentUserMemoryMapper memoryMapper) {
         this.agentMapper = agentMapper;
+        this.memoryMapper = memoryMapper;
+    }
+
+    /**
+     * Q8 默认：管理端看不到记忆正文与用户标识，只有计数与最近写入时间；
+     * 查看 / 删除正文须另行决策（届时走独立权限码 + 审计）。
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public AdminAgentMemorySummaryDto summary(long agentId) {
+        AdminAgentEntity agent = requireAgent(agentId);
+        long memoryCount = memoryMapper.selectCount(
+                new LambdaQueryWrapper<AgentUserMemoryEntity>().eq(AgentUserMemoryEntity::getAgentId, agentId));
+        long userCount = 0;
+        OffsetDateTime lastCreatedAt = null;
+        if (memoryCount > 0) {
+            List<Map<String, Object>> rows = memoryMapper.selectMaps(new QueryWrapper<AgentUserMemoryEntity>()
+                    .select("COUNT(DISTINCT user_id) AS user_count")
+                    .eq("agent_id", agentId));
+            if (!rows.isEmpty() && rows.get(0) != null) {
+                Object value = rows.get(0).values().stream().findFirst().orElse(null);
+                userCount = value instanceof Number number ? number.longValue() : 0L;
+            }
+            List<AgentUserMemoryEntity> latest = memoryMapper.selectList(
+                    new LambdaQueryWrapper<AgentUserMemoryEntity>()
+                            .select(AgentUserMemoryEntity::getId, AgentUserMemoryEntity::getCreatedAt)
+                            .eq(AgentUserMemoryEntity::getAgentId, agentId)
+                            .orderByDesc(AgentUserMemoryEntity::getId)
+                            .last("LIMIT 1"));
+            lastCreatedAt = latest.isEmpty() ? null : latest.get(0).getCreatedAt();
+        }
+        return new AdminAgentMemorySummaryDto(
+                AgentMemoryModes.normalize(agent.getMemoryMode()), memoryCount, userCount, lastCreatedAt);
     }
 
     @Override

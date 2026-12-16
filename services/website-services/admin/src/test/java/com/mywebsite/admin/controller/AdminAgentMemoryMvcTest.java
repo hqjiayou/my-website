@@ -81,6 +81,47 @@ class AdminAgentMemoryMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void memorySummaryReturnsCountsOnlyNeverContent() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "mem_summary");
+        long otherAgentId = createAgent(token, "mem_summary_other");
+        String url = "/api/admin/agents/" + agentId + "/ai/memories/summary";
+
+        mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memoryMode").value("ON"))
+                .andExpect(jsonPath("$.data.memoryCount").value(0))
+                .andExpect(jsonPath("$.data.userCount").value(0))
+                .andExpect(jsonPath("$.data.lastCreatedAt").doesNotExist());
+
+        insertMemory(agentId, 11L, "likes tea", false);
+        insertMemory(agentId, 11L, "lives in Tokyo", false);
+        insertMemory(agentId, 12L, "vegetarian", false);
+        insertMemory(agentId, 13L, "deleted one", true);
+        insertMemory(otherAgentId, 14L, "other agent", false);
+
+        String body = mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memoryCount").value(3))
+                .andExpect(jsonPath("$.data.userCount").value(2))
+                .andExpect(jsonPath("$.data.lastCreatedAt").isNotEmpty())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        // Q8 默认：响应里不得出现记忆正文或用户 id 列表
+        org.assertj.core.api.Assertions.assertThat(body)
+                .doesNotContain("likes tea")
+                .doesNotContain("vegetarian")
+                .doesNotContain("userId");
+    }
+
+    private void insertMemory(long agentId, long userId, String content, boolean deleted) {
+        jdbcTemplate.update(
+                "INSERT INTO agent_user_memory (agent_id, user_id, content, deleted) VALUES (?, ?, ?, ?)",
+                agentId, userId, content, deleted);
+    }
+
     private long createAgent(String token, String codeSuffix) throws Exception {
         String agentCode = codeSuffix + Long.toHexString(System.nanoTime());
         MvcResult createResult = mockMvc.perform(post("/api/admin/agents")

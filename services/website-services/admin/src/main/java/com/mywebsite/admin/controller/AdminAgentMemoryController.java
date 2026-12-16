@@ -2,6 +2,7 @@ package com.mywebsite.admin.controller;
 
 import com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemoryPolicyDto;
 import com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemoryPolicyUpdateRequest;
+import com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemorySummaryDto;
 import com.mywebsite.admin.service.AdminAgentMemoryService;
 import com.mywebsite.common.api.HttpMessageBody;
 import com.mywebsite.common.api.ResponseMessages;
@@ -39,6 +40,13 @@ public class AdminAgentMemoryController {
     @Operation(summary = "查看 agent 记忆策略（OFF / READ_ONLY / ON）")
     public ResponseEntity<HttpMessageBody<AdminAgentMemoryPolicyDto>> getPolicy(@PathVariable long agentId) {
         return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, memoryService.getPolicy(agentId)));
+    }
+
+    @GetMapping("/memories/summary")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @Operation(summary = "记忆治理摘要：条数 / 用户数 / 最近写入时间（不含正文，V4 BE-2b）")
+    public ResponseEntity<HttpMessageBody<AdminAgentMemorySummaryDto>> summary(@PathVariable long agentId) {
+        return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, memoryService.summary(agentId)));
     }
 
     @PutMapping("/memory-policy")
