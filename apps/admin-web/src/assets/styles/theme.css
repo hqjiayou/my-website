@@ -839,3 +839,61 @@ html[data-density='compact'] {
     transition: none !important;
   }
 }
+
+/*
+ * 登录页像素海洋场景（V4 FE-6a）：原 loginPage.tsx 内联 hex 抽成 RGB 三元组，视觉不变。
+ * 场景目前不随主题变化（深色下沿用同一套值，与改造前一致），故只在 :root 定义；
+ * 深色专用值需 owner 看图定（见 docs/v4-tracking.md FE-6a / Q4）。
+ */
+:root {
+  --login-sky-1: 223 246 255; /* #dff6ff */
+  --login-sky-2: 184 236 255; /* #b8ecff */
+  --login-sky-3: 127 212 242; /* #7fd4f2 */
+  --login-sky-4: 94 192 232; /* #5ec0e8 */
+  --login-sun: 255 229 102; /* #ffe566 */
+  --login-sun-glow: 255 243 163; /* #fff3a3 */
+  --login-sun-shimmer: 255 249 196; /* #fff9c4 */
+  --login-island: 74 143 168; /* #4a8fa8 */
+  --login-sea-1: 94 212 234; /* #5ed4ea */
+  --login-sea-2: 56 184 216; /* #38b8d8 */
+  --login-sea-3: 36 150 184; /* #2496b8 */
+  --login-sea-4: 21 122 156; /* #157a9c */
+  --login-sea-5: 12 95 125; /* #0c5f7d */
+  --login-sea-6: 7 56 74; /* #07384a */
+  --login-reef: 10 77 98; /* #0a4d62 */
+  --login-fish-1: 255 209 102; /* #ffd166 */
+  --login-fish-2: 123 237 159; /* #7bed9f */
+  --login-fish-3: 255 159 243; /* #ff9ff3 */
+  --login-fish-4: 84 160 255; /* #54a0ff */
+  --login-fish-5: 254 202 87; /* #feca57 */
+  --login-fish-6: 92 214 179; /* #5cd6b3 */
+  --login-sand-1: 232 196 120; /* #e8c478 */
+  --login-sand-2: 201 160 74; /* #c9a04a */
+  --login-sand-3: 212 176 96; /* #d4b060 */
+  --login-sand-4: 224 192 112; /* #e0c070 */
+  --login-grid: 4 47 61; /* #042f3d */
+  --login-jelly: 200 168 255; /* #c8a8ff */
+  --login-jelly-tentacle: 232 212 255; /* #e8d4ff */
+  --login-buoy: 231 76 60; /* #e74c3c */
+  --login-buoy-pole: 139 90 43; /* #8b5a2b */
+  --login-coral-pink: 255 107 157; /* #ff6b9d */
+  --login-coral-pink-light: 255 143 171; /* #ff8fab */
+  --login-coral-orange: 255 159 67; /* #ff9f43 */
+  --login-coral-orange-light: 255 184 107; /* #ffb86b */
+  --login-coral-teal: 29 209 161; /* #1dd1a1 */
+  --login-coral-teal-light: 72 219 175; /* #48dbaf */
+  --login-shell: 245 230 211; /* #f5e6d3 */
+  --login-shell-shade: 232 212 196; /* #e8d4c4 */
+  --login-starfish: 255 107 107; /* #ff6b6b */
+  --login-starfish-light: 255 135 135; /* #ff8787 */
+  --login-wave-back-1: 122 212 238; /* #7ad4ee */
+  --login-wave-back-2: 94 192 220; /* #5ec0dc */
+  --login-wave-3: 110 204 230; /* #6ecce6 */
+  --login-wave-mid-1: 142 224 244; /* #8ee0f4 */
+  --login-wave-mid-2: 78 184 212; /* #4eb8d4 */
+  --login-wave-front-1: 184 240 255; /* #b8f0ff */
+  --login-wave-front-2: 232 248 255; /* #e8f8ff */
+  --login-wave-front-3: 160 228 248; /* #a0e4f8 */
+  --login-foam: 255 255 255; /* #fff，浪花 / 光束 / 水纹高光 */
+  --login-vignette: 4 28 42; /* 暗角 */
+}

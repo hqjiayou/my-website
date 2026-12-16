@@ -189,23 +189,23 @@ function LoginOceanBackground() {
       <div
         className="absolute inset-x-0 top-0 h-[24%]"
         style={{
-          background: 'linear-gradient(180deg, #dff6ff 0%, #b8ecff 40%, #7fd4f2 75%, #5ec0e8 100%)',
+          background: 'linear-gradient(180deg, rgb(var(--login-sky-1)) 0%, rgb(var(--login-sky-2)) 40%, rgb(var(--login-sky-3)) 75%, rgb(var(--login-sky-4)) 100%)',
         }}
       />
 
       {/* 太阳 + 水面反光 */}
       <div
-        className="absolute left-[11%] top-[7%] h-3 w-3 bg-[#ffe566] sm:h-4 sm:w-4"
+        className="absolute left-[11%] top-[7%] h-3 w-3 bg-[rgb(var(--login-sun))] sm:h-4 sm:w-4"
         style={{
           imageRendering: 'pixelated',
-          boxShadow: '12px 0 0 #ffe566, 0 12px 0 #ffe566, 12px 12px 0 #ffe566, 6px 6px 0 #fff3a3',
+          boxShadow: '12px 0 0 rgb(var(--login-sun)), 0 12px 0 rgb(var(--login-sun)), 12px 12px 0 rgb(var(--login-sun)), 6px 6px 0 rgb(var(--login-sun-glow))',
         }}
       />
       <div
         className="ocean-sun-shimmer absolute left-[11%] top-[19%] h-2 w-3 opacity-60 sm:w-4"
         style={{
           imageRendering: 'pixelated',
-          background: 'repeating-linear-gradient(180deg, #fff9c4 0 4px, transparent 4px 8px)',
+          background: 'repeating-linear-gradient(180deg, rgb(var(--login-sun-shimmer)) 0 4px, transparent 4px 8px)',
         }}
       />
 
@@ -222,7 +222,7 @@ function LoginOceanBackground() {
         className="absolute bottom-[76%] left-[55%] h-8 w-24 opacity-50 sm:w-32"
         style={{
           imageRendering: 'pixelated',
-          background: '#4a8fa8',
+          background: 'rgb(var(--login-island))',
           clipPath: 'polygon(0 100%, 15% 55%, 35% 70%, 50% 40%, 68% 62%, 85% 35%, 100% 50%, 100% 100%)',
         }}
       />
@@ -232,7 +232,7 @@ function LoginOceanBackground() {
         className="absolute inset-x-0 bottom-0 top-[20%]"
         style={{
           background:
-            'linear-gradient(180deg, #5ed4ea 0%, #38b8d8 18%, #2496b8 38%, #157a9c 58%, #0c5f7d 78%, #07384a 100%)',
+            'linear-gradient(180deg, rgb(var(--login-sea-1)) 0%, rgb(var(--login-sea-2)) 18%, rgb(var(--login-sea-3)) 38%, rgb(var(--login-sea-4)) 58%, rgb(var(--login-sea-5)) 78%, rgb(var(--login-sea-6)) 100%)',
         }}
       />
 
@@ -245,8 +245,8 @@ function LoginOceanBackground() {
         className="ocean-caustics absolute inset-x-0 bottom-0 top-[22%] opacity-30"
         style={{
           backgroundImage: `
-            repeating-linear-gradient(105deg, transparent 0 14px, rgba(255,255,255,0.1) 14px 16px, transparent 16px 32px),
-            repeating-linear-gradient(-75deg, transparent 0 20px, rgba(255,255,255,0.06) 20px 22px, transparent 22px 40px)
+            repeating-linear-gradient(105deg, transparent 0 14px, rgb(var(--login-foam) / 0.1) 14px 16px, transparent 16px 32px),
+            repeating-linear-gradient(-75deg, transparent 0 20px, rgb(var(--login-foam) / 0.06) 20px 22px, transparent 22px 40px)
           `,
           backgroundSize: '56px 56px, 72px 72px',
         }}
@@ -260,21 +260,21 @@ function LoginOceanBackground() {
 
       {/* 远景暗礁 */}
       <div
-        className="absolute bottom-[32%] left-[5%] h-6 w-14 rounded-sm bg-[#0a4d62] opacity-70"
+        className="absolute bottom-[32%] left-[5%] h-6 w-14 rounded-sm bg-[rgb(var(--login-reef))] opacity-70"
         style={{ imageRendering: 'pixelated' }}
       />
       <div
-        className="absolute bottom-[28%] right-[12%] h-8 w-20 rounded-sm bg-[#0a4d62] opacity-55"
+        className="absolute bottom-[28%] right-[12%] h-8 w-20 rounded-sm bg-[rgb(var(--login-reef))] opacity-55"
         style={{ imageRendering: 'pixelated' }}
       />
 
       {/* 鱼群 */}
-      <PixelFish className="left-[8%] top-[34%]" color="#ffd166" flip />
-      <PixelFish className="left-[32%] top-[42%]" color="#7bed9f" scale={0.9} />
-      <PixelFish className="left-[55%] top-[36%]" color="#ff9ff3" flip />
-      <PixelFish className="right-[10%] top-[48%]" color="#54a0ff" />
-      <PixelFish className="left-[22%] top-[58%]" color="#feca57" flip scale={0.75} />
-      <PixelFish className="right-[28%] top-[62%]" color="#5cd6b3" scale={0.8} />
+      <PixelFish className="left-[8%] top-[34%]" color="rgb(var(--login-fish-1))" flip />
+      <PixelFish className="left-[32%] top-[42%]" color="rgb(var(--login-fish-2))" scale={0.9} />
+      <PixelFish className="left-[55%] top-[36%]" color="rgb(var(--login-fish-3))" flip />
+      <PixelFish className="right-[10%] top-[48%]" color="rgb(var(--login-fish-4))" />
+      <PixelFish className="left-[22%] top-[58%]" color="rgb(var(--login-fish-5))" flip scale={0.75} />
+      <PixelFish className="right-[28%] top-[62%]" color="rgb(var(--login-fish-6))" scale={0.8} />
 
       <PixelJellyfish className="left-[68%] top-[40%]" />
       <PixelJellyfish className="left-[14%] top-[52%]" small delay />
@@ -297,13 +297,13 @@ function LoginOceanBackground() {
       <PixelBuoy className="left-[48%] top-[23%]" />
 
       {/* 海底 */}
-      <div className="absolute bottom-0 left-0 right-0 h-[13%] min-h-[68px] bg-[#e8c478]" />
-      <div className="absolute bottom-0 left-0 right-0 h-2 bg-[#c9a04a]" />
+      <div className="absolute bottom-0 left-0 right-0 h-[13%] min-h-[68px] bg-[rgb(var(--login-sand-1))]" />
+      <div className="absolute bottom-0 left-0 right-0 h-2 bg-[rgb(var(--login-sand-2))]" />
       <div
         className="absolute bottom-[13%] left-0 right-0 h-4 opacity-45"
         style={{
           backgroundImage:
-            'repeating-linear-gradient(90deg, #c9a04a 0 8px, #e8c478 8px 16px, #d4b060 16px 24px, #e0c070 24px 32px)',
+            'repeating-linear-gradient(90deg, rgb(var(--login-sand-2)) 0 8px, rgb(var(--login-sand-1)) 8px 16px, rgb(var(--login-sand-3)) 16px 24px, rgb(var(--login-sand-4)) 24px 32px)',
           backgroundSize: '32px 8px',
           imageRendering: 'pixelated',
         }}
@@ -325,8 +325,8 @@ function LoginOceanBackground() {
         className="absolute inset-0 opacity-[0.055]"
         style={{
           backgroundImage: `
-            linear-gradient(to right, #042f3d 1px, transparent 1px),
-            linear-gradient(to bottom, #042f3d 1px, transparent 1px)
+            linear-gradient(to right, rgb(var(--login-grid)) 1px, transparent 1px),
+            linear-gradient(to bottom, rgb(var(--login-grid)) 1px, transparent 1px)
           `,
           backgroundSize: '8px 8px',
           imageRendering: 'pixelated',
@@ -336,7 +336,7 @@ function LoginOceanBackground() {
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 78% 68% at 50% 40%, transparent 0%, rgba(4, 28, 42, 0.5) 100%)',
+            'radial-gradient(ellipse 78% 68% at 50% 40%, transparent 0%, rgb(var(--login-vignette) / 0.5) 100%)',
         }}
       />
     </div>
@@ -433,10 +433,10 @@ function PixelJellyfish({ className, small, delay }: { className?: string; small
       className={`ocean-jelly-drift absolute ${className ?? ''}`}
       style={{ imageRendering: 'pixelated', animationDelay: delay ? '2s' : '0s' }}
     >
-      <span className={`${head} block rounded-sm bg-[#c8a8ff]/80`} />
-      <span className="mt-0.5 block h-2 w-0.5 bg-[#e8d4ff]/60" />
-      <span className="ml-1 -mt-2 block h-2 w-0.5 bg-[#e8d4ff]/50" />
-      <span className="ml-2 -mt-2 block h-2 w-0.5 bg-[#e8d4ff]/50" />
+      <span className={`${head} block rounded-sm bg-[rgb(var(--login-jelly))]/80`} />
+      <span className="mt-0.5 block h-2 w-0.5 bg-[rgb(var(--login-jelly-tentacle))]/60" />
+      <span className="ml-1 -mt-2 block h-2 w-0.5 bg-[rgb(var(--login-jelly-tentacle))]/50" />
+      <span className="ml-2 -mt-2 block h-2 w-0.5 bg-[rgb(var(--login-jelly-tentacle))]/50" />
     </div>
   )
 }
@@ -461,14 +461,14 @@ function PixelBubbles({ className, count = 4, delay }: { className?: string; cou
 
 function PixelSeaweed({ className, tall }: { className?: string; tall?: boolean }) {
   const h = tall ? 'h-4 w-2 sm:h-5' : 'h-2 w-2 sm:h-3'
-  const c = tall ? '#2d8a5e' : '#3aa86e'
-  const c2 = tall ? '#236b49' : '#2d8a5e'
+  // FE-6a：原先这里把 hex 直接拼进 className（无 bg- 前缀），颜色从未生效；为保持视觉不变移除。
+  // 若要给海草上色属视觉变更，待 owner 看图决定。
   return (
     <div className={`absolute flex items-end gap-px ${className ?? ''}`} style={{ imageRendering: 'pixelated' }}>
-      <span className={`${h} ${c} ocean-seaweed-sway`} />
-      <span className={`${h} ${c2} ocean-seaweed-sway`} style={{ animationDelay: '0.4s' }} />
-      <span className={`${h} ${c} ocean-seaweed-sway`} style={{ animationDelay: '0.8s' }} />
-      {tall ? <span className={`${h} ${c2} ocean-seaweed-sway`} style={{ animationDelay: '1.1s' }} /> : null}
+      <span className={`${h} ocean-seaweed-sway`} />
+      <span className={`${h} ocean-seaweed-sway`} style={{ animationDelay: '0.4s' }} />
+      <span className={`${h} ocean-seaweed-sway`} style={{ animationDelay: '0.8s' }} />
+      {tall ? <span className={`${h} ocean-seaweed-sway`} style={{ animationDelay: '1.1s' }} /> : null}
     </div>
   )
 }
@@ -477,19 +477,19 @@ function PixelBuoy({ className }: { className?: string }) {
   const p = 'h-2 w-2 sm:h-2.5 sm:w-2.5'
   return (
     <div className={`ocean-buoy-bob absolute ${className ?? ''}`} style={{ imageRendering: 'pixelated' }}>
-      <span className={`${p} block bg-[#e74c3c]`} />
+      <span className={`${p} block bg-[rgb(var(--login-buoy))]`} />
       <span className={`${p} block bg-card`} />
-      <span className={`${p} block bg-[#e74c3c]`} />
-      <span className="mx-auto mt-0.5 block h-3 w-0.5 bg-[#8b5a2b]" />
+      <span className={`${p} block bg-[rgb(var(--login-buoy))]`} />
+      <span className="mx-auto mt-0.5 block h-3 w-0.5 bg-[rgb(var(--login-buoy-pole))]" />
     </div>
   )
 }
 
 function PixelCoral({ className, variant }: { className?: string; variant: 'pink' | 'orange' | 'teal' }) {
   const palette = {
-    pink: { a: '#ff6b9d', b: '#ff8fab' },
-    orange: { a: '#ff9f43', b: '#ffb86b' },
-    teal: { a: '#1dd1a1', b: '#48dbaf' },
+    pink: { a: 'rgb(var(--login-coral-pink))', b: 'rgb(var(--login-coral-pink-light))' },
+    orange: { a: 'rgb(var(--login-coral-orange))', b: 'rgb(var(--login-coral-orange-light))' },
+    teal: { a: 'rgb(var(--login-coral-teal))', b: 'rgb(var(--login-coral-teal-light))' },
   }[variant]
   const p = 'h-2 w-2 sm:h-2.5 sm:w-2.5'
   return (
@@ -519,8 +519,8 @@ function PixelShell({ className, flip }: { className?: string; flip?: boolean })
       className={`absolute ${className ?? ''}`}
       style={{ imageRendering: 'pixelated', transform: flip ? 'scaleX(-1)' : undefined }}
     >
-      <span className="block h-2 w-3 rounded-t-full bg-[#f5e6d3] sm:h-2.5 sm:w-4" />
-      <span className="mx-auto block h-1 w-2 bg-[#e8d4c4]" />
+      <span className="block h-2 w-3 rounded-t-full bg-[rgb(var(--login-shell))] sm:h-2.5 sm:w-4" />
+      <span className="mx-auto block h-1 w-2 bg-[rgb(var(--login-shell-shade))]" />
     </div>
   )
 }
@@ -530,15 +530,15 @@ function PixelStarfish({ className, small }: { className?: string; small?: boole
   return (
     <div className={`absolute ${className ?? ''}`} style={{ imageRendering: 'pixelated' }}>
       <div className="flex justify-center">
-        <span className={`${p} bg-[#ff6b6b]`} />
+        <span className={`${p} bg-[rgb(var(--login-starfish))]`} />
       </div>
       <div className="flex">
-        <span className={`${p} bg-[#ff6b6b]`} />
-        <span className={`${p} bg-[#ff8787]`} />
-        <span className={`${p} bg-[#ff6b6b]`} />
+        <span className={`${p} bg-[rgb(var(--login-starfish))]`} />
+        <span className={`${p} bg-[rgb(var(--login-starfish-light))]`} />
+        <span className={`${p} bg-[rgb(var(--login-starfish))]`} />
       </div>
       <div className="flex justify-center">
-        <span className={`${p} bg-[#ff6b6b]`} />
+        <span className={`${p} bg-[rgb(var(--login-starfish))]`} />
       </div>
     </div>
   )
@@ -551,24 +551,24 @@ const oceanStyles = `
   background-size: 64px 100%;
 }
 .login-pixel-ocean .ocean-wave--back {
-  background-image: repeating-linear-gradient(90deg, #7ad4ee 0 8px, #5ec0dc 8px 16px, transparent 16px 24px, #6ecce6 24px 32px);
+  background-image: repeating-linear-gradient(90deg, rgb(var(--login-wave-back-1)) 0 8px, rgb(var(--login-wave-back-2)) 8px 16px, transparent 16px 24px, rgb(var(--login-wave-3)) 24px 32px);
   animation: ocean-wave-drift 16s linear infinite;
 }
 .login-pixel-ocean .ocean-wave--mid {
-  background-image: repeating-linear-gradient(90deg, #8ee0f4 0 8px, transparent 8px 16px, #6ecce6 16px 24px, #4eb8d4 24px 32px);
+  background-image: repeating-linear-gradient(90deg, rgb(var(--login-wave-mid-1)) 0 8px, transparent 8px 16px, rgb(var(--login-wave-3)) 16px 24px, rgb(var(--login-wave-mid-2)) 24px 32px);
   animation: ocean-wave-drift 11s linear infinite reverse;
 }
 .login-pixel-ocean .ocean-wave--front {
-  background-image: repeating-linear-gradient(90deg, #b8f0ff 0 8px, #e8f8ff 8px 12px, transparent 12px 20px, #a0e4f8 20px 32px);
+  background-image: repeating-linear-gradient(90deg, rgb(var(--login-wave-front-1)) 0 8px, rgb(var(--login-wave-front-2)) 8px 12px, transparent 12px 20px, rgb(var(--login-wave-front-3)) 20px 32px);
   animation: ocean-wave-drift 7s linear infinite;
 }
 .login-pixel-ocean .ocean-wave--foam {
-  background-image: repeating-linear-gradient(90deg, #fff 0 4px, transparent 4px 12px, rgba(255,255,255,0.6) 12px 16px);
+  background-image: repeating-linear-gradient(90deg, rgb(var(--login-foam)) 0 4px, transparent 4px 12px, rgb(var(--login-foam) / 0.6) 12px 16px);
   animation: ocean-wave-drift 5s linear infinite;
 }
 .login-pixel-ocean .ocean-caustics { animation: ocean-caustics-shift 20s ease-in-out infinite; }
 .login-pixel-ocean .ocean-light-ray {
-  background: linear-gradient(180deg, rgba(255,255,255,0.25) 0%, transparent 100%);
+  background: linear-gradient(180deg, rgb(var(--login-foam) / 0.25) 0%, transparent 100%);
   clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
   animation: ocean-light-ray 12s ease-in-out infinite;
 }
