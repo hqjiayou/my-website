@@ -6,7 +6,11 @@ from pydantic_ai.models.test import TestModel
 from pydantic_ai.usage import UsageLimits
 
 from agent_services.agent.compaction import build_clear_tool_results_capabilities
-from agent_services.agent.runtime import RunBudget, build_agent, run_budget_from_settings
+from agent_services.agent.runtime import (
+    RunBudget,
+    build_agent,
+    run_budget_from_settings,
+)
 from agent_services.config import Settings
 
 

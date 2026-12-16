@@ -56,9 +56,6 @@ def test_pinned_sha_and_uv_with_spec() -> None:
 def test_import_does_not_mutate_environ_or_load_forbidden() -> None:
     before = copy.deepcopy(dict(os.environ))
     # 再导一次本仓模块 + 白名单 core；environ 必须不变。
-    import agent_services.evals.harness2.adapter as _adapter
-    import agent_services.evals.harness2.runner as _runner
-    import agent_services.evals.harness2.task_stream as _task_stream
     import harness2.core.context as _ctx
     import harness2.core.ledger as _ledger
     import harness2.core.library as _library
@@ -67,6 +64,10 @@ def test_import_does_not_mutate_environ_or_load_forbidden() -> None:
     import harness2.core.selection as _selection
     import harness2.core.spec as _spec
     import harness2.core.tree as _tree
+
+    import agent_services.evals.harness2.adapter as _adapter
+    import agent_services.evals.harness2.runner as _runner
+    import agent_services.evals.harness2.task_stream as _task_stream
 
     assert dict(os.environ) == before
     for name in HARNESS2_FORBIDDEN_MODULES:
@@ -150,8 +151,9 @@ def test_missing_platform_files_raise(tmp_path: Path) -> None:
 
 
 def test_proposer_rejects_symlink(tmp_path: Path) -> None:
-    from agent_services.evals.harness2.proposer import DeterministicOfflineProposer
     from harness2.core.proposer import ProposerError
+
+    from agent_services.evals.harness2.proposer import DeterministicOfflineProposer
 
     ctx = tmp_path / "context"
     harness = ctx / "harness"
@@ -277,8 +279,9 @@ def _proposer_edit_model() -> FunctionModel:
 
 
 def test_model_offline_proposer_edits_guidance_only(tmp_path: Path) -> None:
-    from agent_services.evals.harness2.proposer import ModelOfflineProposer
     from harness2.core.proposer import ProposerError
+
+    from agent_services.evals.harness2.proposer import ModelOfflineProposer
 
     ctx = tmp_path / "context"
     harness = ctx / "harness"
@@ -590,7 +593,10 @@ def test_assert_safe_task_id_rejects_traversal() -> None:
 
 
 def test_probe_external_blocked_not_delivered(tmp_path: Path) -> None:
-    from agent_services.evals.harness2.adapter import OfflineChatAdapter, ProbeChatResult
+    from agent_services.evals.harness2.adapter import (
+        OfflineChatAdapter,
+        ProbeChatResult,
+    )
 
     adapter = OfflineChatAdapter(
         tmp_path / "offline",
@@ -634,7 +640,10 @@ def test_probe_external_blocked_not_delivered(tmp_path: Path) -> None:
 
 
 def test_roll_shared_bases_uses_real_ok(tmp_path: Path) -> None:
-    from agent_services.evals.harness2.adapter import OfflineChatAdapter, ProbeChatResult
+    from agent_services.evals.harness2.adapter import (
+        OfflineChatAdapter,
+        ProbeChatResult,
+    )
     from agent_services.evals.harness2.runner import _roll_shared_bases
 
     adapter = OfflineChatAdapter(

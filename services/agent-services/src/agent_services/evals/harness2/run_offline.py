@@ -31,7 +31,10 @@ from agent_services.evals.harness2.budget import (
     DEFAULT_MAX_ROLLOUTS,
     OptimizationBudget,
 )
-from agent_services.evals.harness2.constants import HARNESS2_PINNED_SHA, HARNESS2_UV_WITH_SPEC
+from agent_services.evals.harness2.constants import (
+    HARNESS2_PINNED_SHA,
+    HARNESS2_UV_WITH_SPEC,
+)
 from agent_services.evals.harness2.proposer import ModelOfflineProposer, OfflineProposer
 from agent_services.evals.harness2.runner import OfflineSequentialReport
 from agent_services.evals.harness2.task_stream import run_offline_task_stream

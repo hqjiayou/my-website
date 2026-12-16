@@ -38,6 +38,7 @@ from agent_services.evals.harness2.validate import (
 if TYPE_CHECKING:
     from harness2.core.spec import BenchSpec
     from harness2.core.tree import Tree
+
     from agent_services.retrieval.service import RetrievalService
 
 _DEFAULT_TASK_ID = "guidance-1"

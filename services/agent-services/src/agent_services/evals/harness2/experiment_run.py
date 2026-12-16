@@ -24,7 +24,10 @@ from agent_services.evals.harness2.budget import (
     DEFAULT_MAX_PROPOSER_CALLS,
     DEFAULT_MAX_ROLLOUTS,
 )
-from agent_services.evals.harness2.constants import HARNESS2_PINNED_SHA, HARNESS2_UV_WITH_SPEC
+from agent_services.evals.harness2.constants import (
+    HARNESS2_PINNED_SHA,
+    HARNESS2_UV_WITH_SPEC,
+)
 from agent_services.evals.harness2.experiment import (
     ALL_ARMS,
     ExperimentError,

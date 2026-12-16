@@ -7,8 +7,8 @@ import json
 import pytest
 
 from agent_services.evals.profile_retrieval import (
-    PROFILE_SEGMENTS,
     NEXT_PRIORITY_HINT,
+    PROFILE_SEGMENTS,
     ProfileBlocked,
     percentile,
     profile_report_to_dict,

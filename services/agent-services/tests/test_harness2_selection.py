@@ -130,7 +130,10 @@ def test_runner_selection_picks_chosen_tree_diff(tmp_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_blocked_candidate_dropped_and_no_library_entry(tmp_path: Path) -> None:
     """候选 rollout 被 blocked → Selection dropped、selection_failed、库无新条目。"""
-    from agent_services.evals.harness2.adapter import OfflineChatAdapter, ProbeChatResult
+    from agent_services.evals.harness2.adapter import (
+        OfflineChatAdapter,
+        ProbeChatResult,
+    )
     from agent_services.evals.harness2.proposer import DeterministicOfflineProposer
     from agent_services.evals.harness2.task_stream import run_offline_task_stream
 

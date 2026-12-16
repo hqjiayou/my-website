@@ -12,7 +12,10 @@ from agent_services.evals.harness2.budget import (
     OptimizationBudgetExhausted,
 )
 from agent_services.evals.harness2.proposer import OfflineProposer
-from agent_services.evals.harness2.runner import OfflineSequentialReport, run_sequential_k1
+from agent_services.evals.harness2.runner import (
+    OfflineSequentialReport,
+    run_sequential_k1,
+)
 from agent_services.evals.harness2.validate import assert_safe_task_id
 
 if TYPE_CHECKING:

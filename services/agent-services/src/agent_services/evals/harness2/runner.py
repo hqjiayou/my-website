@@ -201,9 +201,10 @@ def run_sequential_k1_sync(
     budget: OptimizationBudget | None = None,
 ) -> OfflineSequentialReport:
     """同步跑 k 序贯链；生产 harness 只读哈希对照，绝不写入。"""
-    from agent_services.agent.harness import default_harness_directory
     from harness2.core import recursion
     from harness2.core import tree as harness_tree
+
+    from agent_services.agent.harness import default_harness_directory
 
     if k < 1:
         raise ValueError(f"k must be positive, got {k!r}")
