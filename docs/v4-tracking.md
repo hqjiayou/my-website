@@ -1,6 +1,6 @@
 ---
 artifact_type: IMPLEMENTATION_PLAN
-status: DRAFT
+status: CURRENT
 owner: admin-web / website-services（V4 收尾）
 last_verified: 2026-12-16
 source_of_truth: code（dev@3aceb9b）
@@ -8,7 +8,7 @@ source_of_truth: code（dev@3aceb9b）
 
 # V4 收尾跟踪与改动方案（docs/v4-tracking.md）
 
-> **性质**：本文是**草稿方案**，只读审查产物，**没有改任何代码**。按 [`DOCUMENT_LIFECYCLE`](./rules/DOCUMENT_LIFECYCLE.md)，`DRAFT` 不能指导实现：owner 确认后再逐项开 GitHub Issue（未决工作的唯一跟踪源是 Issues，见 [`ROADMAP.md`](./overview/ROADMAP.md)）；本文届时降为各 Issue 的方案附录，或在合入后删除。
+> **性质**：本文是 V4 收尾的**唯一跟踪源**（Q10 已拍板：不逐项开 Issue，以本文为准；`ROADMAP.md` 的 V4 行指向本文）。V4 已收尾，后续只在本文追加执行记录与状态。
 > **验证基线**：`dev@3aceb9b`（2026-12-15 21:52 JST）。下面每条"证据"都已在该提交的代码里逐条核对（路径:行号）。
 > **V4 是什么**：`docs/admin-web/design/v4/` 是 admin-web 的 **Agent Studio 视觉与信息架构设计**（不是 engine 架构）；已落地范围见 [`design/v4/IMPLEMENTATION.md`](./admin-web/design/v4/IMPLEMENTATION.md) 刀 1–21。
 
@@ -40,7 +40,7 @@ source_of_truth: code（dev@3aceb9b）
 | FE-1d | 平台页（`/ai/*`、模型 API 等） | 已完成（batch 5）：4px 圆角落到 6（50093895、e2fa6923）；越档字号归并（9deda1b1） | L | 否 |
 | FE-1e | 观测页（用量、会话、Harness Lab、运营文件） | 已完成（batch 5）：骨架圆角落到 6（44f236db）；越档字号归并（9deda1b1） | M | 否 |
 | FE-1f | 系统页（用户 / 角色 / 权限 / 菜单） | 已完成（batch 5）：随 FE-1b 换壳换色；核对无 4px 圆角 / 任意值残留 | M | 否 |
-| FE-1g | 登录页 | 已完成（按现状收尾）：主色随 FE-1b 为 V4 墨色；像素风场景按要求保留；kicker 字号改 token（91ad4c90） | S | 否 |
+| FE-1g | 登录页 | 已完成：按 V4 亮色重做（Q4 已拍板）——token / 字号档 / 表单控件 / 44px 目标 / 焦点环，i18n 保留，像素风海洋场景保留为品牌背景；鉴权与 API 不变（de52e81c） | S | 否 |
 | **FE-2** | 视觉项未落地（总项） | 已完成 / 按拍板关闭 | L | 部分 |
 | FE-2a | Studio 暗色 | 已关闭（Q2 拍板：只做亮色，暗色保持 V3） | — | — |
 | FE-2b | IBM Plex 字体 | 已关闭（Q3 拍板：不引入，沿用设计文档字体） | — | — |
@@ -59,14 +59,14 @@ source_of_truth: code（dev@3aceb9b）
 | FE-4b | UserMenu 下拉的 Esc / 方向键 | 已完成（batch 1 PR，待合并） | S | **是** |
 | FE-4c | 退出绕过未保存守卫 | 已完成 | — | — |
 | FE-4d | 非 Studio 草稿未登记 dirty store | 已完成（batch 2，按 Q9 默认：仅弹窗，无页面级 blocker） | M | **是** |
-| **FE-5** | CI 截图闸仍 V3、无 V4 闸 | 部分完成：FE-5a 已完成；FE-5b 为可选项，未做 | M | **是** |
+| **FE-5** | CI 截图闸仍 V3、无 V4 闸 | 已完成：FE-5a + FE-5b | M | **是** |
 | FE-5a | 增加 Studio V4 截图矩阵（命名与产物） | 已完成（batch 1 PR，待合并） | S | **是** |
-| FE-5b | 可选：像素基线 `toHaveScreenshot` | 未开始 | M | 是（有字体一致性前提） |
+| FE-5b | 可选：像素基线 `toHaveScreenshot` | 已完成：7 张基线（登录 1440/390、Agents、Studio Build/Runs/Versions、Studio Build 390），字体随仓库注入、关动画、maxDiffPixelRatio 0.01；CI 在 Playwright 官方镜像中比对（e82a1adb） | M | 是 |
 | **FE-6** | 硬编码色 / 越档字号 / 无 lint（总项） | 已完成 | M | 部分 |
 | FE-6a | 登录页 41 行 hex + 19 处任意色值 | 已完成（batch 2，按 Q4 默认：只 token 化、视觉不变） | S | 是（与 FE-1g 取舍） |
 | FE-6b | 35 处 `text-[Npx]` 越档 | 已完成（9deda1b1、2542732b、91ad4c90）：全部归并到 token，`off-scale-px` 基线降为 0 | M | 否 |
 | FE-6c | 无 lint / 脚本强制 | 已完成（batch 1 PR，待合并） | S | **是** |
-| FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 部分完成（batch 1 PR）：①②③已处理，④ROADMAP 未动 | S | **是** |
+| FE-DOC-1 | 文档漂移订正（README "V4 稿已有暗色"、CURRENT_STATE 340/368 等） | 已完成：①②③ batch 1；④ ROADMAP 订正 f8fe897a | S | **是** |
 | **BE-1** | Java 侧 Trace 落库 | 已完成（1a–1e） | M | 部分 |
 | BE-1a | ERROR 无 DONE 的轮落库 | 已完成（batch 2） | M | **是** |
 | BE-1b | Portal 来源的 Trace 落库/可见性 | 已完成（batch 5，be52a1aa）：Portal 落库结构与时钟，不含节点 I/O，仅管理端可见 | M | 否（产品决策） |
@@ -493,21 +493,51 @@ owner 对开放问题的拍板（覆盖 `4.1 的保守默认）：
 
 - **FE-2c 拍板（按推荐执行）**：V4 圆角 / 字号档全站采用，均定义为 token。FE-6b 归并：10→`text-v4-micro`（10，不变）、10.5→`text-v4-2xs`（不变）、11→`text-v4-xs`（不变）、13→`text-v4-base`（13.5，+0.5）、19→`text-v4-title`（20，+1）。登录像素风场景保留；暗色保持现状；设计系统允许的 10 / 14 圆角不动。
 
-**V4 收尾时仍开放（非阻塞）**：FE-5b 像素基线（可选项，依赖字体一致性，IBM Plex 已决定不做）；FE-DOC-1 的 ④ ROADMAP 文档订正；Q4 登录页是否按 V4 重设计（现按现状收尾）；Q10 / Q11 流程与分支清理问题。
+**V4 收尾状态**：无开放项。原先的 4 条非阻塞尾项已于 2026-12-16 全部完成（owner："继续，都做"），见 §4.3。
+
+### 4.3 收尾执行记录（2026-12-16，直推 dev，无 PR）
+
+- **FE-DOC-1 ④**：ROADMAP 订正（last_verified、#110 / #127 / #153 已关、#152 仍开，新增 V4 / #148 / #294 行），f8fe897a。
+- **Q4 / FE-1g**：登录页 V4 亮色重做，新增 `e2e/11-login-v4.mock.spec.ts`（墨色主按钮、≥44px 目标、焦点可见、校验、390 布局、登录请求体与跳转），de52e81c。
+- **FE-5b**：像素基线 `pnpm test:e2e:visual`（`playwright.visual.config.ts`、`e2e/visual/`），CI 新增 `visual-baseline` job（`mcr.microsoft.com/playwright:v1.64.1-noble`，不走 apt）；主 job 浏览器安装加缓存，`--with-deps` 失败（packages.microsoft.com 403）时退回只装 Chromium，e82a1adb。升级 `@playwright/test` 时须同步镜像标签；有意改版时用 `--update-snapshots` 重生成并提交。
+- **Q11 分支清理**：12 条旧 harness 远端分支先打带注释 tag `archive/<分支名>` 推到 origin，核对 origin 上 tag 指向同一 SHA 后才删除远端分支。`dependabot/*` 等其他分支未动。
+
+| 分支 | 删除前 tip SHA | 归档 tag |
+|------|----------------|----------|
+| `feat/harness-lab-evals-api` | `ecd3c3b746f9c1181272eeab9bc8f30e510168cf` | `archive/feat/harness-lab-evals-api` |
+| `feat/harness-lab-java-proxy` | `9dd592edfb9719ece3b7adc68d033b4967815f5a` | `archive/feat/harness-lab-java-proxy` |
+| `feat/harness-lab-web` | `6382ab32e02cba25ea0d74c99e6459475772bb07` | `archive/feat/harness-lab-web` |
+| `feat/harness2-global-budget` | `f433c6ddf658ac577ffa6535a5c39a8b35cef0fd` | `archive/feat/harness2-global-budget` |
+| `feat/harness2-release-judge` | `31a88d182e0ca8f47e7c63b2f61a4e5d961ec4bb` | `archive/feat/harness2-release-judge` |
+| `feat/harness2-three-arm-experiment` | `b22a51f68043da260d9a282cec49afa88e63e8b4` | `archive/feat/harness2-three-arm-experiment` |
+| `fix/harness2-eval-release-gate` | `66855391558f63bfc65f2653a698fb01691b5bb9` | `archive/fix/harness2-eval-release-gate` |
+| `fix/harness2-evidence-usage` | `35bbf7899115779ea2db9141a6906ca25237ba54` | `archive/fix/harness2-evidence-usage` |
+| `fix/harness2-hardening` | `32bf6361be4bc22b74d112e38126a12e27c8e467` | `archive/fix/harness2-hardening` |
+| `fix/harness2-identity-binding` | `4d998bdf2661e8020629a2a0e0668709d7e77c0f` | `archive/fix/harness2-identity-binding` |
+| `fix/harness2-official-selection-reflect` | `18930b9f222bec07e687215dd8c67de47dcaa1ff` | `archive/fix/harness2-official-selection-reflect` |
+| `fix/harness2-review-batch` | `471ec771d22d3c07086c82f10dd92f607b9206c4` | `archive/fix/harness2-review-batch` |
+
+恢复某条分支（tag 是注释 tag，需取其指向的提交）：
+
+```bash
+git fetch origin tag archive/<分支名>
+git push origin 'refs/tags/archive/<分支名>^{commit}:refs/heads/<分支名>'
+```
+
 
 ## 5. 开放问题（需 owner 回答）
 
 - **Q1（FE-1a）** **已拍板（batch 5）**：以 DESIGN_SYSTEM / admin-web-design.mdc / Studio V4 样式为设计源（C）。 V4 稿怎么来：A AI 辅助出 6 张骨架稿 / B 你提供外部稿 / C 把 Studio 的壳外推到全局壳？推荐 A。
 - **Q2（FE-2a）** **已拍板（batch 5）**：只做亮色，不新做暗色。 Studio 暗色：①反相 zinc 新设计 ②继续沿用 V3 暗色（接受暗色仍是紫主色）③暂时禁用 Studio 皮肤的暗色分支。V4 原型无暗色稿。
 - **Q3（FE-2b）** **已拍板（batch 5）**：不引入 IBM Plex，沿用设计文档字体。 IBM Plex：§27 你曾拍板"本轮不引入"，现在是否仍要做？做的话仅 Studio 还是全局？接受等宽单元格变宽约 9% 吗？
-- **Q4（FE-6a / FE-1g）** 登录页近期会按 V4 重做吗？会的话 FE-6a 并入 FE-1g，不单做。
+- **Q4（FE-6a / FE-1g）** **已拍板并完成**：按 V4 亮色重做，像素场景保留（de52e81c）。 登录页近期会按 V4 重做吗？会的话 FE-6a 并入 FE-1g，不单做。
 - **Q5（BE-1b / FE-3d）** **已拍板并完成（batch 5）**：落库结构与时钟，仅管理端可见。（batch 4 暂按"不做"默认，见 §4.1）Portal 对话的 Trace：是否落库？是否让**终端用户**可见，还是只让管理端排障可见（推荐后者）？
 - **Q6（FE-4a）** **已拍板并完成（batch 5）**：接受 +16px。 接受 390 下 Playground 头为容纳模型行而增高 16px 吗？
 - **Q7（BE-1d）** **已拍板并完成（batch 5）**：摘录保留 30 天（可配），到期只清摘录。（batch 4 已按"仅 Preview + 脱敏 + 可配置截断"默认实施，保留期未定，见 §4.1）是否允许把工具入参/结果（可能含用户内容）落库？大小上限与保留期怎么定（提议每 span ≤2KB、整条 ≤64KB、保留 90 天）？
 - **Q8（BE-2b/2d）** **已拍板并完成（batch 5）**：加审计；保留期可配，默认不自动删除；正文仍不可读。（batch 4 已按"只给计数、不加 TTL/审计"默认实施，见 §4.1）管理员能否查看终端用户的记忆全文？是否需要 TTL 与删除审计？
 - **Q9（FE-4d）** 非 Studio 页面的草稿保护范围：只做 `FormDialog` 关闭确认，还是连页面级长表单一起做（会在全局挂 blocker）？
-- **Q10（流程）** 本文按仓库约定只是 DRAFT。是否把批 1–2 各条开成 GitHub Issue（#148 UoW-3/4、#294 已存在相关项，可挂靠）？本文要入库还是只作讨论稿？
-- **Q11（分支）** 14 条 12 月初的 `harness*` 远端分支与现 `dev` 历史**不共祖**（dev 已被压缩为 4 个提交）。它们是否已被 dev 吸收、可否清理？这决定 V4 收尾是否要为它们留 eval 通道。
+- **Q10（流程）** **已关闭**：本文入库并作为 V4 唯一跟踪源，不另开 Issue。 本文按仓库约定只是 DRAFT。是否把批 1–2 各条开成 GitHub Issue（#148 UoW-3/4、#294 已存在相关项，可挂靠）？本文要入库还是只作讨论稿？
+- **Q11（分支）** **已关闭**：实为 12 条 harness 分支（第 13 条匹配是 dependabot 依赖分支，不在范围），已打 `archive/*` tag 后删除，见 §4.3。 14 条 12 月初的 `harness*` 远端分支与现 `dev` 历史**不共祖**（dev 已被压缩为 4 个提交）。它们是否已被 dev 吸收、可否清理？这决定 V4 收尾是否要为它们留 eval 通道。
 
 ## 6. 核对方法（可复现）
 
