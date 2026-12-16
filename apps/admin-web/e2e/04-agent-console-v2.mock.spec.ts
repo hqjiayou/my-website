@@ -2303,3 +2303,22 @@ test.describe('FE-3e: Studio memory panel', () => {
     await expect(page.getByTestId('studio-cap-memory-trail')).toHaveText('Off · 3 items')
   })
 })
+
+test.describe('V5 Cmd-K (navigation only)', () => {
+  test('Ctrl+K opens the palette, filters menu pages and Enter navigates', async ({ page }) => {
+    await loginWithMocks(page)
+    await expect(page.locator('#admin-sidebar')).toBeVisible({ timeout: 20_000 })
+    await page.keyboard.press('Control+k')
+    const palette = page.getByTestId('command-menu')
+    await expect(palette).toBeVisible()
+    await palette.getByRole('combobox').fill('Roles')
+    await expect(palette.getByRole('option')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/system\/roles$/)
+    await expect(palette).toHaveCount(0)
+    await page.getByTestId('command-menu-trigger').click()
+    await expect(page.getByTestId('command-menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('command-menu')).toHaveCount(0)
+  })
+})

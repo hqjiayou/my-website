@@ -72,4 +72,11 @@ export default {
     clearHint: 'UI 設定のみ削除します。ログイン状態やトークンは保持されます。',
     clearConfirm: 'すべてのローカル UI 設定を既定値に戻しますか？',
   },
+  commandMenu: {
+    title: '移動…',
+    placeholder: 'ページを検索して移動',
+    empty: '一致するページがありません',
+    groupGo: '移動',
+    trigger: '検索',
+  },
 } as const

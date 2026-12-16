@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Menu, Settings2, X } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, Search, Settings2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,8 @@ import { useAuthStore } from '@/stores/authStore'
 import { useLayoutStore } from '@/stores/layout'
 import { resolveMenuTitle } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
+
+import { openCommandMenu } from './commandMenuEvents'
 import { Select } from '@/components/admin/select'
 
 /** 顶栏壳：面包屑/标题、密度、用户操作与外观设置（无全局假搜索）。 */
@@ -65,6 +67,16 @@ export function Header() {
           <b className="truncate font-semibold text-admin">{pageTitle}</b>
         </nav>
 
+        <button
+          type="button"
+          onClick={openCommandMenu}
+          data-testid="command-menu-trigger"
+          className="admin-focus-ring hidden h-v5-sm items-center gap-2 rounded-v5-sm border border-v5-border px-2.5 text-v5-sm text-v5-secondary transition-colors duration-[120ms] hover:bg-v5-hover sm:inline-flex"
+        >
+          <Search className="h-3.5 w-3.5" aria-hidden />
+          <span>{tLayout('commandMenu.trigger')}</span>
+          <kbd className="rounded-v5-xs border border-v5-border px-1 text-v5-label">⌘K</kbd>
+        </button>
         <UserMenu />
       </div>
     </header>

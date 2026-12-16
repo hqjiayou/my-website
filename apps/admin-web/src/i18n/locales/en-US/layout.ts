@@ -72,4 +72,11 @@ export default {
     clearHint: 'Clears UI preferences only. Sign-in and tokens are not affected.',
     clearConfirm: 'Reset all local UI settings to defaults?',
   },
+  commandMenu: {
+    title: 'Go to…',
+    placeholder: 'Search pages to jump to',
+    empty: 'No matching pages',
+    groupGo: 'Go to',
+    trigger: 'Search',
+  },
 } as const

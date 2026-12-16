@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 import { isAgentStudioPath } from '@/router/studioPath'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 
+import { CommandMenu } from './components/commandMenu'
 import { Header } from './components/header'
 import { MainContainer } from './components/mainContainer'
 import { Sidebar } from './components/sidebar'
@@ -28,6 +29,7 @@ export function AdminLayout() {
   return (
     <div className="h-dvh overflow-hidden bg-admin-page text-admin">
       <SystemThemeSync />
+      <CommandMenu />
       {studio ? null : <Sidebar />}
       <div
         className={cn(

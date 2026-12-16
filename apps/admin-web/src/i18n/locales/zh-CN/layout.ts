@@ -71,4 +71,11 @@ export default {
     clearHint: '仅清除 UI 偏好，不会退出登录或清除认证信息。',
     clearConfirm: '确定清除所有本地 UI 配置并恢复默认？',
   },
+  commandMenu: {
+    title: '跳转到…',
+    placeholder: '搜索页面并跳转',
+    empty: '没有匹配的页面',
+    groupGo: '跳转',
+    trigger: '搜索',
+  },
 } as const
