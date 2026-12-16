@@ -74,6 +74,7 @@ last_verified: 2026-10-30
 | `AGENT_RETRY_MAX_ATTEMPTS` | 否 | `1` | |
 | `AGENT_TRACE_IO_STORE_MAX_CHARS` | 否 | `4000` | admin 落库 Preview Trace 前，TOOL 节点 `input`/`output` 单字段字符上限（V4 BE-1d 兜底，超出截断加 `…[truncated]` 并标 `ioTruncated`）；`<=0` 不保留 I/O |
 | `AGENT_TRACE_IO_STORE_MAX_TOTAL_CHARS` | 否 | `64000` | 同上，整棵树 I/O 总字符预算；超出预算的节点 I/O 置 null 并标 `ioDropped` |
+| `AGENT_MEMORY_RETENTION_DAYS` | 否 | `0` | admin 记忆保留期（V4 BE-2d），单位天；`0`（默认）＝不自动删除。大于 0 时定时任务按 `created_at` 软删除超期的 `agent_user_memory`，并按 Agent 写一条 `RETENTION_PURGE` 审计（只记条数） |
 | `AI_MODEL_ENTRY_SECRET` | 否 | `local-dev-model-entry-secret`（`application-local.yml`） | 模型入口 api_key 的 AES-GCM 口令；生产必须换成独立口令。空则明文兼容旧行。模型入口双模式（KEY/CLI，Flyway V35）由后台「模型入口」维护，不走环境变量 |
 | `PROXY_SERVICES_BASE_URL` | 否 | `http://127.0.0.1:8317`（根 compose 的 admin 为 `http://proxy-services:8317`） | admin 访问 proxy-services 的根地址 |
 | `PROXY_INTERNAL_SERVICE_TOKEN` | 否 | 空；`application-local.yml` 与本地 Compose 默认 `（本地自设随机值，无默认值）` | 与 `services/proxy-services/.env` 同名变量相同，形式与 `AGENT_INTERNAL_SERVICE_TOKEN` 一致。Compose 把它注入进程为 `MANAGEMENT_PASSWORD`。空则后台只能看进程是否可达 |

@@ -75,6 +75,8 @@ mywebsite:
     # Preview Trace 节点 I/O 落库兜底（V4 BE-1d）：单字段字符上限 / 整棵树 I/O 总字符预算
     trace-io-max-chars: ${AGENT_TRACE_IO_STORE_MAX_CHARS:4000}
     trace-io-max-total-chars: ${AGENT_TRACE_IO_STORE_MAX_TOTAL_CHARS:64000}
+    # 记忆保留期（V4 BE-2d）：天数，0＝不自动删除（默认）
+    memory-retention-days: ${AGENT_MEMORY_RETENTION_DAYS:0}
   proxy-services:
     base-url: ${PROXY_SERVICES_BASE_URL:http://127.0.0.1:8317}
     management-key: ${PROXY_INTERNAL_SERVICE_TOKEN:}

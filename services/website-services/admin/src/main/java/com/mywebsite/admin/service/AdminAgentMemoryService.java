@@ -12,4 +12,8 @@ public interface AdminAgentMemoryService {
 
     /** BE-2b：记忆计数与时间元数据（不含正文，Q8 默认）。 */
     AdminAgentMemorySummaryDto summary(long agentId);
+
+    /** BE-2d：最近的记忆审计条目（新→旧）。 */
+    java.util.List<com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemoryAuditEntryDto> audit(
+            long agentId, int limit);
 }

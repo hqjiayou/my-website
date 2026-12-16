@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -47,6 +48,14 @@ public class AdminAgentMemoryController {
     @Operation(summary = "记忆治理摘要：条数 / 用户数 / 最近写入时间（不含正文，V4 BE-2b）")
     public ResponseEntity<HttpMessageBody<AdminAgentMemorySummaryDto>> summary(@PathVariable long agentId) {
         return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, memoryService.summary(agentId)));
+    }
+
+    @GetMapping("/memories/audit")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-prompt:read')")
+    @Operation(summary = "记忆审计：最近的查看摘要 / 改策略 / 保留期清理记录（不含正文，V4 BE-2d）")
+    public ResponseEntity<HttpMessageBody<java.util.List<com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemoryAuditEntryDto>>>
+            audit(@PathVariable long agentId, @RequestParam(defaultValue = "50") int limit) {
+        return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, memoryService.audit(agentId, limit)));
     }
 
     @PutMapping("/memory-policy")

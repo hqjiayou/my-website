@@ -14,6 +14,7 @@ DELETE FROM agent_ai_message;
 DELETE FROM agent_ai_conversation_share;
 DELETE FROM agent_ai_conversation;
 DELETE FROM agent_user_memory;
+DELETE FROM agent_memory_audit_log;
 DELETE FROM agent_user;
 DELETE FROM agent_ai_knowledge_document;
 DELETE FROM agent_ai_knowledge_base_subscription;

@@ -31,18 +31,21 @@ public class AdminAgentMemoryServiceImpl implements AdminAgentMemoryService {
 
     private final AdminAgentMapper agentMapper;
     private final AgentUserMemoryMapper memoryMapper;
+    private final AdminAgentMemoryAuditLog auditLog;
 
-    public AdminAgentMemoryServiceImpl(AdminAgentMapper agentMapper, AgentUserMemoryMapper memoryMapper) {
+    public AdminAgentMemoryServiceImpl(
+            AdminAgentMapper agentMapper, AgentUserMemoryMapper memoryMapper, AdminAgentMemoryAuditLog auditLog) {
         this.agentMapper = agentMapper;
         this.memoryMapper = memoryMapper;
+        this.auditLog = auditLog;
     }
 
     /**
      * Q8 默认：管理端看不到记忆正文与用户标识，只有计数与最近写入时间；
-     * 查看 / 删除正文须另行决策（届时走独立权限码 + 审计）。
+     * 查看 / 删除正文须另行决策（届时走独立权限码 + 审计）。每次查看记一条 VIEW_SUMMARY 审计（BE-2d）。
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public AdminAgentMemorySummaryDto summary(long agentId) {
         AdminAgentEntity agent = requireAgent(agentId);
         long memoryCount = memoryMapper.selectCount(
@@ -65,8 +68,17 @@ public class AdminAgentMemoryServiceImpl implements AdminAgentMemoryService {
                             .last("LIMIT 1"));
             lastCreatedAt = latest.isEmpty() ? null : latest.get(0).getCreatedAt();
         }
+        auditLog.recordByCurrentAdmin(agentId, AdminAgentMemoryAuditLog.VIEW_SUMMARY, "count=" + memoryCount);
         return new AdminAgentMemorySummaryDto(
                 AgentMemoryModes.normalize(agent.getMemoryMode()), memoryCount, userCount, lastCreatedAt);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<com.mywebsite.admin.dto.AdminAgentMemoryDtos.AdminAgentMemoryAuditEntryDto> audit(
+            long agentId, int limit) {
+        requireAgent(agentId);
+        return auditLog.recent(agentId, limit);
     }
 
     @Override
@@ -80,11 +92,13 @@ public class AdminAgentMemoryServiceImpl implements AdminAgentMemoryService {
     public AdminAgentMemoryPolicyDto updatePolicy(long agentId, String memoryMode) {
         AdminAgentEntity agent = requireAgent(agentId);
         String normalized = AgentMemoryModes.normalize(memoryMode);
+        String previous = AgentMemoryModes.normalize(agent.getMemoryMode());
         agent.setMemoryMode(normalized);
         if (agentMapper.updateById(agent) == 0) {
             throw new BusinessException(ErrorCode.CONFLICT);
         }
         log.info("agent {} memory mode set to {}", agentId, normalized);
+        auditLog.recordByCurrentAdmin(agentId, AdminAgentMemoryAuditLog.UPDATE_POLICY, previous + " -> " + normalized);
         return new AdminAgentMemoryPolicyDto(normalized);
     }
 
