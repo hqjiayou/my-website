@@ -101,4 +101,29 @@ test.describe('V5 list template (users)', () => {
     await page.goto('/system/users')
     await expect(page.getByRole('button', { name: 'Retry' }).first()).toBeVisible()
   })
+
+  test('390: rows render as cards with labelled fields and no horizontal overflow', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/system/users')
+    const table = page.locator('table.admin-data-table-v5')
+    const row = table.locator('tbody tr', { hasText: 'alice' })
+    await expect(row).toBeVisible()
+    await expect(table.locator('thead')).toBeHidden()
+    expect(await row.evaluate((el) => getComputedStyle(el).display)).toBe('grid')
+    await expect(row.locator('td[data-mobile="field"][data-label="Email"]')).toContainText('alice@example.com')
+    // 勾选 / 标题 / 操作同一行
+    const [check, title, actions] = await Promise.all([
+      row.locator('td[data-mobile="select"]').boundingBox(),
+      row.locator('td[data-mobile="title"]').boundingBox(),
+      row.locator('td[data-mobile="actions"]').boundingBox(),
+    ])
+    expect(Math.abs((check?.y ?? 0) - (title?.y ?? 0))).toBeLessThan(8)
+    expect(Math.abs((actions?.y ?? 0) - (title?.y ?? 0))).toBeLessThan(8)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBe(0)
+    // 搜索框占满一行
+    const search = await page.getByTestId('list-search').boundingBox()
+    expect(search?.width ?? 0).toBeGreaterThan(300)
+  })
 })

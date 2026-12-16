@@ -124,7 +124,7 @@ export function ListToolbar({
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="list-toolbar" role="toolbar">
       {search ? (
-        <label className="relative">
+        <label className="relative w-full sm:w-auto">
           <span className="sr-only">{search.placeholder}</span>
           <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-v5-tertiary" aria-hidden />
           <input
@@ -140,7 +140,7 @@ export function ListToolbar({
                 setDraft('')
               }
             }}
-            className={cn(v5FieldClass, 'w-60 pl-7')}
+            className={cn(v5FieldClass, 'w-full pl-7 sm:w-60')}
           />
         </label>
       ) : null}

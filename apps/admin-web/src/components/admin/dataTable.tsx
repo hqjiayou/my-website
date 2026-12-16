@@ -77,6 +77,18 @@ const pageButtonClass =
  * 能力底座表体：旧调用（仅 columns/data/pagination/loading/error/empty）保持行为不变。
  * 排序/选择/空态种类通过可选 props 启用；业务筛选与权限留在页面层。
  */
+/** V5 <640 卡片：首列为标题，id=actions 为右上操作，其余为「标签：值」行；可用 column.mobile 覆盖。 */
+function mobileRole<T>(column: DataTableColumnDef<T>, index: number) {
+  if (column.mobile) return column.mobile
+  if (column.id === 'actions') return 'actions'
+  return index === 0 ? 'title' : 'field'
+}
+
+function mobileLabel<T>(column: DataTableColumnDef<T>) {
+  if (column.mobileLabel != null) return column.mobileLabel
+  return typeof column.header === 'string' ? column.header : undefined
+}
+
 export function DataTable<T>({
   columns,
   data,
@@ -275,7 +287,7 @@ export function DataTable<T>({
                     }
                   >
                     {showSelection ? (
-                      <td onClick={(event) => event.stopPropagation()}>
+                      <td data-mobile="select" onClick={(event) => event.stopPropagation()}>
                         <input
                           type="checkbox"
                           className="admin-check"
@@ -299,10 +311,12 @@ export function DataTable<T>({
                         />
                       </td>
                     ) : null}
-                    {columns.map((column) => (
+                    {columns.map((column, columnIndex) => (
                       <td
                         key={column.id}
                         className={cn('admin-table-row', column.className)}
+                        data-mobile={density ? mobileRole(column, columnIndex) : undefined}
+                        data-label={density ? mobileLabel(column) : undefined}
                       >
                         {column.cell(row)}
                       </td>

@@ -38,6 +38,10 @@ export interface DataTableColumnDef<T> {
   hideable?: boolean
   /** 默认是否显示；默认 true。 */
   defaultVisible?: boolean
+  /** V5 <640 卡片里的角色：title 标题 / field 标签行 / actions 右上 / hidden 不显示。默认首列 title、id=actions 为 actions。 */
+  mobile?: 'title' | 'field' | 'actions' | 'hidden'
+  /** 卡片标签行的标签；默认取字符串 header。 */
+  mobileLabel?: string
 }
 
 export interface TableRowAction<T> {

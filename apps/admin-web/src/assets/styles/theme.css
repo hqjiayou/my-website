@@ -903,6 +903,90 @@ html[data-density='compact'] {
   outline-offset: -2px;
 }
 
+/*
+ * V5 移动端卡片表（DESIGN_SYSTEM v5 §4 / §11.7）：<640 时 .admin-data-table-v5 每行变一张卡片。
+ * 网格三列：[勾选] [标题 / 字段] [操作]；字段行为「标签 … 值」，标签取 td[data-label]；空 / 错误 / 骨架行占满整行。
+ */
+@media (max-width: 639.98px) {
+  .admin-data-table.admin-data-table-v5,
+  .admin-data-table.admin-data-table-v5 tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-data-table.admin-data-table-v5 thead {
+    display: none;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 4px;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 12px;
+    border: 1px solid var(--v5-border);
+    border-radius: var(--radius-v5-md);
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td:nth-child(n) {
+    display: block;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td:not([data-mobile]) {
+    grid-column: 1 / -1;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td[data-mobile='select'] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td[data-mobile='title'] {
+    grid-column: 2;
+    grid-row: 1;
+    font-weight: 500;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody tr:not(:has(td[data-mobile='select'])) td[data-mobile='title'] {
+    grid-column: 1 / 3;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td[data-mobile='actions'] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td[data-mobile='field'] {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td[data-mobile='field']::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--v5-text-tertiary);
+    font-size: 12px;
+    text-align: left;
+  }
+
+  .admin-data-table.admin-data-table-v5 tbody td[data-mobile='hidden'] {
+    display: none;
+  }
+}
+
 /* V5 P0-5：<640 时表格保持最小宽度 40rem，由外层 overflow-x-auto 横向滚动，不再把列挤成一字一行。 */
 @media (max-width: 639.98px) {
   .admin-data-table {
