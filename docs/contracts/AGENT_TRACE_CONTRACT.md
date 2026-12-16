@@ -74,8 +74,8 @@ last_verified: 2026-12-16
 
 - Portal 用户侧完整 Trace（Portal 节点 I/O 不采集）
 - ERROR 轮（无 DONE）落库
-- 跨轮 Trace / Conversations 冒充 Trace / Rollback
+- Conversations 冒充 Trace / Rollback
 
-已落地：Python 生产 DONE.trace；Java Preview `agent_meta.trace` 落库／读回；admin-web 有真实 spans 才画轻量树（禁止假 PREPARE/MODEL）；Preview TOOL 节点 I/O 摘录（BE-1d）。
+已落地：Python 生产 DONE.trace；Java Preview `agent_meta.trace` 落库／读回；admin-web 有真实 spans 才画轻量树（禁止假 PREPARE/MODEL）；Preview TOOL 节点 I/O 摘录（BE-1d）；跨轮读 `GET .../conversations/{conversationId}/traces` 逐轮返回已落库 trace（BE-1c，不建表，见 ADMIN_API_CONTRACT）。
 
 实现与测：Python `schemas/trace.py` / `run_trace.py` / `tests/test_trace_contract.py`；Java `AgentTrace` + Preview `agent_meta.trace` 落库／`GET .../messages` 读回（`AdminAiManagementMvcTest`、`AgentTraceWireTest`）；admin-web Inspector / e2e `04`。

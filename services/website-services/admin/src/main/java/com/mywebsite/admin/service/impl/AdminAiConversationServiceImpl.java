@@ -6,6 +6,7 @@ import com.mywebsite.admin.constant.AdminAgentMessageKeys;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListItemDto;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListQuery;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiMessageDto;
+import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiTurnTraceDto;
 import com.mywebsite.admin.entity.AdminAiConversationEntity;
 import com.mywebsite.admin.entity.AdminAiMessageEntity;
 import com.mywebsite.admin.mapper.AdminAiConversationMapper;
@@ -89,19 +90,35 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
 
     @Override
     public List<AdminAiMessageDto> listMessages(long agentId, long conversationId) {
+        return selectConversationMessages(agentId, conversationId).stream()
+                .map(this::toMessage)
+                .toList();
+    }
+
+    @Override
+    public List<AdminAiTurnTraceDto> listTraces(long agentId, long conversationId) {
+        return selectConversationMessages(agentId, conversationId).stream()
+                .filter(message -> AdminAiMessageEntity.ROLE_ASSISTANT.equals(message.getRole()))
+                .map(message -> {
+                    AgentRunMeta meta = readAgentMeta(message);
+                    return meta == null || meta.trace() == null
+                            ? null
+                            : new AdminAiTurnTraceDto(message.getId(), message.getCreatedAt(), meta.trace());
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
+    private List<AdminAiMessageEntity> selectConversationMessages(long agentId, long conversationId) {
         requireSite(agentId);
         AdminAiConversationEntity conversation = conversationMapper.selectById(conversationId);
         if (conversation == null || !Long.valueOf(agentId).equals(conversation.getAgentId())) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
-        return messageMapper
-                .selectList(new LambdaQueryWrapper<AdminAiMessageEntity>()
-                        .eq(AdminAiMessageEntity::getConversationId, conversationId)
-                        .eq(AdminAiMessageEntity::getAgentId, agentId)
-                        .orderByAsc(AdminAiMessageEntity::getId))
-                .stream()
-                .map(this::toMessage)
-                .toList();
+        return messageMapper.selectList(new LambdaQueryWrapper<AdminAiMessageEntity>()
+                .eq(AdminAiMessageEntity::getConversationId, conversationId)
+                .eq(AdminAiMessageEntity::getAgentId, agentId)
+                .orderByAsc(AdminAiMessageEntity::getId));
     }
 
     @Override

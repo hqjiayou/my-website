@@ -3,6 +3,7 @@ package com.mywebsite.admin.controller;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListItemDto;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListQuery;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiMessageDto;
+import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiTurnTraceDto;
 import com.mywebsite.admin.service.AdminAiConversationService;
 import com.mywebsite.common.api.HttpMessageBody;
 import com.mywebsite.common.api.ResponseMessages;
@@ -50,5 +51,14 @@ public class AdminAiConversationController {
             @PathVariable long agentId, @PathVariable long conversationId) {
         return ResponseEntity.ok(new HttpMessageBody<>(
                 ResponseMessages.SUCCESS, adminAiConversationService.listMessages(agentId, conversationId)));
+    }
+
+    @GetMapping("/{conversationId}/traces")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @Operation(summary = "站点 AI 会话跨轮 Trace（只读，按助手消息升序；无 trace 的轮次不出现）")
+    public ResponseEntity<HttpMessageBody<List<AdminAiTurnTraceDto>>> traces(
+            @PathVariable long agentId, @PathVariable long conversationId) {
+        return ResponseEntity.ok(new HttpMessageBody<>(
+                ResponseMessages.SUCCESS, adminAiConversationService.listTraces(agentId, conversationId)));
     }
 }

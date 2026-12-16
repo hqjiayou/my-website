@@ -1134,6 +1134,56 @@ class AdminAiManagementMvcTest extends AbstractAdminSpringBootTest {
     }
 
     @Test
+    void conversationTracesListsTurnTracesAscendingAndSkipsTurnsWithoutTrace() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        createPreviewEntry(token, agentId, "preview-traces", "openai:muse-wonder-1.0", true);
+        stubPreviewDoneWithTrace("first", traceJson("019a0000-0000-7000-8000-0000000000c1", "root-c1"));
+        long conversationId = conversationIdFrom(streamPreview(token, agentId, "{\"message\":\"one\"}"));
+        stubPreviewDone("no trace turn");
+        streamPreview(token, agentId, "{\"message\":\"two\",\"conversationId\":" + conversationId + "}");
+        stubPreviewDoneWithTrace("third", traceJson("019a0000-0000-7000-8000-0000000000c3", "root-c3"));
+        streamPreview(token, agentId, "{\"message\":\"three\",\"conversationId\":" + conversationId + "}");
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/traces")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].trace.traceId").value("019a0000-0000-7000-8000-0000000000c1"))
+                .andExpect(jsonPath("$.data[1].trace.traceId").value("019a0000-0000-7000-8000-0000000000c3"))
+                .andExpect(jsonPath("$.data[0].messageId").isNumber())
+                .andExpect(jsonPath("$.data[0].createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.data[1].trace.conversationId").value(String.valueOf(conversationId)));
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/999999/traces")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void conversationTracesIsEmptyWhenNoTurnHasTrace() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createSite(token);
+        createPreviewEntry(token, agentId, "preview-traces-empty", "openai:muse-wonder-1.0", true);
+        stubPreviewDone("plain");
+        long conversationId = conversationIdFrom(streamPreview(token, agentId, "{\"message\":\"hi\"}"));
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/ai/conversations/" + conversationId + "/traces")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    private static String traceJson(String traceId, String rootSpanId) {
+        return """
+                {"traceId":"%s","schemaVersion":1,"source":"ADMIN_PREVIEW","status":"completed",
+                 "startedAt":"2026-12-10T12:00:00.000Z","rootSpanId":"%s",
+                 "spans":[{"spanId":"%s","parentSpanId":null,"kind":"AGENT","name":"Agent execution",
+                           "status":"ok","attributes":{},"input":null,"output":null}]}
+                """.formatted(traceId, rootSpanId, rootSpanId);
+    }
+
+    @Test
     void previewDoneWithoutToolsPersistsAgentRootOnly() throws Exception {
         String token = tokenFor(500L);
         long agentId = createSite(token);

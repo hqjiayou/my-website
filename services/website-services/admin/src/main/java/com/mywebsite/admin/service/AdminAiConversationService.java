@@ -3,6 +3,7 @@ package com.mywebsite.admin.service;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListItemDto;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListQuery;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiMessageDto;
+import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiTurnTraceDto;
 import com.mywebsite.agent.dto.AgentRunMeta;
 import com.mywebsite.common.page.PageResult;
 import java.util.List;
@@ -12,6 +13,9 @@ public interface AdminAiConversationService {
     PageResult<AdminAiConversationListItemDto> listConversations(long agentId, AdminAiConversationListQuery query);
 
     List<AdminAiMessageDto> listMessages(long agentId, long conversationId);
+
+    /** 会话内各轮的 Trace（只含带 trace 的助手消息，按消息 id 升序；V4 BE-1c）。 */
+    List<AdminAiTurnTraceDto> listTraces(long agentId, long conversationId);
 
     void softDeleteByAgentId(long agentId);
 
