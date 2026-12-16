@@ -96,11 +96,11 @@ const STUDIO_TOUCH_TARGET_ICON_X_CLASS = 'max-sm:before:-inset-x-1'
 
 /** Studio 左栏专用：贴 prototype .nav / .agent-item 密度，不走全局侧栏 admin-nav-item 的 density min-height。 */
 const railItemClass =
-  'admin-focus-ring flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-[13px] font-medium text-admin-muted transition-colors hover:bg-sidebar-accent/55'
+  'admin-focus-ring flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-v4-base font-medium text-admin-muted transition-colors hover:bg-sidebar-accent/55'
 
 function RailLabel({ children }: { children: string }) {
   return (
-    <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-admin-muted">{children}</p>
+    <p className="px-2 pb-2 text-v4-micro font-semibold uppercase tracking-[0.06em] text-admin-muted">{children}</p>
   )
 }
 

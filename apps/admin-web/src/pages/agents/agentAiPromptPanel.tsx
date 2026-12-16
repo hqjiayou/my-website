@@ -241,7 +241,7 @@ export function AgentAiPromptPanel({
   const advancedFields = (
     <div className={cn('space-y-5', studio ? 'pt-2' : '')}>
       <div className="grid gap-1.5">
-        <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
+        <label className="text-v4-base font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
           {t('prompts.temperature')}
         </label>
         <input
@@ -277,13 +277,13 @@ export function AgentAiPromptPanel({
       </div>
 
       <div className="grid gap-1.5">
-        <label className="text-[13px] font-semibold text-admin">{t('prompts.sourceLabel')}</label>
+        <label className="text-v4-base font-semibold text-admin">{t('prompts.sourceLabel')}</label>
         <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
         <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
       </div>
 
       <div className="grid gap-1.5">
-        <label className="text-[13px] font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
+        <label className="text-v4-base font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
           {t('prompts.templateLabel')}
         </label>
         <select
@@ -349,7 +349,7 @@ export function AgentAiPromptPanel({
       </div>
 
       <div className="grid gap-1.5">
-        <label className="text-[13px] font-semibold text-admin">{t('prompts.debugBehavior')}</label>
+        <label className="text-v4-base font-semibold text-admin">{t('prompts.debugBehavior')}</label>
         <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
         {hideDebugLink ? null : (
           <Link to={ROUTES.apps.agent(agentId)} className={cn(adminSecondaryButtonClass, 'w-fit')}>
@@ -365,7 +365,7 @@ export function AgentAiPromptPanel({
       {studio ? null : (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">
+            <h2 className="text-v4-title font-semibold tracking-[-0.25px] text-admin">
               {t('prompts.systemPrompt')}
             </h2>
             <p className="mt-0.5 text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>

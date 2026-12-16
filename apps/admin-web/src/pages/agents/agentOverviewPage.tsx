@@ -81,7 +81,7 @@ function ChainPill({ index, slot, missingLabel }: { index: number; slot: ChainSl
     >
       <span
         className={cn(
-          'flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+          'flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-v4-xs font-semibold tabular-nums',
           primary ? 'bg-primary text-primary-foreground' : 'bg-admin-surface-muted text-admin-muted',
         )}
       >
@@ -89,7 +89,7 @@ function ChainPill({ index, slot, missingLabel }: { index: number; slot: ChainSl
       </span>
       <span className="truncate text-xs font-medium text-admin">{name}</span>
       {model !== name ? (
-        <span className={cn('truncate font-mono text-[11px]', entry ? 'text-admin-muted' : 'text-warning-emphasis')}>
+        <span className={cn('truncate font-mono text-v4-xs', entry ? 'text-admin-muted' : 'text-warning-emphasis')}>
           {model}
         </span>
       ) : null}

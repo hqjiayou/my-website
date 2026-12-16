@@ -60,7 +60,7 @@ function BuildSection({ title, action, children }: { title: string; action?: Rea
 function ModeChip({ mode, label, detail }: { mode: AiChainMode; label: string; detail?: string }) {
   return (
     <span className="inline-flex min-w-0 max-w-full items-baseline gap-1.5">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.04em] text-admin-muted">{mode}</span>
+      <span className="shrink-0 text-v4-micro font-semibold uppercase tracking-[0.04em] text-admin-muted">{mode}</span>
       <span className="min-w-0 truncate text-sm font-medium text-admin">{label}</span>
       {detail ? <span className="hidden min-w-0 truncate text-xs text-admin-muted sm:inline">{detail}</span> : null}
     </span>

@@ -324,7 +324,7 @@ function PreviewMessage() {
       <span
         className={
           isUser
-            ? 'admin-avatar h-7 w-7 text-[11px]'
+            ? 'admin-avatar h-7 w-7 text-v4-xs'
             : 'inline-grid h-7 w-7 place-items-center rounded-lg border border-admin bg-[rgb(var(--accent-muted))] text-primary'
         }
         aria-hidden
@@ -1082,7 +1082,7 @@ function PreviewChatThread({
                     <span
                       className={
                         isUser
-                          ? 'admin-avatar h-7 w-7 text-[11px]'
+                          ? 'admin-avatar h-7 w-7 text-v4-xs'
                           : 'inline-grid h-7 w-7 place-items-center rounded-lg border border-admin bg-[rgb(var(--accent-muted))] text-primary'
                       }
                       aria-hidden

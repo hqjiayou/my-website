@@ -178,7 +178,7 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
     >
       <div className="flex items-center justify-between gap-3 text-xs">
         <span className="font-medium text-admin">{label}</span>
-        <span className="rounded border border-admin px-1.5 py-px text-[10.5px] leading-4 text-admin">
+        <span className="rounded border border-admin px-1.5 py-px text-v4-2xs leading-4 text-admin">
           {t('studio.versions.diffChanged')}
         </span>
       </div>
@@ -695,7 +695,7 @@ export function AgentStudioVersionsPane() {
   return (
     <section className="max-w-[44rem]">
       <header className="mb-3">
-        <h2 className="text-[19px] font-semibold tracking-[-0.25px] text-admin">{t('studio.versions.title')}</h2>
+        <h2 className="text-v4-title font-semibold tracking-[-0.25px] text-admin">{t('studio.versions.title')}</h2>
       </header>
 
       <div className="overflow-hidden rounded-md border border-admin" role="list" aria-label={t('studio.versions.listLabel')}>
@@ -711,7 +711,7 @@ export function AgentStudioVersionsPane() {
             </span>
             <span
               className={cn(
-                'rounded border px-1.5 py-px text-[10.5px] leading-4',
+                'rounded border px-1.5 py-px text-v4-2xs leading-4',
                 hasUnsaved ? 'border-admin text-admin-muted' : 'border-foreground/35 text-admin',
               )}
             >
@@ -799,7 +799,7 @@ export function AgentStudioVersionsPane() {
                 <span className="font-mono text-xs text-admin">r{item.revisionNo}</span>
                 <span className="text-sm text-admin">{t('studio.versions.publishedLabel')}</span>
                 {item.live ? (
-                  <span className="rounded border border-foreground/35 px-1.5 py-px text-[10.5px] leading-4 text-admin">
+                  <span className="rounded border border-foreground/35 px-1.5 py-px text-v4-2xs leading-4 text-admin">
                     {t('studio.versions.badgeLive')}
                   </span>
                 ) : null}

@@ -374,7 +374,7 @@ export function AgentAiDebugInspector({
             </button>
           </header>
         )}
-        <div className={cn('min-h-0 flex-1 overflow-y-auto text-sm', embedded && 'text-[13px]')}>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto text-sm', embedded && 'text-v4-base')}>
           {/* 分区：本轮执行优先；调试参数 / Skills / MCP·Todo·定位在 embedded 时更紧凑、默认可收起 */}
           <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
             <button

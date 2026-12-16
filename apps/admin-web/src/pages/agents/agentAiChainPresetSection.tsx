@@ -216,7 +216,7 @@ function ChainModeRow({
                       </span>
                     ) : null}
                     <span className="truncate text-sm font-medium text-admin">{entryName}</span>
-                    <span className="shrink-0 rounded-md border border-admin px-1.5 py-0.5 font-mono text-[10px] uppercase text-admin-muted">
+                    <span className="shrink-0 rounded-md border border-admin px-1.5 py-0.5 font-mono text-v4-micro uppercase text-admin-muted">
                       {entry?.mode ?? mode}
                     </span>
                     {isPrimary ? (

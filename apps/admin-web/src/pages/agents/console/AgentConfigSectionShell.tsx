@@ -44,7 +44,7 @@ export function AgentConfigSectionShell({
             {showTitle ? (
               <h2
                 data-testid="agent-config-page-title"
-                className="text-[19px] font-semibold tracking-[-0.25px] text-admin"
+                className="text-v4-title font-semibold tracking-[-0.25px] text-admin"
               >
                 {title}
               </h2>
