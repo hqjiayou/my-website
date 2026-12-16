@@ -238,12 +238,15 @@ export function AgentWorkspaceLayout() {
     <>
       <div className={cn('admin-page-fill h-full bg-admin-workspace', STUDIO_SKIN_CLASS)}>
         {/* 顶栏：品牌 · 面包屑 · Draft 态 · Playground 开关 · Publish（dirty / 无权限时禁用）· 账户菜单 */}
-        <header className="flex h-11 shrink-0 items-center gap-3 border-b border-admin bg-admin-surface px-3.5">
+        <header
+          className="flex h-11 shrink-0 items-center gap-3 border-b border-v5-border px-3.5"
+          style={{ background: 'var(--header-background)' }}
+        >
           {/* <sm 只留图标：顶栏右侧多了账户菜单，dirty 时「Draft · unsaved」+ 三个控件放不下，品牌字样让位（aria-label 保名）。 */}
           <Link
             to={ROUTES.apps.sites}
             aria-label={t('studio.brand')}
-            className="admin-focus-ring flex shrink-0 items-center gap-2 rounded-sm text-sm font-semibold text-admin"
+            className="admin-focus-ring flex shrink-0 items-center gap-2 rounded-sm text-sm font-semibold text-admin lg:hidden"
           >
             <span className="inline-grid h-[18px] w-[18px] place-items-center rounded bg-primary text-primary-foreground">
               <Bot className="h-3 w-3" aria-hidden />
@@ -312,7 +315,7 @@ export function AgentWorkspaceLayout() {
           )}
         >
           {/* 左栏：Workspace 资源 + Agent 切换（沿用聚合列表；离开经 Link，由未保存守卫拦截） */}
-          <aside className="hidden min-h-0 flex-col overflow-hidden border-r border-admin bg-admin-surface-muted lg:flex">
+          <aside className="hidden min-h-0 flex-col overflow-hidden border-r border-v5-border bg-admin-sidebar lg:flex">
             <nav
               aria-label={t('studio.rail.workspace')}
               data-testid="studio-rail-workspace"

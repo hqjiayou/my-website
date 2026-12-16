@@ -261,22 +261,29 @@ html[data-primary-color='orange']:not(.dark) {
 :root:not(.dark),
 :root:not(.dark)[data-primary-color],
 :root:not(.dark) .studio-skin-v4 {
-  --primary: 24 24 27; /* v4 --ink #18181b */
+  /* V5 亮色（取代 FE-1b 的 V4 墨色皮肤）：墨色 #1C1D1F、侧栏 #F9F9FA、黑色 8/12/14% 发丝线、蓝色只用于焦点环。 */
+  --background: 255 255 255;
+  --workspace-background: 255 255 255;
+  --workspace-surface: 255 255 255;
+  --card-muted: 249 249 250;
+  --primary: 28 29 31;
   --primary-foreground: 255 255 255;
-  --foreground: 24 24 27;
-  --sidebar-foreground: 63 63 70; /* v4 --ink-2 #3f3f46 */
-  /* zinc-600：v4 的 zinc-500 (#71717a) 压在 hover / active 上只有 4.12 / 3.81，不过 AA */
+  --foreground: 28 29 31;
+  --popover-foreground: 28 29 31;
+  --secondary-foreground: 28 29 31;
+  --sidebar: 249 249 250;
+  --sidebar-foreground: 63 64 67;
+  /* 次文字：V5 规范 60% 墨色压在选中/悬停底上不到 4.5:1，保留 V4 已核过 AA 的 82 82 91（约 7.7:1） */
   --muted-foreground: 82 82 91;
-  --border: 212 212 216; /* v4 --line-strong #d4d4d8（对白 1.48，V3 为 1.31） */
-  --border-subtle: 228 228 231; /* v4 --line #e4e4e7 */
-  --input: 212 212 216;
-  --navigation-active: 228 228 231; /* 去掉 V3 偏紫色相 */
-  --sidebar-accent: 228 228 231;
-  /* accent 三件套 V3 是紫（Playground 头像用 accent-muted），中性化 */
-  --accent: 244 244 245;
-  --accent-foreground: 24 24 27;
-  --accent-muted: 244 244 245;
-  --ring: rgb(82 82 91); /* v4 --focus #52525b，对白 7.73 */
+  --border: 224 224 225; /* 黑 12% */
+  --border-subtle: 235 235 236; /* 黑 8% */
+  --input: 219 219 220; /* 黑 14% */
+  --navigation-active: 240 240 240; /* 黑 6% */
+  --sidebar-accent: 240 240 240;
+  --accent: 245 245 245;
+  --accent-foreground: 28 29 31;
+  --accent-muted: 245 245 245;
+  --ring: rgb(47 111 223); /* V5 焦点蓝 #2F6FDF，对白 4.9 */
 }
 
 /*

@@ -1,10 +1,11 @@
 import { Bot, ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
 import { cn } from '@/lib/cn'
+import { ROUTES } from '@/router/config/routePaths'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useLayoutStore } from '@/stores/layout'
@@ -32,7 +33,7 @@ function useDesktopSidebar() {
 }
 
 /** 左侧导航壳（含移动端遮罩）。菜单数据与展示名均来自 auth/me（与菜单管理同源）。 */
-export function Sidebar() {
+export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {}) {
   const location = useLocation()
   const { t: tLayout } = useTranslation('layout')
   const { isSidebarOpen, closeSidebar } = useLayoutStore()
@@ -45,7 +46,8 @@ export function Sidebar() {
     [menus, tNav],
   )
   const desktop = useDesktopSidebar()
-  const compact = sidebarCollapsed && desktop
+  // V5：Agent Studio 路径与平台页共用同一侧栏，Studio 内固定为 52 图标栏（Studio 自己的 Agent 列表在其左栏）
+  const compact = (sidebarCollapsed || forceCompact) && desktop
   const asideRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
@@ -191,7 +193,18 @@ export function Sidebar() {
           )}
         >
           {/* 折叠态只留展开钮，避免 64 宽下 AC 与箭头叠在一起 */}
-          {compact ? (
+          {compact && forceCompact ? (
+            <Link
+              to={ROUTES.apps.sites}
+              className="admin-focus-ring inline-flex rounded-v5-xs"
+              aria-label={tLayout('sidebar.title')}
+              title={tLayout('sidebar.title')}
+            >
+              <span className="admin-brand-mark" aria-hidden>
+                <Bot className="h-3.5 w-3.5" />
+              </span>
+            </Link>
+          ) : compact ? (
             <button
               type="button"
               onClick={() => setSidebarCollapsed(false)}

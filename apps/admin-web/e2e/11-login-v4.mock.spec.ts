@@ -25,7 +25,7 @@ test.describe('Login V4 (FE-1g)', () => {
     await openLogin(page, 1440, 900)
     const submit = page.locator('button[type="submit"]')
     // 亮色 V4 墨色主按钮
-    expect(await submit.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(24, 24, 27)')
+    expect(await submit.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(28, 29, 31)')
     expect((await box(page, '#username')).height).toBeGreaterThanOrEqual(44)
     expect((await box(page, '#password')).height).toBeGreaterThanOrEqual(44)
     expect((await submit.boundingBox())!.height).toBeGreaterThanOrEqual(44)

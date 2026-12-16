@@ -37,7 +37,7 @@ test.describe('Agent Config PR-4.1 (mock API)', () => {
   test('browser back is blocked by unsaved draft; stay keeps URL, discard leaves without loop', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent/config/models')
-    await page.getByRole('link', { name: 'Prompt' }).first().click()
+    await page.getByRole('link', { name: 'Prompt', exact: true }).first().click()
     await expect(page).toHaveURL(/\/config\/prompt/)
     await expect(page.getByRole('heading', { name: /System Prompt|系统提示/i })).toBeVisible()
 

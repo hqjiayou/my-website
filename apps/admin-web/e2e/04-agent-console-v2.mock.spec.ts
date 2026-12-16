@@ -1352,7 +1352,7 @@ test.describe('Agent Console V2 (mock API)', () => {
 })
 
 /** 刀 17a/17b：Studio 亮色 v4 token 皮肤（作用域 .studio-skin-v4，弹层经 UserMenu 的 skinClassName 归属）。 */
-const INK = 'rgb(24, 24, 27)'
+const INK = 'rgb(28, 29, 31)' // V5 墨色 #1C1D1F（V4 为 24 24 27）
 // 取自改动前 HEAD 构建里 Studio 暗色 Publish 的 computed background-color。
 /** V5（2026-12-16）：暗色取代 V3，主按钮为中性墨色 #E6E6E7，不再随主色预设变化。 */
 const V5_DARK_PRIMARY = 'rgb(230, 230, 231)'
@@ -1577,7 +1577,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect((await readTextColors(field, '::placeholder')).fg.map(Math.round)).toEqual([82, 82, 91])
   })
 
-  test('light: keyboard focus ring on Studio buttons is neutral and >= 3:1', async ({ page }) => {
+  test('light (V5): keyboard focus ring on Studio buttons is the V5 focus blue and >= 3:1', async ({ page }) => {
     await setPrefs(page, 'light', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
@@ -1594,7 +1594,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
         const headerBg = getComputedStyle(node.closest('header') ?? node.parentElement!).backgroundColor
         return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, headerBg }
       })
-    await expect.poll(async () => (await readRing()).color, { timeout: 5_000 }).toBe('rgb(82, 82, 91)')
+    await expect.poll(async () => (await readRing()).color, { timeout: 5_000 }).toBe('rgb(47, 111, 223)')
     const ring = await readRing()
     expect(ring.style, 'focus ring must be drawn as outline').not.toBe('none')
     expect(parseFloat(ring.width)).toBeGreaterThan(0)
@@ -1613,7 +1613,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
       locator.evaluate((node) => getComputedStyle(node).getPropertyValue('--primary').trim())
 
     await page.getByTestId('account-menu-trigger').click()
-    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('24 24 27')
+    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('28 29 31')
     await page.getByTestId('account-menu-logout').click()
     // 弹层 portal 到 body：靠 skinClassName 归属，确认钮应是墨色
     expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(INK)
@@ -1630,7 +1630,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.goto('/agent')
     await expect(page.getByTestId('account-menu-trigger')).toBeVisible({ timeout: 20_000 })
     await page.getByTestId('account-menu-trigger').click()
-    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('24 24 27')
+    expect(await primaryVar(page.getByTestId('account-menu'))).toBe('28 29 31')
     await page.getByTestId('account-menu-logout').click()
     expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(INK)
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).last().click()
@@ -1913,7 +1913,7 @@ test.describe('Studio debt (knife 20)', () => {
       const s = getComputedStyle(el)
       return { bg: s.backgroundColor, border: s.borderTopColor, color: s.color }
     })
-    expect(studio).toEqual({ bg: 'rgb(255, 255, 255)', border: 'rgb(212, 212, 216)', color: 'rgb(24, 24, 27)' })
+    expect(studio).toEqual({ bg: 'rgb(255, 255, 255)', border: 'rgb(224, 224, 225)', color: 'rgb(28, 29, 31)' })
 
     // 离开 Studio：toaster 不再挂 Studio 作用域（非 Studio 页沿用 sonner 默认色）
     await page.goto('/agent')
