@@ -732,6 +732,23 @@ html[data-density='compact'] {
   background-color: rgb(var(--card-muted) / 0.55);
 }
 
+/* V5 P0-5：<640 时表格保持最小宽度 40rem，由外层 overflow-x-auto 横向滚动，不再把列挤成一字一行。 */
+@media (max-width: 639.98px) {
+  .admin-data-table {
+    min-width: 40rem;
+  }
+
+  .admin-data-table thead th:first-child,
+  .admin-data-table tbody td:first-child {
+    padding-left: 16px;
+  }
+
+  .admin-data-table thead th:last-child,
+  .admin-data-table tbody td:last-child {
+    padding-right: 16px;
+  }
+}
+
 .admin-seg {
   display: flex;
   gap: 2px;
