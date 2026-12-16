@@ -254,6 +254,13 @@ Gate 2 标杆：列表＝`/agent`；编辑＝Prompt；工作台＝Debug／模型
 
 ## 13. 字阶与动效
 
+> **FE-2c（2026-12-16 拍板：V4 档全站采用）**：在 V3 阶梯之外增加 V4 档，全部为 `theme.css` `@theme inline` token：
+> 圆角 `rounded-v4-xs` 4／`rounded-v4-sm` 5／`rounded-v4-md` 7（加 Studio 已用的 6 `rounded-md`）；
+> 字号 `text-v4-2xs` 10.5／`text-v4-xs` 11／`text-v4-sm` 12.5／`text-v4-base` 13.5（只定字号，行高沿用继承值）。
+> 另补 V3 档 token `text-v4-micro` 10、`text-v4-title` 20。**禁止** `text-[Npx]` 任意字号（FE-6b 后基线 0，棘轮 `test:design` 拦截新增）。
+> 归并规则：10→`text-v4-micro`，10.5→`text-v4-2xs`，11→`text-v4-xs`，13→`text-v4-base`（与 Studio 方案一致），19→`text-v4-title`。
+
+
 > V3 字阶；V4 稿的字号档（13.5/12.5/11/10.5）与 IBM Plex 尚未落地，现仍用本表。以 `design/v4/` 为准，**本节数值待迁移核对**。
 
 | 号 | 用途 | 字重 | 行高 |

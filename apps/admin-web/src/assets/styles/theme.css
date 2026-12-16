@@ -312,6 +312,23 @@ html[data-density='compact'] {
   --radius-admin-md: var(--admin-radius-md);
   --radius-admin-lg: var(--admin-radius-lg);
   --radius-admin-xl: var(--admin-radius-xl);
+
+  /*
+   * V4 圆角 / 字号档（FE-2c，全站）：圆角 4 / 5 / 7，加 Studio 已用的 6（rounded-md）。
+   * 类名：rounded-v4-xs / rounded-v4-sm / rounded-v4-md。
+   * 字号 10.5 / 11 / 12.5 / 13.5，只定 font-size、不定行高，与原先 text-[Npx] 一致；
+   * 类名：text-v4-2xs / text-v4-xs / text-v4-sm / text-v4-base。V3 字阶 10/12/14/16/20/24 继续可用。
+   */
+  --radius-v4-xs: 4px;
+  --radius-v4-sm: 5px;
+  --radius-v4-md: 7px;
+  --text-v4-2xs: 10.5px;
+  --text-v4-xs: 11px;
+  --text-v4-sm: 12.5px;
+  --text-v4-base: 13.5px;
+  /* V3 字阶里原先只能写成任意值的两档，补成 token，供 FE-6b 归并：10（微标签）、20（标题，19 就近归入） */
+  --text-v4-micro: 10px;
+  --text-v4-title: 20px;
 }
 
 /* layout 壳层语义类（全局复用，非单页样式）
