@@ -1101,6 +1101,13 @@ export interface AiMessage {
   agentMeta?: AiRunMeta | null
 }
 
+/** 跨轮 Trace 一项（V4 BE-1c）：只含带 trace 的助手消息，按消息 id 升序。trace 为原始载荷，前端须经 toAgentTrace 校验。 */
+export interface AiTurnTrace {
+  messageId: number
+  createdAt: string
+  trace: unknown
+}
+
 export interface AiPreviewHistoryMessage {
   role: 'USER' | 'ASSISTANT'
   content: string

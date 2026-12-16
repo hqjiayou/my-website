@@ -92,7 +92,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(page.getByText('Portal user chat')).toBeVisible()
     await expect(page.getByText('Preview', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('Portal', { exact: true }).first()).toBeVisible()
-    await expect(page.getByText(/conversation list, not a full Trace/i)).toBeVisible()
+    await expect(page.getByText(/conversation list. Open one and switch to Trace/i)).toBeVisible()
 
     await page.getByRole('button', { name: /Preview debug session/ }).click()
     await expect(page.getByText('Hello from preview')).toBeVisible()

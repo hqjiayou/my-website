@@ -24,6 +24,7 @@ import type {
   AiMcpReady,
   AiMcpSelection,
   AiMessage,
+  AiTurnTrace,
   AiPreviewChatInput,
   AiPreviewHistoryMessage,
   AiPreviewModelBackfill,
@@ -228,6 +229,11 @@ export const aiAgentRuntimeApi = {
   listConversationMessages(agentId: number, conversationId: number): Promise<AiMessage[]> {
     return httpClient
       .get<HttpMessageBody<AiMessage[]>>(`${aiBase(agentId)}/conversations/${conversationId}/messages`)
+      .then(unwrapData)
+  },
+  listConversationTraces(agentId: number, conversationId: number): Promise<AiTurnTrace[]> {
+    return httpClient
+      .get<HttpMessageBody<AiTurnTrace[]>>(`${aiBase(agentId)}/conversations/${conversationId}/traces`)
       .then(unwrapData)
   },
 

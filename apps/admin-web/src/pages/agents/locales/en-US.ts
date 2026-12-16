@@ -253,12 +253,12 @@ export default {
     },
     tabs: { build: 'Build', runs: 'Runs', versions: 'Versions', settings: 'Settings' },
     runs: {
-      note: 'Runs is the conversation list, not a full Trace; cross-turn spans and I/O observability are not wired yet.',
+      note: 'Runs is the conversation list. Open one and switch to Trace to see each turn’s recorded span tree.',
       openPlayground: 'Open playground',
       openPlaygroundHint:
         'Open the playground to see the live preview this-run summary. Historical conversations are not a full Trace.',
       historicalTraceFuture:
-        'Historical Runs show a read-only span tree only when message meta.trace.spans is present; otherwise conversation messages and run metadata only — no synthetic tree.',
+        'Trace lists only turns whose meta.trace.spans is present (preview turns); older and Portal turns have none, and no tree is synthesized.',
     },
     playground: {
       title: 'Playground',
@@ -269,11 +269,11 @@ export default {
       view: 'Playground view',
       viewThisRun: 'View this run ↗',
       thisRunTitle: 'This run',
-      traceNote: 'This-run summary from the live preview stream — not a full Trace (cross-turn spans and I/O tree are not wired yet).',
+      traceNote: 'This-run summary from the live preview stream — not a full Trace. Cross-turn traces live under Runs → Trace.',
       traceFuture:
         'No DONE.trace spans in this run — showing the live summary only. A span tree appears only when the stream carries real AGENT/TOOL spans; PREPARE/MODEL are never synthesized.',
       traceTreeNote:
-        'This-run span tree from DONE.trace (AGENT + TOOL only). Expand a TOOL node for its Input / Output excerpt (redacted, long values truncated). Cross-turn Trace is not wired yet.',
+        'This-run span tree from DONE.trace (AGENT + TOOL only). Expand a TOOL node for its Input / Output excerpt (redacted, long values truncated). Cross-turn traces live under Runs → Trace.',
       noPermission: 'Prompt read permission is required to use the playground.',
     },
     build: {
@@ -657,6 +657,12 @@ export default {
       noRunMeta: 'No run metadata: conversation record only, not a full trace.',
       failedTurn: 'This turn failed without a reply (expand the trace for details).',
       messagesError: 'Failed to load messages.',
+      detailView: 'Conversation view',
+      viewMessages: 'Messages',
+      viewTrace: 'Trace',
+      turnLabel: 'Turn {{n}}',
+      tracesEmpty: 'No turn in this conversation has a recorded trace.',
+      tracesError: 'Failed to load traces.',
       messagesEmpty: 'No messages in this conversation.',
       roleUser: 'User',
       roleAssistant: 'Assistant',

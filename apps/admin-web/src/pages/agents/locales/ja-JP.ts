@@ -252,12 +252,12 @@ export default {
     },
     tabs: { build: 'ビルド', runs: '実行履歴', versions: 'バージョン', settings: '設定' },
     runs: {
-      note: '実行履歴は会話一覧であり、完全な Trace ではありません。ターン横断の span / 入出力は未接続です。',
+      note: '実行履歴は会話一覧です。会話を開いて「Trace」に切り替えると、ターンごとに記録された span ツリーを確認できます。',
       openPlayground: 'プレイグラウンドを開く',
       openPlaygroundHint:
         '右側のプレイグラウンドで現在のプレビュー「今回の実行」サマリーを見ます。履歴会話は完全な Trace ではありません。',
       historicalTraceFuture:
-        '履歴 Runs はメッセージ meta.trace.spans がある場合のみ読み取り専用の span ツリーを表示します。なければ会話メッセージと実行メタデータのみで、偽ツリーは作りません。',
+        'Trace には meta.trace.spans があるターン（プレビュー）のみ表示します。以前のターンや Portal のターンには記録がなく、偽ツリーは作りません。',
     },
     playground: {
       title: 'プレイグラウンド',
@@ -268,11 +268,11 @@ export default {
       view: 'プレイグラウンド表示',
       viewThisRun: '今回の実行を見る ↗',
       thisRunTitle: '今回の実行',
-      traceNote: '現在のプレビューストリーム由来の今回の実行サマリーです。完全な Trace ではありません（ターン横断 span と入出力ツリーは未接続）。',
+      traceNote: '現在のプレビューストリーム由来の今回の実行サマリーです。完全な Trace ではありません。ターン横断の Trace は「実行履歴 → Trace」で確認できます。',
       traceFuture:
         '今回の DONE に trace.spans がありません — ライブサマリーのみ表示します。本物の AGENT/TOOL spans があるときだけツリーを描き、PREPARE/MODEL は合成しません。',
       traceTreeNote:
-        '今回の span ツリーは DONE.trace 由来（AGENT + TOOL のみ）。TOOL ノードを展開すると Input / Output の抜粋（マスク済み、長文は切り詰め）を確認できます。ターン横断 Trace は未接続です。',
+        '今回の span ツリーは DONE.trace 由来（AGENT + TOOL のみ）。TOOL ノードを展開すると Input / Output の抜粋（マスク済み、長文は切り詰め）を確認できます。ターン横断の Trace は「実行履歴 → Trace」で確認できます。',
       noPermission: 'プレイグラウンドには Prompt の読み取り権限が必要です。',
     },
     build: {
@@ -656,6 +656,12 @@ export default {
       noRunMeta: '実行メタデータなし：会話記録のみで、完全なトレースではありません。',
       failedTurn: 'このターンは失敗し、返信はありません（詳細はトレースを展開してください）。',
       messagesError: 'メッセージの読み込みに失敗しました。',
+      detailView: '会話ビュー',
+      viewMessages: 'メッセージ',
+      viewTrace: 'Trace',
+      turnLabel: '{{n}} ターン目',
+      tracesEmpty: 'この会話には Trace が記録されたターンがありません。',
+      tracesError: 'Trace の読み込みに失敗しました。',
       messagesEmpty: 'この会話にはメッセージがありません。',
       roleUser: 'ユーザー',
       roleAssistant: 'アシスタント',

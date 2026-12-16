@@ -252,11 +252,11 @@ export default {
     },
     tabs: { build: '构建', runs: '运行记录', versions: '版本', settings: '设置' },
     runs: {
-      note: '运行记录是会话列表，不是完整 Trace；跨轮 span / 输入输出观测尚未接入。',
+      note: '运行记录是会话列表；点开会话切到「Trace」可逐轮查看已记录的 span 树。',
       openPlayground: '打开试跑',
       openPlaygroundHint: '打开右侧试跑查看当前预览的「本轮执行」摘要。历史会话没有完整 Trace，不能冒充。',
       historicalTraceFuture:
-        '历史 Runs 仅在消息 meta.trace.spans 存在时只读展示 span 树；否则只显示会话消息与运行元数据，不合成树。',
+        'Trace 只列出 meta.trace.spans 存在的轮次（试聊轮）；更早的轮次与 Portal 轮没有记录，不合成树。',
     },
     playground: {
       title: '试跑',
@@ -267,10 +267,10 @@ export default {
       view: '试跑视图',
       viewThisRun: '查看本轮执行 ↗',
       thisRunTitle: '本轮执行',
-      traceNote: '本轮执行摘要：来自当前预览流的真实字段，不是完整 Trace（跨轮 span 与输入输出树尚未接入）。',
+      traceNote: '本轮执行摘要：来自当前预览流的真实字段，不是完整 Trace。跨轮 Trace 见「运行记录 → Trace」。',
       traceFuture:
         '本轮 DONE 无 trace.spans — 仅展示直播摘要。有真实 AGENT/TOOL spans 才画树；永不合成 PREPARE/MODEL。',
-      traceTreeNote: '本轮 span 树来自 DONE.trace（仅 AGENT + TOOL）。TOOL 节点可展开 Input / Output 摘录（已脱敏，超长截断）；跨轮 Trace 尚未接入。',
+      traceTreeNote: '本轮 span 树来自 DONE.trace（仅 AGENT + TOOL）。TOOL 节点可展开 Input / Output 摘录（已脱敏，超长截断）；跨轮 Trace 见「运行记录 → Trace」。',
       noPermission: '没有 Prompt 读取权限，无法试跑。',
     },
     build: {
@@ -651,6 +651,12 @@ export default {
       noRunMeta: '无运行元数据：仅会话记录，非完整 Trace。',
       failedTurn: '本轮失败，未产生回复（可展开 Trace 查看原因）。',
       messagesError: '消息加载失败。',
+      detailView: '会话视图',
+      viewMessages: '消息',
+      viewTrace: 'Trace',
+      turnLabel: '第 {{n}} 轮',
+      tracesEmpty: '本会话没有记录 Trace 的轮次。',
+      tracesError: 'Trace 加载失败。',
       messagesEmpty: '该会话暂无消息。',
       roleUser: '用户',
       roleAssistant: '助手',

@@ -966,6 +966,37 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, fail(`mock: unhandled preview API ${method} ${path}`), 404)
       return
     }
+    if (/\/conversations\/\d+\/traces$/.test(path) && method === 'GET') {
+      // V4 BE-1c：只含带 trace 的助手消息；agent 42 给一轮真实 AGENT+TOOL 树，其余为空。
+      const agentId = Number(path.split('/')[3])
+      await json(
+        route,
+        ok(
+          agentId === 42
+            ? [
+                {
+                  messageId: 2,
+                  createdAt: '2026-11-09T01:00:01Z',
+                  trace: {
+                    traceId: '019a0000-0000-7000-8000-0000000000e1',
+                    schemaVersion: 1,
+                    source: 'ADMIN_PREVIEW',
+                    status: 'completed',
+                    startedAt: '2026-11-09T01:00:00Z',
+                    durationMs: 900,
+                    rootSpanId: 'root-e1',
+                    spans: [
+                      { spanId: 'root-e1', parentSpanId: null, kind: 'AGENT', name: 'Agent execution', status: 'ok', attributes: {}, input: null, output: null },
+                      { spanId: 'tool-e1', parentSpanId: 'root-e1', kind: 'TOOL', name: 'kb_search', status: 'ok', attributes: { toolCallId: 'c1', ok: true }, input: '{"query": "hours"}', output: 'Open 9-18' },
+                    ],
+                  },
+                },
+              ]
+            : [],
+        ),
+      )
+      return
+    }
     if (/\/conversations\/\d+\/messages$/.test(path) && method === 'GET') {
       const agentId = Number(path.split('/')[3])
       await json(

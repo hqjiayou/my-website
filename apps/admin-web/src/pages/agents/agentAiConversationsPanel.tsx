@@ -7,9 +7,10 @@ import { useOutletContext } from 'react-router-dom'
 import { aiApi } from '@/api/apps/aiApi'
 import { adminGhostButtonClass, adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { cn } from '@/lib/cn'
-import type { AiConversationListItem } from '@/types/ai'
+import type { AiAgentTrace, AiConversationListItem } from '@/types/ai'
 
-import { AiRunMetaSummary } from './agentAiRunMeta'
+import { toAgentTrace } from './agentAiPreviewSse'
+import { AiRunMetaSummary, AiTraceSpanTree } from './agentAiRunMeta'
 import { isFailedAssistantTurn } from './failedTurn'
 import type { AgentWorkspaceOutletContext } from './agentWorkspaceLayout'
 
@@ -34,6 +35,62 @@ function formatFullTime(value: string) {
   return date.toLocaleString(undefined, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+type DetailView = 'messages' | 'trace'
+
+/** 跨轮 Trace（V4 FE-3c）：逐轮列出助手消息上真实落库的 trace；无 trace 的轮次不出现，不合成树。 */
+function ConversationTraceList({ agentId, conversationId }: { agentId: number; conversationId: number }) {
+  const { t } = useTranslation('sites')
+  const { t: tCommon } = useTranslation('common')
+  const { data, isPending, isError, error, refetch } = useQuery({
+    queryKey: ['sites', agentId, 'ai', 'conversations', conversationId, 'traces'],
+    queryFn: () => aiApi.listConversationTraces(agentId, conversationId),
+  })
+
+  if (isPending) return <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+  if (isError) {
+    return (
+      <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" role="alert">
+        <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
+        <p className="text-sm text-admin-danger">{t('aiWorkspace.conversations.tracesError')}</p>
+        {error instanceof Error ? <p className="max-w-sm break-words text-xs text-admin-muted">{error.message}</p> : null}
+        <button type="button" onClick={() => void refetch()} className={adminGhostButtonClass}>
+          {tCommon('table.retry')}
+        </button>
+      </div>
+    )
+  }
+  const turns = (data ?? [])
+    .map((item) => ({ ...item, trace: toAgentTrace(item.trace) }))
+    .filter((item): item is { messageId: number; createdAt: string; trace: AiAgentTrace } => item.trace != null)
+  if (turns.length === 0) {
+    return (
+      <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" data-testid="runs-trace-empty">
+        <Inbox className="h-5 w-5 text-admin-muted" />
+        <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.tracesEmpty')}</p>
+      </div>
+    )
+  }
+  return (
+    <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" data-testid="runs-trace-list">
+      {turns.map((turn, index) => (
+        <li
+          key={turn.messageId}
+          className="rounded-md border border-admin bg-admin-surface px-3 py-2"
+          data-testid="runs-trace-turn"
+        >
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-admin-muted">
+            <span className="font-medium text-admin">{t('aiWorkspace.conversations.turnLabel', { n: index + 1 })}</span>
+            <span>{t(`aiWorkspace.preview.run.status.${turn.trace.status}`)}</span>
+            {turn.trace.durationMs != null ? <span className="tabular-nums">{turn.trace.durationMs} ms</span> : null}
+            <span className="tabular-nums">{formatMessageTime(turn.createdAt)}</span>
+          </p>
+          <AiTraceSpanTree trace={turn.trace} />
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /** 预览会话（管理员在后台试聊）与用户端会话来源不同，用色区分，避免混读。 */
 function SourceBadge({ source }: { source: AiConversationListItem['source'] }) {
   const { t } = useTranslation('sites')
@@ -51,7 +108,7 @@ function SourceBadge({ source }: { source: AiConversationListItem['source'] }) {
 }
 
 /**
- * Runs / 会话面板：真实数据源是 Conversations，非完整 Trace。
+ * Runs / 会话面板：真实数据源是 Conversations；详情可切到「Trace」逐轮看落库的 span 树（V4 FE-3c）。
  * variant=studio：对齐 prototype `.run-card` 密度（仅 Studio Runs）；default 保留平台会话页列表观感。
  */
 export function AgentAiConversationsPanel({
@@ -68,6 +125,7 @@ export function AgentAiConversationsPanel({
   const openPlayground = workspace?.openPlayground
   const [pageNum, setPageNum] = useState(1)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [detailView, setDetailView] = useState<DetailView>('messages')
   const studio = variant === 'studio'
 
   // 渲染期调整：切换 Agent 时清掉选中会话与页码，避免带着上一个 Agent 的会话 id 去查消息。
@@ -76,6 +134,7 @@ export function AgentAiConversationsPanel({
     setScopeAgentId(agentId)
     setPageNum(1)
     setSelectedId(null)
+    setDetailView('messages')
   }
 
   const { data, isPending, isError, error, refetch } = useQuery({
@@ -92,7 +151,7 @@ export function AgentAiConversationsPanel({
   } = useQuery({
     queryKey: ['sites', agentId, 'ai', 'conversations', selectedId, 'messages'],
     queryFn: () => aiApi.listConversationMessages(agentId, selectedId!),
-    enabled: selectedId != null,
+    enabled: selectedId != null && detailView === 'messages',
   })
 
   const records = data?.records ?? []
@@ -372,11 +431,40 @@ export function AgentAiConversationsPanel({
                     </button>
                   ) : null}
                 </div>
-                <p role="note" className="text-xs text-admin-muted">
-                  {t('studio.runs.historicalTraceFuture')}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    className="inline-flex rounded-md border border-admin p-0.5"
+                    role="group"
+                    aria-label={t('aiWorkspace.conversations.detailView')}
+                  >
+                    {(['messages', 'trace'] as const).map((view) => (
+                      <button
+                        key={view}
+                        type="button"
+                        aria-pressed={detailView === view}
+                        data-testid={`runs-view-${view}`}
+                        onClick={() => setDetailView(view)}
+                        className={cn(
+                          'admin-focus-ring rounded px-2 py-0.5 text-xs font-medium transition max-sm:min-h-11',
+                          detailView === view
+                            ? 'bg-admin-surface-muted text-admin'
+                            : 'text-admin-muted hover:text-admin',
+                        )}
+                      >
+                        {view === 'messages'
+                          ? t('aiWorkspace.conversations.viewMessages')
+                          : t('aiWorkspace.conversations.viewTrace')}
+                      </button>
+                    ))}
+                  </div>
+                  <p role="note" className="min-w-0 flex-1 basis-48 text-xs text-admin-muted">
+                    {t('studio.runs.historicalTraceFuture')}
+                  </p>
+                </div>
               </div>
-              {messagesPending ? (
+              {detailView === 'trace' && selectedId != null ? (
+                <ConversationTraceList agentId={agentId} conversationId={selectedId} />
+              ) : messagesPending ? (
                 <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
               ) : messagesError ? (
                 <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" role="alert">

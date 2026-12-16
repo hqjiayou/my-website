@@ -463,7 +463,7 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await viewSwitch.getByRole('button', { name: 'Chat', exact: true }).click()
     await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
-    await expect(page.getByText(/conversation list, not a full Trace/i)).toBeVisible()
+    await expect(page.getByText(/conversation list\. Open one and switch to Trace/i)).toBeVisible()
     // 刀 6：紧凑 run-card；点进详情后仍可 Open playground，诚实 Trace 文案仍在。
     const runCard = page.getByTestId('studio-run-card').first()
     await expect(runCard).toBeVisible()
@@ -471,6 +471,20 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(
       page.getByText(/meta\.trace\.spans is present|meta\.trace\.spans 存在|meta\.trace\.spans がある/i),
     ).toBeVisible()
+
+    // FE-3c：详情切到 Trace，逐轮列出落库的 span 树（来自 /traces，不由消息合成）。
+    await expect(page.getByTestId('runs-view-messages')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('runs-view-trace').click()
+    await expect(page.getByTestId('runs-view-trace')).toHaveAttribute('aria-pressed', 'true')
+    const turns = page.getByTestId('runs-trace-turn')
+    await expect(turns).toHaveCount(1)
+    await expect(turns.first()).toContainText('Turn 1')
+    await expect(turns.first()).toContainText('Completed')
+    await expect(turns.first().getByTestId('trace-span-tool')).toHaveText('kb_search')
+    await expect(turns.first().getByTestId('trace-span-agent')).toHaveText('Agent execution')
+    await page.getByTestId('runs-view-messages').click()
+    await expect(page.getByText('Mock reply without run meta')).toBeVisible()
+
     await page.getByRole('button', { name: 'Open playground' }).first().click()
     await expect(playground).toBeVisible()
     await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute('aria-pressed', 'true')
