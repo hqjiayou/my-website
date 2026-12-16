@@ -25,11 +25,11 @@ source_of_truth: code（dev）
 - [x] 0.6 手机表格：<640 最小宽 40rem + 横向滚动（P0-5，38afd2fa）；卡片模式留到 1.6 DataTable
 
 ## 阶段 1 规范 + 外壳（Linear，5–6 天）
-- [ ] 1.1 Inter 字体自托管
-- [ ] 1.2 V5 token（亮/暗 CSS 变量 + Tailwind 映射），主题切换（system/light/dark，localStorage）
-- [ ] 1.3 token lint：字号 / 圆角 / 控件高只允许 V5 档
-- [ ] 1.4 合并外壳：一个侧栏（220/52）、品牌 Agent Studio、中文分组
-- [ ] 1.5 Cmd-K（跳转 + 常用动作）与快捷键
+- [x] 1.1 Inter 字体自托管（49443221）
+- [x] 1.2 V5 token（亮/暗 --v5-* + Tailwind 映射；暗色语义值整体换 V5；沿用既有 system/light/dark 偏好并加 data-theme）（49443221）。亮色语义三元组仍是 FE-1b 墨色皮肤，逐页迁移时改用 v5 类
+- [x] 1.3 token lint：test:design 新增 v5-off-scale-text/radius/size 与 off-scale-radius（49443221）
+- [ ] 1.4 合并外壳：品牌统一 Agent Studio、侧栏 220/52、28px 导航、发丝线、120/200ms、页面淡入已完成（1457557b）；剩余：Studio 自己的顶栏/左栏仍是独立壳，需要改成同一个 AppShell
+- [x] 1.5 Cmd-K 跳转（1c10f2af）；常用动作与其他快捷键留到以后
 - [ ] 1.6 PageHeader / 列表模板（DataTable、Pagination、行操作）/ 设置模板（max-w 720）
 - [ ] 1.7 迁移列表与设置各页（P1-2、P1-3、P1-4、P1-5、P1-6、P1-9、P1-12、P1-13、P1-14）
 - [ ] 1.8 登录、403/404 套外壳（P2-1、P2-2）
@@ -56,4 +56,5 @@ source_of_truth: code（dev）
 
 ## 执行记录
 - 2026-12-16 V5 规范与本跟踪文档落库（51603397）。
+- 2026-12-16 阶段 1：49443221 token/Inter/暗色/lint；1457557b 品牌与侧栏外壳；1c10f2af Cmd-K。
 - 2026-12-16 阶段 0：e7250afd 错误边界/知识空间/ErrorState/AI 用量；33d84896 菜单名本地化与面包屑；38afd2fa 手机表格；1ba9b631 数字输入 spinner。
