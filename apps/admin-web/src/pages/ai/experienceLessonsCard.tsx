@@ -219,8 +219,8 @@ function LessonDetail({ id, canUpdate, onChanged }: { id: number; canUpdate: boo
   if (detailQuery.isPending)
     return (
       <div className="mt-3 space-y-2" aria-hidden>
-        <div className="h-4 animate-pulse rounded bg-admin-surface-muted" />
-        <div className="h-4 w-2/3 animate-pulse rounded bg-admin-surface-muted" />
+        <div className="h-4 animate-pulse rounded-md bg-admin-surface-muted" />
+        <div className="h-4 w-2/3 animate-pulse rounded-md bg-admin-surface-muted" />
       </div>
     )
   if (detailQuery.isError) {
