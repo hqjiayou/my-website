@@ -66,6 +66,8 @@ export interface DataTableProps<T> {
    * 来自控件/链接/文本选择的事件会被忽略。主导航应提供真实 Link。
    */
   onRowClick?: (row: T) => void
+  /** V5 列表模板：default 行高 36、dense 32，表头 32 且吸顶（DESIGN_SYSTEM v5 §4）。不传则保持旧样式。 */
+  density?: 'default' | 'dense'
 }
 
 const pageButtonClass =
@@ -94,6 +96,7 @@ export function DataTable<T>({
   className,
   tableClassName,
   onRowClick,
+  density,
 }: DataTableProps<T>) {
   const { t } = useTranslation('common')
   const showSelection = selection != null
@@ -117,8 +120,16 @@ export function DataTable<T>({
 
   return (
     <div className={cn('admin-table-shell', className)}>
-      <div className="overflow-x-auto">
-        <table className={cn('admin-data-table', tableClassName)}>
+      {/* V5：≥640 不设横向滚动容器，表头才能相对内容区吸顶；<640 由 CSS 改卡片或横滚 */}
+      <div className={density ? 'max-sm:overflow-x-auto' : 'overflow-x-auto'}>
+        <table
+          className={cn(
+            'admin-data-table',
+            density && 'admin-data-table-v5',
+            density === 'dense' && 'admin-data-table-dense',
+            tableClassName,
+          )}
+        >
           <thead>
             <tr>
               {showSelection ? (
@@ -233,6 +244,27 @@ export function DataTable<T>({
                   <tr
                     key={key}
                     className={cn('admin-table-hover', selected && 'bg-primary/8', clickable && 'cursor-pointer')}
+                    aria-selected={showSelection ? selected : undefined}
+                    // V5（§11.2 / §11.7）：可点行可用键盘聚焦，Enter 打开，↑↓ 在行间移动
+                    tabIndex={density && clickable ? 0 : undefined}
+                    onKeyDown={
+                      density && clickable
+                        ? (event) => {
+                            if (event.target !== event.currentTarget) return
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              onRowClick(row)
+                            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                              event.preventDefault()
+                              const sibling =
+                                event.key === 'ArrowDown'
+                                  ? event.currentTarget.nextElementSibling
+                                  : event.currentTarget.previousElementSibling
+                              if (sibling instanceof HTMLElement) sibling.focus()
+                            }
+                          }
+                        : undefined
+                    }
                     onClick={
                       clickable
                         ? (event) => {

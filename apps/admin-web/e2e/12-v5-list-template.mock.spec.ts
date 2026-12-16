@@ -1,0 +1,105 @@
+import { expect, test } from '@playwright/test'
+
+import { loginWithMocks } from './mockApi'
+
+/**
+ * V5 列表模板行为（DESIGN_SYSTEM §11.7）：以用户管理为首个落地页。
+ * 覆盖：URL 同步（刷新 / 后退）、搜索防抖、`/` 聚焦、Esc 清空、空 / 错误态、批量栏、确认弹窗、行键盘。
+ */
+test.describe('V5 list template (users)', () => {
+  test('filters apply immediately, sync to the URL and survive reload and back', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/system/users')
+    const table = page.locator('table.admin-data-table-v5')
+    await expect(table.getByText('alice', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('list-page-actions').getByRole('button', { name: 'New user' })).toBeVisible()
+
+    // `/` 聚焦搜索；输入后 300ms 防抖写回 URL，无需点击「查询」
+    await page.locator('body').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('/')
+    const search = page.getByTestId('list-search')
+    await expect(search).toBeFocused()
+    await search.fill('ali')
+    await expect(page).toHaveURL(/[?&]q=ali/)
+    await expect(table.getByText('alice', { exact: true })).toBeVisible()
+    await expect(table.getByText('bob', { exact: true })).toHaveCount(0)
+
+    // 状态筛选立即生效并进 URL
+    await page.getByRole('combobox', { name: 'Status' }).click()
+    await page.getByRole('option', { name: 'Active' }).click()
+    await expect(page).toHaveURL(/status=ACTIVE/)
+
+    await page.reload()
+    await expect(page.getByTestId('list-search')).toHaveValue('ali')
+    await expect(table.getByText('alice', { exact: true })).toBeVisible()
+
+    // Esc 清空搜索
+    await page.getByTestId('list-search').focus()
+    await page.keyboard.press('Escape')
+    await expect(page).not.toHaveURL(/[?&]q=/)
+
+    // 无匹配 → 筛选空态，可一键清除
+    await page.getByTestId('list-search').fill('zzz-no-user')
+    await expect(page.getByText('No matching records').first()).toBeVisible()
+    await page.getByTestId('list-reset').click()
+    await expect(page).toHaveURL(/\/system\/users$/)
+    await expect(table.getByText('bob', { exact: true })).toBeVisible()
+  })
+
+  test('bulk selection shows the bulk bar and destructive actions confirm first', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/system/users')
+    const table = page.locator('table.admin-data-table-v5')
+    await expect(table.getByText('carol', { exact: true })).toBeVisible()
+
+    // 受保护用户不可选
+    const rootRow = table.locator('tbody tr', { hasText: 'root' })
+    await expect(rootRow.locator('input[type=checkbox]')).toBeDisabled()
+
+    await table.locator('tbody tr', { hasText: 'bob' }).locator('input[type=checkbox]').check()
+    await table.locator('tbody tr', { hasText: 'carol' }).locator('input[type=checkbox]').check()
+    const bulk = page.getByTestId('list-bulk-bar')
+    await expect(bulk).toContainText('2')
+
+    await bulk.getByRole('button', { name: 'Delete' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Delete 2 users?')
+    await expect(page.getByTestId('confirm-dialog')).toContainText('cannot be undone')
+    // 焦点默认在取消；危险确认吞掉 Esc（不可绕过显式确认），取消关闭且不执行
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(table.getByText('carol', { exact: true })).toBeVisible()
+
+    await bulk.getByRole('button', { name: 'Delete' }).click()
+    await page.getByTestId('confirm-dialog-confirm').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(table.getByText('carol', { exact: true })).toHaveCount(0)
+    await expect(table.getByText('bob', { exact: true })).toHaveCount(0)
+    await expect(page.getByTestId('list-bulk-bar')).toHaveCount(0)
+  })
+
+  test('rows are keyboard reachable and Enter opens the editor', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/system/users')
+    const row = page.locator('table.admin-data-table-v5 tbody tr', { hasText: 'alice' })
+    await row.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('table.admin-data-table-v5 tbody tr', { hasText: 'bob' })).toBeFocused()
+    const box = await row.boundingBox()
+    expect(Math.round(box?.height ?? 0)).toBe(36)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+
+  test('load error shows the error state with retry', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route('**/api/admin/users*', (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 50000, message: 'boom' }) }),
+    )
+    await page.goto('/system/users')
+    await expect(page.getByRole('button', { name: 'Retry' }).first()).toBeVisible()
+  })
+})

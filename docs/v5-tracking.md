@@ -69,7 +69,7 @@ source_of_truth: code（dev）
 | Studio 版本 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Studio 设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Agent 文件 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 用户 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
+| 用户 | ◐ ≥640 ☑；<640 卡片化待做 | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12-v5-list-template`（URL 同步/刷新、`/` 聚焦、Esc、筛选空态、错误态重试、批量栏+确认、行键盘 36px）；截图 `scratch/v5/compare/p1c-users-light-1440-before-after.png`、`p1c-users-1440-light-dark.png` |
 | 角色 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 菜单 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 模型 API | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |

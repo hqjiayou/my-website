@@ -428,6 +428,13 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     [43, emptyPrompt(43)],
   ])
   let mcpSelection = { mode: 'INHERIT' as string, serverNames: [] as string[] }
+  // V5 列表模板：用户管理（含受保护用户，验证批量选择排除）
+  let mockUsers = [
+    { id: 1, userCode: 'ADMIN_000001', username: 'root', displayName: 'Root', email: 'root@example.com', phone: null, status: 'ACTIVE', protectedUser: true },
+    { id: 2, userCode: 'ADMIN_000002', username: 'alice', displayName: 'Alice Chen', email: 'alice@example.com', phone: '13800000001', status: 'ACTIVE', protectedUser: false },
+    { id: 3, userCode: 'ADMIN_000003', username: 'bob', displayName: 'Bob Li', email: 'bob@example.com', phone: null, status: 'DISABLED', protectedUser: false },
+    { id: 4, userCode: 'ADMIN_000004', username: 'carol', displayName: 'Carol Wang', email: 'carol@example.com', phone: null, status: 'ACTIVE', protectedUser: false },
+  ]
   // V4 BE-2a/2b：记忆策略（工作副本）与计数摘要（不含正文）
   let memoryMode = 'ON'
   const memorySummary = { memoryCount: 3, userCount: 2, lastCreatedAt: '2026-12-10T03:00:00Z' }
@@ -499,6 +506,24 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     }
     if (path === '/admin/menus' && method === 'GET') {
       await json(route, ok(MOCK_MENUS))
+      return
+    }
+    if (path === '/admin/users' && method === 'GET') {
+      const status = url.searchParams.get('status')
+      await json(route, ok(status ? mockUsers.filter((u) => u.status === status) : mockUsers))
+      return
+    }
+    if (/^\/admin\/users\/\d+\/status$/.test(path) && method === 'PATCH') {
+      const id = Number(path.split('/')[3])
+      const body = request.postDataJSON() as { status: string }
+      mockUsers = mockUsers.map((u) => (u.id === id ? { ...u, status: body.status } : u))
+      await json(route, ok(null))
+      return
+    }
+    if (/^\/admin\/users\/\d+$/.test(path) && method === 'DELETE') {
+      const id = Number(path.split('/')[3])
+      mockUsers = mockUsers.filter((u) => u.id !== id)
+      await json(route, ok(null))
       return
     }
     if (path === '/admin/agents' && method === 'GET') {

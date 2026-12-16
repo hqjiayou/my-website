@@ -1,27 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
-import { AdminPageHeader, DataTable, FormDialog, Spinner, StatusTag } from '@/components/admin'
-import {
-  adminDangerButtonMdClass,
-  adminDangerGhostButtonClass,
-  adminFilterFieldClass,
-  adminFormActionsClass,
-  adminGhostButtonClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-} from '@/components/admin/controls'
+import { DataTable, DataTableRowActions, FormDialog, StatusTag, type TableRowAction } from '@/components/admin'
+import { v5FieldClass, v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
+import { ConfirmDialog, ListPage, ListToolbar } from '@/components/page'
+import { paginate, useListUrlState } from '@/hooks/useListUrlState'
 import { PermissionGate, useHasPermission } from '@/router/permission'
+import { Select } from '@/components/admin/select'
 import { useAuthStore } from '@/stores/authStore'
-import { PERMISSION_CODES, USER_STATUS, type UserDto, type UserListQuery } from '@/types/rbac'
+import { PERMISSION_CODES, USER_STATUS, type UserDto } from '@/types/rbac'
 
 import { UserEditPage } from './userEditPage'
 import { UserRolePage } from './userRolePage'
-import { Select } from '@/components/admin/select'
 
 export function UserListPage() {
   const { t } = useTranslation('users')
@@ -35,95 +29,150 @@ export function UserListPage() {
   const canStatus = useHasPermission(PERMISSION_CODES.userStatus)
   const canAssign = useHasPermission(PERMISSION_CODES.userRoleView)
 
-  const [filters, setFilters] = useState<UserListQuery>({})
-  const [draft, setDraft] = useState<UserListQuery>({})
+  // V5 列表模板：搜索 / 状态 / 分页同步 URL，筛选立即生效（§11.7）
+  const list = useListUrlState(USER_LIST_KEYS)
+  const { q, status } = list.values
+  const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([])
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: 'edit'; id: number } | { kind: 'roles'; id: number } | null
   >(null)
-  const [deleting, setDeleting] = useState<{ id: number; username: string } | null>(null)
+  const [confirm, setConfirm] = useState<
+    | { kind: 'delete'; id: number; username: string }
+    | { kind: 'bulk'; action: 'enable' | 'disable' | 'delete'; ids: number[] }
+    | null
+  >(null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
 
-  const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['users', filters],
-    queryFn: () => rbacApi.listUsers(filters),
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
+    queryKey: ['users', { status }],
+    queryFn: () => rbacApi.listUsers(status ? { status } : {}),
   })
-  const users = data ?? []
+
+  const filtered = useMemo(() => {
+    const keyword = q.trim().toLowerCase()
+    const all = data ?? []
+    if (!keyword) return all
+    return all.filter((user) =>
+      [user.username, user.displayName, user.email].some((v) => v?.toLowerCase().includes(keyword)),
+    )
+  }, [data, q])
+  const pageData = paginate(filtered, list.page, list.pageSize)
+
+  const isLocked = (user: UserDto) =>
+    Boolean(user.protectedUser || (meUserCode && user.userCode && meUserCode === user.userCode))
+
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['users'] })
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: string }) => rbacApi.updateUserStatus(id, { status }),
+    mutationFn: ({ id, status: next }: { id: number; status: string }) => rbacApi.updateUserStatus(id, { status: next }),
     onSuccess: () => {
       toast.success(t('list.messages.statusUpdated'))
-      void queryClient.invalidateQueries({ queryKey: ['users'] })
+      invalidate()
     },
   })
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => rbacApi.deleteUser(id),
-    onSuccess: () => {
-      setDeleting(null)
-      toast.success(t('list.messages.deleted'))
-      void queryClient.invalidateQueries({ queryKey: ['users'] })
+  const confirmMutation = useMutation({
+    mutationFn: async (target: NonNullable<typeof confirm>) => {
+      if (target.kind === 'delete') {
+        await rbacApi.deleteUser(target.id)
+        return { ok: 1, failed: 0 }
+      }
+      const results = await Promise.allSettled(
+        target.ids.map((id) =>
+          target.action === 'delete'
+            ? rbacApi.deleteUser(id)
+            : rbacApi.updateUserStatus(id, {
+                status: target.action === 'enable' ? USER_STATUS.ACTIVE : USER_STATUS.DISABLED,
+              }),
+        ),
+      )
+      return {
+        ok: results.filter((r) => r.status === 'fulfilled').length,
+        failed: results.filter((r) => r.status === 'rejected').length,
+      }
     },
+    onSuccess: (result, target) => {
+      setConfirm(null)
+      setConfirmError(null)
+      setSelectedKeys([])
+      if (target.kind === 'delete') toast.success(t('list.messages.deleted'))
+      else if (result.failed > 0) toast.error(t('list.bulk.partial', result))
+      else toast.success(t('list.bulk.done', { count: result.ok }))
+      invalidate()
+    },
+    onError: (err) => setConfirmError(err instanceof Error ? err.message : tc('error.unknown')),
   })
 
-  function applyFilters() {
-    setFilters({ ...draft })
-  }
-
-  function resetFilters() {
-    setDraft({})
-    setFilters({})
-  }
-
-  function handleDelete(id: number, username: string) {
-    setDeleting({ id, username })
-  }
-
-  function toggleStatus(id: number, status: string) {
-    const nextStatus = status === USER_STATUS.ACTIVE ? USER_STATUS.DISABLED : USER_STATUS.ACTIVE
+  function toggleStatus(id: number, current: string) {
+    const nextStatus = current === USER_STATUS.ACTIVE ? USER_STATUS.DISABLED : USER_STATUS.ACTIVE
     statusMutation.mutate({ id, status: nextStatus })
   }
 
-  return (
-    <section className="admin-content-data">
-      <AdminPageHeader title={t('list.title')} description={t('list.description')} />
+  const selectedIds = selectedKeys.map(Number)
+  const openBulk = (action: 'enable' | 'disable' | 'delete') => {
+    setConfirmError(null)
+    setConfirm({ kind: 'bulk', action, ids: selectedIds })
+  }
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <input
-          className={adminFilterFieldClass}
-          placeholder={t('list.filters.username')}
-          value={draft.username ?? ''}
-          onChange={(event) => setDraft((prev) => ({ ...prev, username: event.target.value || undefined }))}
-        />
-        <input
-          className={adminFilterFieldClass}
-          placeholder={t('list.filters.displayName')}
-          value={draft.displayName ?? ''}
-          onChange={(event) => setDraft((prev) => ({ ...prev, displayName: event.target.value || undefined }))}
-        />
-        <Select
-          className={adminFilterFieldClass}
-          value={draft.status ?? ''}
-          onChange={(event) => setDraft((prev) => ({ ...prev, status: event.target.value || undefined }))}
-        >
-          <option value="">{t('list.filters.allStatus')}</option>
-          <option value={USER_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
-          <option value={USER_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
-        </Select>
-        <button type="button" onClick={applyFilters} className={adminPrimaryButtonClass}>
-          {t('list.filters.search')}
-        </button>
-        <button type="button" onClick={resetFilters} className={adminSecondaryButtonClass}>
-          {t('list.filters.reset')}
-        </button>
+  return (
+    <ListPage
+      testId="users-list"
+      title={t('list.title')}
+      description={t('list.description')}
+      actions={
         <PermissionGate code={PERMISSION_CODES.userCreate}>
-          <button type="button" onClick={() => setDialog({ kind: 'create' })} className={adminPrimaryButtonClass}>
-            <Plus className="h-4 w-4" />
+          <button type="button" onClick={() => setDialog({ kind: 'create' })} className={v5PrimaryButtonClass}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
             {t('list.create')}
           </button>
         </PermissionGate>
-      </div>
-
+      }
+      toolbar={
+        <ListToolbar
+          search={{ value: q, onChange: (v) => list.setValue('q', v), placeholder: t('list.filters.searchPlaceholder') }}
+          filters={
+            <Select
+              className={`${v5FieldClass} w-32`}
+              aria-label={t('list.columns.status')}
+              value={status}
+              onChange={(event) => list.setValue('status', event.target.value)}
+            >
+              <option value="">{t('list.filters.allStatus')}</option>
+              <option value={USER_STATUS.ACTIVE}>{tc('enum.status.ACTIVE')}</option>
+              <option value={USER_STATUS.DISABLED}>{tc('enum.status.DISABLED')}</option>
+            </Select>
+          }
+          canReset={list.hasFilters}
+          onReset={list.reset}
+          onRefresh={() => void refetch()}
+          refreshing={isFetching && !isPending}
+          selectedCount={selectedKeys.length}
+          onClearSelection={() => setSelectedKeys([])}
+          bulkActions={
+            <>
+              {canStatus ? (
+                <>
+                  <button type="button" className={v5GhostButtonClass} onClick={() => openBulk('enable')}>
+                    {t('list.actions.enable')}
+                  </button>
+                  <button type="button" className={v5GhostButtonClass} onClick={() => openBulk('disable')}>
+                    {t('list.actions.disable')}
+                  </button>
+                </>
+              ) : null}
+              {canDelete ? (
+                <button type="button" className={`${v5GhostButtonClass} text-v5-danger`} onClick={() => openBulk('delete')}>
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  {t('list.actions.delete')}
+                </button>
+              ) : null}
+            </>
+          }
+        />
+      }
+    >
       <DataTable
+        density="default"
         columns={[
           {
             id: 'username',
@@ -136,7 +185,8 @@ export function UserListPage() {
           { id: 'status', header: t('list.columns.status'), cell: (user) => <StatusTag status={user.status} /> },
           {
             id: 'actions',
-            header: t('list.columns.actions'),
+            header: <span className="sr-only">{t('list.columns.actions')}</span>,
+            className: 'w-12',
             cell: (user) => (
               <UserRowActions
                 user={user}
@@ -146,22 +196,40 @@ export function UserListPage() {
                 canAssign={canAssign}
                 canDelete={canDelete}
                 statusPending={statusMutation.isPending}
-                deletePending={deleteMutation.isPending}
                 onEdit={() => setDialog({ kind: 'edit', id: user.id })}
                 onRoles={() => setDialog({ kind: 'roles', id: user.id })}
                 onToggleStatus={() => toggleStatus(user.id, user.status)}
-                onDelete={() => handleDelete(user.id, user.username)}
+                onDelete={() => {
+                  setConfirmError(null)
+                  setConfirm({ kind: 'delete', id: user.id, username: user.username })
+                }}
               />
             ),
           },
         ]}
-        data={users}
+        data={pageData.items}
         rowKey={(user) => user.id}
         isLoading={isPending}
         isError={isError}
         errorMessage={error instanceof Error ? error.message : t('list.error')}
-        emptyMessage={t('list.empty')}
+        emptyKind={list.hasFilters ? 'filtered' : 'empty'}
+        emptyMessage={list.hasFilters ? undefined : t('list.empty')}
+        onClearFilters={list.hasFilters ? list.reset : undefined}
         onRetry={() => void refetch()}
+        onRowClick={canUpdate ? (user) => setDialog({ kind: 'edit', id: user.id }) : undefined}
+        selection={
+          canStatus || canDelete
+            ? { selectedKeys, onChange: setSelectedKeys, isRowSelectable: (user) => !isLocked(user) }
+            : undefined
+        }
+        pagination={{
+          page: pageData.page,
+          pageSize: list.pageSize,
+          total: pageData.total,
+          onPageChange: list.setPage,
+          pageSizeOptions: [20, 50, 100],
+          onPageSizeChange: list.setPageSize,
+        }}
       />
 
       {dialog?.kind === 'create' ? (
@@ -175,58 +243,45 @@ export function UserListPage() {
         </FormDialog>
       ) : null}
       {dialog?.kind === 'edit' ? (
-        <FormDialog
-          title={t('edit.editTitle')}
-          closeLabel={t('edit.actions.cancel')}
-          onClose={() => setDialog(null)}
-        >
+        <FormDialog title={t('edit.editTitle')} closeLabel={t('edit.actions.cancel')} onClose={() => setDialog(null)}>
           <UserEditPage userId={String(dialog.id)} onClose={() => setDialog(null)} />
         </FormDialog>
       ) : null}
       {dialog?.kind === 'roles' ? (
-        <FormDialog
-          title={t('roles.title')}
-          closeLabel={t('roles.cancel')}
-          onClose={() => setDialog(null)}
-          wide
-        >
+        <FormDialog title={t('roles.title')} closeLabel={t('roles.cancel')} onClose={() => setDialog(null)} wide>
           <UserRolePage userId={String(dialog.id)} onClose={() => setDialog(null)} />
         </FormDialog>
       ) : null}
-      {deleting ? (
-        <FormDialog
-          title={t('list.messages.deleteConfirmTitle')}
-          closeLabel={t('list.actions.cancel')}
-          onClose={() => setDeleting(null)}
-          size="s"
-          danger
-        >
-          <p className="text-sm text-admin">
-            {t('list.messages.confirmDelete', { username: deleting.username })}
-          </p>
-          <div className={adminFormActionsClass}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              onClick={() => setDeleting(null)}
-            >
-              {t('list.actions.cancel')}
-            </button>
-            <button
-              type="button"
-              className={adminDangerButtonMdClass}
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteMutation.mutate(deleting.id)}
-            >
-              {deleteMutation.isPending ? <Spinner /> : null}
-              {t('list.actions.delete')}
-            </button>
-          </div>
-        </FormDialog>
+      {confirm ? (
+        <ConfirmDialog
+          danger={confirm.kind === 'delete' || confirm.action !== 'enable'}
+          title={
+            confirm.kind === 'delete'
+              ? t('list.messages.deleteConfirmTitle')
+              : t(`list.bulk.${confirm.action}Title`, { count: confirm.ids.length })
+          }
+          description={
+            confirm.kind === 'delete'
+              ? t('list.messages.confirmDelete', { username: confirm.username })
+              : t(`list.bulk.${confirm.action}Body`, { count: confirm.ids.length })
+          }
+          confirmLabel={
+            confirm.kind === 'delete' || confirm.action === 'delete'
+              ? t('list.actions.delete')
+              : t(`list.actions.${confirm.action}`)
+          }
+          cancelLabel={t('list.actions.cancel')}
+          pending={confirmMutation.isPending}
+          error={confirmError}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => confirmMutation.mutate(confirm)}
+        />
       ) : null}
-    </section>
+    </ListPage>
   )
 }
+
+const USER_LIST_KEYS = ['q', 'status'] as const
 
 function UserNameCell({
   user,
@@ -240,21 +295,19 @@ function UserNameCell({
   protectedLabel: string
 }) {
   const isSelf = Boolean(meUserCode && user.userCode && meUserCode === user.userCode)
+  const badge = 'rounded-v5-xs border px-1.5 text-v5-label leading-4 whitespace-nowrap'
   return (
-    <div className="flex flex-wrap items-center gap-2 font-medium">
+    <div className="flex items-center gap-1.5 font-medium whitespace-nowrap text-v5-text">
       <span>{user.username}</span>
-      {isSelf ? (
-        <span className="rounded-md border border-info/35 bg-info-muted px-1.5 py-0.5 text-xs text-info-emphasis">{selfLabel}</span>
-      ) : null}
+      {isSelf ? <span className={`${badge} border-v5-info/35 text-v5-info`}>{selfLabel}</span> : null}
       {user.protectedUser ? (
-        <span className="rounded-md border border-warning/35 bg-warning-muted px-1.5 py-0.5 text-xs text-warning-emphasis">
-          {protectedLabel}
-        </span>
+        <span className={`${badge} border-v5-warning/35 text-v5-warning`}>{protectedLabel}</span>
       ) : null}
     </div>
   )
 }
 
+/** V5：行内只留溢出菜单（共享 DataTableRowActions），编辑由行点击 / Enter 触发（§11.7）。 */
 function UserRowActions({
   user,
   meUserCode,
@@ -263,7 +316,6 @@ function UserRowActions({
   canAssign,
   canDelete,
   statusPending,
-  deletePending,
   onEdit,
   onRoles,
   onToggleStatus,
@@ -276,7 +328,6 @@ function UserRowActions({
   canAssign: boolean
   canDelete: boolean
   statusPending: boolean
-  deletePending: boolean
   onEdit: () => void
   onRoles: () => void
   onToggleStatus: () => void
@@ -285,36 +336,31 @@ function UserRowActions({
   const { t } = useTranslation('users')
   const isSelf = Boolean(meUserCode && user.userCode && meUserCode === user.userCode)
   const dangerLocked = isSelf || user.protectedUser
+  const lockedReason = isSelf ? t('list.messages.restrictedSelf') : t('list.messages.restrictedProtected')
+  const actions: Array<TableRowAction<UserDto>> = []
+  if (canUpdate) actions.push({ id: 'edit', label: t('list.actions.edit'), onSelect: onEdit })
+  if (canAssign) actions.push({ id: 'roles', label: t('list.actions.assignRoles'), onSelect: onRoles })
+  if (canStatus)
+    actions.push({
+      id: 'status',
+      label: user.status === USER_STATUS.ACTIVE ? t('list.actions.disable') : t('list.actions.enable'),
+      onSelect: onToggleStatus,
+      disabled: dangerLocked || statusPending,
+      disabledReason: dangerLocked ? lockedReason : undefined,
+    })
+  if (canDelete)
+    actions.push({
+      id: 'delete',
+      label: t('list.actions.delete'),
+      danger: true,
+      onSelect: onDelete,
+      disabled: dangerLocked,
+      disabledReason: dangerLocked ? lockedReason : undefined,
+    })
+  if (actions.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-2">
-      {canUpdate ? (
-        <button type="button" onClick={onEdit} className={adminGhostButtonClass}>
-          <Pencil className="h-3.5 w-3.5" />
-          {t('list.actions.edit')}
-        </button>
-      ) : null}
-      {canStatus && !dangerLocked ? (
-        <button type="button" onClick={onToggleStatus} disabled={statusPending} className={adminGhostButtonClass}>
-          {user.status === USER_STATUS.ACTIVE ? t('list.actions.disable') : t('list.actions.enable')}
-        </button>
-      ) : null}
-      {canAssign ? (
-        <button type="button" onClick={onRoles} className={adminGhostButtonClass}>
-          <KeyRound className="h-3.5 w-3.5" />
-          {t('list.actions.assignRoles')}
-        </button>
-      ) : null}
-      {canDelete && !dangerLocked ? (
-        <button type="button" onClick={onDelete} disabled={deletePending} className={adminDangerGhostButtonClass}>
-          <Trash2 className="h-3.5 w-3.5" />
-          {t('list.actions.delete')}
-        </button>
-      ) : null}
-      {dangerLocked ? (
-        <span className="text-xs text-admin-muted">
-          {isSelf ? t('list.messages.restrictedSelf') : t('list.messages.restrictedProtected')}
-        </span>
-      ) : null}
+    <div className="flex justify-end">
+      <DataTableRowActions row={user} actions={actions} label={t('list.columns.actions')} />
     </div>
   )
 }

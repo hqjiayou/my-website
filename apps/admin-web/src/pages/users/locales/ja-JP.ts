@@ -9,11 +9,22 @@ export default {
     retry: '再試行',
     permissionHint: 'ボタン表示は現在の permissions に依存し、最終的な認可は API 側で行われます。',
     filters: {
+      searchPlaceholder: '名前・メールで検索',
       username: 'ユーザー名',
       displayName: '表示名',
       allStatus: 'すべての状態',
       search: '検索',
       reset: 'リセット',
+    },
+    bulk: {
+      enableTitle: '{{count}} 人のユーザーを有効にしますか？',
+      enableBody: '選択した {{count}} 人のユーザーがログインできるようになります。',
+      disableTitle: '{{count}} 人のユーザーを無効にしますか？',
+      disableBody: '選択した {{count}} 人のユーザーはログインできなくなります。',
+      deleteTitle: '{{count}} 人のユーザーを削除しますか？',
+      deleteBody: '選択した {{count}} 人のユーザーとロール割り当てを削除します。元に戻せません。',
+      done: '{{count}} 人のユーザーを処理しました',
+      partial: '成功 {{ok}} 件、失敗 {{failed}} 件',
     },
     columns: {
       username: 'ユーザー名',

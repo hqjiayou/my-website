@@ -57,6 +57,9 @@ export default {
     server: 'サーバーエラー。しばらくしてから再試行してください。',
     unknown: 'リクエストに失敗しました',
   },
+  confirmDialog: {
+    cancel: 'キャンセル',
+  },
   errorState: {
     title: '読み込みに失敗しました',
     description: 'データを読み込めませんでした。再試行し、失敗が続く場合は下の詳細を管理者に送ってください。',

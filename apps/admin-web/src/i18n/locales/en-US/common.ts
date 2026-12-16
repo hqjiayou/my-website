@@ -57,6 +57,9 @@ export default {
     server: 'Server error. Please try again.',
     unknown: 'Request failed',
   },
+  confirmDialog: {
+    cancel: 'Cancel',
+  },
   errorState: {
     title: 'Failed to load',
     description: 'The data could not be loaded. Retry, or send the details below to an administrator if it keeps failing.',

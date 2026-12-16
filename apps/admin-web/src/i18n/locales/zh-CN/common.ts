@@ -57,6 +57,9 @@ export default {
     server: '服务器错误，请稍后重试',
     unknown: '请求失败',
   },
+  confirmDialog: {
+    cancel: '取消',
+  },
   errorState: {
     title: '加载失败',
     description: '数据没有加载出来，请重试；一直失败的话，把下方详情发给管理员。',

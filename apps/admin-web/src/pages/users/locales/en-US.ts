@@ -9,11 +9,22 @@ export default {
     retry: 'Retry',
     permissionHint: 'Button visibility is based on current permissions; the API enforces authorization.',
     filters: {
+      searchPlaceholder: 'Search name or email',
       username: 'Username',
       displayName: 'Display name',
       allStatus: 'All statuses',
       search: 'Search',
       reset: 'Reset',
+    },
+    bulk: {
+      enableTitle: 'Enable {{count}} users?',
+      enableBody: 'The {{count}} selected users will be able to sign in.',
+      disableTitle: 'Disable {{count}} users?',
+      disableBody: 'The {{count}} selected users will no longer be able to sign in; open sessions end on their next request.',
+      deleteTitle: 'Delete {{count}} users?',
+      deleteBody: 'The {{count}} selected users and their role bindings will be deleted. This cannot be undone.',
+      done: 'Updated {{count}} users',
+      partial: '{{ok}} succeeded, {{failed}} failed',
     },
     columns: {
       username: 'Username',
