@@ -1,4 +1,4 @@
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { Bot, ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router-dom'
@@ -177,9 +177,9 @@ export function Sidebar() {
         aria-modal={desktop || !isSidebarOpen ? undefined : true}
         aria-label={tLayout('sidebar.title')}
         className={cn(
-          // 展开 220／折叠 64；窄屏抽屉仍 220（token：--admin-sidebar-*）
+          // V5：展开 220／折叠 52；窄屏抽屉仍 220（token：--admin-sidebar-*）
           // lg：顶/底与工作面 margin 对齐，品牌行与 Header 同一水平带（避免 8px 错位）
-          'fixed inset-y-0 left-0 z-50 flex w-[var(--admin-sidebar-width)] flex-col bg-admin-sidebar outline-none transition-all duration-200 ease-out lg:top-[var(--admin-workspace-margin)] lg:bottom-[var(--admin-workspace-margin)] lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-[var(--admin-sidebar-width)] flex-col border-r border-v5-border bg-admin-sidebar outline-none transition-all duration-200 ease-v5 lg:top-[var(--admin-workspace-margin)] lg:bottom-[var(--admin-workspace-margin)] lg:translate-x-0',
           compact && 'lg:w-[var(--admin-sidebar-collapsed-width)]',
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
@@ -202,8 +202,9 @@ export function Sidebar() {
             </button>
           ) : (
             <>
-              <span className="admin-brand-mark shrink-0" title={tLayout('sidebar.title')}>
-                AC
+              {/* V5：与 Studio 顶栏同一个品牌标（墨色方块 + Bot），全站只有一个产品名 Agent Studio */}
+              <span className="admin-brand-mark shrink-0" title={tLayout('sidebar.title')} aria-hidden>
+                <Bot className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-v4-base font-semibold leading-tight tracking-tight text-admin">
@@ -233,7 +234,7 @@ export function Sidebar() {
           </button>
         </div>
 
-        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
+        <nav className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto py-2', compact ? 'px-2' : 'px-3')}>
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-sm text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}

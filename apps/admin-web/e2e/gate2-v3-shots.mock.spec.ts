@@ -152,7 +152,7 @@ async function assertThemeLocaleViewport(
   // lg+ 侧栏常驻（aria-label 来自 en-US layout）；窄屏抽屉默认关闭，只验 locale
   if (spec.viewport.width >= LG_MIN) {
     await expect(page.locator('#admin-sidebar')).toBeVisible()
-    await expect(page.locator('#admin-sidebar')).toContainText('Agent Console')
+    await expect(page.locator('#admin-sidebar')).toContainText('Agent Studio')
   }
 }
 

@@ -42,7 +42,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByRole('link', { name: 'Demo Agent' }).click()
     await page.waitForURL('**/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
-    // exact：避免匹配侧栏/顶栏 "Agent Console"
+    // exact：避免匹配侧栏/顶栏 品牌名 "Agent Studio"
     const workspaceNav = page.getByRole('navigation', { name: 'Agent', exact: true })
     await expect(workspaceNav).toBeVisible()
     // Studio：Build | Runs | Versions | Settings；右栏 Playground 与 Build 同屏。

@@ -1,6 +1,6 @@
 export default {
-  kicker: 'Agent Console',
-  title: 'Sign in to Agent Console',
+  kicker: 'Agent Studio',
+  title: 'Sign in to Agent Studio',
   description: 'Manage agents, models, and knowledge from here.',
   fields: {
     username: 'Username',

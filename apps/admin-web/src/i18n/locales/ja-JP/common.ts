@@ -1,5 +1,5 @@
 export default {
-  appName: 'Agent Console',
+  appName: 'Agent Studio',
   table: {
     loading: '読み込み中…',
     empty: 'データがありません',

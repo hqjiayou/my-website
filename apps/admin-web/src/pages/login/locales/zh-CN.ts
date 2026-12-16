@@ -1,6 +1,6 @@
 export default {
-  kicker: 'Agent Console',
-  title: '登录 Agent Console',
+  kicker: 'Agent Studio',
+  title: '登录 Agent Studio',
   description: '使用账号登录，管理 Agent、模型与知识。',
   fields: {
     username: '用户名',

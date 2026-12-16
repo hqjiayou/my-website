@@ -1,12 +1,12 @@
 export default {
   sidebar: {
     kicker: 'Console',
-    title: 'Agent Console',
+    title: 'Agent Studio',
     emptyMenus: 'No menus available',
   },
   header: {
     workspace: 'Workspace',
-    subtitle: 'Agent Console',
+    subtitle: 'Agent Studio',
     logout: 'Sign out',
     anonymous: 'Admin',
   },

@@ -1,6 +1,6 @@
 export default {
-  kicker: 'Agent Console',
-  title: 'Agent Console にログイン',
+  kicker: 'Agent Studio',
+  title: 'Agent Studio にログイン',
   description: 'Agent・モデル・知識をここで管理します。',
   fields: {
     username: 'ユーザー名',

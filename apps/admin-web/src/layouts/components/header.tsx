@@ -42,7 +42,7 @@ export function Header() {
 
   return (
     <header
-      className="sticky top-0 z-20 shrink-0 border-b border-admin-subtle"
+      className="sticky top-0 z-20 shrink-0 border-b border-v5-border"
       style={{ background: 'var(--header-background)' }}
     >
       <div className="flex h-[var(--admin-header-height)] items-center gap-3 px-[22px]">
