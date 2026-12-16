@@ -71,8 +71,14 @@ jobs:
         run: pnpm test:chart-palette
       - name: check design token ratchet
         run: pnpm test:design
+      - name: cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apps/admin-web/pnpm-lock.yaml') }}
+      # 系统依赖装失败（如第三方 apt 源 403）时退回只装浏览器：ubuntu-latest 已带 Chromium 运行库
       - name: install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
       - name: mock E2E
         run: pnpm test:e2e:mock
       - name: Gate 2 V3 screenshot matrix
@@ -95,5 +101,41 @@ jobs:
           name: admin-web-studio-v4-shots
           path: |
             apps/admin-web/tmp/design-v4/studio/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # V4 FE-5b：像素级视觉基线。跑在官方 Playwright 镜像（浏览器与系统库已内置，不走 apt），
+  # 版本须与 @playwright/test 一致；字体由测试注入（e2e/visual/fonts），容差 maxDiffPixelRatio 0.01。
+  visual-baseline:
+    name: admin-web V4 visual baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    defaults:
+      run:
+        working-directory: apps/admin-web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: apps/admin-web/pnpm-lock.yaml
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+      - name: build
+        run: pnpm build
+      - name: visual baseline (toHaveScreenshot)
+        run: pnpm test:e2e:visual
+      - name: Upload visual diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: admin-web-visual-diffs
+          path: apps/admin-web/tmp/visual/test-results/
           if-no-files-found: warn
           retention-days: 14

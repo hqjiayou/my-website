@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "test:e2e:mock": "playwright test -c playwright.mock.config.ts",
     "test:e2e:gate2-shots": "playwright test -c playwright.gate2-shots.config.ts",
-    "test:e2e:studio-v4-shots": "playwright test -c playwright.studio-v4-shots.config.ts"
+    "test:e2e:studio-v4-shots": "playwright test -c playwright.studio-v4-shots.config.ts",
+    "test:e2e:visual": "playwright test -c playwright.visual.config.ts"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.17",
