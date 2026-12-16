@@ -98,7 +98,7 @@ export function ModelChannelOauthPane({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-semibold tracking-[-0.25px] text-admin">{label}</h2>
-            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
               {t('modelChannels.authOauth')}
             </span>
             {!channel ? (
@@ -285,17 +285,17 @@ export function ModelChannelOauthPane({
                       <td>
                         <div className="flex flex-wrap gap-1">
                           {entry.defaultEntry ? (
-                            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+                            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
                               {t('settings.defaultBadgeCli')}
                             </span>
                           ) : null}
                           {entry.derived ? (
-                            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+                            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
                               {t('modelChannels.derivedReadonly')}
                             </span>
                           ) : null}
                           {!entry.enabled ? (
-                            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
+                            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-[11px] text-admin-muted">
                               {t('settings.disabledBadge')}
                             </span>
                           ) : null}

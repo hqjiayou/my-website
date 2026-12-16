@@ -376,7 +376,7 @@ export function ModelChannelKeyPane({
         header: t('modelChannels.columns.default'),
         cell: (row) =>
           row.defaultEntry ? (
-            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
+            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
               {t('settings.defaultBadgeKey')}
             </span>
           ) : (
@@ -466,7 +466,7 @@ export function ModelChannelKeyPane({
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-[-0.25px] text-admin">
             <span className="truncate">{channel.displayName}</span>
-            <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
+            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-admin-muted">
               {t('modelChannels.authApiKey')}
             </span>
           </h2>
@@ -478,7 +478,7 @@ export function ModelChannelKeyPane({
             <span className="inline-flex items-center gap-1.5">
               <span>{t('settings.apiKey')}</span>
               {channel.apiKeyConfigured ? (
-                <span className="rounded bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
+                <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
                   {channel.apiKeyHint || t('modelManagement.keyConfigured')}
                 </span>
               ) : (
