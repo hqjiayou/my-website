@@ -1,0 +1,71 @@
+name: proxy-services-ci
+
+# services/proxy-services：上游 CLIProxyAPI 的 vendor 副本（Go）。
+# 只在 services/proxy-services/** 或本 workflow 文件变化时触发；其它 workflow 的 paths 都不包含该目录，互不触发。
+# - build-vet：go build + go vet（必须通过）。
+# - docker-build：docker build 镜像（必须通过）。
+# - tests：go test ./...。上游自带测试在本机有少量失败（见 services/proxy-services/docs/LOCAL_PATCHES.md），
+#   这里先 continue-on-error，只报告不阻断；确认稳定后再改为阻断。
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'services/proxy-services/**'
+      - '.github/workflows/proxy-services-ci.yml'
+  push:
+    branches: [dev, main]
+    paths:
+      - 'services/proxy-services/**'
+      - '.github/workflows/proxy-services-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: services/proxy-services
+
+jobs:
+  build-vet:
+    name: Build + vet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/proxy-services/go.mod
+          cache-dependency-path: services/proxy-services/go.sum
+      - name: go build
+        run: go build -buildvcs=false -o /tmp/cli-proxy-api ./cmd/server
+      - name: go vet
+        run: go vet ./...
+
+  docker-build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: docker build
+        run: docker build -t proxy-services:ci .
+
+  tests:
+    name: Tests (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/proxy-services/go.mod
+          cache-dependency-path: services/proxy-services/go.sum
+      - name: go test
+        run: go test ./... -count=1
