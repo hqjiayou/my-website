@@ -33,17 +33,17 @@ source_of_truth: code（dev@3aceb9b）
 
 | ID | 条目 | 状态 | 体量 | 独立 |
 |---|---|---|---|---|
-| **FE-1** | 非 Studio 页面迁移 V4（总项） | 未开始 | L | 否（先设计） |
-| FE-1a | 取得 V4 设计稿（按 4 种骨架出原型） | 未开始 | M | **是**（纯文档/原型） |
-| FE-1b | 全局壳（侧栏 / 顶栏 / 工作面） | 未开始 | M | 否（依赖 1a、2a/2c 决策） |
-| FE-1c | `/agent` 列表 + `/agent/create` | 未开始 | M | 否（依赖 1a） |
-| FE-1d | 平台页（`/ai/*`、模型 API 等） | 未开始 | L | 否（依赖 1a、1b） |
-| FE-1e | 观测页（用量、会话、Harness Lab、运营文件） | 未开始 | M | 否（依赖 1a） |
-| FE-1f | 系统页（用户 / 角色 / 权限 / 菜单） | 未开始 | M | 否（依赖 1a） |
-| FE-1g | 登录页 | 未开始 | S | 否（依赖 1a；与 FE-6a 联动） |
+| **FE-1** | 非 Studio 页面迁移 V4（总项） | 大部分完成（batch 5）：壳与亮色 token 全站外推（FE-1b）；逐页核对 Studio 约定；剩越档字号（FE-6b，待 FE-2c） | L | 否 |
+| FE-1a | 取得 V4 设计稿（按 4 种骨架出原型） | 已关闭（Q1 拍板：以 DESIGN_SYSTEM / admin-web-design.mdc / Studio V4 样式为设计源，不另出稿） | — | — |
+| FE-1b | 全局壳（侧栏 / 顶栏 / 工作面） | 已完成（batch 5，208ef9ae）：顶栏 44、工作面贴边、V4 亮色 token 全站生效（主色预设仅暗色） | M | 否 |
+| FE-1c | `/agent` 列表 + `/agent/create` | 已完成（batch 5）：随 FE-1b 换壳换色；逐页核对无 4px 圆角 / 任意值残留，无需改码 | M | 否 |
+| FE-1d | 平台页（`/ai/*`、模型 API 等） | 部分完成（batch 5，50093895、e2fa6923）：4px 圆角落到 6；剩 `text-[Npx]` 越档（FE-6b） | L | 否 |
+| FE-1e | 观测页（用量、会话、Harness Lab、运营文件） | 部分完成（batch 5，44f236db）：骨架圆角落到 6；其余随 FE-1b；剩越档字号（FE-6b） | M | 否 |
+| FE-1f | 系统页（用户 / 角色 / 权限 / 菜单） | 已完成（batch 5）：随 FE-1b 换壳换色；核对无 4px 圆角 / 任意值残留 | M | 否 |
+| FE-1g | 登录页 | 部分完成：主色随 FE-1b 为 V4 墨色；像素风场景（有意的 `rounded-sm` 像素块与 `--login-*` token）保留，未重做 | S | 否 |
 | **FE-2** | 视觉项未落地（总项） | 未开始 | L | 部分 |
-| FE-2a | Studio 暗色 | 未开始 | M | 否（V4 无暗色稿，需拍板） |
-| FE-2b | IBM Plex 字体 | 未开始 | M | 是（待 owner 重新确认） |
+| FE-2a | Studio 暗色 | 已关闭（Q2 拍板：只做亮色，暗色保持 V3） | — | — |
+| FE-2b | IBM Plex 字体 | 已关闭（Q3 拍板：不引入，沿用设计文档字体） | — | — |
 | FE-2c | 圆角 4/5/7 与字号 13.5/12.5/11/10.5 档 | 未开始 | M | 否（需先改 DESIGN_SYSTEM 档位） |
 | FE-2d | sonner Toaster 的 V3 皮肤 | 已完成（batch 2，直推 dev） | S | **是** |
 | FE-2e | `chart-1..4` 色漂移 | 已完成（batch 1 PR，待合并） | S | **是** |
@@ -488,6 +488,8 @@ owner 对开放问题的拍板（覆盖 `4.1 的保守默认）：
 - **Q7 保留期**：Trace 节点 I/O 摘录默认保留 **30 天**（`AGENT_TRACE_IO_RETENTION_DAYS`，`<=0` 关闭）；定时任务只清摘录字段（input/output 置 null、标 `ioExpired`），Trace 保留。提交 36dee72b。
 - **Q6（FE-4a）**：采纳文档推荐——<sm 时 Playground 头 `flex-wrap`、模型行单独一行，头高 +16（48 → 64）。提交 bd3d7f45。
 - **Q1–Q3（FE-1 / FE-2a / FE-2b）**：非 Studio 页面以现有 `DESIGN_SYSTEM.md`、`.cursor/rules/admin-web-design.mdc` 与 Studio V4 样式为设计源（即 Q1 的 C：把 Studio 的壳与 token 外推），**只做亮色**（不做新暗色），字体沿用设计文档（不引入 IBM Plex）；逐页迁移、更新截图、token 棘轮保持 0 hex。
+
+- **batch 3 页面迁移（FE-1，续于 batch 5）**：FE-1b 208ef9ae（全局壳 + 全站亮色 token）；FE-1d 50093895、e2fa6923；FE-1e 44f236db；FE-1c / FE-1f 核对后无需改码。截图只提交 FE-1b 的有意变更，其余重生成截图属渲染噪声已还原。hex 棘轮保持 0。**未做**：FE-6b 的 35 处越档 `text-[Npx]`（依赖 FE-2c 圆角 / 字号档决策，owner 未拍板）、登录页重设计。
 
 ## 5. 开放问题（需 owner 回答）
 
