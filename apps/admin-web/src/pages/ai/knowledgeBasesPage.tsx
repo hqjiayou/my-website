@@ -414,7 +414,7 @@ export function AiKnowledgeBasesPage() {
           {stats.map((stat) => (
             <div key={stat.key} className="rounded-v5-md border border-v5-border px-4 py-3" data-testid="kb-stat">
               <div className={cn('text-v5-title leading-none font-semibold text-v5-text tabular-nums', stat.valueClassName)}>
-                {stat.value}
+                {stat.value ?? '—'}
               </div>
               <div className="mt-1.5 text-v5-sm text-v5-secondary">{stat.label}</div>
             </div>

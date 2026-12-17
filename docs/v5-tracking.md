@@ -62,22 +62,22 @@ source_of_truth: code（dev）
 | 页面 | 布局 | 元素样式 | 交互 | 逻辑 | 亮色 | 暗色 | 证据 |
 |---|---|---|---|---|---|---|---|
 | 登录 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Agent 列表 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › agents`（状态筛选进 URL + 刷新保留、重置、行 36、Enter 进 Studio）、`04` 行内无「打开」按钮；截图 `scratch/v5/shots/p3-{light,dark}/{1440,390}-agents.png`；无关键词搜索（后端无此参数） |
+| Agent 列表 | ☑ | ☑ | ☐ | ☑ | ☑ | ☑ | e2e `12 › agents`（状态筛选进 URL + 刷新保留、重置、行 36、Enter 进 Studio）、`04` 行内无「打开」按钮；截图 `scratch/v5/shots/p3-{light,dark}/{1440,390}-agents.png`；无关键词搜索（后端无此参数）；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44、页头操作未收进「⋯」** |
 | 新建 Agent | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Studio 构建 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Studio 运行记录 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Studio 版本 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Studio 设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | Agent 文件 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 用户 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12-v5-list-template`（390 卡片、URL 同步/刷新、`/` 聚焦、Esc、筛选空态、错误态重试、批量栏+确认、行键盘 36px）；截图 `scratch/v5/compare/p1c-users-light-1440-before-after.png`、`p1c-users-1440-light-dark.png` |
-| 角色 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › roles`（搜索进 URL + 刷新保留、内置角色不可选、批量停用先确认后生效）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-roles.png` |
-| 菜单 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › menus`（树搜索保留祖先、URL 同步 + 刷新、有子菜单禁删并说明）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-menus.png`；编辑弹窗表单已迁 V5（FormField/v5 控件，f86cd6c5），树可折叠（e2e `12 › menus collapse`） |
-| 模型 API | ☑ | ☑ | ☑ | ☐ | ☑ | ☐ | 页头统一 AdminPageHeader V5、渠道/Key 表 DataTable density=default、分区标题 v5-section；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-model-entries.png`；OAuth 面板原生表格与渠道表单仍旧控件（未完） |
-| 知识空间 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › knowledge spaces`（搜索进 URL `q` + 刷新保留、Esc 清空、页头操作区统一）；去掉侧栏重复新建按钮；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-kb.png`；统计卡片未 V5 |
+| 用户 | ☑ | ☑ | ☐ | ☐ | ☑ | ☑ | e2e `12-v5-list-template`（390 卡片、URL 同步/刷新、`/` 聚焦、Esc、筛选空态、错误态重试、批量栏+确认、行键盘 36px）；截图 `scratch/v5/compare/p1c-users-light-1440-before-after.png`、`p1c-users-1440-light-dark.png`；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44、弹窗 Esc 不拦未保存、空态无新建按钮** |
+| 角色 | ☑ | ☑ | ☐ | ☐ | ☑ | ☑ | e2e `12 › roles`（搜索进 URL + 刷新保留、内置角色不可选、批量停用先确认后生效）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-roles.png`；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44、空态无新建按钮、弹窗 dirty 守卫** |
+| 菜单 | ☑ | ☑ | ☐ | ☑ | ☑ | ☑ | e2e `12 › menus`（树搜索保留祖先、URL 同步 + 刷新、有子菜单禁删并说明）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-menus.png`；编辑弹窗表单已迁 V5（FormField/v5 控件，f86cd6c5），树可折叠（e2e `12 › menus collapse`）；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44** |
+| 模型 API | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 页头 V5；渠道 / Key / OAuth 账号 / OAuth 模型四张表均为 DataTable density=default（0939ee62）；渠道与 Key 表单、弹窗换 v5Controls；截图 `scratch/v5/shots/f1-{light,dark}/{1440,390}-ai-model-entries.png`；逻辑列未勾：表格筛选 / 搜索未进 URL、渠道表单无专门 e2e |
+| 知识空间 | ☑ | ☐ | ☐ | ☑ | ☑ | ☑ | e2e `12 › knowledge spaces`（搜索进 URL `q` + 刷新保留、Esc 清空、页头操作区统一）；去掉侧栏重复新建按钮；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-kb.png`；统计卡与表单 V5（0939ee62），统计缺值显示「—」；截图 `scratch/v5/shots/f1-{light,dark}/{1440,390}-ai-kb.png`；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：错误态英文原文、左右面板圆角 12 / 旧边框、骨架与布局不符** |
 | Prompt 模板 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| MCP | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 设置模板（720 单列、吸底保存栏 + ⌘S、放弃更改、离开守卫）；e2e `13 › MCP registry`（改动出栏、放弃还原、⌘S 保存后刷新保留）；截图 `scratch/v5/compare/s1-ai-mcp-1440-{light,dark}-before-after.png`、`s1-ai-mcp-390-light-dark.png`；条目编辑器内表单仍是旧控件、列表在 720 下上下堆叠 |
+| MCP | ☐ | ☐ | ☑ | ☑ | ☑ | ☑ | 设置模板（720 单列、吸底保存栏 + ⌘S、放弃更改、离开守卫）；e2e `13 › MCP registry`（改动出栏、放弃还原、⌘S 保存后刷新保留）；截图 `scratch/v5/compare/s1-ai-mcp-1440-{light,dark}-before-after.png`、`s1-ai-mcp-390-light-dark.png`；条目编辑器内表单仍是旧控件、列表在 720 下上下堆叠；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：列表与编辑器上下堆叠、「新增服务器」在列表内、.admin-check 复选框、条目表单旧控件** |
 | Skills | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 运行设置（AI 设置） | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 设置模板 + SettingsSection 分区；运行配置 dirty 吸底保存栏、⌘S、放弃、离开确认；e2e `13 › AI settings`（720 宽、放弃还原、⌘S 保存后刷新保留、离开确认 继续编辑/放弃并离开）；截图 `scratch/v5/compare/s1-ai-settings-1440-{light,dark}-before-after.png`、`s1-ai-settings-390-light-dark.png`；经验沉淀 / 嵌入登记卡片内部仍旧样式 |
+| 运行设置（AI 设置） | ☐ | ☑ | ☐ | ☑ | ☑ | ☑ | 设置模板 + SettingsSection 分区；运行配置 dirty 吸底保存栏、⌘S、放弃、离开确认；e2e `13 › AI settings`（720 宽、放弃还原、⌘S 保存后刷新保留、离开确认 继续编辑/放弃并离开）；截图 `scratch/v5/compare/s1-ai-settings-1440-{light,dark}-before-after.png`、`s1-ai-settings-390-light-dark.png`；经验沉淀 / 嵌入登记卡片内部仍旧样式；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：保存栏 46 且遮挡内容、标签在控件上方（应左 200 标签列）、经验沉淀页签高 44、分区报错英文** |
 | AI 用量 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 实验与评测 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 系统设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
