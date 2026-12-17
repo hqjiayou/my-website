@@ -868,6 +868,7 @@ function McpServersCard() {
           closeLabel={t('settings.mcp.importCancel')}
           onClose={() => setImportOpen(false)}
           size="m"
+          dirty={importText.trim() !== ''}
         >
           <textarea
             className={`${v5BlockFieldClass} min-h-40 font-mono text-v5-sm`}

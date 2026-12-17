@@ -17,6 +17,7 @@ import {
 import { AdminPageHeader, FormField, Spinner } from '@/components/admin'
 import { PermissionGate } from '@/router/permission'
 import { ROUTES } from '@/router/config/routePaths'
+import { useReportFormDialogDirty } from '@/hooks/useFormDialogDirty'
 import { useAuthStore } from '@/stores/authStore'
 import { PERMISSION_CODES } from '@/types/rbac'
 
@@ -143,6 +144,12 @@ export function UserEditPage({
       close()
     },
   })
+
+  // V5 复审 N1：嵌入弹窗时上报草稿是否改动，Esc / 遮罩关闭前先确认。保存成功后不再视为未保存。
+  const saving = createMutation.isSuccess || updateMutation.isSuccess
+  useReportFormDialogDirty(
+    embedded && !saving && (isCreate ? createForm.formState.isDirty : editForm.formState.isDirty),
+  )
 
   if (!isCreate && !Number.isFinite(parsedId)) {
     return <p className="text-v5-base text-muted-foreground">{t('edit.invalidId')}</p>

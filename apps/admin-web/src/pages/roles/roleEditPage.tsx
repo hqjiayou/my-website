@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { rbacApi } from '@/api/rbacApi'
 import { v5FieldClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { AdminPageHeader, FormField, Spinner } from '@/components/admin'
+import { useReportFormDialogDirty } from '@/hooks/useFormDialogDirty'
 import { ROUTES } from '@/router/config/routePaths'
 import { ROLE_STATUS } from '@/types/rbac'
 import { Select } from '@/components/admin/select'
@@ -113,6 +114,12 @@ export function RoleEditPage({
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  // V5 复审 N1：嵌入弹窗时上报草稿是否改动，Esc / 遮罩关闭前先确认。
+  const saved = createMutation.isSuccess || updateMutation.isSuccess
+  useReportFormDialogDirty(
+    embedded && !saved && (isCreate ? createForm.formState.isDirty : editForm.formState.isDirty),
+  )
 
   if (!isCreate && !Number.isFinite(parsedId)) {
     return <p className="text-v5-base text-muted-foreground">{t('edit.invalidId')}</p>

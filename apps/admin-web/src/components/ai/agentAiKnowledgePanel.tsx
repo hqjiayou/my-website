@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { DataTable, FormDialog, Spinner, type DataTableColumn } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
@@ -118,6 +119,8 @@ export function AgentAiKnowledgePanel({
     status: '',
   })
   const [editor, setEditor] = useState<EditorState | null>(null)
+  // V5 复审 N1：编辑抽屉草稿相对打开时有改动即视为未保存。
+  const editorDirty = useDraftDirty(editor)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([])
   const [uploadBusy, setUploadBusy] = useState(false)
@@ -729,6 +732,7 @@ export function AgentAiKnowledgePanel({
           closeLabel={t('aiWorkspace.knowledge.cancel')}
           onClose={() => setEditor(null)}
           placement="end"
+          dirty={editorDirty && !createMutation.isSuccess && !updateMutation.isSuccess}
         >
           <form
             className="flex min-h-full flex-col gap-4"
@@ -813,6 +817,7 @@ export function AgentAiKnowledgePanel({
           closeLabel={t('aiWorkspace.knowledge.cancel')}
           onClose={closeUpload}
           size="l"
+          dirty={(uploadItems.length > 0 || uploadModeChosen) && !uploadBusy}
         >
           <form className="flex min-h-0 flex-col gap-4" onSubmit={onUploadSubmit}>
             <p className="text-v5-sm leading-relaxed text-admin-muted">

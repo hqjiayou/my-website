@@ -566,6 +566,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
             setCreating(false)
             setDraftKey('')
           }}
+          dirty={draftKey.trim() !== '' && !createMutation.isSuccess}
         >
           <form
             onSubmit={(event) => {

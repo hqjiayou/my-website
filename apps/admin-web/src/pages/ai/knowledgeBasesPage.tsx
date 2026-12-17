@@ -702,6 +702,7 @@ export function AiKnowledgeBasesPage() {
           closeLabel={t('knowledgeBases.cancel')}
           onClose={closeCreate}
           size="s"
+          dirty={(createName.trim() !== '' || createOwnerId !== '') && !createMutation.isSuccess}
         >
           <p className="mb-3 text-v5-base text-admin-muted">{t('knowledgeBases.create.hint')}</p>
           <label className="block space-y-1.5">

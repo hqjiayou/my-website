@@ -1,8 +1,9 @@
 import { X, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { setUnsavedDirtyKey } from '@/hooks/unsavedDirtyStore'
+import { FormDialogDirtyContext } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
 
 import { adminFormActionsClass, adminPrimaryButtonClass, adminSecondaryButtonClass } from './controls'
@@ -49,22 +50,38 @@ export function FormDialog({
 
   const { t } = useTranslation('common')
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
-  const dirtyRef = useRef(dirty)
+  // 子组件上报的草稿修改（见 useReportFormDialogDirty）。用字符串数组而不是 Set 存。
+  const [reportedDirty, setReportedDirty] = useState<readonly string[]>([])
+  // 同步写入 ref：子组件的上报 effect 在本次提交后才执行，紧接着的 Esc 也要看到最新值。
+  const reportedRef = useRef<readonly string[]>([])
+  const reportDirty = useCallback((key: string, value: boolean) => {
+    const prev = reportedRef.current
+    if (prev.includes(key) !== value) {
+      reportedRef.current = value ? [...prev, key] : prev.filter((item) => item !== key)
+    }
+    setReportedDirty((prev) => {
+      if (prev.includes(key) === value) return prev
+      return value ? [...prev, key] : prev.filter((item) => item !== key)
+    })
+  }, [])
+  const effectiveDirty = dirty || reportedDirty.length > 0
+
+  const dirtyRef = useRef(effectiveDirty)
 
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
 
   useEffect(() => {
-    dirtyRef.current = dirty
-  }, [dirty])
+    dirtyRef.current = effectiveDirty
+  }, [effectiveDirty])
 
   // 每个弹窗实例一个 key；卸载（保存成功 / 放弃）即清除，避免残留标记卡住导航。
   const dirtyKey = `form-dialog:${titleId}`
   useEffect(() => {
-    setUnsavedDirtyKey(dirtyKey, dirty)
+    setUnsavedDirtyKey(dirtyKey, effectiveDirty)
     return () => setUnsavedDirtyKey(dirtyKey, false)
-  }, [dirtyKey, dirty])
+  }, [dirtyKey, effectiveDirty])
 
   // Esc 经弹层栈回调进来，同样走 requestClose（读 ref，免得登记随 dirty 变化重做）。
   const requestCloseRef = useRef<() => void>(() => {})
@@ -109,6 +126,8 @@ export function FormDialog({
           : 'max-w-[480px]'
 
   function requestClose() {
+    // dirtyRef 由 effect 同步 effectiveDirty；子组件上报另存 reportedRef，上报后立刻生效
+    dirtyRef.current = dirtyRef.current || reportedRef.current.length > 0
     if (danger) return
     if (dirtyRef.current) {
       setConfirmingDiscard(true)
@@ -182,10 +201,12 @@ export function FormDialog({
             </button>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <FormDialogDirtyContext.Provider value={reportDirty}>{children}</FormDialogDirtyContext.Provider>
+        </div>
       </div>
       {/* 草稿在确认期间被清空（如异步保存完成）则不再显示确认 */}
-      {confirmingDiscard && dirty ? (
+      {confirmingDiscard && effectiveDirty ? (
         <FormDialog
           title={t('unsavedChanges.title')}
           closeLabel={t('unsavedChanges.stay')}

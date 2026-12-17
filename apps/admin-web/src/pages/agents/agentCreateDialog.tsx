@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { SITE_CODE_PATTERN, SITE_TAG_PATTERN, SITE_TYPE_PRESETS, agentApi } from '@/api'
+import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { FormDialog, Spinner } from '@/components/admin'
 import {
   adminFieldClass,
@@ -38,6 +39,9 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  // V5 复审 N1：任一字段填过即视为未保存，Esc / 遮罩关闭前先确认。
+  const dirty = useDraftDirty({ agentName, agentCode, agentType, customType, defaultDomain, description })
 
   function handleTypeSelect(value: string) {
     if (value === '__CUSTOM__') {
@@ -82,6 +86,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
         if (createMutation.isPending) return
         onClose()
       }}
+      dirty={dirty && !createMutation.isSuccess}
     >
       <PermissionGate code={PERMISSION_CODES.agentCreate}>
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { rbacApi } from '@/api/rbacApi'
+import { useReportFormDialogDirty } from '@/hooks/useFormDialogDirty'
 import { v5FormActionsClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { AdminPageHeader, Spinner } from '@/components/admin'
 import { cn } from '@/lib/cn'
@@ -158,6 +159,12 @@ function RoleMenuEditor({
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  // V5 复审 N1：勾选与初始权限不同即视为未保存。
+  const initial = new Set(initialCodes.filter((code) => pageCodes.has(code)))
+  const permissionsDirty =
+    selectedCodes.size !== initial.size || [...selectedCodes].some((code) => !initial.has(code))
+  useReportFormDialogDirty(embedded && !saveMutation.isSuccess && permissionsDirty)
 
   function toggleCode(code: string) {
     if (protectedRole) return

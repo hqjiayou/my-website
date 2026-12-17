@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { AdminPageHeader } from '@/components/admin/adminPageHeader'
@@ -22,12 +23,24 @@ export function SettingsPage(props: {
   className?: string
 }) {
   const { dialog } = useUnsavedChangesGuard()
+  // V5 复审 N4：页面占满内容区高度，正文单独滚动，保存栏 portal 到滚动区外面的底部槽位，
+  // 不再以 sticky 浮在正文上遮挡字段（§11.6 不能遮挡内容）。
+  const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null)
   return (
-    <section className={cn('admin-content-settings', props.className)} data-testid="settings-page">
+    <SettingsSaveBarSlotContext.Provider value={barSlot}>
+    <section
+      className={cn('admin-content-settings admin-page-fill admin-settings-fill', props.className)}
+      data-testid="settings-page"
+    >
+      {/* 页头留在滚动区外：否则滚动区 overflow 会裁掉页头按钮向上扩展的 44 可点区（e2e 14） */}
       <AdminPageHeader title={props.title} description={props.description} action={props.actions} />
-      <div className="space-y-4">{props.children}</div>
+      <div className="admin-pane-scroll min-h-0 flex-1 overflow-y-auto" data-testid="settings-scroll">
+        <div className="space-y-4">{props.children}</div>
+      </div>
+      <div ref={setBarSlot} className="shrink-0 empty:hidden" data-testid="settings-save-bar-slot" />
       {dialog}
     </section>
+    </SettingsSaveBarSlotContext.Provider>
   )
 }
 
@@ -57,6 +70,8 @@ export function SettingsSection(props: {
     </article>
   )
 }
+
+const SettingsSaveBarSlotContext = createContext<HTMLElement | null>(null)
 
 /**
  * 吸底保存栏（§11.6）：dirty 时出现，高 52、贴内容区底部、发丝线分隔；在文档流里占位，
@@ -91,13 +106,17 @@ export function SettingsSaveBar(props: {
     return () => window.removeEventListener('keydown', onKey)
   }, [dirty, canSave, saving])
 
+  const slot = useContext(SettingsSaveBarSlotContext)
   if (!dirty || !canSave) return null
-  return (
+  const bar = (
     <div
       role="region"
       aria-label={t('unsavedChanges.bar')}
       data-testid="settings-save-bar"
-      className="sticky bottom-0 z-10 mt-4 flex h-13 items-center gap-2 border-t border-v5-border bg-v5-bg px-4"
+      className={cn(
+        'flex h-13 items-center gap-2 border-t border-v5-border bg-v5-bg px-4',
+        slot ? null : 'sticky bottom-0 z-10 mt-4',
+      )}
     >
       <span className="min-w-0 flex-1 truncate text-v5-sm text-v5-secondary">{t('unsavedChanges.bar')}</span>
       <kbd className="hidden text-v5-label text-v5-tertiary sm:inline">{t('unsavedChanges.shortcut')}</kbd>
@@ -116,4 +135,5 @@ export function SettingsSaveBar(props: {
       </button>
     </div>
   )
+  return slot ? createPortal(bar, slot) : bar
 }

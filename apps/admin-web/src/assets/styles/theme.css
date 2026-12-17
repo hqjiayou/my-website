@@ -804,6 +804,11 @@ html[data-density='compact'] {
   overflow: hidden;
 }
 
+/* 设置模板：页头在滚动区外，放开 overflow 以免裁掉页头按钮向上扩展的 44 可点区；滚动交给内部 .admin-pane-scroll */
+.admin-page-fill.admin-settings-fill {
+  overflow: visible;
+}
+
 .admin-pane-scroll {
   min-height: 0;
   flex: 1 1 auto;

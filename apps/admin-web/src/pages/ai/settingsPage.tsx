@@ -211,6 +211,7 @@ function GatewayAccessKeysCard() {
           closeLabel={t('settings.gatewayKeys.cancel')}
           onClose={() => setIssueOpen(false)}
           size="s"
+          dirty={(name.trim() !== '' || expiresAt !== '') && !issueMutation.isSuccess}
         >
           <form onSubmit={submitIssue} noValidate>
             <div className="space-y-4">
