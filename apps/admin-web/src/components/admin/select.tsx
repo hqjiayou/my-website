@@ -93,6 +93,21 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined
 
   const [open, setOpen] = useState(false)
+
+  // 弹窗 / 抽屉 / 日期弹层的 Esc 在 document 捕获阶段由 modalLayer 处理，Select 自身的 onKeyDown 收不到；
+  // 菜单打开时在 window 捕获阶段先拦下 Esc，只关菜单，不连带关掉外层（如日期弹层）。
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      setOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open])
   const [activeIndex, setActiveIndex] = useState(-1)
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({})
   const triggerRef = useRef<HTMLButtonElement>(null)

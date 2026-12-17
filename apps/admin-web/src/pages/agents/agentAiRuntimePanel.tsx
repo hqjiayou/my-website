@@ -12,6 +12,7 @@ import {
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
+import { useReportFormDialogDirty } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
 import { PermissionGate } from '@/router/permission'
 import type { AiMcpSelectionMode, AiPreviewSkill, AiRuntimeLimits } from '@/types/ai'
@@ -121,6 +122,8 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
   const current = draft ?? serverIds
   const dirty = draft != null && draft.join(',') !== serverIds.join(',')
   useUnsavedDirtyKey(`agent-skills-${agentId}`, dirty)
+  // 在 Studio 能力抽屉里时，向抽屉上报未保存草稿，Esc / 关闭前先确认
+  useReportFormDialogDirty(dirty)
 
   const skillCatalog: AiPreviewSkill[] = useMemo(() => {
     const fromPlatform = catalogQuery.data?.skills ?? []
@@ -337,6 +340,7 @@ function McpSelectionSection({
         (selected.length !== saved.serverNames.length ||
           selected.some((name) => !saved.serverNames.includes(name)))))
   useUnsavedDirtyKey(`agent-mcp-${agentId}`, serverDirty)
+  useReportFormDialogDirty(serverDirty)
 
   const saveMutation = useMutation({
     mutationFn: () =>

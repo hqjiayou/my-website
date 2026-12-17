@@ -47,7 +47,7 @@ export function AgentConfigLayout() {
       <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-admin-subtle pb-3">
         <Link
           to={ROUTES.apps.agent(id)}
-          className="admin-focus-ring inline-flex items-center gap-1 rounded-sm text-v5-sm font-medium text-admin-muted hover:text-admin"
+          className="admin-touch-link admin-focus-ring inline-flex items-center gap-1 rounded-sm text-v5-sm font-medium text-admin-muted hover:text-admin"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
           {t('studio.build.capabilities.backToBuild')}
@@ -65,7 +65,7 @@ export function AgentConfigLayout() {
               key={item.key}
               to={item.to}
               className={({ isActive }) =>
-                cn(subNavClass, isActive && 'bg-admin-surface-muted font-semibold text-admin')
+                cn(subNavClass, 'admin-touch-link', isActive && 'bg-admin-surface-muted font-semibold text-admin')
               }
             >
               <item.icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />

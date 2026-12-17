@@ -187,6 +187,7 @@ export function UserListPage() {
         errorMessage={error instanceof Error ? error.message : t('list.error')}
         emptyKind={list.hasFilters ? 'filtered' : 'empty'}
         emptyMessage={list.hasFilters ? undefined : t('list.empty')}
+        emptyDescription={list.hasFilters ? undefined : t('list.emptyDescription')}
         onClearFilters={list.hasFilters ? list.reset : undefined}
         emptyAction={
           list.hasFilters ? undefined : (

@@ -20,7 +20,7 @@ export function NotFoundPage() {
       <p className="mt-2 max-w-md text-v5-base text-admin-muted">{t('notFound.description')}</p>
       <Link
         to={ROUTES.apps.sites}
-        className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2 text-v5-base font-medium text-primary-foreground transition hover:bg-primary/92"
+        className="admin-touch-link mt-6 inline-flex rounded-lg bg-primary px-4 py-2 text-v5-base font-medium text-primary-foreground transition hover:bg-primary/92"
       >
         {t('notFound.backHome')}
       </Link>

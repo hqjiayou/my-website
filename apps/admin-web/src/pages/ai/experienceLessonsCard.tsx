@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { ErrorDetailText } from '@/components/page/errorDetailText'
-import { FilterTabs, FormDialog, Spinner, StatusTag } from '@/components/admin'
+import { FilterTabs, FormDialog, FormField, Spinner, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
   adminDangerGhostButtonMdClass,
@@ -445,14 +445,13 @@ function TextAreaField({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-v5-sm font-medium text-admin-muted">{label}</span>
+    <FormField label={label}>
       <textarea
         className={`${adminFieldClass} min-h-20`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-    </label>
+    </FormField>
   )
 }
 
@@ -582,14 +581,13 @@ function ManualCreateForm({ onCreated }: { onCreated: () => void }) {
       }}
     >
       <h4 className="text-v5-base font-medium text-admin">{t('settings.experience.createTitle')}</h4>
-      <label className="block space-y-1.5">
-        <span className="text-v5-sm font-medium text-admin-muted">{t('settings.experience.titleField')}</span>
+      <FormField label={t('settings.experience.titleField')}>
         <input
           className={adminFieldClass}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
         />
-      </label>
+      </FormField>
       <TextAreaField label={t('settings.experience.symptomField')} value={symptom} onChange={setSymptom} />
       <TextAreaField label={t('settings.experience.lessonField')} value={lesson} onChange={setLesson} />
       <TextAreaField label={t('settings.experience.evidenceField')} value={evidence} onChange={setEvidence} />

@@ -4,6 +4,7 @@ export default {
     description: 'Manage roles. A checked menu opens that page, including its buttons.',
     create: 'New role',
     empty: 'No roles',
+    emptyDescription: 'Create a role, then choose which menus it can open here.',
     loading: 'Loading…',
     error: 'Failed to load roles',
     retry: 'Retry',

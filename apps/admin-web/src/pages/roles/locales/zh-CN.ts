@@ -4,6 +4,7 @@ export default {
     description: '维护后台角色。勾选菜单后，这个角色就能打开对应页面。',
     create: '新建角色',
     empty: '暂无角色',
+    emptyDescription: '新建角色后，可在这里配置它能访问的菜单。',
     loading: '加载中…',
     error: '加载角色列表失败',
     retry: '重试',

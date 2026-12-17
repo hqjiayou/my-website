@@ -125,7 +125,8 @@ test.describe('V5 DateTimePicker (gateway key expiry)', () => {
     await expect(panel).toBeVisible()
     await panel.getByRole('button', { name: 'In 30 days' }).click()
     await expect(value).not.toHaveText('Never expires')
-    await expect(panel.getByRole('combobox', { name: 'Hour' })).toHaveValue('23')
+    // 时 / 分改为 V5 Select（button combobox），没有 value，读显示文字
+    await expect(panel.getByRole('combobox', { name: 'Hour' })).toHaveText('23')
 
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)

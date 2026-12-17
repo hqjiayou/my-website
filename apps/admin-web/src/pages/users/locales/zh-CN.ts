@@ -4,6 +4,7 @@ export default {
     description: '维护后台管理员账号、状态与角色绑定。',
     create: '新建用户',
     empty: '暂无用户',
+    emptyDescription: '新建用户后，可在这里分配角色、启用或停用账号。',
     loading: '加载中…',
     error: '加载用户列表失败',
     retry: '重试',

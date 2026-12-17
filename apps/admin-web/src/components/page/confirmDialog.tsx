@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { adminFormActionsClass } from '@/components/admin/controls'
 import { FormDialog } from '@/components/admin/formDialog'
 import { Spinner } from '@/components/admin/spinner'
 import { v5DangerButtonClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
@@ -50,7 +51,7 @@ export function ConfirmDialog({
             {error}
           </p>
         ) : null}
-        <div className="mt-5 flex justify-end gap-2">
+        <div className={adminFormActionsClass}>
           <button ref={cancelRef} type="button" className={v5SecondaryButtonClass} disabled={pending} onClick={onCancel}>
             {cancel}
           </button>

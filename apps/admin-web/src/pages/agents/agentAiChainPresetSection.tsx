@@ -17,6 +17,7 @@ import {
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
+import { useReportFormDialogDirty } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -88,6 +89,7 @@ function ChainModeRow({
   const currentIds = draft ?? serverList
   const dirty = draft != null && draft.join(',') !== serverList.join(',')
   useUnsavedDirtyKey(`agent-chain-${agentId}-${mode}`, dirty)
+  useReportFormDialogDirty(dirty)
   const modeEntries = entries.filter((entry) => (entry.mode ?? 'KEY') === mode)
   const missingCount = currentIds.filter((entryId) => !entryById.has(entryId)).length
   const hasMissing = missingCount > 0

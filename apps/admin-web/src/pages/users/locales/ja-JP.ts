@@ -4,6 +4,7 @@ export default {
     description: '管理画面の管理者アカウント、状態、ロール割当を管理します。',
     create: 'ユーザー作成',
     empty: 'ユーザーがありません',
+    emptyDescription: 'ユーザーを作成すると、ここでロールの割り当てやアカウントの有効化・無効化ができます。',
     loading: '読み込み中…',
     error: 'ユーザー一覧の読み込みに失敗しました',
     retry: '再試行',

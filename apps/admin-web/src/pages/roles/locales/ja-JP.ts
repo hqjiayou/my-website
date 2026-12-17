@@ -4,6 +4,7 @@ export default {
     description: 'ロールを管理します。メニューを選ぶと、そのページを開けます。',
     create: 'ロール作成',
     empty: 'ロールがありません',
+    emptyDescription: 'ロールを作成すると、ここで開けるメニューを設定できます。',
     loading: '読み込み中…',
     error: 'ロール一覧の読み込みに失敗しました',
     retry: '再試行',

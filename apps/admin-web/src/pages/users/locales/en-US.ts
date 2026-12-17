@@ -4,6 +4,7 @@ export default {
     description: 'Manage admin accounts, status, and role bindings.',
     create: 'New user',
     empty: 'No users',
+    emptyDescription: 'Create a user, then assign roles or enable and disable the account here.',
     loading: 'Loading…',
     error: 'Failed to load users',
     retry: 'Retry',

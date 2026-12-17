@@ -92,7 +92,7 @@ function PlatformEntryCard({
         </div>
       ) : null}
       <p className="mt-3 text-v5-base">
-        <Link to={ROUTES.ai.modelEntries} className="font-medium text-admin underline-offset-2 hover:underline">
+        <Link to={ROUTES.ai.modelEntries} className="admin-touch-link font-medium text-admin underline-offset-2 hover:underline">
           {t('access.openModelEntries')}
         </Link>
       </p>
@@ -151,7 +151,7 @@ function AgentChainSummaryCard({
       <p className="mt-3 text-v5-base">
         <Link
           to={ROUTES.apps.agentConfigModels(agentId)}
-          className="font-medium text-admin underline-offset-2 hover:underline"
+          className="admin-touch-link font-medium text-admin underline-offset-2 hover:underline"
         >
           {t('access.openRuntime')}
         </Link>

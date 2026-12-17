@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { FormDialog, Spinner } from '@/components/admin'
+import { ErrorState } from '@/components/page'
 import {
   MarkdownPromptEditor,
   type MarkdownPromptEditorHandle,
@@ -218,12 +219,12 @@ export function AgentAiPromptPanel({
   }
   if (configQuery.isError || !current || !server) {
     return (
-      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-v5-base text-danger-emphasis" role="alert">
-        <p>{configQuery.error instanceof Error ? configQuery.error.message : tSites('aiWorkspace.error')}</p>
-        <button type="button" className="admin-focus-ring mt-2 underline" onClick={() => void configQuery.refetch()}>
-          {tSites('aiWorkspace.retry')}
-        </button>
-      </div>
+      // V5 复审 N5：共享错误态，本地化标题 + 重试，英文原文（如 Bad Gateway）收进「查看详情」
+      <ErrorState
+        compact
+        detail={configQuery.error instanceof Error ? configQuery.error.message : null}
+        onRetry={() => void configQuery.refetch()}
+      />
     )
   }
 
@@ -343,7 +344,7 @@ export function AgentAiPromptPanel({
         ) : null}
         <Link
           to={ROUTES.ai.promptTemplates}
-          className="inline-flex items-center gap-1.5 text-v5-base font-medium text-primary underline-offset-2 hover:underline"
+          className="admin-touch-link inline-flex items-center gap-1.5 text-v5-base font-medium text-primary underline-offset-2 hover:underline"
         >
           <Settings2 className="h-4 w-4" aria-hidden />
           {t('prompts.manageTemplates')}

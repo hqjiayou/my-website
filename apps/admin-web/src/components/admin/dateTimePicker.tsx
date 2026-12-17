@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as Reac
 import { useTranslation } from 'react-i18next'
 
 import { registerModalLayer } from '@/components/admin/modalLayer'
+import { Select } from '@/components/admin/select'
 import { v5FieldClass, v5GhostButtonClass, v5PrimaryButtonClass, v5XsGhostButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 
@@ -79,7 +80,10 @@ export function DateTimePicker(props: {
   useEffect(() => {
     if (!open) return
     const onDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      // 时 / 分的 V5 Select 菜单 portal 到 body，点选项不算点到弹层外
+      if (target instanceof Element && target.closest('.admin-v4-select-menu')) return
+      if (rootRef.current && !rootRef.current.contains(target)) setOpen(false)
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
@@ -292,7 +296,7 @@ export function DateTimePicker(props: {
           </div>
           <div className="mt-3 flex items-center gap-2">
             <span className="text-v5-sm text-v5-secondary">{t('dateTimePicker.time')}</span>
-            <select
+            <Select
               aria-label={t('dateTimePicker.hour')}
               className={cn(v5FieldClass, 'flex-1')}
               value={selected ? selected.getHours() : 23}
@@ -303,9 +307,9 @@ export function DateTimePicker(props: {
                   {pad(h)}
                 </option>
               ))}
-            </select>
+            </Select>
             <span className="text-v5-secondary">:</span>
-            <select
+            <Select
               aria-label={t('dateTimePicker.minute')}
               className={cn(v5FieldClass, 'flex-1')}
               value={selected ? selected.getMinutes() - (selected.getMinutes() % 15) : 45}
@@ -316,7 +320,7 @@ export function DateTimePicker(props: {
                   {pad(m)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-v5-border pt-3">
             {presetsDays.map((d) => (

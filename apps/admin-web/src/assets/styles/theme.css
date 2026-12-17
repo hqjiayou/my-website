@@ -1691,3 +1691,49 @@ input.admin-v4-radio:disabled {
     background-color: rgb(var(--primary));
   }
 }
+
+/*
+ * V5 复审 N6（<640）：链接型操作（AI 设置「前往」、Studio 设置 / 配置页文字链接与子页签、
+ * 403 / 404「返回首页」、登录「记住用户名」）可点区扩到 44。链接不在按钮规则内，单独标记 .admin-touch-link；
+ * 404 不在外壳内，所以不限定 .admin-main。视觉尺寸不变，透明 ::before 扩展。
+ */
+@media (max-width: 639.98px) {
+  a.admin-touch-link {
+    position: relative;
+  }
+  a.admin-touch-link::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--spacing-v5-touch)) / 2));
+    inset-inline: min(0px, calc((100% - var(--spacing-v5-touch)) / 2));
+  }
+  /* 配置子页签 nav 是 overflow-x:auto，会裁掉纵向扩展；用内边距留出空间、负外边距抵消 */
+  nav:has(> a.admin-touch-link) {
+    padding-block: 8px;
+    margin-block: -8px;
+  }
+  .admin-login-page input.admin-v4-checkbox {
+    width: var(--spacing-v5-touch);
+    height: var(--spacing-v5-touch);
+    margin: calc((var(--spacing-v5-touch) - 14px) / -2);
+    border-color: transparent;
+    background-color: transparent;
+    background-clip: content-box;
+  }
+  .admin-login-page input.admin-v4-checkbox::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    border: 1px solid rgb(var(--border));
+    border-radius: var(--radius-v4-xs);
+    background-color: rgb(var(--card));
+  }
+  .admin-login-page input.admin-v4-checkbox:checked::before {
+    border-color: rgb(var(--primary));
+    background-color: rgb(var(--primary));
+  }
+}

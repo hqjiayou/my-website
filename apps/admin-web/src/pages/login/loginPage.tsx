@@ -87,7 +87,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+    <div className="admin-login-page relative flex min-h-screen items-center justify-center overflow-hidden px-4">
       <LoginOceanBackground />
 
       {/* V4（FE-1g）：卡片走 V4 亮色 token；像素海洋场景作为品牌背景保留 */}

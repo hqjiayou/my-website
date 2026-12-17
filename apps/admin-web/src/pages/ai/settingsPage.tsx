@@ -622,7 +622,7 @@ function MovedOutLinkCard(props: { title: string; hint: string; to: string }) {
         <h2 className="text-v5-base font-medium text-v5-text">{props.title}</h2>
         <p className="text-v5-sm text-v5-secondary">{props.hint}</p>
       </div>
-      <Link to={props.to} className={v5GhostButtonClass}>
+      <Link to={props.to} className={cn(v5GhostButtonClass, 'admin-touch-link')}>
         {t('settings.movedGo')}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden />
       </Link>
