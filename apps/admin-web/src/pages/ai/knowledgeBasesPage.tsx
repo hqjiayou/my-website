@@ -28,16 +28,7 @@ import {
   StatusTag,
   type DataTableColumn,
 } from '@/components/admin'
-import {
-  adminDangerButtonMdClass,
-  adminFieldClass,
-  adminFormActionsClass,
-  adminGhostButtonClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-  adminSecondaryButtonSmClass,
-} from '@/components/admin/controls'
-import { v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
+import { v5BlockFieldClass, v5DangerButtonClass, v5FormActionsClass, v5GhostButtonClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -241,31 +232,31 @@ export function AiKnowledgeBasesPage() {
           key: 'total',
           label: t('knowledgeBases.overview.total'),
           value: overview.totalDocuments,
-          valueClassName: 'text-admin',
+          valueClassName: 'text-v5-text',
         },
         {
           key: 'indexed',
           label: t('knowledgeBases.overview.indexed'),
           value: overview.indexedDocuments,
-          valueClassName: 'text-success-emphasis',
+          valueClassName: 'text-v5-success',
         },
         {
           key: 'failed',
           label: t('knowledgeBases.overview.failed'),
           value: overview.failedDocuments,
-          valueClassName: overview.failedDocuments > 0 ? 'text-danger-emphasis' : 'text-admin',
+          valueClassName: overview.failedDocuments > 0 ? 'text-v5-danger' : 'text-v5-text',
         },
         {
           key: 'stale',
           label: t('knowledgeBases.overview.stale'),
           value: overview.staleDocuments,
-          valueClassName: overview.staleDocuments > 0 ? 'text-warning-emphasis' : 'text-admin',
+          valueClassName: overview.staleDocuments > 0 ? 'text-v5-warning' : 'text-v5-text',
         },
         {
           key: 'spaces',
           label: t('knowledgeBases.overview.spaces'),
           value: bases.length,
-          valueClassName: 'text-admin',
+          valueClassName: 'text-v5-text',
         },
       ]
     : null
@@ -421,18 +412,18 @@ export function AiKnowledgeBasesPage() {
       {stats ? (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {stats.map((stat) => (
-            <div key={stat.key} className="rounded-xl border border-admin bg-admin-surface px-4 py-3">
-              <div className={cn('text-2xl font-bold leading-none tabular-nums', stat.valueClassName)}>
+            <div key={stat.key} className="rounded-v5-md border border-v5-border px-4 py-3" data-testid="kb-stat">
+              <div className={cn('text-v5-title leading-none font-semibold text-v5-text tabular-nums', stat.valueClassName)}>
                 {stat.value}
               </div>
-              <div className="mt-1 text-xs text-admin-muted">{stat.label}</div>
+              <div className="mt-1.5 text-v5-sm text-v5-secondary">{stat.label}</div>
             </div>
           ))}
         </div>
       ) : overviewQuery.isPending ? (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-hidden>
           {[1, 2, 3, 4, 5].map((n) => (
-            <div key={n} className="admin-skeleton h-16 w-full rounded-xl" />
+            <div key={n} className="admin-skeleton h-16 w-full rounded-v5-md" />
           ))}
         </div>
       ) : null}
@@ -455,7 +446,7 @@ export function AiKnowledgeBasesPage() {
             <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
               <button
                 type="button"
-                className={adminSecondaryButtonSmClass}
+                className={v5SecondaryButtonClass}
                 disabled={retryMutation.isPending}
                 onClick={() => setConfirmingRetry(true)}
               >
@@ -557,7 +548,7 @@ export function AiKnowledgeBasesPage() {
                 </p>
                 <button
                   type="button"
-                  className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+                  className={cn(v5SecondaryButtonClass, 'mt-2')}
                   onClick={() => void basesQuery.refetch()}
                 >
                   {t('retry')}
@@ -632,7 +623,7 @@ export function AiKnowledgeBasesPage() {
               <p className="text-sm font-medium text-admin">{t('knowledgeBases.noSelection')}</p>
               <p className="text-xs text-admin-muted">{t('knowledgeBases.noSelectionHint')}</p>
               {canCreate ? (
-                <button type="button" className={cn(adminPrimaryButtonClass, 'mt-2')} onClick={openCreate}>
+                <button type="button" className={cn(v5PrimaryButtonClass, 'mt-2')} onClick={openCreate}>
                   <Plus className="h-4 w-4" aria-hidden />
                   {t('knowledgeBases.create.action')}
                 </button>
@@ -666,7 +657,7 @@ export function AiKnowledgeBasesPage() {
                     <PermissionGate code={PERMISSION_CODES.aiKbDelete}>
                       <button
                         type="button"
-                        className={adminGhostButtonClass}
+                        className={v5GhostButtonClass}
                         onClick={() => setDeletingBase(resolvedBase)}
                       >
                         {t('knowledgeBases.delete.action')}
@@ -725,7 +716,7 @@ export function AiKnowledgeBasesPage() {
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.create.name')}</span>
             <input
-              className={adminFieldClass}
+              className={v5BlockFieldClass}
               value={createName}
               onChange={(event) => setCreateName(event.target.value)}
               placeholder={t('knowledgeBases.create.namePlaceholder')}
@@ -745,7 +736,7 @@ export function AiKnowledgeBasesPage() {
                   <p className="text-sm text-danger-emphasis">{t('knowledgeBases.create.ownerLoadFailed')}</p>
                   <button
                     type="button"
-                    className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+                    className={cn(v5SecondaryButtonClass, 'mt-2')}
                     onClick={() => void sitesQuery.refetch()}
                   >
                     {t('knowledgeBases.create.ownerRetry')}
@@ -765,7 +756,7 @@ export function AiKnowledgeBasesPage() {
                 </span>
                 <button
                   type="button"
-                  className={adminSecondaryButtonSmClass}
+                  className={v5SecondaryButtonClass}
                   onClick={() => setOwnerPickerOpen(true)}
                 >
                   {t('knowledgeBases.create.pickOwner')}
@@ -773,13 +764,13 @@ export function AiKnowledgeBasesPage() {
               </div>
             )}
           </div>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={closeCreate}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={closeCreate}>
               {t('knowledgeBases.cancel')}
             </button>
             <button
               type="button"
-              className={adminPrimaryButtonClass}
+              className={v5PrimaryButtonClass}
               disabled={
                 createMutation.isPending || !createName.trim() || !createOwnerId || selectedOwner == null
               }
@@ -843,13 +834,13 @@ export function AiKnowledgeBasesPage() {
           <p className="text-sm text-admin">
             {t('knowledgeBases.delete.confirm', { name: deletingBase.name })}
           </p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeletingBase(null)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setDeletingBase(null)}>
               {t('knowledgeBases.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={deleteMutation.isPending}
               onClick={() => deleteMutation.mutate(deletingBase)}
             >
@@ -869,17 +860,17 @@ export function AiKnowledgeBasesPage() {
           danger
         >
           <p className="text-sm text-admin">{t('knowledgeBases.reembed.confirm')}</p>
-          <div className={adminFormActionsClass}>
+          <div className={v5FormActionsClass}>
             <button
               type="button"
-              className={adminSecondaryButtonClass}
+              className={v5SecondaryButtonClass}
               onClick={() => setConfirmingReembed(false)}
             >
               {t('knowledgeBases.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={reembedMutation.isPending}
               onClick={() => reembedMutation.mutate()}
             >
@@ -899,17 +890,17 @@ export function AiKnowledgeBasesPage() {
           danger
         >
           <p className="text-sm text-admin">{t('knowledgeBases.overview.retryConfirm')}</p>
-          <div className={adminFormActionsClass}>
+          <div className={v5FormActionsClass}>
             <button
               type="button"
-              className={adminSecondaryButtonClass}
+              className={v5SecondaryButtonClass}
               onClick={() => setConfirmingRetry(false)}
             >
               {t('knowledgeBases.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={retryMutation.isPending}
               onClick={() => {
                 setConfirmingRetry(false)
@@ -991,7 +982,7 @@ function SpaceLinksPanel({
                 {canUpdate ? (
                   <button
                     type="button"
-                    className={adminGhostButtonClass}
+                    className={v5GhostButtonClass}
                     disabled={unlinkMutation.isPending}
                     onClick={() =>
                       setUnlinkTarget({ id: linkedAgentId, name: agentName(linkedAgentId) })
@@ -1009,7 +1000,7 @@ function SpaceLinksPanel({
       {canUpdate && candidates.length > 0 ? (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-admin pt-4">
           <Select
-            className={cn(adminFieldClass, 'w-56')}
+            className={cn(v5BlockFieldClass, 'w-56')}
             value={chosen}
             onChange={(event) => setLinkTarget(event.target.value)}
             aria-label={t('knowledgeBases.bases.linkPick')}
@@ -1022,7 +1013,7 @@ function SpaceLinksPanel({
           </Select>
           <button
             type="button"
-            className={adminSecondaryButtonClass}
+            className={v5SecondaryButtonClass}
             disabled={linkMutation.isPending || !chosen}
             onClick={() => linkMutation.mutate(Number(chosen))}
           >
@@ -1047,17 +1038,17 @@ function SpaceLinksPanel({
               base: base.name,
             })}
           </p>
-          <div className={adminFormActionsClass}>
+          <div className={v5FormActionsClass}>
             <button
               type="button"
-              className={adminSecondaryButtonClass}
+              className={v5SecondaryButtonClass}
               onClick={() => setUnlinkTarget(null)}
             >
               {t('knowledgeBases.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={unlinkMutation.isPending}
               onClick={() => unlinkMutation.mutate(unlinkTarget.id)}
             >

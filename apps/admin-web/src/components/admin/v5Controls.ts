@@ -14,5 +14,9 @@ export const v5XsGhostButtonClass = `${v5GhostButtonClass} h-v5-xs px-2`
 export const v5FieldClass =
   'h-v5-sm rounded-v5-sm border border-v5-border-input bg-transparent px-2.5 text-v5-base text-v5-text placeholder:text-v5-tertiary transition-colors duration-[120ms] outline-none focus:border-v5-accent disabled:text-v5-disabled'
 
+/** 表单内整行输入框（V5 字段 + 占满宽度）。 */
+export const v5BlockFieldClass = `w-full ${v5FieldClass}`
+export const v5DangerGhostButtonClass = `${base} bg-transparent text-v5-danger hover:bg-v5-hover active:bg-v5-selected disabled:hover:bg-transparent`
+
 /** V5 表单 / 弹窗底部操作行：右对齐，主操作在最右（§11.8）。 */
 export const v5FormActionsClass = 'mt-5 flex justify-end gap-2'

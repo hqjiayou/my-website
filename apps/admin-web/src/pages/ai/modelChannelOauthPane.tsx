@@ -4,13 +4,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { CopyableText, Spinner, StatusTag } from '@/components/admin'
-import {
-  adminGhostButtonClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-  adminSecondaryButtonSmClass,
-} from '@/components/admin/controls'
+import { CopyableText, DataTable, Spinner, StatusTag, type DataTableColumn } from '@/components/admin'
+import { v5GhostButtonClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { PermissionGate } from '@/router/permission'
 import type {
@@ -90,6 +85,8 @@ export function ModelChannelOauthPane({
     [entries],
   )
   const visibleEntries = showDisabled ? [...enabledEntries, ...disabledEntries] : enabledEntries
+  const accountColumns = useAccountColumns(canUpdate, onLogin)
+  const modelColumns = useModelColumns(type)
   const prefixFailed = syncReport != null && (syncReport.prefixFailed > 0 || syncReport.status === 'PREFIX_FAILED')
 
   return (
@@ -121,7 +118,7 @@ export function ModelChannelOauthPane({
             {channel ? (
               <button
                 type="button"
-                className={adminSecondaryButtonClass}
+                className={v5SecondaryButtonClass}
                 disabled={syncPending}
                 title={t('modelChannels.syncHint')}
                 onClick={onSync}
@@ -130,7 +127,7 @@ export function ModelChannelOauthPane({
                 {t('modelChannels.sync')}
               </button>
             ) : null}
-            <button type="button" className={adminPrimaryButtonClass} onClick={onLogin}>
+            <button type="button" className={v5PrimaryButtonClass} onClick={onLogin}>
               <Zap className="h-4 w-4" />
               {channel ? t('modelChannels.addAccount') : t('modelChannels.connect')}
             </button>
@@ -167,7 +164,7 @@ export function ModelChannelOauthPane({
               <p className="text-sm font-medium text-danger-emphasis">{t('modelManagement.proxyStatusError')}</p>
               <button
                 type="button"
-                className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+                className={cn(v5SecondaryButtonClass, 'mt-2')}
                 onClick={() => void statusQuery.refetch()}
               >
                 {t('retry')}
@@ -190,23 +187,14 @@ export function ModelChannelOauthPane({
             {t('modelChannels.accountsEmpty', { label })}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="admin-data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '50%' }}>{t('modelChannels.accountColumn')}</th>
-                  <th>{t('modelChannels.accountStatus')}</th>
-                  <th>{t('proxyServices.statQuota')}</th>
-                  <th>{t('modelChannels.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {accounts.map((account) => (
-                  <AccountRow key={account.name} account={account} canUpdate={canUpdate} onRelogin={onLogin} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            density="default"
+            className="rounded-none border-0 border-t border-v5-border"
+            tableClassName="table-fixed"
+            columns={accountColumns}
+            data={accounts}
+            rowKey={(account) => account.name}
+          />
         )}
       </section>
 
@@ -245,7 +233,7 @@ export function ModelChannelOauthPane({
               <p className="text-sm font-medium text-danger-emphasis">
                 {entriesErrorMessage || t('modelChannels.entriesLoadFailed')}
               </p>
-              <button type="button" className={cn(adminSecondaryButtonSmClass, 'mt-2')} onClick={onRetryEntries}>
+              <button type="button" className={cn(v5SecondaryButtonClass, 'mt-2')} onClick={onRetryEntries}>
                 {t('retry')}
               </button>
             </div>
@@ -257,61 +245,14 @@ export function ModelChannelOauthPane({
               : t('modelChannels.oauthModelsAllDisabled')}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="admin-data-table">
-              <colgroup>
-                <col style={{ width: '62%' }} />
-                <col style={{ width: '22%' }} />
-                <col style={{ width: '16%' }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>{t('modelChannels.modelSpecColumn')}</th>
-                  <th>{t('modelChannels.attrsColumn')}</th>
-                  <th>{t('modelChannels.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleEntries.map((entry) => {
-                  const modelId = channelModelId(entry.modelSpec, type)
-                  return (
-                    <tr key={entry.id} className={cn(!entry.enabled && 'opacity-60')}>
-                      <td>
-                        <b className="text-sm text-admin">{modelId}</b>
-                        <div className="mt-0.5">
-                          <CopyableText value={entry.modelSpec} className="font-mono text-xs text-admin-muted" />
-                        </div>
-                      </td>
-                      <td>
-                        <div className="flex flex-wrap gap-1">
-                          {entry.defaultEntry ? (
-                            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs text-admin-muted">
-                              {t('settings.defaultBadgeCli')}
-                            </span>
-                          ) : null}
-                          {entry.derived ? (
-                            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs text-admin-muted">
-                              {t('modelChannels.derivedReadonly')}
-                            </span>
-                          ) : null}
-                          {!entry.enabled ? (
-                            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs text-admin-muted">
-                              {t('settings.disabledBadge')}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="text-xs text-admin-muted">
-                          {entry.derived ? t('modelChannels.readonly') : '—'}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            density="default"
+            className="rounded-none border-0 border-t border-v5-border"
+            tableClassName="table-fixed"
+            columns={modelColumns}
+            data={visibleEntries}
+            rowKey={(entry) => entry.id}
+          />
         )}
       </section>
       <p className="px-6 py-3 text-xs text-admin-muted">{t('modelChannels.oauthModelsHint')}</p>
@@ -319,41 +260,96 @@ export function ModelChannelOauthPane({
   )
 }
 
-function AccountRow({
-  account,
-  canUpdate,
-  onRelogin,
-}: {
-  account: ProxyServicesAccount
-  canUpdate: boolean
-  onRelogin: () => void
-}) {
+/** 账号表列（V5 DataTable，<640 自动卡片）。 */
+function useAccountColumns(canUpdate: boolean, onRelogin: () => void): DataTableColumn<ProxyServicesAccount>[] {
   const { t } = useTranslation('aiAdmin')
-  const accountState = accountStatus(account, t)
-  const used = accountQuotaPercent(account)
+  return useMemo(
+    () => [
+      {
+        id: 'account',
+        header: t('modelChannels.accountColumn'),
+        headerClassName: 'w-1/2',
+        cell: (account) => (
+          <div className="min-w-0">
+            <p className="truncate text-v5-base text-v5-text">{accountTitle(account)}</p>
+            <p className="truncate font-mono text-v5-label text-v5-tertiary">{account.name}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('modelChannels.accountStatus'),
+        cell: (account) => {
+          const state = accountStatus(account, t)
+          return <StatusTag status={state.tone} tone={state.tone} label={state.label} />
+        },
+      },
+      {
+        id: 'quota',
+        header: t('proxyServices.statQuota'),
+        cell: (account) => {
+          const used = accountQuotaPercent(account)
+          return (
+            <span className="text-v5-sm text-v5-secondary">
+              {used == null ? t('modelChannels.quotaUnknown') : Math.round(used) + '%'}
+            </span>
+          )
+        },
+      },
+      {
+        id: 'actions',
+        header: t('modelChannels.actions'),
+        cell: (account) =>
+          canUpdate && !isReady(account) ? (
+            <button type="button" className={v5GhostButtonClass} onClick={onRelogin}>
+              {t('modelChannels.relogin')}
+            </button>
+          ) : (
+            <span className="text-v5-sm text-v5-tertiary">—</span>
+          ),
+      },
+    ],
+    [canUpdate, onRelogin, t],
+  )
+}
 
-  return (
-    <tr>
-      <td>
-        <p className="truncate text-sm text-admin">{accountTitle(account)}</p>
-        <p className="truncate font-mono text-xs text-admin-muted">{account.name}</p>
-      </td>
-      <td>
-        <StatusTag status={accountState.tone} tone={accountState.tone} label={accountState.label} />
-      </td>
-      <td className="text-xs text-admin-muted">
-        {used == null ? t('modelChannels.quotaUnknown') : `${Math.round(used)}%`}
-      </td>
-      <td>
-        {canUpdate && !isReady(account) ? (
-          <button type="button" className={adminGhostButtonClass} onClick={onRelogin}>
-            {t('modelChannels.relogin')}
-          </button>
-        ) : (
-          <span className="text-xs text-admin-muted">—</span>
-        )}
-      </td>
-    </tr>
+/** OAuth 模型表列：模型 / 属性 / 操作。 */
+function useModelColumns(type: AiModelChannelType): DataTableColumn<AiModelEntry>[] {
+  const { t } = useTranslation('aiAdmin')
+  const badge = 'rounded-v5-xs bg-v5-hover px-1.5 py-0.5 text-v5-label text-v5-secondary'
+  return useMemo(
+    () => [
+      {
+        id: 'model',
+        header: t('modelChannels.modelSpecColumn'),
+        headerClassName: 'w-3/5',
+        cell: (entry) => (
+          <div className={cn('min-w-0 space-y-0.5', !entry.enabled && 'opacity-60')}>
+            <div className="truncate text-v5-base font-medium text-v5-text">{channelModelId(entry.modelSpec, type)}</div>
+            <CopyableText value={entry.modelSpec} className="font-mono text-v5-label text-v5-tertiary" />
+          </div>
+        ),
+      },
+      {
+        id: 'attrs',
+        header: t('modelChannels.attrsColumn'),
+        cell: (entry) => (
+          <div className="flex flex-wrap gap-1">
+            {entry.defaultEntry ? <span className={badge}>{t('settings.defaultBadgeCli')}</span> : null}
+            {entry.derived ? <span className={badge}>{t('modelChannels.derivedReadonly')}</span> : null}
+            {!entry.enabled ? <span className={badge}>{t('settings.disabledBadge')}</span> : null}
+          </div>
+        ),
+      },
+      {
+        id: 'actions',
+        header: t('modelChannels.actions'),
+        cell: (entry) => (
+          <span className="text-v5-sm text-v5-tertiary">{entry.derived ? t('modelChannels.readonly') : '—'}</span>
+        ),
+      },
+    ],
+    [t, type],
   )
 }
 

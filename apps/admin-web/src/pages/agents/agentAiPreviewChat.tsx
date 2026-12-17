@@ -72,7 +72,7 @@ function PreviewComposerActions({ historyReady }: { historyReady: boolean }) {
         type="button"
         aria-label={t('aiWorkspace.preview.stop')}
         title={t('aiWorkspace.preview.stop')}
-        className="flex size-v5-md shrink-0 items-center justify-center rounded-full border border-admin bg-admin-surface text-admin transition hover:bg-admin-surface-muted"
+        className="flex size-[var(--admin-control-height)] shrink-0 items-center justify-center rounded-full border border-v5-border-input bg-transparent text-v5-text transition-colors duration-[120ms] hover:bg-v5-hover"
         onClick={() => aui.thread.cancelRun()}
       >
         <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
@@ -84,7 +84,7 @@ function PreviewComposerActions({ historyReady }: { historyReady: boolean }) {
       disabled={!historyReady}
       aria-label={t('aiWorkspace.preview.send')}
       title={historyReady ? t('aiWorkspace.preview.send') : t('aiWorkspace.preview.conversation.restoring')}
-      className="flex size-v5-md shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+      className="flex size-[var(--admin-control-height)] shrink-0 items-center justify-center rounded-full bg-v5-primary text-v5-primary-fg transition-opacity duration-[120ms] hover:opacity-92 disabled:opacity-40"
     >
       <ArrowUp className="h-4 w-4" aria-hidden />
     </ComposerPrimitive.Send>
@@ -144,7 +144,7 @@ function PreviewMessageActions({ align }: { align: 'start' | 'end' }) {
       <ActionBarPrimitive.Copy
         aria-label={t('aiWorkspace.preview.copy')}
         title={isCopied ? t('aiWorkspace.preview.copied') : t('aiWorkspace.preview.copy')}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-admin-muted transition hover:bg-admin-surface hover:text-admin"
+        className="flex size-[var(--admin-control-height)] items-center justify-center rounded-v5-sm text-v5-secondary transition-colors duration-[120ms] hover:bg-v5-hover hover:text-v5-text"
       >
         {isCopied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
       </ActionBarPrimitive.Copy>
@@ -152,7 +152,7 @@ function PreviewMessageActions({ align }: { align: 'start' | 'end' }) {
         type="button"
         aria-label={t('aiWorkspace.preview.quote')}
         title={t('aiWorkspace.preview.quote')}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-admin-muted transition hover:bg-admin-surface hover:text-admin"
+        className="flex size-[var(--admin-control-height)] items-center justify-center rounded-v5-sm text-v5-secondary transition-colors duration-[120ms] hover:bg-v5-hover hover:text-v5-text"
         onClick={() => {
           const text = aui.message.getCopyText().trim()
           if (!text) return

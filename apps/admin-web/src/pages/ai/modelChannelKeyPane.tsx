@@ -16,15 +16,8 @@ import {
   type DataTableColumn,
   type TableRowAction,
 } from '@/components/admin'
-import {
-  adminDangerButtonMdClass,
-  adminDangerGhostButtonMdClass,
-  adminFieldClass,
-  adminFormActionsClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-} from '@/components/admin/controls'
 import { useDraftDirty } from '@/hooks/useDraftDirty'
+import { v5BlockFieldClass, v5DangerButtonClass, v5DangerGhostButtonClass, v5FormActionsClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { PermissionGate } from '@/router/permission'
 import type {
@@ -154,7 +147,7 @@ export function ModelChannelFormDialog({
         <div className="space-y-4">
           <FormField required label={t('modelChannels.channelType')} help={channelTypeNote(draft.channelType, t)}>
             <Select
-              className={adminFieldClass}
+              className={v5BlockFieldClass}
               value={draft.channelType}
               disabled={channel != null}
               onChange={(event) => {
@@ -181,7 +174,7 @@ export function ModelChannelFormDialog({
             error={nameInvalid ? t('modelChannels.displayNameRequired') : undefined}
           >
             <input
-              className={adminFieldClass}
+              className={v5BlockFieldClass}
               value={draft.displayName}
               aria-invalid={nameInvalid}
               onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
@@ -194,7 +187,7 @@ export function ModelChannelFormDialog({
             error={keyInvalid ? t('modelChannels.apiKeyRequired') : undefined}
           >
             <input
-              className={adminFieldClass}
+              className={v5BlockFieldClass}
               type="password"
               autoComplete="new-password"
               value={draft.apiKey}
@@ -205,18 +198,18 @@ export function ModelChannelFormDialog({
           </FormField>
           <FormField label={t('settings.baseUrl')} help={baseUrlHint}>
             <input
-              className={adminFieldClass}
+              className={v5BlockFieldClass}
               value={draft.baseUrl}
               placeholder="https://"
               onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })}
             />
           </FormField>
         </div>
-        <div className={adminFormActionsClass}>
-          <button type="button" className={adminSecondaryButtonClass} onClick={onClose}>
+        <div className={v5FormActionsClass}>
+          <button type="button" className={v5SecondaryButtonClass} onClick={onClose}>
             {t('settings.cancel')}
           </button>
-          <button type="submit" className={adminPrimaryButtonClass} disabled={saveMutation.isPending}>
+          <button type="submit" className={v5PrimaryButtonClass} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? <Spinner /> : null}
             {saveMutation.isPending ? t('settings.saving') : t('settings.save')}
           </button>
@@ -498,13 +491,13 @@ export function ModelChannelKeyPane({
         </div>
         <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
           <div className="flex shrink-0 flex-wrap gap-2">
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setEditingChannel(true)}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setEditingChannel(true)}>
               {t('modelChannels.editChannel')}
             </button>
             <span title={deleteBlocked ? t('modelChannels.deleteBlocked', { count: channel.entryCount }) : undefined}>
               <button
                 type="button"
-                className={adminDangerGhostButtonMdClass}
+                className={v5DangerGhostButtonClass}
                 disabled={deleteBlocked}
                 onClick={() => setDeletingChannel(true)}
               >
@@ -524,7 +517,7 @@ export function ModelChannelKeyPane({
           <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
             <button
               type="button"
-              className={adminPrimaryButtonClass}
+              className={v5PrimaryButtonClass}
               onClick={() => {
                 setFormTouched(false)
                 setDraft(emptyDraft(channel.id, false))
@@ -594,7 +587,7 @@ export function ModelChannelKeyPane({
                 error={modelIdInvalid ? t('modelChannels.modelIdRequired') : undefined}
               >
                 <input
-                  className={cn(adminFieldClass, 'font-mono')}
+                  className={cn(v5BlockFieldClass, 'font-mono')}
                   value={draft.modelId}
                   aria-invalid={modelIdInvalid}
                   placeholder={t('modelChannels.modelIdPlaceholder')}
@@ -603,7 +596,7 @@ export function ModelChannelKeyPane({
               </FormField>
               <FormField label={t('modelChannels.displayName')} help={t('modelChannels.displayNameHint')}>
                 <input
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.displayName}
                   placeholder={draft.modelId.trim()}
                   onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
@@ -615,7 +608,7 @@ export function ModelChannelKeyPane({
                 error={aliasInvalid ? t('settings.aliasInvalid') : undefined}
               >
                 <input
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.alias}
                   aria-invalid={aliasInvalid}
                   onChange={(event) => setDraft({ ...draft, alias: event.target.value })}
@@ -623,7 +616,7 @@ export function ModelChannelKeyPane({
               </FormField>
               <FormField label={t('settings.embeddingSpec')} help={t('settings.embeddingSpecHint')}>
                 <input
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.embeddingSpec}
                   onChange={(event) => setDraft({ ...draft, embeddingSpec: event.target.value })}
                 />
@@ -652,11 +645,11 @@ export function ModelChannelKeyPane({
                 {t('settings.defaultEntry')}
               </label>
             </div>
-            <div className={adminFormActionsClass}>
-              <button type="button" className={adminSecondaryButtonClass} onClick={() => setDraft(null)}>
+            <div className={v5FormActionsClass}>
+              <button type="button" className={v5SecondaryButtonClass} onClick={() => setDraft(null)}>
                 {t('settings.cancel')}
               </button>
-              <button type="submit" disabled={saveMutation.isPending || aliasInvalid} className={adminPrimaryButtonClass}>
+              <button type="submit" disabled={saveMutation.isPending || aliasInvalid} className={v5PrimaryButtonClass}>
                 {saveMutation.isPending ? <Spinner /> : null}
                 {saveMutation.isPending ? t('settings.saving') : t('settings.save')}
               </button>
@@ -678,13 +671,13 @@ export function ModelChannelKeyPane({
               name: deleteTarget.displayName.trim() || deleteTarget.modelSpec,
             })}
           </p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeleteTarget(null)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setDeleteTarget(null)}>
               {t('settings.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={deleteEntryMutation.isPending}
               onClick={() => deleteEntryMutation.mutate(deleteTarget.id)}
             >
@@ -704,13 +697,13 @@ export function ModelChannelKeyPane({
           danger
         >
           <p className="text-sm text-admin">{t('modelChannels.deleteChannelBody', { name: channel.displayName })}</p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeletingChannel(false)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setDeletingChannel(false)}>
               {t('settings.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={deleteChannelMutation.isPending}
               onClick={() => deleteChannelMutation.mutate()}
             >

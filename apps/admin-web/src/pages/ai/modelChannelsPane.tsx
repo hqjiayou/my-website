@@ -17,15 +17,8 @@ import {
   type DataTableColumn,
   type TableRowAction,
 } from '@/components/admin'
-import {
-  adminDangerButtonMdClass,
-  adminFieldClass,
-  adminFormActionsClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-  adminSecondaryButtonSmClass,
-} from '@/components/admin/controls'
 import { useDraftDirty } from '@/hooks/useDraftDirty'
+import { v5BlockFieldClass, v5DangerButtonClass, v5FormActionsClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import type {
@@ -264,7 +257,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
           ) : null}
           <button
             type="button"
-            className={cn(adminSecondaryButtonSmClass, 'mt-2')}
+            className={cn(v5SecondaryButtonClass, 'mt-2')}
             onClick={() => void catalogQuery.refetch()}
           >
             {t('retry')}
@@ -698,7 +691,7 @@ function UnassignedEntriesPane({
                 help={t('modelChannels.unassignedAssignChannelHint')}
               >
                 <Select
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.assignChannelId ?? ''}
                   onChange={(event) => {
                     const raw = event.target.value
@@ -723,7 +716,7 @@ function UnassignedEntriesPane({
                 error={modelSpecInvalid ? t('modelChannels.modelIdRequired') : undefined}
               >
                 <input
-                  className={cn(adminFieldClass, 'font-mono')}
+                  className={cn(v5BlockFieldClass, 'font-mono')}
                   value={draft.modelSpec}
                   aria-invalid={modelSpecInvalid}
                   onChange={(event) => setDraft({ ...draft, modelSpec: event.target.value })}
@@ -731,7 +724,7 @@ function UnassignedEntriesPane({
               </FormField>
               <FormField label={t('modelChannels.displayName')} help={t('modelChannels.displayNameHint')}>
                 <input
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.displayName}
                   placeholder={draft.modelSpec.trim()}
                   onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
@@ -743,7 +736,7 @@ function UnassignedEntriesPane({
                 error={aliasInvalid ? t('settings.aliasInvalid') : undefined}
               >
                 <input
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.alias}
                   aria-invalid={aliasInvalid}
                   onChange={(event) => setDraft({ ...draft, alias: event.target.value })}
@@ -751,7 +744,7 @@ function UnassignedEntriesPane({
               </FormField>
               <FormField label={t('settings.embeddingSpec')} help={t('settings.embeddingSpecHint')}>
                 <input
-                  className={adminFieldClass}
+                  className={v5BlockFieldClass}
                   value={draft.embeddingSpec}
                   onChange={(event) => setDraft({ ...draft, embeddingSpec: event.target.value })}
                 />
@@ -775,11 +768,11 @@ function UnassignedEntriesPane({
                 {t('settings.defaultEntry')}
               </label>
             </div>
-            <div className={adminFormActionsClass}>
-              <button type="button" className={adminSecondaryButtonClass} onClick={() => setDraft(null)}>
+            <div className={v5FormActionsClass}>
+              <button type="button" className={v5SecondaryButtonClass} onClick={() => setDraft(null)}>
                 {t('settings.cancel')}
               </button>
-              <button type="submit" disabled={saveMutation.isPending || aliasInvalid} className={adminPrimaryButtonClass}>
+              <button type="submit" disabled={saveMutation.isPending || aliasInvalid} className={v5PrimaryButtonClass}>
                 {saveMutation.isPending ? <Spinner /> : null}
                 {saveMutation.isPending ? t('settings.saving') : t('settings.save')}
               </button>
@@ -801,13 +794,13 @@ function UnassignedEntriesPane({
               name: deleteTarget.displayName.trim() || deleteTarget.modelSpec,
             })}
           </p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeleteTarget(null)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setDeleteTarget(null)}>
               {t('settings.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={deleteMutation.isPending}
               onClick={() => deleteMutation.mutate(deleteTarget.id)}
             >
