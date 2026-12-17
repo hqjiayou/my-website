@@ -648,7 +648,11 @@ html[data-density='compact'] {
 }
 
 .admin-overlay {
-  background-color: rgb(15 23 42 / 0.45);
+  /* V5 §11.2：遮罩亮 rgba(0,0,0,.32) / 暗 .56 */
+  background-color: rgb(0 0 0 / 0.32);
+}
+.dark .admin-overlay {
+  background-color: rgb(0 0 0 / 0.56);
 }
 
 /* 不写死 display：须由 className 提供 inline-flex / hidden / lg:hidden，避免盖掉响应式显隐 */

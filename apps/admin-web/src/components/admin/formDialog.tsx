@@ -79,7 +79,14 @@ export function FormDialog({
       onEscape: () => (danger ? onCloseRef.current() : requestCloseRef.current()),
     })
     const focusTimer = window.setTimeout(() => {
-      if (panel) focusInitialInPanel(panel, titleRef.current)
+      if (!panel) return
+      // V5 §11.2：表单弹窗初始焦点落在第一个可编辑字段；无字段（或危险确认）时落标题，读屏先读到上下文。
+      const firstField = danger
+        ? null
+        : panel.querySelector<HTMLElement>(
+            'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled])',
+          )
+      focusInitialInPanel(panel, firstField ?? titleRef.current)
     }, 0)
     return () => {
       window.clearTimeout(focusTimer)
@@ -97,8 +104,8 @@ export function FormDialog({
       : resolvedSize === 's'
         ? 'max-w-[400px]'
         : resolvedSize === 'l'
-          ? 'max-w-[720px]'
-          : 'max-w-[560px]'
+          ? 'max-w-[640px]'
+          : 'max-w-[480px]'
 
   function requestClose() {
     if (danger) return
