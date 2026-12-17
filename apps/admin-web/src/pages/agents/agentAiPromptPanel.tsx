@@ -214,11 +214,11 @@ export function AgentAiPromptPanel({
   }
 
   if (configQuery.isPending) {
-    return <p className="text-sm text-admin-muted">{tSites('aiWorkspace.loading')}</p>
+    return <p className="text-v5-base text-admin-muted">{tSites('aiWorkspace.loading')}</p>
   }
   if (configQuery.isError || !current || !server) {
     return (
-      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-sm text-danger-emphasis" role="alert">
+      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-v5-base text-danger-emphasis" role="alert">
         <p>{configQuery.error instanceof Error ? configQuery.error.message : tSites('aiWorkspace.error')}</p>
         <button type="button" className="admin-focus-ring mt-2 underline" onClick={() => void configQuery.refetch()}>
           {tSites('aiWorkspace.retry')}
@@ -243,7 +243,7 @@ export function AgentAiPromptPanel({
   const advancedFields = (
     <div className={cn('space-y-5', studio ? 'pt-2' : '')}>
       <div className="grid gap-1.5">
-        <label className="text-v4-base font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
+        <label className="text-v5-base font-semibold text-admin" htmlFor={`prompt-temp-${agentId}`}>
           {t('prompts.temperature')}
         </label>
         <input
@@ -270,22 +270,22 @@ export function AgentAiPromptPanel({
             })
           }}
         />
-        <p className="text-xs text-admin-muted">{t('prompts.temperatureHint')}</p>
+        <p className="text-v5-sm text-admin-muted">{t('prompts.temperatureHint')}</p>
         {temperatureInvalid ? (
-          <span className="text-xs text-danger-emphasis" role="alert">
+          <span className="text-v5-sm text-danger-emphasis" role="alert">
             {t('prompts.temperatureInvalid')}
           </span>
         ) : null}
       </div>
 
       <div className="grid gap-1.5">
-        <label className="text-v4-base font-semibold text-admin">{t('prompts.sourceLabel')}</label>
+        <label className="text-v5-base font-semibold text-admin">{t('prompts.sourceLabel')}</label>
         <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
-        <p className="text-xs text-admin-muted">{t('prompts.sourceCopyHint')}</p>
+        <p className="text-v5-sm text-admin-muted">{t('prompts.sourceCopyHint')}</p>
       </div>
 
       <div className="grid gap-1.5">
-        <label className="text-v4-base font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
+        <label className="text-v5-base font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
           {t('prompts.templateLabel')}
         </label>
         <Select
@@ -343,7 +343,7 @@ export function AgentAiPromptPanel({
         ) : null}
         <Link
           to={ROUTES.ai.promptTemplates}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+          className="inline-flex items-center gap-1.5 text-v5-base font-medium text-primary underline-offset-2 hover:underline"
         >
           <Settings2 className="h-4 w-4" aria-hidden />
           {t('prompts.manageTemplates')}
@@ -351,8 +351,8 @@ export function AgentAiPromptPanel({
       </div>
 
       <div className="grid gap-1.5">
-        <label className="text-v4-base font-semibold text-admin">{t('prompts.debugBehavior')}</label>
-        <p className="text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+        <label className="text-v5-base font-semibold text-admin">{t('prompts.debugBehavior')}</label>
+        <p className="text-v5-sm text-admin-muted">{t('prompts.previewUsesSaved')}</p>
         {hideDebugLink ? null : (
           <Link to={ROUTES.apps.agent(agentId)} className={cn(adminSecondaryButtonClass, 'w-fit')}>
             {tSites('workspace.actions.debug')} ↗
@@ -367,10 +367,10 @@ export function AgentAiPromptPanel({
       {studio ? null : (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-v4-title font-semibold tracking-[-0.25px] text-admin">
+            <h2 className="text-v5-title font-semibold tracking-[-0.25px] text-admin">
               {t('prompts.systemPrompt')}
             </h2>
-            <p className="mt-0.5 text-xs text-admin-muted">{t('prompts.previewUsesSaved')}</p>
+            <p className="mt-0.5 text-v5-sm text-admin-muted">{t('prompts.previewUsesSaved')}</p>
           </div>
           {canUpdate ? (
             <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
@@ -411,17 +411,17 @@ export function AgentAiPromptPanel({
             {studio ? (
               // 已保存由顶栏 Draft 表达；此处只在未保存 / 保存中 / 只读时显示，避免双「已保存」。
               !canUpdate || dirty || saveMutation.isPending ? (
-                <span className="min-w-0 truncate text-xs text-admin-muted" role="status">
+                <span className="min-w-0 truncate text-v5-sm text-admin-muted" role="status">
                   {statusLabel}
                 </span>
               ) : (
                 <span className="min-w-0" />
               )
             ) : (
-              <b className="text-xs font-semibold text-admin">{t('prompts.systemPrompt')}</b>
+              <b className="text-v5-sm font-semibold text-admin">{t('prompts.systemPrompt')}</b>
             )}
             <div className="flex shrink-0 items-center gap-1.5">
-              {studio ? null : <span className="hidden text-xs text-admin-muted sm:inline">Markdown</span>}
+              {studio ? null : <span className="hidden text-v5-sm text-admin-muted sm:inline">Markdown</span>}
               {canUpdate ? (
                 <button
                   type="button"
@@ -494,10 +494,10 @@ export function AgentAiPromptPanel({
               studio ? 'h-7 justify-end' : 'h-10 justify-between px-3',
             )}
           >
-            {studio ? null : <span className="text-xs text-admin-muted">{t('prompts.editorHint')}</span>}
+            {studio ? null : <span className="text-v5-sm text-admin-muted">{t('prompts.editorHint')}</span>}
             <span
               className={cn(
-                'text-xs tabular-nums',
+                'text-v5-sm tabular-nums',
                 nearLimit ? 'text-danger-emphasis' : overSoftWarn ? 'text-warning-emphasis' : 'text-admin-muted',
               )}
               role="status"
@@ -508,7 +508,7 @@ export function AgentAiPromptPanel({
           {studio ? (
             // 收进指令卡底边：不再漂在卡外被底边裁切；展开只加高本卡。
             <details className="border-t border-admin-subtle bg-admin-surface">
-              <summary className="admin-focus-ring cursor-pointer list-none px-2.5 py-2 text-xs font-medium text-admin-muted marker:content-none hover:text-admin [&::-webkit-details-marker]:hidden">
+              <summary className="admin-focus-ring cursor-pointer list-none px-2.5 py-2 text-v5-sm font-medium text-admin-muted marker:content-none hover:text-admin [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex items-center gap-1.5">
                   <Settings2 className="h-3.5 w-3.5" aria-hidden />
                   {t('prompts.advanced')}
@@ -524,7 +524,7 @@ export function AgentAiPromptPanel({
 
       {studio ? null : (
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-admin bg-admin-surface py-3">
-          <span className="text-xs text-admin-muted" role="status">
+          <span className="text-v5-sm text-admin-muted" role="status">
             {statusLabel}
           </span>
           {canUpdate ? (
@@ -563,7 +563,7 @@ export function AgentAiPromptPanel({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('prompts.loadConfirmBody', {
               name: templates.find((template) => template.id === Number(templateSelection))?.name ?? '',
             })}

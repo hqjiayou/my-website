@@ -305,7 +305,7 @@ function KvEditor({
             onChange={(event) => updateRow(index, { value: event.target.value })}
           />
           {!row.isNew && row.valueHint ? (
-            <span className="shrink-0 font-mono text-xs text-admin-muted">••••{row.valueHint}</span>
+            <span className="shrink-0 font-mono text-v5-sm text-admin-muted">••••{row.valueHint}</span>
           ) : null}
           {row.isNew ? (
             <button
@@ -357,7 +357,7 @@ function EntryEditor({
   return (
     <div className="space-y-3">
       {draft.transport === 'stdio' ? (
-        <div className="flex gap-2 rounded-lg border border-warning/35 bg-warning-muted px-3 py-2 text-xs text-warning-emphasis">
+        <div className="flex gap-2 rounded-lg border border-warning/35 bg-warning-muted px-3 py-2 text-v5-sm text-warning-emphasis">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           <p>{t('settings.mcp.stdioWarning')}</p>
         </div>
@@ -403,7 +403,7 @@ function EntryEditor({
             />
           </FormField>
           <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-admin-muted">{t('settings.mcp.args')}</span>
+            <span className="block text-v5-sm font-medium text-admin-muted">{t('settings.mcp.args')}</span>
             {draft.args.map((arg, argIndex) => (
               <div key={argIndex} className="flex items-center gap-2">
                 <input
@@ -492,7 +492,7 @@ function EntryEditor({
         </FormField>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-admin">
+      <label className="flex items-center gap-2 text-v5-base text-admin">
         <input
           type="checkbox"
           className="admin-check"
@@ -505,7 +505,7 @@ function EntryEditor({
 
       {draft.transport === 'stdio' ? (
         <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-admin-muted">{t('settings.mcp.env')}</span>
+          <span className="block text-v5-sm font-medium text-admin-muted">{t('settings.mcp.env')}</span>
           <KvEditor
             rows={draft.env}
             disabled={!canUpdate}
@@ -514,7 +514,7 @@ function EntryEditor({
         </div>
       ) : (
         <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-admin-muted">{t('settings.mcp.headers')}</span>
+          <span className="block text-v5-sm font-medium text-admin-muted">{t('settings.mcp.headers')}</span>
           <KvEditor
             rows={draft.headers}
             disabled={!canUpdate}
@@ -671,7 +671,7 @@ function McpServersCard() {
       ) : isError ? (
         <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
           <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {error instanceof Error ? error.message : t('error')}
           </p>
           <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void refetch()}>
@@ -683,7 +683,7 @@ function McpServersCard() {
         <>
           {data.configVersion > 0 ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-admin bg-admin-surface px-4 py-3">
-              <span className="text-sm font-medium text-admin">{t('settings.runtimeConfig.pushTitle')}</span>
+              <span className="text-v5-base font-medium text-admin">{t('settings.runtimeConfig.pushTitle')}</span>
               {pushStatus === 'APPLIED' ? (
                 <StatusTag
                   status="APPLIED"
@@ -702,12 +702,12 @@ function McpServersCard() {
                 <StatusTag status="FAILED" tone="danger" label={t('settings.runtimeConfig.pushFailed')} />
               ) : null}
               {data.lastPushedAt ? (
-                <span className="text-xs text-admin-muted">
+                <span className="text-v5-sm text-admin-muted">
                   {t('settings.runtimeConfig.lastPushAtTag')} {new Date(data.lastPushedAt).toLocaleString()}
                 </span>
               ) : null}
               {data.lastPushMessage ? (
-                <span className="basis-full text-xs text-admin-muted">{data.lastPushMessage}</span>
+                <span className="basis-full text-v5-sm text-admin-muted">{data.lastPushMessage}</span>
               ) : null}
               {(pushStatus === 'BLOCKED' || pushStatus === 'FAILED') && canUpdate ? (
                 <button
@@ -730,7 +730,7 @@ function McpServersCard() {
               <span className="admin-empty-mark">
                 <Server className="h-6 w-6" aria-hidden />
               </span>
-              <p className="text-sm font-medium text-admin">{t('settings.mcp.empty')}</p>
+              <p className="text-v5-base font-medium text-admin">{t('settings.mcp.empty')}</p>
               {canUpdate ? (
                 <div className="mt-2 flex flex-wrap justify-center gap-2">
                   <button type="button" className={adminPrimaryButtonClass} onClick={addDraft}>
@@ -765,10 +765,10 @@ function McpServersCard() {
                           )}
                           onClick={() => setSelectedLocalId(draft.localId)}
                         >
-                          <span className="block truncate text-sm font-medium">
+                          <span className="block truncate text-v5-base font-medium">
                             {draft.name.trim() || t('settings.mcp.unnamed')}
                           </span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-v4-micro text-admin-muted">
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-v5-label text-admin-muted">
                             <span className="font-mono">{draft.transport}</span>
                             {!draft.enabled ? (
                               <StatusTag
@@ -830,7 +830,7 @@ function McpServersCard() {
                 {selected ? (
                   <>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="truncate text-sm font-semibold text-admin">
+                      <h2 className="truncate text-v5-base font-semibold text-admin">
                         {selected.name.trim() || t('settings.mcp.unnamed')}
                       </h2>
                       {canUpdate ? (
@@ -882,7 +882,7 @@ function McpServersCard() {
           size="m"
         >
           <textarea
-            className={`${adminFieldClass} min-h-40 font-mono text-xs`}
+            className={`${adminFieldClass} min-h-40 font-mono text-v5-sm`}
             value={importText}
             placeholder={t('settings.mcp.importPlaceholder')}
             onChange={(event) => setImportText(event.target.value)}
@@ -912,7 +912,7 @@ function McpServersCard() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.mcp.removeConfirmBody', {
               name: removing.name.trim() || t('settings.mcp.unnamed'),
             })}
@@ -950,7 +950,7 @@ function McpServersCard() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('settings.mcp.confirmClearAll')}</p>
+          <p className="text-v5-base text-admin">{t('settings.mcp.confirmClearAll')}</p>
           <div className={adminFormActionsClass}>
             <button type="button" className={adminSecondaryButtonClass} onClick={() => setClearAllOpen(false)}>
               {t('settings.mcp.cancel')}
@@ -978,7 +978,7 @@ function McpServersCard() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.mcp.importReplaceConfirm', { count: pendingImport.length })}
           </p>
           <div className={adminFormActionsClass}>

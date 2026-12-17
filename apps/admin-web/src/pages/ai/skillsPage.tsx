@@ -73,7 +73,7 @@ export function AiSkillsPage() {
           />
         </label>
         {catalog && skills.length > 0 ? (
-          <span className="text-xs text-admin-muted">
+          <span className="text-v5-sm text-admin-muted">
             {query.trim()
               ? t('skillsShelf.filteredCount', { shown: filtered.length, total: skills.length })
               : t('skillsShelf.count', { count: skills.length })}
@@ -91,7 +91,7 @@ export function AiSkillsPage() {
         ) : catalogQuery.isError ? (
           <div className="flex items-center gap-3 px-4 py-3">
             <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-            <p className="min-w-0 flex-1 text-sm text-danger-emphasis">{t('skillsShelf.loadFailed')}</p>
+            <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">{t('skillsShelf.loadFailed')}</p>
             <button
               type="button"
               className={adminSecondaryButtonSmClass}
@@ -106,10 +106,10 @@ export function AiSkillsPage() {
             <span className="admin-empty-mark">
               <Sparkles className="h-6 w-6" aria-hidden />
             </span>
-            <p className="text-sm font-medium text-admin">{t('skillsShelf.emptyTitle')}</p>
+            <p className="text-v5-base font-medium text-admin">{t('skillsShelf.emptyTitle')}</p>
           </div>
         ) : filtered.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-admin-muted">{t('skillsShelf.searchEmpty')}</p>
+          <p className="px-4 py-10 text-center text-v5-base text-admin-muted">{t('skillsShelf.searchEmpty')}</p>
         ) : (
           <ul className="divide-y divide-border">
             {filtered.map((skill) => {
@@ -123,11 +123,11 @@ export function AiSkillsPage() {
                     <Sparkles className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-sm font-medium text-admin">
+                    <span className="block truncate font-mono text-v5-base font-medium text-admin">
                       {skill.id}
                     </span>
                     <span
-                      className="block truncate text-xs text-admin-muted"
+                      className="block truncate text-v5-sm text-admin-muted"
                       title={description || undefined}
                     >
                       {description || t('skillsShelf.noDescription')}

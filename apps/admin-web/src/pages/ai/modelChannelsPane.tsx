@@ -251,9 +251,9 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
       <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3" role="alert">
         <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-danger-emphasis">{t('modelChannels.loadFailed')}</p>
+          <p className="text-v5-base font-medium text-danger-emphasis">{t('modelChannels.loadFailed')}</p>
           {catalogQuery.error instanceof Error ? (
-            <p className="text-sm text-admin-muted">{catalogQuery.error.message}</p>
+            <p className="text-v5-base text-admin-muted">{catalogQuery.error.message}</p>
           ) : null}
           <button
             type="button"
@@ -278,7 +278,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
               ))}
             </div>
           ) : groups.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-admin-muted">{t('modelChannels.emptyTypes')}</p>
+            <p className="px-3 py-6 text-center text-v5-base text-admin-muted">{t('modelChannels.emptyTypes')}</p>
           ) : (
             <nav className="space-y-3" aria-label={t('modelChannels.navLabel')}>
               {groups.map((group) => (
@@ -307,7 +307,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                             channel ? (
                               <ModelCount enabled={channel.enabledEntryCount} total={channel.entryCount} />
                             ) : (
-                              <span className="shrink-0 text-xs text-admin-muted">
+                              <span className="shrink-0 text-v5-sm text-admin-muted">
                                 {t('modelChannels.notConnected')}
                               </span>
                             )
@@ -323,7 +323,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                           key={type.type}
                           label={typeLabel}
                           meta={
-                            <span className="shrink-0 text-xs text-admin-muted">
+                            <span className="shrink-0 text-v5-sm text-admin-muted">
                               {t('modelChannels.noApiChannelYet')}
                             </span>
                           }
@@ -351,7 +351,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                 <div className="border-t border-admin-subtle pt-2">
                   <ChannelNavItem
                     label={t('modelChannels.unassigned')}
-                    meta={<span className="text-xs tabular-nums text-admin-muted">{unassignedCount}</span>}
+                    meta={<span className="text-v5-sm tabular-nums text-admin-muted">{unassignedCount}</span>}
                     selected={selectedKey === 'unassigned'}
                     onSelect={() => select('unassigned')}
                   />
@@ -369,8 +369,8 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
             </div>
           ) : detail == null ? (
             <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
-              <p className="text-sm font-medium text-admin">{t('modelChannels.noSelection')}</p>
-              <p className="text-xs text-admin-muted">{t('modelChannels.noSelectionHint')}</p>
+              <p className="text-v5-base font-medium text-admin">{t('modelChannels.noSelection')}</p>
+              <p className="text-v5-sm text-admin-muted">{t('modelChannels.noSelectionHint')}</p>
             </div>
           ) : detail.kind === 'oauth' ? (
             <ModelChannelOauthPane
@@ -448,7 +448,7 @@ function ChannelNavItem({
       <span className="flex w-full items-center gap-2">
         <span
           className={cn(
-            'min-w-0 flex-1 truncate text-v4-base',
+            'min-w-0 flex-1 truncate text-v5-base',
             selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted',
           )}
         >
@@ -456,7 +456,7 @@ function ChannelNavItem({
         </span>
         {meta}
       </span>
-      {sublabel ? <span className="min-w-0 truncate text-xs text-admin-muted">{sublabel}</span> : null}
+      {sublabel ? <span className="min-w-0 truncate text-v5-sm text-admin-muted">{sublabel}</span> : null}
     </button>
   )
 }
@@ -465,7 +465,7 @@ function ModelCount({ enabled, total }: { enabled: number; total: number }) {
   const { t } = useTranslation('aiAdmin')
   return (
     <span
-      className="shrink-0 text-xs tabular-nums text-admin-muted"
+      className="shrink-0 text-v5-sm tabular-nums text-admin-muted"
       title={t('modelChannels.modelCountTitle', { enabled, total })}
     >
       {enabled}/{total}
@@ -549,7 +549,7 @@ function UnassignedEntriesPane({
         cell: (row) => (
           <div className="min-w-0 space-y-1">
             <div className="truncate font-semibold text-admin">{row.displayName || row.modelSpec}</div>
-            <CopyableText value={row.modelSpec} className="font-mono text-xs text-admin-muted" />
+            <CopyableText value={row.modelSpec} className="font-mono text-v5-sm text-admin-muted" />
           </div>
         ),
       },
@@ -557,7 +557,7 @@ function UnassignedEntriesPane({
         id: 'mode',
         header: t('modelChannels.columns.mode'),
         cell: (row) => (
-          <span className="text-xs text-admin">
+          <span className="text-v5-sm text-admin">
             {row.mode === 'CLI' ? t('settings.modeCli') : t('settings.modeKey')}
           </span>
         ),
@@ -576,7 +576,7 @@ function UnassignedEntriesPane({
         id: 'updatedAt',
         header: t('modelChannels.columns.updatedAt'),
         cell: (row) => (
-          <span className="whitespace-nowrap text-xs tabular-nums text-admin-muted">
+          <span className="whitespace-nowrap text-v5-sm tabular-nums text-admin-muted">
             {formatEntryUpdatedAt(row.updatedAt)}
           </span>
         ),
@@ -590,7 +590,7 @@ function UnassignedEntriesPane({
           if (!canUpdate) return null
           if (row.derived) {
             return (
-              <span className="text-xs text-admin-muted" title={t('modelChannels.unassignedDerivedHint')}>
+              <span className="text-v5-sm text-admin-muted" title={t('modelChannels.unassignedDerivedHint')}>
                 {t('modelChannels.unassignedDerivedBadge')}
               </span>
             )
@@ -749,7 +749,7 @@ function UnassignedEntriesPane({
                   onChange={(event) => setDraft({ ...draft, embeddingSpec: event.target.value })}
                 />
               </FormField>
-              <label className="flex items-center gap-2 text-sm text-admin">
+              <label className="flex items-center gap-2 text-v5-base text-admin">
                 <input
                   type="checkbox"
                   className="admin-check"
@@ -758,7 +758,7 @@ function UnassignedEntriesPane({
                 />
                 {t('settings.enabled')}
               </label>
-              <label className="flex items-center gap-2 text-sm text-admin">
+              <label className="flex items-center gap-2 text-v5-base text-admin">
                 <input
                   type="checkbox"
                   className="admin-check"
@@ -789,7 +789,7 @@ function UnassignedEntriesPane({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.deleteConfirmBody', {
               name: deleteTarget.displayName.trim() || deleteTarget.modelSpec,
             })}

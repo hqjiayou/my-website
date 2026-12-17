@@ -33,9 +33,9 @@ function entryFor(entries: AiModelEntry[], mode: 'CLI' | 'KEY') {
 
 function ScopeNote({ entry, agentId }: { entry: AiModelEntry | null; agentId: number }) {
   const { t } = useTranslation('sites')
-  if (entry == null) return <p className="text-xs text-admin-muted">{t('access.none')}</p>
-  if (entry.sourceAgentId === agentId) return <p className="text-xs text-admin-muted">{t('access.usingAgent')}</p>
-  return <p className="text-xs text-admin-muted">{t('access.usingGlobal')}</p>
+  if (entry == null) return <p className="text-v5-sm text-admin-muted">{t('access.none')}</p>
+  if (entry.sourceAgentId === agentId) return <p className="text-v5-sm text-admin-muted">{t('access.usingAgent')}</p>
+  return <p className="text-v5-sm text-admin-muted">{t('access.usingGlobal')}</p>
 }
 
 function PlatformEntryCard({
@@ -60,19 +60,19 @@ function PlatformEntryCard({
     >
       <div className={cn('mb-3 flex items-start justify-between gap-3 border-b border-admin', embedded ? 'pb-2' : 'pb-3')}>
         <div>
-          <h3 className="text-sm font-semibold text-admin">
+          <h3 className="text-v5-base font-semibold text-admin">
             {t(isCli ? 'access.cliTitle' : 'access.keyTitle')}
-            <span className="ml-2 text-xs font-medium text-admin-muted">{t('access.referenceBadge')}</span>
+            <span className="ml-2 text-v5-sm font-medium text-admin-muted">{t('access.referenceBadge')}</span>
           </h3>
-          <p className="mt-1 text-xs leading-5 text-admin-muted">
+          <p className="mt-1 text-v5-sm leading-5 text-admin-muted">
             {t(isCli ? 'access.cliDescription' : 'access.keyDescription')}
           </p>
         </div>
         <span
           className={
             isCli
-              ? 'shrink-0 rounded-md bg-info-muted px-2 py-0.5 text-xs font-medium text-info-emphasis'
-              : 'shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary'
+              ? 'shrink-0 rounded-md bg-info-muted px-2 py-0.5 text-v5-sm font-medium text-info-emphasis'
+              : 'shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-v5-sm font-medium text-primary'
           }
         >
           {mode}
@@ -83,15 +83,15 @@ function PlatformEntryCard({
       </div>
       {entry ? (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-admin">{entry.displayName}</p>
-          <p className="font-mono text-xs text-admin-muted break-all">{modelIdFromSpec(entry.modelSpec)}</p>
+          <p className="text-v5-base font-medium text-admin">{entry.displayName}</p>
+          <p className="font-mono text-v5-sm text-admin-muted break-all">{modelIdFromSpec(entry.modelSpec)}</p>
           <div className="flex flex-wrap gap-1.5">
             <StatusTag status="ACTIVE" label={t('aiWorkspace.runtime.enabled')} />
             <StatusTag status="info" tone="info" label={t('aiWorkspace.chainPreset.defaultMark')} />
           </div>
         </div>
       ) : null}
-      <p className="mt-3 text-sm">
+      <p className="mt-3 text-v5-base">
         <Link to={ROUTES.ai.modelEntries} className="font-medium text-admin underline-offset-2 hover:underline">
           {t('access.openModelEntries')}
         </Link>
@@ -119,8 +119,8 @@ function AgentChainSummaryCard({
       className={cn('border border-admin bg-admin-surface', embedded ? 'rounded-lg p-3' : 'rounded-xl p-5')}
     >
       <div className={cn('mb-3 border-b border-admin', embedded ? 'pb-2' : 'pb-3')}>
-        <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.chainPreset.title')}</h3>
-        <p className="mt-1 text-xs leading-5 text-admin-muted">{t('access.chainHint')}</p>
+        <h3 className="text-v5-base font-semibold text-admin">{t('aiWorkspace.chainPreset.title')}</h3>
+        <p className="mt-1 text-v5-sm leading-5 text-admin-muted">{t('access.chainHint')}</p>
       </div>
       <ul className="space-y-2">
         {CHAIN_ROWS.map((mode) => {
@@ -129,8 +129,8 @@ function AgentChainSummaryCard({
           const primaryId = ids[0]
           const primary = primaryId != null ? entryById.get(primaryId) : undefined
           return (
-            <li key={mode} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="w-10 shrink-0 text-xs font-semibold uppercase text-admin-muted">{mode}</span>
+            <li key={mode} className="flex flex-wrap items-center gap-2 text-v5-base">
+              <span className="w-10 shrink-0 text-v5-sm font-semibold uppercase text-admin-muted">{mode}</span>
               {ids.length === 0 ? (
                 <span className="text-admin-muted">{t('aiWorkspace.chainPreset.noMembers')}</span>
               ) : (
@@ -148,7 +148,7 @@ function AgentChainSummaryCard({
           )
         })}
       </ul>
-      <p className="mt-3 text-sm">
+      <p className="mt-3 text-v5-base">
         <Link
           to={ROUTES.apps.agentConfigModels(agentId)}
           className="font-medium text-admin underline-offset-2 hover:underline"
@@ -178,14 +178,14 @@ export function AgentAccessPage({ embedded = false }: { embedded?: boolean } = {
   })
 
   if (!canRead) {
-    return <p className="text-sm text-admin-muted">{t('access.noPermission')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('access.noPermission')}</p>
   }
   if (entriesQuery.isPending || chainQuery.isPending) {
-    return <p className="text-sm text-admin-muted">{t('access.loading')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('access.loading')}</p>
   }
   if (entriesQuery.isError || chainQuery.isError) {
     return (
-      <p className="text-sm text-danger-emphasis" role="alert">
+      <p className="text-v5-base text-danger-emphasis" role="alert">
         {t('access.loadError')}
       </p>
     )

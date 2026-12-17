@@ -92,3 +92,4 @@ source_of_truth: code（dev）
 - 2026-12-16 V5 规范与本跟踪文档落库（51603397）。
 - 2026-12-16 阶段 1：49443221 token/Inter/暗色/lint；1457557b 品牌与侧栏外壳；1c10f2af Cmd-K。
 - 2026-12-16 阶段 0：e7250afd 错误边界/知识空间/ErrorState/AI 用量；33d84896 菜单名本地化与面包屑；38afd2fa 手机表格；1ba9b631 数字输入 spinner。
+- 2026-12-17 审查 #2/#29：字号收敛到 V5 字阶（11/12/13/15/18/24），text-xs/sm/base/lg/xl/2xl/3xl 与 text-v4-* 共 838 处、75 个文件迁移；test:design 新增 tw-default-text、v4-text 规则并扩展任意字号（px/rem/em），基线全 0；对比图 `scratch/v5/compare/font-studio-build-{1440,390}-{light,dark}-before-after.png`。字重 700 尚未清理。

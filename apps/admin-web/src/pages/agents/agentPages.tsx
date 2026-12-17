@@ -29,7 +29,7 @@ function agentPanelPage(permission: string, Panel: ComponentType<{ agentId: numb
             <Panel key={site.id} agentId={site.id} />
           </article>
         ) : (
-          <p className="rounded-xl border border-admin bg-admin-surface px-4 py-6 text-sm text-admin-muted">
+          <p className="rounded-xl border border-admin bg-admin-surface px-4 py-6 text-v5-base text-admin-muted">
             {t('aiWorkspace.noPermission')}
           </p>
         )}
@@ -64,7 +64,7 @@ export function AgentConversationsPage() {
           <AgentAiConversationsPanel key={site.id} agentId={site.id} variant="studio" />
         </article>
       ) : (
-        <p className="rounded-xl border border-admin bg-admin-surface px-4 py-6 text-sm text-admin-muted">
+        <p className="rounded-xl border border-admin bg-admin-surface px-4 py-6 text-v5-base text-admin-muted">
           {t('aiWorkspace.noPermission')}
         </p>
       )}

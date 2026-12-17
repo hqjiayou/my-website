@@ -25,7 +25,7 @@ export function AuthGuard() {
 
   if (status === 'idle' || status === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+      <div className="flex min-h-screen items-center justify-center bg-background text-v5-base text-muted-foreground">
         {t('auth.restoringSession')}
       </div>
     )

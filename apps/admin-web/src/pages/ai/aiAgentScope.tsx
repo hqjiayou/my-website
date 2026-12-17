@@ -40,7 +40,7 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
     return (
       <div className="flex items-center gap-2.5 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
         <AlertCircle className="h-4.5 w-4.5 shrink-0 text-danger-emphasis" aria-hidden />
-        <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+        <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
           {sitesQuery.error instanceof Error ? sitesQuery.error.message : t('error')}
         </p>
         <button
@@ -59,7 +59,7 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
         <span className="admin-empty-mark">
           <Layers className="h-6 w-6" aria-hidden />
         </span>
-        <p className="text-sm font-medium text-admin">{t('noSites')}</p>
+        <p className="text-v5-base font-medium text-admin">{t('noSites')}</p>
       </div>
     )
   }
@@ -67,9 +67,9 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-admin bg-admin-surface px-4 py-3">
-        <span className="text-sm font-semibold text-admin">{t('agentLabel')}</span>
+        <span className="text-v5-base font-semibold text-admin">{t('agentLabel')}</span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <span className="min-w-0 truncate text-sm text-admin">
+          <span className="min-w-0 truncate text-v5-base text-admin">
             {selectedSite?.agentName ?? t('pickAgent')}
           </span>
           <button
@@ -105,7 +105,7 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
             cell: (site) => (
               <div>
                 <div className="font-medium text-admin">{site.agentName}</div>
-                <div className="text-xs text-admin-muted">{site.agentCode}</div>
+                <div className="text-v5-sm text-admin-muted">{site.agentCode}</div>
               </div>
             ),
           },

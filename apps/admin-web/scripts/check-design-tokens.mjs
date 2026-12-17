@@ -1,7 +1,9 @@
 /**
  * FE-6c：设计 token 棘轮。扫描 src/**\/*.{ts,tsx}，统计违规并与 design-token-baseline.json 对比：
  *   - hex            字面十六进制颜色（#rgb / #rrggbb / #rrggbbaa）
- *   - off-scale-px   Tailwind 任意字号 text-[Npx]
+ *   - off-scale-px   Tailwind 任意字号 text-[Npx|rem|em]
+ *   - tw-default-text Tailwind 默认字号 text-xs/sm/base/lg/xl/2xl…（V5 只用 text-v5-* 字阶）
+ *   - v4-text        V4 字号类 text-v4-*
  * 规则：任一文件的命中数 **不得超过基线**；基线里没有的文件视为 0。只许减少，不许新增。
  * 命中数降低后，运行 `pnpm test:design -- --update` 把基线下调（脚本拒绝上调，除非加 --allow-increase）。
  * 规范来源：docs/admin-web/DESIGN_SYSTEM.md（页面禁止 hex 与任意值色；字阶 10/12/14/16/20/24）。
@@ -19,7 +21,10 @@ const BASELINE_PATH = join(ROOT, 'scripts', 'design-token-baseline.json')
 
 export const RULES = [
   ['hex', /['"\x60(\[:,\s]#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g],
-  ['off-scale-px', /\btext-\[[0-9.]+px\]/g],
+  ['off-scale-px', /\btext-\[[0-9.]+(?:px|rem|em)\]/g],
+  // V5 §1 字阶只用 11/12/13/15/18/24（text-v5-label/sm/base/section/title/display）：禁 Tailwind 默认字号与 V4 字号类
+  ['tw-default-text', /(?<![\w-])text-(?:xs|sm|base|lg|xl|[2-9]xl)(?![\w-])/g],
+  ['v4-text', /(?<![\w-])text-v4-[\w-]+/g],
   // V5（DESIGN_SYSTEM v5）：只允许 V5 档位的 token 名；任意值圆角 rounded-[Npx] 计入棘轮
   ['v5-off-scale-text', /\btext-v5-(?!(?:label|sm|base|section|title|display|bg|sidebar|elevated|text|secondary|tertiary|disabled|primary|primary-fg|accent|danger|success|warning|info)\b)[\w-]+/g],
   ['v5-off-scale-radius', /\brounded(?:-[trblse]{1,2})?-v5-(?!(?:xs|sm|md|lg)\b)[\w-]+/g],

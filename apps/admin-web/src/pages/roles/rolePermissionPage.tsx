@@ -68,12 +68,12 @@ export function RolePermissionPage({
   const protectedRole = role ? isSuperAdminRole(role.roleCode) : false
 
   if (!Number.isFinite(parsedRoleId)) {
-    return <p className="text-sm text-admin-muted">{t('permissions.invalidId')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('permissions.invalidId')}</p>
   }
 
   if (isRoleError || isMenusError || isRolePermissionsError) {
     return (
-      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-sm text-danger-emphasis">
+      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-v5-base text-danger-emphasis">
         <p>
           {(roleError instanceof Error && roleError.message) ||
             (menusError instanceof Error && menusError.message) ||
@@ -96,7 +96,7 @@ export function RolePermissionPage({
   }
 
   if (isRolePending || isMenusPending || isRolePermissionsPending || !role || !rolePermissions) {
-    return <p className="text-sm text-admin-muted">{t('permissions.loading')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('permissions.loading')}</p>
   }
 
   return (
@@ -172,7 +172,7 @@ function RoleMenuEditor({
   return (
     <section className="admin-content-form">
       {embedded ? (
-        <p className="mb-4 text-sm text-admin-muted">
+        <p className="mb-4 text-v5-base text-admin-muted">
           {t('permissions.description', { roleName, roleCode })}
         </p>
       ) : (
@@ -183,13 +183,13 @@ function RoleMenuEditor({
       )}
 
       {protectedRole ? (
-        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
+        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
           {t('permissions.protectedHint')}
         </div>
       ) : null}
 
       {pages.length === 0 ? (
-        <p className="text-sm text-admin-muted">{t('permissions.emptyGroup')}</p>
+        <p className="text-v5-base text-admin-muted">{t('permissions.emptyGroup')}</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {pages.map((page) => (
@@ -211,8 +211,8 @@ function RoleMenuEditor({
                 onChange={() => toggleCode(page.code)}
               />
               <span>
-                <span className="block text-sm font-medium text-admin">{page.name}</span>
-                <span className="mt-0.5 block text-xs text-admin-muted">{page.path}</span>
+                <span className="block text-v5-base font-medium text-admin">{page.name}</span>
+                <span className="mt-0.5 block text-v5-sm text-admin-muted">{page.path}</span>
               </span>
             </label>
           ))}

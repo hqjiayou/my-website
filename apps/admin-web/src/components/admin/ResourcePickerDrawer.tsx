@@ -184,12 +184,12 @@ function ResourcePickerDrawerSession<T>({
           </label>
 
           {isLoading ? (
-            <p className="text-sm text-admin-muted" role="status">
+            <p className="text-v5-base text-admin-muted" role="status">
               {t('table.loading')}
             </p>
           ) : isError ? (
             <div
-              className="rounded-lg border border-danger/35 bg-danger-muted px-3 py-2 text-sm text-danger-emphasis"
+              className="rounded-lg border border-danger/35 bg-danger-muted px-3 py-2 text-v5-base text-danger-emphasis"
               role="alert"
             >
               <p>{errorMessage ?? t('table.error')}</p>
@@ -200,15 +200,15 @@ function ResourcePickerDrawerSession<T>({
               ) : null}
             </div>
           ) : filtered.length === 0 && orphanSelectedIds.length === 0 ? (
-            <p className="text-sm text-admin-muted" role="status">
+            <p className="text-v5-base text-admin-muted" role="status">
               {query.trim()
                 ? t('table.noMatches')
                 : (emptyMessage ?? t('table.empty'))}
             </p>
           ) : (
             <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-admin">
-              <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
-                <thead className="sticky top-0 bg-admin-surface-muted text-xs font-semibold tracking-wide text-admin-muted uppercase">
+              <table className="w-full min-w-[28rem] border-collapse text-left text-v5-base">
+                <thead className="sticky top-0 bg-admin-surface-muted text-v5-sm font-semibold tracking-wide text-admin-muted uppercase">
                   <tr>
                     <th className="w-10 px-3 py-1.5" scope="col">
                       <span className="sr-only">{t('table.selectRow')}</span>
@@ -236,9 +236,9 @@ function ResourcePickerDrawerSession<T>({
                           />
                         </td>
                         <td className="px-3 py-1.5 align-middle" colSpan={columns.length}>
-                          <span className="font-mono text-xs text-admin">{id}</span>
+                          <span className="font-mono text-v5-sm text-admin">{id}</span>
                           <span className="mt-1 flex flex-wrap gap-1">
-                            <span className="rounded-full bg-warning-muted px-1.5 py-0.5 text-xs font-medium text-warning-emphasis">
+                            <span className="rounded-full bg-warning-muted px-1.5 py-0.5 text-v5-sm font-medium text-warning-emphasis">
                               {t('resourcePicker.unavailable')}
                             </span>
                           </span>
@@ -280,12 +280,12 @@ function ResourcePickerDrawerSession<T>({
                             {column.id === columns[0]?.id ? (
                               <span className="mt-1 flex flex-wrap gap-1">
                                 {already ? (
-                                  <span className="rounded-full bg-info-muted px-1.5 py-0.5 text-xs font-medium text-info-emphasis">
+                                  <span className="rounded-full bg-info-muted px-1.5 py-0.5 text-v5-sm font-medium text-info-emphasis">
                                     {alreadySelectedLabel ?? t('resourcePicker.alreadySelected')}
                                   </span>
                                 ) : null}
                                 {reason ? (
-                                  <span className="rounded-full bg-warning-muted px-1.5 py-0.5 text-xs font-medium text-warning-emphasis">
+                                  <span className="rounded-full bg-warning-muted px-1.5 py-0.5 text-v5-sm font-medium text-warning-emphasis">
                                     {reason}
                                   </span>
                                 ) : null}
@@ -307,7 +307,7 @@ function ResourcePickerDrawerSession<T>({
               'sticky bottom-0 z-[1] mt-auto border-t border-admin bg-admin-surface pt-3',
             )}
           >
-            <div className="mr-auto min-w-0 text-xs text-admin-muted">
+            <div className="mr-auto min-w-0 text-v5-sm text-admin-muted">
               <p>{t('table.selectedCount', { count: selectedIds.length })}</p>
               <p className="mt-0.5 leading-4">{t('resourcePicker.cancelDoesNotSave')}</p>
             </div>
@@ -335,7 +335,7 @@ function ResourcePickerDrawerSession<T>({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{discardBody ?? t('resourcePicker.discardBody')}</p>
+          <p className="text-v5-base text-admin">{discardBody ?? t('resourcePicker.discardBody')}</p>
           <div className={adminFormActionsClass}>
             <button type="button" className={adminSecondaryButtonClass} onClick={() => setDiscardOpen(false)}>
               {cancelLabel ?? t('resourcePicker.cancel')}

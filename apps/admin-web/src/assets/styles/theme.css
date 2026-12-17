@@ -376,13 +376,13 @@ html[data-density='compact'] {
   --radius-v4-xs: 4px;
   --radius-v4-sm: 5px;
   --radius-v4-md: 7px;
-  --text-v4-2xs: 10.5px;
+  --text-v4-2xs: 11px;
   --text-v4-xs: 11px;
-  --text-v4-sm: 12.5px;
-  --text-v4-base: 13.5px;
+  --text-v4-sm: 12px;
+  --text-v4-base: 13px;
   /* V3 字阶里原先只能写成任意值的两档，补成 token，供 FE-6b 归并：10（微标签）、20（标题，19 就近归入） */
-  --text-v4-micro: 10px;
-  --text-v4-title: 20px;
+  --text-v4-micro: 11px;
+  --text-v4-title: 18px;
 
   /*
    * V5 映射（DESIGN_SYSTEM v5 §1–§6）：bg-v5-* / text-v5-* / border-v5-*；字阶 text-v5-label/sm/base/section/title/display；
@@ -799,7 +799,7 @@ html[data-density='compact'] {
   border-collapse: collapse;
   border-spacing: 0;
   text-align: left;
-  font-size: 14px;
+  font-size: 13px;
   table-layout: fixed;
 }
 

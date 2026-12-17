@@ -152,12 +152,12 @@ export function FormDialog({
                 id={titleId}
                 ref={titleRef}
                 tabIndex={-1}
-                className="truncate text-base font-semibold text-admin outline-none"
+                className="truncate text-v5-section font-semibold text-admin outline-none"
               >
                 {title}
               </h2>
               {description ? (
-                <p id={descriptionId} className="truncate text-sm text-admin-muted">
+                <p id={descriptionId} className="truncate text-v5-base text-admin-muted">
                   {description}
                 </p>
               ) : null}
@@ -185,7 +185,7 @@ export function FormDialog({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('unsavedChanges.body')}</p>
+          <p className="text-v5-base text-admin">{t('unsavedChanges.body')}</p>
           <div className={adminFormActionsClass}>
             <button type="button" className={adminSecondaryButtonClass} onClick={() => setConfirmingDiscard(false)}>
               {t('unsavedChanges.stay')}

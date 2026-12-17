@@ -328,7 +328,7 @@ export function ModelChannelKeyPane({
           return (
             <div className="min-w-0 space-y-1">
               <div className="truncate font-semibold text-admin">{row.displayName || modelId}</div>
-              <CopyableText value={row.modelSpec} className="font-mono text-xs text-admin-muted" />
+              <CopyableText value={row.modelSpec} className="font-mono text-v5-sm text-admin-muted" />
             </div>
           )
         },
@@ -340,9 +340,9 @@ export function ModelChannelKeyPane({
         header: t('modelChannels.columns.alias'),
         cell: (row) =>
           row.alias ? (
-            <span className="font-mono text-xs text-admin">{row.alias}</span>
+            <span className="font-mono text-v5-sm text-admin">{row.alias}</span>
           ) : (
-            <span className="text-xs text-admin-muted">—</span>
+            <span className="text-v5-sm text-admin-muted">—</span>
           ),
       },
       {
@@ -350,9 +350,9 @@ export function ModelChannelKeyPane({
         header: t('modelChannels.columns.embedding'),
         cell: (row) =>
           row.embeddingSpec ? (
-            <CopyableText value={row.embeddingSpec} className="max-w-64 font-mono text-xs text-admin" />
+            <CopyableText value={row.embeddingSpec} className="max-w-64 font-mono text-v5-sm text-admin" />
           ) : (
-            <span className="text-xs text-admin-muted">—</span>
+            <span className="text-v5-sm text-admin-muted">—</span>
           ),
       },
       {
@@ -370,18 +370,18 @@ export function ModelChannelKeyPane({
         header: t('modelChannels.columns.default'),
         cell: (row) =>
           row.defaultEntry ? (
-            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs font-medium text-admin-muted">
+            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v5-label font-medium text-admin-muted">
               {t('settings.defaultBadgeKey')}
             </span>
           ) : (
-            <span className="text-xs text-admin-muted">—</span>
+            <span className="text-v5-sm text-admin-muted">—</span>
           ),
       },
       {
         id: 'updatedAt',
         header: t('modelChannels.columns.updatedAt'),
         cell: (row) => (
-          <span className="whitespace-nowrap text-xs tabular-nums text-admin-muted">
+          <span className="whitespace-nowrap text-v5-sm tabular-nums text-admin-muted">
             {formatEntryUpdatedAt(row.updatedAt)}
           </span>
         ),
@@ -460,19 +460,19 @@ export function ModelChannelKeyPane({
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-v5-section text-v5-text">
             <span className="truncate">{channel.displayName}</span>
-            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs font-medium text-admin-muted">
+            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v5-label font-medium text-admin-muted">
               {t('modelChannels.authApiKey')}
             </span>
           </h2>
-          <p className="mt-1 text-sm text-admin-muted">
+          <p className="mt-1 text-v5-base text-admin-muted">
             {channelTypeLabel(type.type, t)} · {t('modelChannels.protocolPrefix')}{' '}
-            <CopyableText value={type.protocolPrefix} className="font-mono text-xs" />
+            <CopyableText value={type.protocolPrefix} className="font-mono text-v5-sm" />
           </p>
-          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-admin-muted">
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-v5-sm text-admin-muted">
             <span className="inline-flex items-center gap-1.5">
               <span>{t('settings.apiKey')}</span>
               {channel.apiKeyConfigured ? (
-                <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
+                <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-sm text-admin-muted">
                   {channel.apiKeyHint || t('modelManagement.keyConfigured')}
                 </span>
               ) : (
@@ -482,7 +482,7 @@ export function ModelChannelKeyPane({
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <span className="shrink-0">{t('settings.baseUrl')}</span>
               {channel.baseUrl ? (
-                <CopyableText value={channel.baseUrl} className="max-w-72 truncate font-mono text-xs" />
+                <CopyableText value={channel.baseUrl} className="max-w-72 truncate font-mono text-v5-sm" />
               ) : (
                 <span>{t('modelChannels.baseUrlDefault')}</span>
               )}
@@ -510,7 +510,7 @@ export function ModelChannelKeyPane({
 
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-          <h3 className="text-sm font-semibold text-admin">
+          <h3 className="text-v5-base font-semibold text-admin">
             {t('modelChannels.modelsTitle')}{' '}
             <span className="font-normal text-admin-muted">{entries.length}</span>
           </h3>
@@ -622,11 +622,11 @@ export function ModelChannelKeyPane({
                 />
               </FormField>
               {draft.sourceAgentId != null ? (
-                <p className="text-sm text-admin-muted">
+                <p className="text-v5-base text-admin-muted">
                   {t('settings.entryProvenanceNote', { id: draft.sourceAgentId })}
                 </p>
               ) : null}
-              <label className="flex items-center gap-2 text-sm text-admin">
+              <label className="flex items-center gap-2 text-v5-base text-admin">
                 <input
                   type="checkbox"
                   className="admin-check"
@@ -635,7 +635,7 @@ export function ModelChannelKeyPane({
                 />
                 {t('settings.enabled')}
               </label>
-              <label className="flex items-center gap-2 text-sm text-admin">
+              <label className="flex items-center gap-2 text-v5-base text-admin">
                 <input
                   type="checkbox"
                   className="admin-check"
@@ -666,7 +666,7 @@ export function ModelChannelKeyPane({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.deleteConfirmBody', {
               name: deleteTarget.displayName.trim() || deleteTarget.modelSpec,
             })}
@@ -696,7 +696,7 @@ export function ModelChannelKeyPane({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('modelChannels.deleteChannelBody', { name: channel.displayName })}</p>
+          <p className="text-v5-base text-admin">{t('modelChannels.deleteChannelBody', { name: channel.displayName })}</p>
           <div className={v5FormActionsClass}>
             <button type="button" className={v5SecondaryButtonClass} onClick={() => setDeletingChannel(false)}>
               {t('settings.cancel')}

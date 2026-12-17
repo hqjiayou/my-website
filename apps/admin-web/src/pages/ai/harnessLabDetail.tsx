@@ -63,15 +63,15 @@ function caseResult(row: AiEvalCase): Exclude<CaseResultFilter, 'ALL'> | 'UNKNOW
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return <h4 className="text-sm font-semibold text-admin">{children}</h4>
+  return <h4 className="text-v5-base font-semibold text-admin">{children}</h4>
 }
 
 function IdentityRow({ label, value }: { label: string; value: ReactNode }) {
   if (value == null || value === '' || value === DASH) return null
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-      <span className="w-32 shrink-0 text-xs text-admin-muted">{label}</span>
-      <span className="min-w-0 flex-1 break-all text-sm text-admin">{value}</span>
+      <span className="w-32 shrink-0 text-v5-sm text-admin-muted">{label}</span>
+      <span className="min-w-0 flex-1 break-all text-v5-base text-admin">{value}</span>
     </div>
   )
 }
@@ -79,8 +79,8 @@ function IdentityRow({ label, value }: { label: string; value: ReactNode }) {
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <article className="rounded-xl border border-admin bg-admin-surface p-4">
-      <p className="text-xs text-admin-muted">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums text-admin">{value}</p>
+      <p className="text-v5-sm text-admin-muted">{label}</p>
+      <p className="mt-1 text-v5-title font-semibold tabular-nums text-admin">{value}</p>
     </article>
   )
 }
@@ -105,7 +105,7 @@ function CaseResultTag({ row }: { row: AiEvalCase }) {
   if (result === 'FAIL') {
     return <StatusTag status="FAIL" tone="danger" label={t('harnessLab.passNo')} />
   }
-  return <span className="text-sm text-admin-muted">{DASH}</span>
+  return <span className="text-v5-base text-admin-muted">{DASH}</span>
 }
 
 function CategoryRatesTable({
@@ -233,7 +233,7 @@ function CaseMatrix({ cases }: { cases: AiEvalCase[] }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionTitle>{t('harnessLab.detailCases')}</SectionTitle>
-        <p className="text-xs text-admin-muted">
+        <p className="text-v5-sm text-admin-muted">
           {t('harnessLab.caseMatrixHint', { shown: filtered.length, total: cases.length })}
         </p>
       </div>
@@ -251,7 +251,7 @@ function CaseMatrix({ cases }: { cases: AiEvalCase[] }) {
       />
 
       {categories.length > 0 ? (
-        <label className="inline-flex items-center gap-2 text-xs text-admin-muted">
+        <label className="inline-flex items-center gap-2 text-v5-sm text-admin-muted">
           <span>{t('harnessLab.caseCategoryFilter')}</span>
           <Select
             className={adminFilterFieldClass}
@@ -269,7 +269,7 @@ function CaseMatrix({ cases }: { cases: AiEvalCase[] }) {
       ) : null}
 
       {filtered.length === 0 ? (
-        <p className="rounded-lg border border-admin bg-admin-surface-muted px-3 py-4 text-sm text-admin-muted">
+        <p className="rounded-lg border border-admin bg-admin-surface-muted px-3 py-4 text-v5-base text-admin-muted">
           {t('harnessLab.caseFilterEmpty')}
         </p>
       ) : (
@@ -391,14 +391,14 @@ export function EvalReportDetail({ report }: { report: AiEvalReportDetail }) {
             />
           </>
         ) : (
-          <p className="text-sm text-admin-muted">{t('harnessLab.identityMissing')}</p>
+          <p className="text-v5-base text-admin-muted">{t('harnessLab.identityMissing')}</p>
         )}
         {judgeConditions.length > 0 ? (
           <div className="mt-2 space-y-1 rounded-lg border border-admin bg-admin-surface-muted px-3 py-2">
-            <p className="text-xs font-medium text-admin-muted">{t('harnessLab.judgeConditions')}</p>
+            <p className="text-v5-sm font-medium text-admin-muted">{t('harnessLab.judgeConditions')}</p>
             <ul className="space-y-1">
               {judgeConditions.map((condition, index) => (
-                <li key={`${condition.name ?? 'cond'}-${index}`} className="text-sm text-admin">
+                <li key={`${condition.name ?? 'cond'}-${index}`} className="text-v5-base text-admin">
                   <span className="font-medium">{condition.name ?? DASH}</span>
                   {condition.status ? (
                     <span className="text-admin-muted"> · {condition.status}</span>
@@ -416,22 +416,22 @@ export function EvalReportDetail({ report }: { report: AiEvalReportDetail }) {
       {diff ? (
         <div className="space-y-1.5">
           <SectionTitle>{t('harnessLab.detailFlips')}</SectionTitle>
-          <p className="text-sm text-admin-muted">
+          <p className="text-v5-base text-admin-muted">
             {t('harnessLab.flipsBaseline', {
               model: diff.baselineModel ?? DASH,
               at: diff.baselineGeneratedAt ?? DASH,
             })}
           </p>
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             <span className="text-admin-muted">{t('harnessLab.passToFail')}：</span>
             {passToFail.length > 0 ? passToFail.join('、') : DASH}
           </p>
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             <span className="text-admin-muted">{t('harnessLab.failToPass')}：</span>
             {failToPass.length > 0 ? failToPass.join('、') : DASH}
           </p>
           {(diff.fingerprintWarnings ?? []).length > 0 ? (
-            <p className="text-sm text-danger-emphasis">
+            <p className="text-v5-base text-danger-emphasis">
               {t('harnessLab.fingerprintWarnings')}：
               {(diff.fingerprintWarnings ?? []).join('；')}
             </p>
@@ -560,7 +560,7 @@ export function RescoreReportDetail({ report }: { report: AiRescoreReportDetail 
       <div className="space-y-2">
         <SectionTitle>{t('harnessLab.rescoreTitle')}</SectionTitle>
         {report.sourceGeneratedAt ? (
-          <p className="text-sm text-admin-muted">
+          <p className="text-v5-base text-admin-muted">
             {t('harnessLab.rescoreSource', { at: report.sourceGeneratedAt })}
           </p>
         ) : null}
@@ -583,7 +583,7 @@ export function RescoreReportDetail({ report }: { report: AiRescoreReportDetail 
       {cases.length > 0 ? (
         <DataTable columns={columns} data={cases} rowKey={(row) => row.id} />
       ) : (
-        <p className="text-sm text-admin-muted">{t('harnessLab.rescoreCasesMissing')}</p>
+        <p className="text-v5-base text-admin-muted">{t('harnessLab.rescoreCasesMissing')}</p>
       )}
     </div>
   )
@@ -717,7 +717,7 @@ export function ExperimentSummaryDetail({ report }: { report: AiExperimentSummar
         <span>
           {row.budgetText}
           {row.budgetExhausted ? (
-            <span className="mt-0.5 block text-xs text-danger-emphasis">{row.budgetExhausted}</span>
+            <span className="mt-0.5 block text-v5-sm text-danger-emphasis">{row.budgetExhausted}</span>
           ) : null}
         </span>
       ),
@@ -726,7 +726,7 @@ export function ExperimentSummaryDetail({ report }: { report: AiExperimentSummar
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-admin-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-v5-base text-admin-muted">
         {report.experiment ? <span>{report.experiment}</span> : null}
         <span>
           {t('harnessLab.expTasks', {
@@ -744,9 +744,9 @@ export function ExperimentSummaryDetail({ report }: { report: AiExperimentSummar
       {rows.length > 0 ? (
         <DataTable columns={columns} data={rows} rowKey={(row) => row.arm} />
       ) : (
-        <p className="text-sm text-admin-muted">{t('harnessLab.expArmsMissing')}</p>
+        <p className="text-v5-base text-admin-muted">{t('harnessLab.expArmsMissing')}</p>
       )}
-      <p className="text-sm text-admin-muted">{t('harnessLab.expVerdict')}</p>
+      <p className="text-v5-base text-admin-muted">{t('harnessLab.expVerdict')}</p>
     </div>
   )
 }
@@ -759,14 +759,14 @@ export function RawJsonBlock({ payload }: { payload: unknown }) {
     <div className="space-y-2">
       <button
         type="button"
-        className="text-sm font-semibold text-admin underline-offset-2 hover:underline"
+        className="text-v5-base font-semibold text-admin underline-offset-2 hover:underline"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
         {t('harnessLab.rawJsonTitle')}
       </button>
       {open ? (
-        <pre className="max-h-96 overflow-auto rounded-xl border border-admin bg-admin-surface-muted p-4 text-xs text-admin">
+        <pre className="max-h-96 overflow-auto rounded-xl border border-admin bg-admin-surface-muted p-4 text-v5-sm text-admin">
           {JSON.stringify(payload, null, 2)}
         </pre>
       ) : null}

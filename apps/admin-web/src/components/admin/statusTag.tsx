@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { ROLE_STATUS } from '@/types/rbac'
 
-const statusTagVariants = cva('admin-status-tag inline-flex items-center gap-1.5 rounded-full px-2 text-xs font-medium', {
+const statusTagVariants = cva('admin-status-tag inline-flex items-center gap-1.5 rounded-full px-2 text-v5-sm font-medium', {
   variants: {
     tone: {
       active: 'bg-admin-success-muted text-admin-success',

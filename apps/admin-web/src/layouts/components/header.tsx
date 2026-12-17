@@ -63,7 +63,7 @@ export function Header() {
 
         {/* 面包屑：工作区 + 当前页标题（列表页也显示，避免顶栏信息空） */}
         <nav
-          className="mr-auto flex min-w-0 items-center gap-2.5 text-xs text-admin-muted"
+          className="mr-auto flex min-w-0 items-center gap-2.5 text-v5-sm text-admin-muted"
           aria-label={tLayout('header.subtitle')}
         >
           {/* §10：<640 去掉「工作区 /」，只留当前层级 */}
@@ -180,7 +180,7 @@ export function UserMenu({
           size="s"
           danger={unsavedDirty}
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {unsavedDirty ? tCommon('unsavedChanges.body') : tLayout('userMenu.logoutConfirm')}
           </p>
           <div className={adminFormActionsClass}>
@@ -225,7 +225,7 @@ export function UserMenu({
           data-testid="account-menu-trigger"
           // <sm 触控：按钮本体（hover 底、焦点环、顶栏 44 高）不变，用伪元素把可点区纵向扩到 44（横向已 ≥44）。
           className={cn(
-            'admin-focus-ring relative inline-flex items-center rounded-md text-sm text-admin transition hover:bg-admin-surface-muted',
+            'admin-focus-ring relative inline-flex items-center rounded-md text-v5-base text-admin transition hover:bg-admin-surface-muted',
             'max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:top-1/2 max-sm:before:h-11 max-sm:before:-translate-y-1/2',
             compact ? 'shrink-0 gap-1 p-0.5' : 'max-w-[12rem] gap-2 px-1.5 py-1',
           )}
@@ -253,7 +253,7 @@ export function UserMenu({
             {compact ? (
               <p
                 role="presentation"
-                className="truncate border-b border-admin-subtle px-3 py-2 text-sm font-medium text-admin"
+                className="truncate border-b border-admin-subtle px-3 py-2 text-v5-base font-medium text-admin"
                 data-testid="account-menu-user"
               >
                 {displayName}
@@ -267,7 +267,7 @@ export function UserMenu({
                 setUserMenuOpen(false)
                 setAppearanceOpen(true)
               }}
-              className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-admin transition hover:bg-admin-surface-muted"
+              className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-v5-base text-admin transition hover:bg-admin-surface-muted"
             >
               <Settings2 className="h-4 w-4 text-admin-muted" />
               {tLayout('userMenu.appearance')}
@@ -280,7 +280,7 @@ export function UserMenu({
                 setUserMenuOpen(false)
                 setLogoutConfirmOpen(true)
               }}
-              className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-admin-danger transition hover:bg-admin-danger-muted"
+              className="admin-focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-v5-base text-admin-danger transition hover:bg-admin-danger-muted"
             >
               <LogOut className="h-4 w-4" />
               {tLayout('userMenu.logout')}
@@ -382,10 +382,10 @@ function AppearanceDrawer({
       >
         <div className="flex items-center justify-between border-b border-admin px-5 py-4">
           <div>
-            <h2 id={titleId} ref={titleRef} tabIndex={-1} className="text-lg font-semibold text-admin outline-none">
+            <h2 id={titleId} ref={titleRef} tabIndex={-1} className="text-v5-title font-semibold text-admin outline-none">
               {t('preferences.title')}
             </h2>
-            <p className="mt-0.5 text-sm text-admin-muted">{t('preferences.description')}</p>
+            <p className="mt-0.5 text-v5-base text-admin-muted">{t('preferences.description')}</p>
           </div>
           <button
             type="button"
@@ -423,9 +423,9 @@ function AppearanceDrawer({
           />
 
           <div className="space-y-2">
-            <p className="text-sm font-medium text-admin">{t('preferences.sidebar.label')}</p>
+            <p className="text-v5-base font-medium text-admin">{t('preferences.sidebar.label')}</p>
             <label className="flex cursor-pointer items-center justify-between rounded-lg border border-admin bg-admin-surface-muted px-3 py-2.5">
-              <span className="text-sm text-admin-muted">{t('preferences.sidebar.collapsed')}</span>
+              <span className="text-v5-base text-admin-muted">{t('preferences.sidebar.collapsed')}</span>
               <input
                 type="checkbox"
                 className="admin-check"
@@ -436,9 +436,9 @@ function AppearanceDrawer({
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium text-admin">{t('language.label')}</p>
+            <p className="text-v5-base font-medium text-admin">{t('language.label')}</p>
             <Select
-              className="admin-field-chrome w-full rounded-lg border border-admin bg-admin-surface px-3 py-2 text-sm text-admin outline-none"
+              className="admin-field-chrome w-full rounded-lg border border-admin bg-admin-surface px-3 py-2 text-v5-base text-admin outline-none"
               value={preferences.locale}
               onChange={(event) => setLocale(event.target.value as SupportedLocale)}
             >
@@ -459,7 +459,7 @@ function AppearanceDrawer({
           >
             {t('preferences.clearLocal')}
           </button>
-          <p className="mt-2 text-xs text-admin-muted">{t('preferences.clearHint')}</p>
+          <p className="mt-2 text-v5-sm text-admin-muted">{t('preferences.clearHint')}</p>
         </div>
       </aside>
 
@@ -471,7 +471,7 @@ function AppearanceDrawer({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('preferences.clearConfirm')}</p>
+          <p className="text-v5-base text-admin">{t('preferences.clearConfirm')}</p>
           <div className={adminFormActionsClass}>
             <button
               type="button"
@@ -511,7 +511,7 @@ function PreferenceOptionGroup<T extends string>({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-admin">{label}</p>
+      <p className="text-v5-base font-medium text-admin">{label}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <button
@@ -519,7 +519,7 @@ function PreferenceOptionGroup<T extends string>({
             type="button"
             onClick={() => onChange(option)}
             className={cn(
-              'rounded-lg border px-3 py-1.5 text-sm font-medium transition admin-control',
+              'rounded-lg border px-3 py-1.5 text-v5-base font-medium transition admin-control',
               value === option
                 ? 'border-transparent bg-admin-primary text-admin-on-primary'
                 : 'border-admin bg-admin-surface-muted text-admin-muted hover:text-admin',
@@ -530,7 +530,7 @@ function PreferenceOptionGroup<T extends string>({
         ))}
       </div>
       {hint ? (
-        <p className="text-xs text-admin-muted" data-testid="appearance-primary-studio-note">
+        <p className="text-v5-sm text-admin-muted" data-testid="appearance-primary-studio-note">
           {hint}
         </p>
       ) : null}

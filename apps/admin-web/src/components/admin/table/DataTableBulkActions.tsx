@@ -41,10 +41,10 @@ export function DataTableBulkActions({
       role="status"
       aria-live="polite"
     >
-      <span className="text-xs font-medium text-admin">
+      <span className="text-v5-sm font-medium text-admin">
         {t('table.selectedCount', { count: selectedCount })}
       </span>
-      {hint ? <span className="text-xs text-admin-muted">{hint}</span> : null}
+      {hint ? <span className="text-v5-sm text-admin-muted">{hint}</span> : null}
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         {usable.map((action) => (
           <button

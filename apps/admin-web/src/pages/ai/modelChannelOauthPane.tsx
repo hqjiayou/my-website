@@ -95,20 +95,20 @@ export function ModelChannelOauthPane({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-v5-section text-v5-text">{label}</h2>
-            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v4-xs text-admin-muted">
+            <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v5-label text-admin-muted">
               {t('modelChannels.authOauth')}
             </span>
             {!channel ? (
-              <span className="text-xs text-admin-muted">{t('modelChannels.notConnected')}</span>
+              <span className="text-v5-sm text-admin-muted">{t('modelChannels.notConnected')}</span>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-admin-muted">
+          <p className="mt-1 text-v5-base text-admin-muted">
             {BRAND_NAMES[type.brand] ?? type.brand}
             {type.cpaPrefix ? (
               <>
                 {' · '}
                 {t('modelChannels.routePrefix')}{' '}
-                <span className="font-mono text-xs">{type.cpaPrefix}</span>
+                <span className="font-mono text-v5-sm">{type.cpaPrefix}</span>
               </>
             ) : null}
           </p>
@@ -138,7 +138,7 @@ export function ModelChannelOauthPane({
       {prefixFailed ? (
         <div className="mx-6 mt-3 flex items-start gap-3 rounded-md border border-warning/35 bg-warning-muted px-4 py-3">
           <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-warning" aria-hidden />
-          <p className="text-sm text-warning-emphasis">
+          <p className="text-v5-base text-warning-emphasis">
             {t('modelChannels.syncPrefixFailed', { count: syncReport?.prefixFailed ?? 0 })}
           </p>
         </div>
@@ -146,13 +146,13 @@ export function ModelChannelOauthPane({
       {syncReport?.prefixEnforced === false ? (
         <div className="mx-6 mt-3 flex items-start gap-3 rounded-md border border-warning/35 bg-warning-muted px-4 py-3">
           <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-warning" aria-hidden />
-          <p className="text-sm text-warning-emphasis">{t('proxyServices.forcePrefixOffHint')}</p>
+          <p className="text-v5-base text-warning-emphasis">{t('proxyServices.forcePrefixOffHint')}</p>
         </div>
       ) : null}
 
       <section>
         <div className="flex items-center justify-between px-6 py-3.5">
-          <h3 className="text-sm font-semibold text-admin">
+          <h3 className="text-v5-base font-semibold text-admin">
             {t('modelChannels.accountsTitle')}{' '}
             {status ? <span className="font-normal text-admin-muted">{accounts.length}</span> : null}
           </h3>
@@ -161,7 +161,7 @@ export function ModelChannelOauthPane({
           <div className="mx-6 flex items-start gap-3 rounded-md border border-danger/35 bg-danger-muted px-4 py-3">
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-danger-emphasis">{t('modelManagement.proxyStatusError')}</p>
+              <p className="text-v5-base font-medium text-danger-emphasis">{t('modelManagement.proxyStatusError')}</p>
               <button
                 type="button"
                 className={cn(v5SecondaryButtonClass, 'mt-2')}
@@ -180,10 +180,10 @@ export function ModelChannelOauthPane({
         ) : !status.reachable || !status.managementConfigured ? (
           <div className="mx-6 flex items-start gap-3 rounded-md border border-warning/35 bg-warning-muted px-4 py-3">
             <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-warning" aria-hidden />
-            <p className="text-sm text-warning-emphasis">{t('modelChannels.proxyUnavailable')}</p>
+            <p className="text-v5-base text-warning-emphasis">{t('modelChannels.proxyUnavailable')}</p>
           </div>
         ) : accounts.length === 0 ? (
-          <p className="px-6 py-8 text-center text-sm text-admin-muted">
+          <p className="px-6 py-8 text-center text-v5-base text-admin-muted">
             {t('modelChannels.accountsEmpty', { label })}
           </p>
         ) : (
@@ -200,12 +200,12 @@ export function ModelChannelOauthPane({
 
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5">
-          <h3 className="text-sm font-semibold text-admin">
+          <h3 className="text-v5-base font-semibold text-admin">
             {t('modelChannels.modelsTitle')}{' '}
             <span className="font-normal text-admin-muted">{visibleEntries.length}</span>
           </h3>
           {disabledEntries.length > 0 ? (
-            <label className="flex items-center gap-2 text-xs text-admin-muted">
+            <label className="flex items-center gap-2 text-v5-sm text-admin-muted">
               <input
                 type="checkbox"
                 className="admin-v4-checkbox"
@@ -217,7 +217,7 @@ export function ModelChannelOauthPane({
           ) : null}
         </div>
         {!channel ? (
-          <p className="px-6 py-6 text-center text-sm text-admin-muted">
+          <p className="px-6 py-6 text-center text-v5-base text-admin-muted">
             {t('modelChannels.placeholderHint', { label })}
           </p>
         ) : entriesLoading ? (
@@ -230,7 +230,7 @@ export function ModelChannelOauthPane({
           <div className="mx-6 flex items-start gap-3 rounded-md border border-danger/35 bg-danger-muted px-4 py-3">
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-danger-emphasis">
+              <p className="text-v5-base font-medium text-danger-emphasis">
                 {entriesErrorMessage || t('modelChannels.entriesLoadFailed')}
               </p>
               <button type="button" className={cn(v5SecondaryButtonClass, 'mt-2')} onClick={onRetryEntries}>
@@ -239,7 +239,7 @@ export function ModelChannelOauthPane({
             </div>
           </div>
         ) : visibleEntries.length === 0 ? (
-          <p className="px-6 py-6 text-center text-sm text-admin-muted">
+          <p className="px-6 py-6 text-center text-v5-base text-admin-muted">
             {entries.length === 0
               ? t('modelChannels.oauthModelsEmpty')
               : t('modelChannels.oauthModelsAllDisabled')}
@@ -255,7 +255,7 @@ export function ModelChannelOauthPane({
           />
         )}
       </section>
-      <p className="px-6 py-3 text-xs text-admin-muted">{t('modelChannels.oauthModelsHint')}</p>
+      <p className="px-6 py-3 text-v5-sm text-admin-muted">{t('modelChannels.oauthModelsHint')}</p>
     </div>
   )
 }

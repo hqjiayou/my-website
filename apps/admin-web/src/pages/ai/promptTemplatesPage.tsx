@@ -144,7 +144,7 @@ export function AiPromptTemplatesPage() {
           className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
         >
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">{t('promptTemplates.loadFailed')}</p>
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">{t('promptTemplates.loadFailed')}</p>
           <button
             type="button"
             className={adminSecondaryButtonSmClass}
@@ -158,7 +158,7 @@ export function AiPromptTemplatesPage() {
           <span className="admin-empty-mark">
             <FileText className="h-6 w-6" />
           </span>
-          <p className="text-sm font-medium text-admin">{t('promptTemplates.empty')}</p>
+          <p className="text-v5-base font-medium text-admin">{t('promptTemplates.empty')}</p>
           <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
             <button type="button" className={`${adminPrimaryButtonClass} mt-2`} onClick={openNewDraft}>
               {t('promptTemplates.add')}
@@ -173,14 +173,14 @@ export function AiPromptTemplatesPage() {
               className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-admin-surface-muted"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-admin">{template.name}</div>
-                <div className="mt-0.5 truncate text-xs text-admin-muted">
+                <div className="truncate text-v5-base font-semibold text-admin">{template.name}</div>
+                <div className="mt-0.5 truncate text-v5-sm text-admin-muted">
                   {template.systemPrompt?.trim()
                     ? template.systemPrompt.trim()
                     : t('promptTemplates.noPrompt')}
                 </div>
               </div>
-              <span className="text-xs tabular-nums text-admin-muted">
+              <span className="text-v5-sm tabular-nums text-admin-muted">
                 {t('promptTemplates.temperatureTag', {
                   value: template.temperature == null ? '—' : String(template.temperature),
                 })}
@@ -233,7 +233,7 @@ export function AiPromptTemplatesPage() {
               />
             </FormField>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-admin-muted">
+              <span className="mb-1.5 block text-v5-sm font-medium text-admin-muted">
                 {t('promptTemplates.systemPrompt')}
               </span>
               <textarea
@@ -244,12 +244,12 @@ export function AiPromptTemplatesPage() {
                 placeholder={t('promptTemplates.systemPromptHint')}
                 onChange={(event) => setDraft({ ...draft, systemPrompt: event.target.value })}
               />
-              <span className="mt-1 block text-right text-xs text-admin-muted">
+              <span className="mt-1 block text-right text-v5-sm text-admin-muted">
                 {draft.systemPrompt.length} / 8000
               </span>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-admin-muted">
+              <span className="mb-1.5 block text-v5-sm font-medium text-admin-muted">
                 {t('promptTemplates.temperature')}
               </span>
               <input
@@ -265,7 +265,7 @@ export function AiPromptTemplatesPage() {
               />
               <span
                 id="prompt-template-temperature-note"
-                className={`mt-1 block min-h-4 text-xs ${
+                className={`mt-1 block min-h-4 text-v5-sm ${
                   temperatureInvalid ? 'text-danger-emphasis' : 'text-admin-muted'
                 }`}
               >
@@ -300,7 +300,7 @@ export function AiPromptTemplatesPage() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('promptTemplates.deleteConfirmBody', { name: deleting.name })}
           </p>
           <div className={adminFormActionsClass}>

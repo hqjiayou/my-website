@@ -82,8 +82,8 @@ function PacingStrip({
     <dl className="grid gap-3 border-b border-admin px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
       {rows.map((row) => (
         <div key={row.label}>
-          <dt className="text-xs text-admin-muted">{row.label}</dt>
-          <dd className="mt-1 text-sm text-admin">{row.value}</dd>
+          <dt className="text-v5-sm text-admin-muted">{row.label}</dt>
+          <dd className="mt-1 text-v5-base text-admin">{row.value}</dd>
         </div>
       ))}
     </dl>
@@ -232,10 +232,10 @@ export function ProxyLoginFlow({
         <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', brandTileClass(target.brand))}>
           <ProviderIcon id={target.brand} className="h-5 w-5" />
         </span>
-        <p className="text-sm text-admin-muted">{target.note}</p>
+        <p className="text-v5-base text-admin-muted">{target.note}</p>
         {pendingLogin ? (
           <>
-            <p className="flex items-center gap-2 text-sm text-admin-muted">
+            <p className="flex items-center gap-2 text-v5-base text-admin-muted">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning" />
               {t('proxyServices.loginWaiting')}
             </p>
@@ -278,12 +278,12 @@ export function ProxyStatusCard() {
 
   return (
     <section className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
-      <h3 className="text-base font-semibold text-admin">{t('proxyServices.statusTitle')}</h3>
+      <h3 className="text-v5-section font-semibold text-admin">{t('proxyServices.statusTitle')}</h3>
       {statusQuery.isError ? (
         <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
           <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-danger-emphasis">{t('error')}</p>
+            <p className="text-v5-base font-medium text-danger-emphasis">{t('error')}</p>
             <button type="button" className={cn(adminSecondaryButtonSmClass, 'mt-2')} onClick={() => void statusQuery.refetch()}>
               {t('retry')}
             </button>
@@ -302,17 +302,17 @@ export function ProxyStatusCard() {
         <>
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="min-w-0">
-              <dt className="text-xs text-admin-muted">{t('proxyServices.baseUrlLabel')}</dt>
+              <dt className="text-v5-sm text-admin-muted">{t('proxyServices.baseUrlLabel')}</dt>
               <dd className="mt-1">
                 {status.baseUrl ? (
-                  <CopyableText value={status.baseUrl} className="font-mono text-sm" />
+                  <CopyableText value={status.baseUrl} className="font-mono text-v5-base" />
                 ) : (
-                  <span className="text-sm text-admin-muted">{t('proxyServices.port')}</span>
+                  <span className="text-v5-base text-admin-muted">{t('proxyServices.port')}</span>
                 )}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-admin-muted">{t('proxyServices.processLabel')}</dt>
+              <dt className="text-v5-sm text-admin-muted">{t('proxyServices.processLabel')}</dt>
               <dd className="mt-1">
                 <StatusTag
                   status={status.reachable ? 'active' : 'danger'}
@@ -322,7 +322,7 @@ export function ProxyStatusCard() {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-admin-muted">{t('proxyServices.managementLabel')}</dt>
+              <dt className="text-v5-sm text-admin-muted">{t('proxyServices.managementLabel')}</dt>
               <dd className="mt-1">
                 <StatusTag
                   status={status.managementConfigured ? 'active' : 'warning'}
@@ -336,14 +336,14 @@ export function ProxyStatusCard() {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-admin-muted">{t('proxyServices.forcePrefixLabel')}</dt>
+              <dt className="text-v5-sm text-admin-muted">{t('proxyServices.forcePrefixLabel')}</dt>
               <dd className="mt-1">
                 <StatusTag status={forcePrefix.tone} tone={forcePrefix.tone} label={forcePrefix.label} />
               </dd>
             </div>
           </dl>
           {status.forceModelPrefix === false ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-muted px-3.5 py-2.5 text-sm text-admin">
+            <div className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-muted px-3.5 py-2.5 text-v5-base text-admin">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
               <p>{t('proxyServices.forcePrefixOffHint')}</p>
             </div>
@@ -448,7 +448,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
           <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-danger-emphasis">{t('error')}</p>
+              <p className="text-v5-base font-medium text-danger-emphasis">{t('error')}</p>
               <button type="button" className={cn(adminSecondaryButtonSmClass, 'mt-2')} onClick={() => void statusQuery.refetch()}>
                 {t('retry')}
               </button>
@@ -459,31 +459,31 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
 
       {status && !status.reachable ? (
         <div className="px-4 py-4">
-          <p className="text-base font-medium text-admin">{t('proxyServices.unreachable')}</p>
-          <p className="mt-2 font-mono text-sm text-admin-muted">{status.baseUrl || t('proxyServices.port')}</p>
-          <p className="mt-2 text-sm text-admin-muted">{t('proxyServices.unreachableHint')}</p>
+          <p className="text-v5-section font-medium text-admin">{t('proxyServices.unreachable')}</p>
+          <p className="mt-2 font-mono text-v5-base text-admin-muted">{status.baseUrl || t('proxyServices.port')}</p>
+          <p className="mt-2 text-v5-base text-admin-muted">{t('proxyServices.unreachableHint')}</p>
         </div>
       ) : null}
 
       {status?.reachable && !status.managementConfigured ? (
-        <p className="px-4 py-4 text-sm text-warning-emphasis">{t('proxyServices.managementOff')}</p>
+        <p className="px-4 py-4 text-v5-base text-warning-emphasis">{t('proxyServices.managementOff')}</p>
       ) : null}
 
       {canManage && status ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-admin px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="shrink-0 text-xs font-semibold text-admin-muted">{t('proxyServices.callTitle')}</span>
+              <span className="shrink-0 text-v5-sm font-semibold text-admin-muted">{t('proxyServices.callTitle')}</span>
               {apiBaseUrl ? (
                 <span className="inline-flex min-w-0 items-center gap-2 rounded-lg border border-admin bg-admin-surface-muted py-1 pl-3 pr-1.5">
-                  <CopyableText value={apiBaseUrl} className="min-w-0 font-mono text-sm" />
+                  <CopyableText value={apiBaseUrl} className="min-w-0 font-mono text-v5-base" />
                 </span>
               ) : (
-                <span className="text-sm text-admin-muted">{t('proxyServices.port')}</span>
+                <span className="text-v5-base text-admin-muted">{t('proxyServices.port')}</span>
               )}
             </div>
             {usageQuery.isLoading ? (
-              <span className="text-sm text-admin-muted">{t('loading')}</span>
+              <span className="text-v5-base text-admin-muted">{t('loading')}</span>
             ) : (
               <StatusTag
                 status={usage?.callable ? 'active' : 'warning'}
@@ -493,7 +493,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
             )}
           </div>
           {usageReason ? (
-            <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-muted px-3.5 py-2.5 text-sm text-admin">
+            <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-muted px-3.5 py-2.5 text-v5-base text-admin">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
               <p>{usageReason}</p>
             </div>
@@ -501,14 +501,14 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
           <PacingStrip pacing={status.accountPacing} t={t} />
           <div className="px-4 py-3">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-admin">{t('proxyServices.clientKeysListTitle')}</span>
+              <span className="text-v5-base font-medium text-admin">{t('proxyServices.clientKeysListTitle')}</span>
             </div>
-            {keysQuery.isLoading ? <p className="text-sm text-admin-muted">{t('loading')}</p> : null}
+            {keysQuery.isLoading ? <p className="text-v5-base text-admin-muted">{t('loading')}</p> : null}
             {keysQuery.isError ? (
               <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3" role="alert">
                 <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-danger-emphasis">{t('error')}</p>
+                  <p className="text-v5-base font-medium text-danger-emphasis">{t('error')}</p>
                   <button
                     type="button"
                     className={cn(adminSecondaryButtonSmClass, 'mt-2')}
@@ -521,8 +521,8 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
             ) : null}
             {!keysQuery.isLoading && !keysQuery.isError && visibleKeys.length === 0 ? (
               <div className="rounded-xl border border-dashed border-admin px-4 py-8 text-center">
-                <p className="text-sm font-medium text-admin">{t('proxyServices.empty')}</p>
-                <p className="mt-1 text-xs text-admin-muted">{t('proxyServices.emptyHint')}</p>
+                <p className="text-v5-base font-medium text-admin">{t('proxyServices.empty')}</p>
+                <p className="mt-1 text-v5-sm text-admin-muted">{t('proxyServices.emptyHint')}</p>
               </div>
             ) : null}
             {visibleKeys.length > 0 ? (
@@ -530,7 +530,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
                 {visibleKeys.map((apiKey) => (
                   <li key={apiKey} className="flex items-center gap-3 py-1.5">
                     <span className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-admin bg-admin-surface-muted py-1 pl-3 pr-1">
-                      <span className="min-w-0 flex-1 truncate font-mono text-v4-base">{maskApiKey(apiKey)}</span>
+                      <span className="min-w-0 flex-1 truncate font-mono text-v5-base">{maskApiKey(apiKey)}</span>
                       <ApiKeyCopyButton value={apiKey} />
                     </span>
                     {canUpdate ? (
@@ -547,7 +547,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
               </ul>
             ) : null}
             {createdKey ? (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-success-emphasis">
+              <p className="mt-1 flex items-center gap-1.5 text-v5-sm text-success-emphasis">
                 <Check className="h-3.5 w-3.5" />
                 {t('proxyServices.createdHint')}
               </p>
@@ -610,7 +610,7 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {deletingKeyTail
               ? t('proxyServices.deleteKeyBody', { tail: deletingKeyTail })
               : t('proxyServices.deleteKeyBodyGeneric')}

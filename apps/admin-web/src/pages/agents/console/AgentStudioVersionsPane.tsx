@@ -117,13 +117,13 @@ function DiffLinesView({ lines, label }: { lines: DiffLine[]; label: string }) {
   const removed = lines.filter((line) => line.op === 'del').length
   return (
     <details open={rows.length <= MAX_OPEN_DIFF_ROWS} className="mt-1.5">
-      <summary className="cursor-pointer text-xs text-admin-muted">
+      <summary className="cursor-pointer text-v5-sm text-admin-muted">
         {t('studio.versions.diffLinesSummary', { added, removed })}
       </summary>
       <div
         role="group"
         aria-label={label}
-        className="mt-1 max-h-64 overflow-auto rounded border border-admin font-mono text-xs leading-5"
+        className="mt-1 max-h-64 overflow-auto rounded border border-admin font-mono text-v5-sm leading-5"
       >
         {rows.map((row, index) =>
           row.op === 'skip' ? (
@@ -163,7 +163,7 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
       <div
         data-testid={`${testIdPrefix}-${group.key}`}
         data-changed="false"
-        className="flex items-center justify-between gap-3 py-0.5 text-xs text-admin-muted"
+        className="flex items-center justify-between gap-3 py-0.5 text-v5-sm text-admin-muted"
       >
         <span>{label}</span>
         <span>{t('studio.versions.diffNoChange')}</span>
@@ -176,14 +176,14 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
       data-changed="true"
       className="rounded-md border border-admin bg-admin-surface px-2.5 py-2"
     >
-      <div className="flex items-center justify-between gap-3 text-xs">
+      <div className="flex items-center justify-between gap-3 text-v5-sm">
         <span className="font-medium text-admin">{label}</span>
-        <span className="rounded border border-admin px-1.5 py-px text-v4-2xs leading-4 text-admin">
+        <span className="rounded border border-admin px-1.5 py-px text-v5-label leading-4 text-admin">
           {t('studio.versions.diffChanged')}
         </span>
       </div>
       {group.scalar ? (
-        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-xs">
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-v5-sm">
           <span className="text-admin-muted" title={group.scalar.fromTitle}>
             {group.scalar.from}
           </span>
@@ -196,7 +196,7 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
         </p>
       ) : null}
       {group.set ? (
-        <ul className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-xs">
+        <ul className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-v5-sm">
           {group.set.added.map((item) => (
             <li
               key={`add-${item.text}`}
@@ -262,7 +262,7 @@ function SnapshotSummary({ snapshot, names }: { snapshot: AiAgentRuntimeSnapshot
     ['knowledgeBaseIds', joinedIds(snapshot.knowledgeBaseIds, names.knowledgeBases)],
   ]
   return (
-    <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+    <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-sm">
       {rows.map(([key, value]) => (
         <Fragment key={key}>
           <dt className="text-admin-muted">{t(DIFF_FIELD_LABEL_KEYS[key])}</dt>
@@ -278,7 +278,7 @@ function SnapshotSummary({ snapshot, names }: { snapshot: AiAgentRuntimeSnapshot
 type CompareMode = 'live' | 'prev' | 'working'
 
 const compareButtonClass =
-  'admin-focus-ring h-7 rounded-[var(--admin-radius-sm)] px-2.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40'
+  'admin-focus-ring h-7 rounded-[var(--admin-radius-sm)] px-2.5 text-v5-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40'
 
 /**
  * 行内详情：快照摘要 + 与 live / 上一条 / 工作副本的差异。仅在展开时挂载，因此请求也只在展开后发出；
@@ -384,19 +384,19 @@ function RevisionDetailPanel({
         ))}
       </div>
       {workingCopy.isError ? (
-        <p className="text-xs text-danger-emphasis" role="status" data-testid={`studio-version-compare-working-hint-${revisionNo}`}>
+        <p className="text-v5-sm text-danger-emphasis" role="status" data-testid={`studio-version-compare-working-hint-${revisionNo}`}>
           {t('studio.versions.diffCompareWorkingUnavailable')}
         </p>
       ) : null}
 
       {loading ? (
-        <p className="flex items-center gap-2 text-xs text-admin-muted" role="status" data-testid="studio-version-detail-loading">
+        <p className="flex items-center gap-2 text-v5-sm text-admin-muted" role="status" data-testid="studio-version-detail-loading">
           <Spinner />
           {t('studio.versions.viewLoading')}
         </p>
       ) : failed ? (
         <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="studio-version-detail-error">
-          <p className="text-xs text-danger-emphasis">{t('studio.versions.viewLoadFailed')}</p>
+          <p className="text-v5-sm text-danger-emphasis">{t('studio.versions.viewLoadFailed')}</p>
           <button
             type="button"
             data-testid="studio-version-detail-retry"
@@ -409,14 +409,14 @@ function RevisionDetailPanel({
       ) : revision ? (
         <>
           <section aria-label={t('studio.versions.viewSummaryTitle')} data-testid={`studio-version-summary-${revisionNo}`}>
-            <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
+            <h3 className="mb-1.5 text-v5-sm font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
             <SnapshotSummary snapshot={revision.snapshot} names={names} />
           </section>
           <section aria-label={t('studio.versions.diffTitle')}>
-            <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
+            <h3 className="mb-1.5 text-v5-sm font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
             {groups && mode !== null ? (
               <>
-                <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-diff-header">
+                <p className="mb-1.5 text-v5-sm text-admin-muted" data-testid="studio-diff-header">
                   {mode === 'working'
                     ? t('studio.versions.diffHeaderWorking', { revision: revisionNo })
                     : t(mode === 'live' ? 'studio.versions.diffHeaderLive' : 'studio.versions.diffHeaderPrev', {
@@ -425,7 +425,7 @@ function RevisionDetailPanel({
                       })}
                 </p>
                 {mode === 'working' ? (
-                  <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-diff-direction">
+                  <p className="mb-1.5 text-v5-sm text-admin-muted" data-testid="studio-diff-direction">
                     {t('studio.versions.diffDirectionWorking', { revision: revisionNo })}
                   </p>
                 ) : null}
@@ -436,7 +436,7 @@ function RevisionDetailPanel({
                 </div>
               </>
             ) : (
-              <p className="text-xs text-admin-muted" role="status" data-testid="studio-diff-empty">
+              <p className="text-v5-sm text-admin-muted" role="status" data-testid="studio-diff-empty">
                 {t('studio.versions.diffCompareNone')}
               </p>
             )}
@@ -481,7 +481,7 @@ function WorkingCopyDiffPanel({
   if (failed) {
     body = (
       <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="studio-workingcopy-error">
-        <p className="text-xs text-danger-emphasis">{t('studio.versions.workingCopyLoadFailed')}</p>
+        <p className="text-v5-sm text-danger-emphasis">{t('studio.versions.workingCopyLoadFailed')}</p>
         <button
           type="button"
           data-testid="studio-workingcopy-retry"
@@ -494,7 +494,7 @@ function WorkingCopyDiffPanel({
     )
   } else if (!workingCopy || (liveNo !== undefined && !groups)) {
     body = (
-      <p className="flex items-center gap-2 text-xs text-admin-muted" role="status" data-testid="studio-workingcopy-loading">
+      <p className="flex items-center gap-2 text-v5-sm text-admin-muted" role="status" data-testid="studio-workingcopy-loading">
         <Spinner />
         {t('studio.versions.viewLoading')}
       </p>
@@ -502,11 +502,11 @@ function WorkingCopyDiffPanel({
   } else if (liveNo === undefined) {
     body = (
       <>
-        <p className="text-xs text-admin-muted" role="status" data-testid="studio-workingcopy-nolive">
+        <p className="text-v5-sm text-admin-muted" role="status" data-testid="studio-workingcopy-nolive">
           {t('studio.versions.workingCopyNoLive')}
         </p>
         <section aria-label={t('studio.versions.viewSummaryTitle')} data-testid="studio-workingcopy-summary">
-          <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
+          <h3 className="mb-1.5 text-v5-sm font-semibold text-admin">{t('studio.versions.viewSummaryTitle')}</h3>
           <SnapshotSummary snapshot={workingCopy.snapshot} names={names} />
         </section>
       </>
@@ -515,13 +515,13 @@ function WorkingCopyDiffPanel({
     const changed = groups.some((group) => group.changed)
     body = (
       <section aria-label={t('studio.versions.diffTitle')}>
-        <h3 className="mb-1.5 text-xs font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
-        <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-workingcopy-diff-header">
+        <h3 className="mb-1.5 text-v5-sm font-semibold text-admin">{t('studio.versions.diffTitle')}</h3>
+        <p className="mb-1.5 text-v5-sm text-admin-muted" data-testid="studio-workingcopy-diff-header">
           {t('studio.versions.diffHeaderPublish', { base: liveNo })}
         </p>
         {changed ? (
           <>
-            <p className="mb-1.5 text-xs text-admin-muted" data-testid="studio-workingcopy-diff-direction">
+            <p className="mb-1.5 text-v5-sm text-admin-muted" data-testid="studio-workingcopy-diff-direction">
               {t('studio.versions.diffDirectionPublish', { base: liveNo })}
             </p>
             <div className="space-y-1.5">
@@ -531,7 +531,7 @@ function WorkingCopyDiffPanel({
             </div>
           </>
         ) : (
-          <p className="text-xs text-admin" role="status" data-testid="studio-workingcopy-diff-none">
+          <p className="text-v5-sm text-admin" role="status" data-testid="studio-workingcopy-diff-none">
             {t('studio.versions.workingCopyNoChanges', { base: liveNo })}
           </p>
         )}
@@ -695,7 +695,7 @@ export function AgentStudioVersionsPane() {
   return (
     <section className="max-w-[44rem]">
       <header className="mb-3">
-        <h2 className="text-v4-title font-semibold tracking-[-0.25px] text-admin">{t('studio.versions.title')}</h2>
+        <h2 className="text-v5-title font-semibold tracking-[-0.25px] text-admin">{t('studio.versions.title')}</h2>
       </header>
 
       <div className="overflow-hidden rounded-md border border-admin" role="list" aria-label={t('studio.versions.listLabel')}>
@@ -705,13 +705,13 @@ export function AgentStudioVersionsPane() {
           className="border-b border-admin bg-admin-surface-muted last:border-b-0"
         >
           <div className="flex items-center gap-3 px-3.5 py-[11px]">
-            <span className="font-mono text-xs text-admin">v{site.version}</span>
-            <span className="text-sm text-admin">
+            <span className="font-mono text-v5-sm text-admin">v{site.version}</span>
+            <span className="text-v5-base text-admin">
               {hasUnsaved ? t('studio.versions.draftLabel') : t('studio.versions.savedLabel')}
             </span>
             <span
               className={cn(
-                'rounded border px-1.5 py-px text-v4-2xs leading-4',
+                'rounded border px-1.5 py-px text-v5-label leading-4',
                 hasUnsaved ? 'border-admin text-admin-muted' : 'border-foreground/35 text-admin',
               )}
             >
@@ -724,7 +724,7 @@ export function AgentStudioVersionsPane() {
                   data-testid="studio-workingcopy-status"
                   data-state={workingCopyState}
                   className={cn(
-                    'ml-auto text-xs',
+                    'ml-auto text-v5-sm',
                     workingCopyState === 'error' ? 'text-danger-emphasis' : null,
                     workingCopyState === 'unpublished' ? 'font-medium text-admin' : null,
                     workingCopyState === 'loading' || workingCopyState === 'synced' || workingCopyState === 'never'
@@ -763,20 +763,20 @@ export function AgentStudioVersionsPane() {
         </div>
 
         {revisionsQuery.isPending && canList ? (
-          <p className="px-3.5 py-2.5 text-xs text-admin-muted" role="status">
+          <p className="px-3.5 py-2.5 text-v5-sm text-admin-muted" role="status">
             {t('studio.versions.loading')}
           </p>
         ) : null}
 
         {revisionsQuery.isError ? (
-          <p className="px-3.5 py-2.5 text-xs text-danger-emphasis" role="alert">
+          <p className="px-3.5 py-2.5 text-v5-sm text-danger-emphasis" role="alert">
             {t('studio.versions.loadFailed')}
           </p>
         ) : null}
 
         {!revisionsQuery.isPending && !revisionsQuery.isError && revisions.length === 0 ? (
           <p
-            className="px-3.5 py-2.5 text-xs text-admin-muted"
+            className="px-3.5 py-2.5 text-v5-sm text-admin-muted"
             role="status"
             data-testid="studio-versions-empty"
           >
@@ -796,14 +796,14 @@ export function AgentStudioVersionsPane() {
               className="border-b border-admin last:border-b-0"
             >
               <div className="flex items-center gap-3 px-3.5 py-[11px]">
-                <span className="font-mono text-xs text-admin">r{item.revisionNo}</span>
-                <span className="text-sm text-admin">{t('studio.versions.publishedLabel')}</span>
+                <span className="font-mono text-v5-sm text-admin">r{item.revisionNo}</span>
+                <span className="text-v5-base text-admin">{t('studio.versions.publishedLabel')}</span>
                 {item.live ? (
-                  <span className="rounded border border-foreground/35 px-1.5 py-px text-v4-2xs leading-4 text-admin">
+                  <span className="rounded border border-foreground/35 px-1.5 py-px text-v5-label leading-4 text-admin">
                     {t('studio.versions.badgeLive')}
                   </span>
                 ) : null}
-                <span className="ml-auto text-xs text-admin-muted">{formatPublishedAt(item.publishedAt)}</span>
+                <span className="ml-auto text-v5-sm text-admin-muted">{formatPublishedAt(item.publishedAt)}</span>
                 <button
                   type="button"
                   data-testid={`studio-version-view-${item.revisionNo}`}
@@ -859,7 +859,7 @@ export function AgentStudioVersionsPane() {
 
       <p
         role="note"
-        className="mt-2.5 rounded-md border border-dashed border-admin bg-admin-surface-muted/50 px-2.5 py-2 text-xs leading-5 text-admin-muted"
+        className="mt-2.5 rounded-md border border-dashed border-admin bg-admin-surface-muted/50 px-2.5 py-2 text-v5-sm leading-5 text-admin-muted"
       >
         {t('studio.versions.note')}
       </p>
@@ -874,11 +874,11 @@ export function AgentStudioVersionsPane() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin" data-testid="studio-restore-confirm-body">
+          <p className="text-v5-base text-admin" data-testid="studio-restore-confirm-body">
             {t('studio.versions.restoreConfirmBody', { revisionNo: restoreTarget })}
           </p>
           {restoreDiffSummary !== null ? (
-            <p className="text-xs text-admin-muted" data-testid="studio-restore-confirm-diff">
+            <p className="text-v5-sm text-admin-muted" data-testid="studio-restore-confirm-diff">
               {t('studio.versions.diffRestoreSummary', { revisionNo: restoreTarget, summary: restoreDiffSummary })}
             </p>
           ) : null}
@@ -915,14 +915,14 @@ export function AgentStudioVersionsPane() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin" data-testid="studio-setlive-confirm-body">
+          <p className="text-v5-base text-admin" data-testid="studio-setlive-confirm-body">
             {t('studio.versions.setLiveConfirmBody', {
               revisionNo: setLiveTarget,
               currentRevisionNo: liveRevisionNo ?? '—',
             })}
           </p>
           {setLiveDiffSummary !== null && liveRevisionNo !== undefined ? (
-            <p className="text-xs text-admin-muted" data-testid="studio-setlive-confirm-diff">
+            <p className="text-v5-sm text-admin-muted" data-testid="studio-setlive-confirm-diff">
               {t('studio.versions.setLiveConfirmDiff', { liveRevisionNo, summary: setLiveDiffSummary })}
             </p>
           ) : null}

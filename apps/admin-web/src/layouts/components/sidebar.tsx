@@ -111,7 +111,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
         onFocus={compactMode ? showTooltip : undefined}
         onBlur={compactMode ? hideTooltip : undefined}
         className={cn(
-          'admin-nav-item admin-focus-ring flex items-center px-[9px] py-[7px] text-sm',
+          'admin-nav-item admin-focus-ring flex items-center px-[9px] py-[7px] text-v5-base',
           compactMode ? 'justify-center px-0' : 'gap-2.5',
         )}
       >
@@ -220,7 +220,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
                 <Bot className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-v4-base font-semibold leading-tight tracking-tight text-admin">
+                <p className="truncate text-v5-base font-semibold leading-tight tracking-tight text-admin">
                   {tLayout('sidebar.title')}
                 </p>
               </div>
@@ -249,7 +249,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
 
         <nav className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto py-2', compact ? 'px-2' : 'px-3')}>
           {sidebarEntries.length === 0 ? (
-            <p className={cn('text-sm text-admin-muted', compact ? 'text-center' : 'px-3')}>
+            <p className={cn('text-v5-base text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}
             </p>
           ) : (
@@ -268,7 +268,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
       {compact && linkTooltip ? (
         <div
           aria-hidden
-          className="shadow-admin-pop pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-admin bg-admin-surface px-2.5 py-1.5 text-xs font-medium text-admin"
+          className="shadow-admin-pop pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-admin bg-admin-surface px-2.5 py-1.5 text-v5-sm font-medium text-admin"
           style={{ top: linkTooltip.top, left: linkTooltip.left }}
         >
           {linkTooltip.label}

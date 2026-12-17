@@ -61,8 +61,8 @@ export function ExperienceLessonsCard() {
 
   return (
     <article className="space-y-3 rounded-xl border border-admin bg-admin-surface p-5">
-      <h3 className="text-sm font-semibold text-admin">{t('settings.experience.title')}</h3>
-      <p className="text-sm text-admin-muted">{t('settings.experience.description')}</p>
+      <h3 className="text-v5-base font-semibold text-admin">{t('settings.experience.title')}</h3>
+      <p className="text-v5-base text-admin-muted">{t('settings.experience.description')}</p>
 
       <FilterTabs
         tabs={STATUSES.map((item) => ({ key: item, label: t(`settings.experience.tab.${item}`) }))}
@@ -89,8 +89,8 @@ export function ExperienceLessonsCard() {
         <div className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-admin-danger" aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-admin">{t('settings.experience.loadFailed')}</p>
-            <p className="truncate text-xs text-admin-muted">
+            <p className="text-v5-base text-admin">{t('settings.experience.loadFailed')}</p>
+            <p className="truncate text-v5-sm text-admin-muted">
               {listQuery.error instanceof Error ? listQuery.error.message : t('error')}
             </p>
           </div>
@@ -104,12 +104,12 @@ export function ExperienceLessonsCard() {
           <span className="admin-empty-mark">
             <Inbox className="h-6 w-6" />
           </span>
-          <p className="text-sm font-medium text-admin">
+          <p className="text-v5-base font-medium text-admin">
             {status === 'PENDING'
               ? t('settings.experience.emptyPendingTitle')
               : t('settings.experience.emptyOtherTitle')}
           </p>
-          <p className="text-xs text-admin-muted">
+          <p className="text-v5-sm text-admin-muted">
             {status === 'PENDING'
               ? t('settings.experience.emptyPendingHint')
               : t('settings.experience.emptyOtherHint')}
@@ -181,16 +181,16 @@ function LessonRow({
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-admin">{item.title}</span>
               {item.lessonNo != null ? (
-                <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin-muted">
+                <span className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-sm text-admin-muted">
                   {t('settings.experience.lessonNo', { no: item.lessonNo })}
                 </span>
               ) : null}
               <StatusTag status={item.status} tone={STATUS_TONE[item.status]} label={statusLabel[item.status]} />
             </span>
             {item.lessonSummary ? (
-              <span className="mt-0.5 block truncate text-sm text-admin-muted">{item.lessonSummary}</span>
+              <span className="mt-0.5 block truncate text-v5-base text-admin-muted">{item.lessonSummary}</span>
             ) : null}
-            <span className="mt-0.5 block text-xs text-admin-muted">
+            <span className="mt-0.5 block text-v5-sm text-admin-muted">
               {item.sourceAgentId != null
                 ? t('settings.experience.sourceAgent', { id: item.sourceAgentId })
                 : t('settings.experience.sourceManual')}
@@ -227,7 +227,7 @@ function LessonDetail({ id, canUpdate, onChanged }: { id: number; canUpdate: boo
     return (
       <div className="mt-3 flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
         <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-        <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+        <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
           {detailQuery.error instanceof Error ? detailQuery.error.message : t('error')}
         </p>
         <button
@@ -315,7 +315,7 @@ function LessonDetailBody({
       {detail.status === 'PENDING' && canUpdate ? (
         <>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-admin-muted">{t('settings.experience.titleField')}</span>
+            <span className="text-v5-sm font-medium text-admin-muted">{t('settings.experience.titleField')}</span>
             <input
               className={adminFieldClass}
               value={title}
@@ -333,7 +333,7 @@ function LessonDetailBody({
             value={evidence}
             onChange={setEvidence}
           />
-          <p className="text-xs text-admin-muted">{t('settings.experience.editHint')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('settings.experience.editHint')}</p>
         </>
       ) : (
         <>
@@ -343,7 +343,7 @@ function LessonDetailBody({
         </>
       )}
 
-      <p className="text-xs text-admin-muted">
+      <p className="text-v5-sm text-admin-muted">
         {detail.sourceConversationId != null
           ? `${t('settings.experience.sourceConversation', { id: detail.sourceConversationId })}${
               detail.sourceMessageId != null
@@ -400,7 +400,7 @@ function LessonDetailBody({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t(
               confirming === 'reject'
                 ? 'settings.experience.rejectConfirmBody'
@@ -445,7 +445,7 @@ function TextAreaField({
 }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-xs font-medium text-admin-muted">{label}</span>
+      <span className="text-v5-sm font-medium text-admin-muted">{label}</span>
       <textarea
         className={`${adminFieldClass} min-h-20`}
         value={value}
@@ -459,8 +459,8 @@ function ReadOnlyField({ label, value }: { label: string; value: string | null }
   const { t } = useTranslation('aiAdmin')
   return (
     <div>
-      <p className="text-xs font-medium text-admin-muted">{label}</p>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-admin">{value ?? t('settings.experience.none')}</p>
+      <p className="text-v5-sm font-medium text-admin-muted">{label}</p>
+      <p className="mt-1 whitespace-pre-wrap text-v5-base text-admin">{value ?? t('settings.experience.none')}</p>
     </div>
   )
 }
@@ -488,9 +488,9 @@ function ExtractPanel({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="space-y-2 rounded-lg border border-admin px-4 py-3">
-      <h4 className="text-sm font-medium text-admin">{t('settings.experience.extractTitle')}</h4>
-      <p className="text-sm text-admin-muted">{t('settings.experience.extractDescription')}</p>
-      <p className="text-sm text-admin-muted">{t('settings.experience.extractModeNote')}</p>
+      <h4 className="text-v5-base font-medium text-admin">{t('settings.experience.extractTitle')}</h4>
+      <p className="text-v5-base text-admin-muted">{t('settings.experience.extractDescription')}</p>
+      <p className="text-v5-base text-admin-muted">{t('settings.experience.extractModeNote')}</p>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -499,7 +499,7 @@ function ExtractPanel({ onDone }: { onDone: () => void }) {
         }}
       >
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-admin-muted">{t('settings.experience.windowDays')}</span>
+          <span className="text-v5-sm font-medium text-admin-muted">{t('settings.experience.windowDays')}</span>
           <input
             type="number"
             min={1}
@@ -510,7 +510,7 @@ function ExtractPanel({ onDone }: { onDone: () => void }) {
           />
         </label>
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-admin-muted">{t('settings.experience.maxTurns')}</span>
+          <span className="text-v5-sm font-medium text-admin-muted">{t('settings.experience.maxTurns')}</span>
           <input
             type="number"
             min={1}
@@ -528,7 +528,7 @@ function ExtractPanel({ onDone }: { onDone: () => void }) {
         </button>
       </form>
       {result ? (
-        <p className="text-sm text-admin">
+        <p className="text-v5-base text-admin">
           {t('settings.experience.extractSummary', {
             days: result.windowDays,
             scanned: result.scannedTurns,
@@ -580,9 +580,9 @@ function ManualCreateForm({ onCreated }: { onCreated: () => void }) {
         createMutation.mutate()
       }}
     >
-      <h4 className="text-sm font-medium text-admin">{t('settings.experience.createTitle')}</h4>
+      <h4 className="text-v5-base font-medium text-admin">{t('settings.experience.createTitle')}</h4>
       <label className="block space-y-1.5">
-        <span className="text-xs font-medium text-admin-muted">{t('settings.experience.titleField')}</span>
+        <span className="text-v5-sm font-medium text-admin-muted">{t('settings.experience.titleField')}</span>
         <input
           className={adminFieldClass}
           value={title}

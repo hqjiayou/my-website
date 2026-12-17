@@ -88,7 +88,7 @@ export function PermissionListPage() {
       {
         id: 'resourceKey',
         header: t('columns.resourceKey'),
-        cell: (row) => <span className="font-mono text-xs text-muted-foreground">{row.resourceKey}</span>,
+        cell: (row) => <span className="font-mono text-v5-sm text-muted-foreground">{row.resourceKey}</span>,
       },
       {
         id: 'status',

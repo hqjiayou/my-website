@@ -131,10 +131,10 @@ function GatewayAccessKeysCard() {
     >
 
       {issuedKey ? (
-        <div className="rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
+        <div className="rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
           <p className="font-medium">{t('settings.gatewayKeys.oneTimeWarning')}</p>
           <div className="mt-2 flex items-center gap-2 rounded-md bg-admin-surface px-3 py-2">
-            <CopyableText value={issuedKey.apiKey} className="font-mono text-xs" />
+            <CopyableText value={issuedKey.apiKey} className="font-mono text-v5-sm" />
           </div>
           <button
             type="button"
@@ -157,8 +157,8 @@ function GatewayAccessKeysCard() {
           <span className="flex h-[52px] w-[52px] items-center justify-center rounded-v5-lg bg-admin-surface-muted text-admin-muted">
             <KeyRound className="h-6 w-6" aria-hidden />
           </span>
-          <p className="mt-3 text-sm font-medium text-admin">{t('settings.gatewayKeys.empty')}</p>
-          <p className="mt-1 text-xs text-admin-muted">{t('settings.gatewayKeys.emptyHint')}</p>
+          <p className="mt-3 text-v5-base font-medium text-admin">{t('settings.gatewayKeys.empty')}</p>
+          <p className="mt-1 text-v5-sm text-admin-muted">{t('settings.gatewayKeys.emptyHint')}</p>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -167,7 +167,7 @@ function GatewayAccessKeysCard() {
             return (
               <li
                 key={key.id}
-                className="flex items-center gap-3 rounded-lg border border-admin px-3 py-2.5 text-sm"
+                className="flex items-center gap-3 rounded-lg border border-admin px-3 py-2.5 text-v5-base"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-admin-md bg-admin-surface-muted text-admin-muted">
                   <KeyRound className="h-4 w-4" />
@@ -175,13 +175,13 @@ function GatewayAccessKeysCard() {
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="truncate font-medium text-admin">{key.name}</span>
-                    <span className="truncate font-mono text-xs text-admin-muted">
+                    <span className="truncate font-mono text-v5-sm text-admin-muted">
                       {GATEWAY_KEY_PREFIX}
                       {'•'.repeat(12)}
                       {key.keyHint}
                     </span>
                   </span>
-                  <span className="mt-0.5 block text-xs text-admin-muted">
+                  <span className="mt-0.5 block text-v5-sm text-admin-muted">
                     {t('settings.gatewayKeys.createdAtTag')} {new Date(key.createdAt).toLocaleString()} ·{' '}
                     {key.expiresAt
                       ? `${t('settings.gatewayKeys.expiresAtTag')} ${new Date(key.expiresAt).toLocaleString()}`
@@ -265,7 +265,7 @@ function GatewayAccessKeysCard() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.gatewayKeys.revokeConfirmBody', { name: revoking.name })}
           </p>
           <div className={adminFormActionsClass}>
@@ -428,7 +428,7 @@ function RuntimeConfigCard() {
       ) : isError ? (
         <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
           <CircleAlert className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {error instanceof Error ? error.message : t('error')}
           </p>
           <button
@@ -580,7 +580,7 @@ function RuntimeConfigCard() {
           onClose={() => setConfirmOpen(false)}
           size="s"
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.runtimeConfig.dimensionConfirmBody', {
               from:
                 data.aiEmbeddingDimensions == null

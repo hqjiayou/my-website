@@ -19,8 +19,8 @@ export function EmptyModulePage({ namespace }: EmptyModulePageProps) {
     <section className="admin-content-form">
       <AdminPageHeader title={t('title')} description={t('description')} />
       <div className="rounded-xl border border-dashed border-border bg-card p-6">
-        <p className="text-sm text-muted-foreground">{tLayout('emptyModule.initLead')}</p>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-foreground">
+        <p className="text-v5-base text-muted-foreground">{tLayout('emptyModule.initLead')}</p>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-v5-base text-foreground">
           {hints.map((hint) => (
             <li key={hint}>{hint}</li>
           ))}

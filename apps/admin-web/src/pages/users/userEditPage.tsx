@@ -145,16 +145,16 @@ export function UserEditPage({
   })
 
   if (!isCreate && !Number.isFinite(parsedId)) {
-    return <p className="text-sm text-muted-foreground">{t('edit.invalidId')}</p>
+    return <p className="text-v5-base text-muted-foreground">{t('edit.invalidId')}</p>
   }
 
   if (!isCreate && isUserPending) {
-    return <p className="text-sm text-muted-foreground">{t('edit.loading')}</p>
+    return <p className="text-v5-base text-muted-foreground">{t('edit.loading')}</p>
   }
 
   if (!isCreate && isUserError) {
     return (
-      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-sm text-danger-emphasis">
+      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-v5-base text-danger-emphasis">
         <p>{userError instanceof Error ? userError.message : t('edit.loadError')}</p>
         <button type="button" onClick={() => void refetch()} className="mt-2 underline">
           {t('edit.retry')}
@@ -166,7 +166,7 @@ export function UserEditPage({
   const form = (
     <>
       {formLocked ? (
-        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
+        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
           {t('edit.messages.protectedHint')}
         </div>
       ) : null}
@@ -229,7 +229,7 @@ export function UserEditPage({
             <FormField label={t('edit.fields.username')}>
               <input className={inputClassName} value={user?.username ?? ''} readOnly disabled />
               {isSelf ? (
-                <span className="mt-1.5 inline-flex rounded-md border border-info/35 bg-info-muted px-1.5 py-0.5 text-xs text-info-emphasis">
+                <span className="mt-1.5 inline-flex rounded-md border border-info/35 bg-info-muted px-1.5 py-0.5 text-v5-sm text-info-emphasis">
                   {t('list.badges.self')}
                 </span>
               ) : null}

@@ -47,7 +47,7 @@ export function OperationFilesPage() {
         cell: (item) => (
           <div>
             <p className="font-medium text-foreground">{item.agentName}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{item.agentCode}</p>
+            <p className="mt-1 text-v5-sm text-muted-foreground">{item.agentCode}</p>
           </div>
         ),
       },
@@ -72,7 +72,7 @@ export function OperationFilesPage() {
         cell: (item) => (
           <span
             className={cn(
-              'inline-flex rounded-md border px-2 py-1 text-xs font-medium',
+              'inline-flex rounded-md border px-2 py-1 text-v5-sm font-medium',
               statusClassName(item.status),
             )}
           >
@@ -91,7 +91,7 @@ export function OperationFilesPage() {
         cell: (item) => (
           <Link
             to={ROUTES.apps.agentFiles(item.agentId)}
-            className="text-xs font-medium text-foreground underline-offset-2 hover:underline"
+            className="text-v5-sm font-medium text-foreground underline-offset-2 hover:underline"
           >
             {t('files.actions.manage')}
           </Link>
@@ -105,7 +105,7 @@ export function OperationFilesPage() {
     <section className="admin-content-data">
       <AdminPageHeader title={t('files.title')} description={t('files.description')} />
 
-      <p className="mb-3 text-xs text-muted-foreground">{t('files.aggregateNotice')}</p>
+      <p className="mb-3 text-v5-sm text-muted-foreground">{t('files.aggregateNotice')}</p>
 
       <DataTable
         columns={columns}

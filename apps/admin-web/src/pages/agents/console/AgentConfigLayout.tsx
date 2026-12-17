@@ -13,7 +13,7 @@ import { buildAgentConfigNavItems, firstAgentConfigPath } from '../agentConfigNa
 import type { AgentWorkspaceOutletContext } from '../agentWorkspaceLayout'
 
 const subNavClass =
-  'admin-focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin'
+  'admin-focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-v5-sm font-medium text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin'
 
 /**
  * 旧 /config/* 深链壳（仍可用）：顶条「回 Build」+ 紧凑横滑分段。
@@ -39,7 +39,7 @@ export function AgentConfigLayout() {
   }, [location.pathname])
 
   if (items.length === 0) {
-    return <p className="text-sm text-admin-muted">{t('aiWorkspace.noPermission')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
   }
 
   return (
@@ -47,7 +47,7 @@ export function AgentConfigLayout() {
       <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-admin-subtle pb-3">
         <Link
           to={ROUTES.apps.agent(id)}
-          className="admin-focus-ring inline-flex items-center gap-1 rounded-sm text-xs font-medium text-admin-muted hover:text-admin"
+          className="admin-focus-ring inline-flex items-center gap-1 rounded-sm text-v5-sm font-medium text-admin-muted hover:text-admin"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
           {t('studio.build.capabilities.backToBuild')}

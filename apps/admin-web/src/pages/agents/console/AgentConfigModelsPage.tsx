@@ -15,7 +15,7 @@ export function AgentConfigModelsPage({ variant = 'default' }: { variant?: 'defa
   const allowed = useHasPermission(PERMISSION_CODES.aiModelRead)
 
   if (!allowed) {
-    return <p className="text-sm text-admin-muted">{t('aiWorkspace.noPermission')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
   }
 
   return (

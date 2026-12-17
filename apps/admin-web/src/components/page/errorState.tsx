@@ -46,10 +46,10 @@ export function ErrorState({
       )}
     >
       <AlertCircle className={cn('text-admin-danger', compact ? 'h-5 w-5' : 'h-6 w-6')} aria-hidden />
-      <p className="text-sm font-medium text-admin">{title ?? t('errorState.title')}</p>
-      <p className="max-w-md text-xs text-admin-muted">{description ?? t('errorState.description')}</p>
+      <p className="text-v5-base font-medium text-admin">{title ?? t('errorState.title')}</p>
+      <p className="max-w-md text-v5-sm text-admin-muted">{description ?? t('errorState.description')}</p>
       {detail ? (
-        <details className="max-w-md text-xs text-admin-muted">
+        <details className="max-w-md text-v5-sm text-admin-muted">
           <summary className="cursor-pointer select-none">{t('errorState.details')}</summary>
           <pre className="mt-1 whitespace-pre-wrap break-all rounded-md bg-admin-surface-muted px-2 py-1 text-left font-mono">
             {detail}

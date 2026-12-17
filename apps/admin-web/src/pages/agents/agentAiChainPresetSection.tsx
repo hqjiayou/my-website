@@ -157,7 +157,7 @@ function ChainModeRow({
           ))}
         </div>
       ) : currentIds.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
+        <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-v5-base text-admin-muted">
           {t('aiWorkspace.chainPreset.noMembers')}
         </p>
       ) : (
@@ -203,7 +203,7 @@ function ChainModeRow({
               >
                 <span
                   className={cn(
-                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
+                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-v5-sm font-semibold tabular-nums',
                     isPrimary ? 'bg-primary text-primary-foreground' : 'bg-admin-surface-muted text-admin-muted',
                   )}
                 >
@@ -212,20 +212,20 @@ function ChainModeRow({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {channelName ? (
-                      <span className="shrink-0 rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-xs text-admin-muted">
+                      <span className="shrink-0 rounded-md bg-admin-surface-muted px-1.5 py-0.5 text-v5-sm text-admin-muted">
                         {channelName}
                       </span>
                     ) : null}
-                    <span className="truncate text-sm font-medium text-admin">{entryName}</span>
-                    <span className="shrink-0 rounded-md border border-admin px-1.5 py-0.5 font-mono text-v4-micro uppercase text-admin-muted">
+                    <span className="truncate text-v5-base font-medium text-admin">{entryName}</span>
+                    <span className="shrink-0 rounded-md border border-admin px-1.5 py-0.5 font-mono text-v5-label uppercase text-admin-muted">
                       {entry?.mode ?? mode}
                     </span>
                     {isPrimary ? (
-                      <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                      <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-v5-sm font-medium text-primary">
                         {t('aiWorkspace.chainPreset.primaryMark')}
                       </span>
                     ) : (
-                      <span className="shrink-0 rounded-full bg-admin-surface-muted px-1.5 py-0.5 text-xs font-medium text-admin-muted">
+                      <span className="shrink-0 rounded-full bg-admin-surface-muted px-1.5 py-0.5 text-v5-sm font-medium text-admin-muted">
                         {t('aiWorkspace.chainPreset.followupMark')}
                       </span>
                     )}
@@ -240,13 +240,13 @@ function ChainModeRow({
                   {entry ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {modelId ? (
-                        <CopyableText value={modelId} className="font-mono text-xs text-admin-muted" />
+                        <CopyableText value={modelId} className="font-mono text-v5-sm text-admin-muted" />
                       ) : (
-                        <CopyableText value={entry.modelSpec} className="font-mono text-xs text-admin-muted" />
+                        <CopyableText value={entry.modelSpec} className="font-mono text-v5-sm text-admin-muted" />
                       )}
                     </div>
                   ) : (
-                    <div className="text-xs text-warning-emphasis">{t('aiWorkspace.chainPreset.missingHint')}</div>
+                    <div className="text-v5-sm text-warning-emphasis">{t('aiWorkspace.chainPreset.missingHint')}</div>
                   )}
                 </div>
                 <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
@@ -299,7 +299,7 @@ function ChainModeRow({
       )}
 
       {hasMissing ? (
-        <p className="text-xs text-warning-emphasis" role="status">
+        <p className="text-v5-sm text-warning-emphasis" role="status">
           {t('aiWorkspace.chainPreset.missingBlockSave', { count: missingCount })}
         </p>
       ) : null}
@@ -315,12 +315,12 @@ function ChainModeRow({
             <Plus className="h-4 w-4" aria-hidden />
             {t('aiWorkspace.chainPreset.addFromPicker')}
           </button>
-          <span className="text-xs text-admin-muted">{t('aiWorkspace.chainPreset.keyboardHint')}</span>
+          <span className="text-v5-sm text-admin-muted">{t('aiWorkspace.chainPreset.keyboardHint')}</span>
         </PermissionGate>
         <div className="ml-auto flex items-center gap-2">
           {dirty ? (
             <>
-              <span className="text-xs font-medium text-warning-emphasis" role="status">
+              <span className="text-v5-sm font-medium text-warning-emphasis" role="status">
                 {t('aiWorkspace.chainPreset.dirty')}
               </span>
               <button
@@ -368,7 +368,7 @@ function ChainModeRow({
               <div>
                 <div className="font-medium text-admin">{entryFaceLabel(entry, channels, channelTypes, t)}</div>
                 {entry.defaultEntry ? (
-                  <span className="text-xs text-admin-muted">{t('aiWorkspace.chainPreset.platformDefaultHint')}</span>
+                  <span className="text-v5-sm text-admin-muted">{t('aiWorkspace.chainPreset.platformDefaultHint')}</span>
                 ) : null}
               </div>
             ),
@@ -377,7 +377,7 @@ function ChainModeRow({
             id: 'spec',
             header: t('aiWorkspace.chainPreset.colSpec'),
             cell: (entry) => (
-              <span className="font-mono text-xs">{modelIdFromSpec(entry.modelSpec)}</span>
+              <span className="font-mono text-v5-sm">{modelIdFromSpec(entry.modelSpec)}</span>
             ),
           },
           {
@@ -410,7 +410,7 @@ function ChainModeRow({
       />
 
       <details className="group border-t border-admin pt-3">
-        <summary className="admin-focus-ring cursor-pointer list-none text-xs font-medium text-admin-muted hover:text-admin">
+        <summary className="admin-focus-ring cursor-pointer list-none text-v5-sm font-medium text-admin-muted hover:text-admin">
           <span className="inline-flex items-center gap-1">
             <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" aria-hidden />
             {t('aiWorkspace.chainPreset.templateLabel')}
@@ -472,7 +472,7 @@ function ChainModeRow({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('aiWorkspace.chainPreset.loadConfirmBody', {
               name: presets.find((preset) => preset.id === Number(templateSelection))?.name ?? '',
               mode,
@@ -546,7 +546,7 @@ export function AgentAiChainPresetSection({ agentId }: { agentId: number }) {
       {chainQuery.isError || entriesQuery.isError ? (
         <div className="flex items-center gap-2.5 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3" role="alert">
           <AlertCircle className="h-4.5 w-4.5 shrink-0 text-danger-emphasis" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {t('aiWorkspace.chainPreset.loadError')}
           </p>
           <button

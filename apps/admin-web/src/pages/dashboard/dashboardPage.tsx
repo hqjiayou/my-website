@@ -65,11 +65,11 @@ export function DashboardPage() {
     <section className="admin-content-data">
       <AdminPageHeader title={t('title')} description={t('description')} />
 
-      <p className="mb-4 text-sm text-admin-muted">{t('notConnected.description')}</p>
+      <p className="mb-4 text-v5-base text-admin-muted">{t('notConnected.description')}</p>
 
       {visible.length > 0 ? (
         <div>
-          <h2 className="mb-3 text-sm font-semibold text-admin">{t('shortcuts.title')}</h2>
+          <h2 className="mb-3 text-v5-base font-semibold text-admin">{t('shortcuts.title')}</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((item) => {
               const Icon = item.icon
@@ -82,7 +82,7 @@ export function DashboardPage() {
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-admin-surface-muted text-admin">
                     <Icon className="h-4 w-4" aria-hidden />
                   </span>
-                  <span className="text-sm font-medium text-admin">
+                  <span className="text-v5-base font-medium text-admin">
                     {t(`shortcuts.${item.key}`)}
                   </span>
                 </Link>
@@ -92,7 +92,7 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      <p className="mt-6 text-xs text-admin-muted">{t('pendingNotice')}</p>
+      <p className="mt-6 text-v5-sm text-admin-muted">{t('pendingNotice')}</p>
     </section>
   )
 }

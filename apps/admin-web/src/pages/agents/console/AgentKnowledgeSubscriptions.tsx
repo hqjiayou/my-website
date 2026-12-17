@@ -122,9 +122,9 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
     <div className="space-y-4">
       <section className="space-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-sm font-semibold text-admin">{t('workspace.configKnowledge.linkedSpaces')}</h3>
+          <h3 className="text-v5-base font-semibold text-admin">{t('workspace.configKnowledge.linkedSpaces')}</h3>
           {!basesQuery.isPending && !basesQuery.isError ? (
-            <span className="text-xs text-admin-muted">
+            <span className="text-v5-sm text-admin-muted">
               {t('workspace.configKnowledge.linkedCount', { count: linked.length })}
               {linkable.length > 0
                 ? ` · ${t('workspace.configKnowledge.linkableCount', { count: linkable.length })}`
@@ -134,16 +134,16 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
         </div>
 
         {basesQuery.isPending ? (
-          <p className="text-sm text-admin-muted">{t('workspace.loading')}</p>
+          <p className="text-v5-base text-admin-muted">{t('workspace.loading')}</p>
         ) : basesQuery.isError ? (
-          <div className="text-sm text-danger-emphasis">
+          <div className="text-v5-base text-danger-emphasis">
             <p>{basesQuery.error instanceof Error ? basesQuery.error.message : t('list.subscriptions.empty')}</p>
             <button type="button" className="mt-1 underline" onClick={() => void basesQuery.refetch()}>
               {t('aiWorkspace.retry')}
             </button>
           </div>
         ) : linked.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-sm text-admin-muted">
+          <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-v5-base text-admin-muted">
             {t('workspace.configKnowledge.noLinked')}
           </p>
         ) : (
@@ -156,7 +156,7 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={`${ROUTES.ai.knowledgeBases}?base=${base.id}`}
-                        className="truncate text-sm font-medium text-admin hover:text-primary hover:underline"
+                        className="truncate text-v5-base font-medium text-admin hover:text-primary hover:underline"
                       >
                         {base.name}
                       </Link>
@@ -164,7 +164,7 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
                         <StatusTag status="info" tone="info" label={t('list.subscriptions.own')} />
                       ) : null}
                     </div>
-                    <p className="text-xs text-admin-muted">
+                    <p className="text-v5-sm text-admin-muted">
                       {t('list.subscriptions.documents', { count: base.documentCount })}
                       {owned ? null : (
                         <>
@@ -256,7 +256,7 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('workspace.configKnowledge.unlinkBody', { name: unlinkTarget.name })}
           </p>
           <div className={adminFormActionsClass}>

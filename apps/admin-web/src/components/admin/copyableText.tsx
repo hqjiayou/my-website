@@ -34,7 +34,7 @@ export function CopyableText({ value, className }: CopyableTextProps) {
         void handleCopy()
       }}
       className={cn(
-        'admin-focus-ring inline-flex max-w-full items-center gap-1.5 rounded-md text-left text-sm text-admin transition hover:bg-admin-surface-muted',
+        'admin-focus-ring inline-flex max-w-full items-center gap-1.5 rounded-md text-left text-v5-base text-admin transition hover:bg-admin-surface-muted',
         className,
       )}
       title={t('actions.copy')}

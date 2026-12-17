@@ -63,7 +63,7 @@ export function DataTableColumnMenu({
           role="menu"
           className="absolute top-full right-0 z-30 mt-1 min-w-48 rounded-lg border border-admin bg-admin-surface p-2 shadow-admin-pop"
         >
-          <p className="px-1.5 pb-1.5 text-xs font-semibold tracking-wide text-admin-muted uppercase">
+          <p className="px-1.5 pb-1.5 text-v5-sm font-semibold tracking-wide text-admin-muted uppercase">
             {t('table.columnVisibility')}
           </p>
           <ul className="space-y-0.5">
@@ -73,7 +73,7 @@ export function DataTableColumnMenu({
                 <li key={column.id}>
                   <label
                     className={cn(
-                      'flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-xs text-admin hover:bg-admin-surface-muted',
+                      'flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-v5-sm text-admin hover:bg-admin-surface-muted',
                       locked && 'cursor-not-allowed opacity-60 hover:bg-transparent',
                     )}
                   >
@@ -88,7 +88,7 @@ export function DataTableColumnMenu({
                     />
                     <span className="min-w-0 flex-1 truncate">{column.label}</span>
                     {locked ? (
-                      <span className="shrink-0 text-v4-micro font-medium tracking-wide text-admin-muted uppercase">
+                      <span className="shrink-0 text-v5-label font-medium tracking-wide text-admin-muted uppercase">
                         {t('table.columnRequired')}
                       </span>
                     ) : null}

@@ -71,7 +71,7 @@ export interface DataTableProps<T> {
 }
 
 const pageButtonClass =
-  'inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-xs font-medium text-admin transition hover:bg-primary/7 disabled:opacity-50'
+  'inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-v5-sm font-medium text-admin transition hover:bg-primary/7 disabled:opacity-50'
 
 /**
  * 能力底座表体：旧调用（仅 columns/data/pagination/loading/error/empty）保持行为不变。
@@ -331,10 +331,10 @@ export function DataTable<T>({
 
       {pagination && (pagination.total > pagination.pageSize || pagination.onPageSizeChange) ? (
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-admin px-4 py-3">
-          <span className="text-xs text-admin-muted">{t('table.paginationTotal', { total: pagination.total })}</span>
+          <span className="text-v5-sm text-admin-muted">{t('table.paginationTotal', { total: pagination.total })}</span>
           <div className="flex flex-wrap items-center gap-2">
             {pagination.pageSizeOptions && pagination.onPageSizeChange ? (
-              <label className="flex items-center gap-1.5 text-xs text-admin-muted">
+              <label className="flex items-center gap-1.5 text-v5-sm text-admin-muted">
                 <span>{t('table.pageSize')}</span>
                 <Select
                   className={cn(adminFilterFieldClass, 'w-auto min-w-16')}
@@ -362,12 +362,12 @@ export function DataTable<T>({
                   {t('table.prev')}
                 </button>
                 <span
-                  className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-admin-primary px-2 text-xs font-medium text-admin-on-primary tabular-nums"
+                  className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-admin-primary px-2 text-v5-sm font-medium text-admin-on-primary tabular-nums"
                   aria-current="page"
                 >
                   {pagination.page}
                 </span>
-                <span className="px-1 text-xs text-admin-muted tabular-nums">/ {totalPages}</span>
+                <span className="px-1 text-v5-sm text-admin-muted tabular-nums">/ {totalPages}</span>
                 <button
                   type="button"
                   disabled={pagination.page >= totalPages}

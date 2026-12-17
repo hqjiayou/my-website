@@ -68,8 +68,8 @@ export function AgentBasicPage() {
     <section className="w-full min-w-0">
       <article className="rounded-xl border border-admin bg-admin-surface p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-admin pb-3">
-          <h2 className="text-sm font-semibold text-admin">{t('workspace.settings.basicSection')}</h2>
-          <span className="text-xs text-admin-muted">
+          <h2 className="text-v5-base font-semibold text-admin">{t('workspace.settings.basicSection')}</h2>
+          <span className="text-v5-sm text-admin-muted">
             <span className="font-mono">#{site.id}</span>
             {' · '}
             {t('basic.versionLabel')} {site.version}
@@ -77,8 +77,8 @@ export function AgentBasicPage() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="space-y-1.5 text-sm">
-            <span className="text-xs font-medium text-admin-muted">{t('list.columns.agentName')}</span>
+          <label className="space-y-1.5 text-v5-base">
+            <span className="text-v5-sm font-medium text-admin-muted">{t('list.columns.agentName')}</span>
             <input
               value={agentName}
               onChange={(event) => setAgentName(event.target.value)}
@@ -87,13 +87,13 @@ export function AgentBasicPage() {
             />
           </label>
 
-          <label className="space-y-1.5 text-sm">
-            <span className="text-xs font-medium text-admin-muted">{t('create.fields.agentCode')}</span>
+          <label className="space-y-1.5 text-v5-base">
+            <span className="text-v5-sm font-medium text-admin-muted">{t('create.fields.agentCode')}</span>
             <input value={site.agentCode} disabled className={adminFieldClass} />
           </label>
 
-          <label className="space-y-1.5 text-sm md:col-span-2">
-            <span className="text-xs font-medium text-admin-muted">{t('create.fields.defaultDomain')}</span>
+          <label className="space-y-1.5 text-v5-base md:col-span-2">
+            <span className="text-v5-sm font-medium text-admin-muted">{t('create.fields.defaultDomain')}</span>
             <input
               value={defaultDomain}
               onChange={(event) => setDefaultDomain(event.target.value)}
@@ -103,8 +103,8 @@ export function AgentBasicPage() {
             />
           </label>
 
-          <label className="space-y-1.5 text-sm md:col-span-2">
-            <span className="text-xs font-medium text-admin-muted">{t('create.fields.agentDescription')}</span>
+          <label className="space-y-1.5 text-v5-base md:col-span-2">
+            <span className="text-v5-sm font-medium text-admin-muted">{t('create.fields.agentDescription')}</span>
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -116,7 +116,7 @@ export function AgentBasicPage() {
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-admin pt-4">
-          <p className="text-xs text-admin-muted">
+          <p className="text-v5-sm text-admin-muted">
             {t('basic.info.createdAt')} {formatDateTime(site.createdAt)}
           </p>
           {canUpdate ? (
@@ -130,7 +130,7 @@ export function AgentBasicPage() {
               {updateMutation.isPending ? t('basic.actions.saving') : t('basic.actions.save')}
             </button>
           ) : (
-            <p className="text-xs text-admin-muted">{t('basic.noPermission')}</p>
+            <p className="text-v5-sm text-admin-muted">{t('basic.noPermission')}</p>
           )}
         </div>
       </article>

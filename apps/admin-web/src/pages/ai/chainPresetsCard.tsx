@@ -176,8 +176,8 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
   return (
     <article className="space-y-4 rounded-xl border border-admin bg-admin-surface p-5">
       <div>
-        <h3 className="text-base font-semibold text-admin">{t('settings.chainPresets.title')}</h3>
-        <p className="mt-1 text-sm text-admin-muted">{t('settings.chainPresets.hint')}</p>
+        <h3 className="text-v5-section font-semibold text-admin">{t('settings.chainPresets.title')}</h3>
+        <p className="mt-1 text-v5-base text-admin-muted">{t('settings.chainPresets.hint')}</p>
       </div>
 
       {catalogError ? (
@@ -186,7 +186,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
           className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
         >
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {t('settings.chainPresets.catalogLoadFailed')}
           </p>
           <button type="button" className={adminSecondaryButtonSmClass} onClick={refetchCatalog}>
@@ -207,7 +207,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
           className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
         >
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {t('settings.chainPresets.loadFailed')}
           </p>
           <button
@@ -220,8 +220,8 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
         </div>
       ) : (presetsQuery.data ?? []).length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-10 text-center">
-          <p className="text-sm font-medium text-admin">{t('settings.chainPresets.empty')}</p>
-          <p className="text-xs text-admin-muted">{t('settings.chainPresets.emptyHint')}</p>
+          <p className="text-v5-base font-medium text-admin">{t('settings.chainPresets.empty')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('settings.chainPresets.emptyHint')}</p>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -230,7 +230,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
               key={preset.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-admin bg-admin-surface-muted px-3 py-2"
             >
-              <span className="text-sm font-semibold text-admin">{preset.name}</span>
+              <span className="text-v5-base font-semibold text-admin">{preset.name}</span>
               <span className="ml-auto flex gap-1">
                 <button
                   type="button"
@@ -258,12 +258,12 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
               </span>
               <div className="basis-full">
                 {preset.entryIds.length === 0 ? (
-                  <p className="text-sm text-admin-muted">{t('settings.chainPresets.noMembers')}</p>
+                  <p className="text-v5-base text-admin-muted">{t('settings.chainPresets.noMembers')}</p>
                 ) : (
                   <div className="space-y-2">
                     {chainGroups(preset).map((group) => (
                       <div key={group.mode} className="flex flex-wrap items-center gap-2">
-                        <span className="w-16 shrink-0 self-center text-xs font-semibold uppercase text-admin-muted">
+                        <span className="w-16 shrink-0 self-center text-v5-sm font-semibold uppercase text-admin-muted">
                           {modeLabel(group.mode)}
                         </span>
                         {group.entryIds.map((entryId, index) => {
@@ -279,7 +279,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                                   aria-hidden
                                 >
                                   <span className="w-8 border-t border-admin" />
-                                  <span className="whitespace-nowrap text-xs text-admin-muted">
+                                  <span className="whitespace-nowrap text-v5-sm text-admin-muted">
                                     {t('settings.chainPresets.chainTrigger')}
                                   </span>
                                 </span>
@@ -293,11 +293,11 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                                 )}
                               >
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="truncate text-v4-base font-semibold text-admin">
+                                  <span className="truncate text-v5-base font-semibold text-admin">
                                     {entryLabel(entryId)}
                                   </span>
                                   {primary && !missing ? (
-                                    <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                                    <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-v5-sm font-medium text-primary">
                                       {t('settings.chainPrimary')}
                                     </span>
                                   ) : null}
@@ -310,13 +310,13 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                                   ) : null}
                                 </div>
                                 {missing ? (
-                                  <div className="text-xs text-warning-emphasis">
+                                  <div className="text-v5-sm text-warning-emphasis">
                                     {t('settings.chainPresets.missingHint')}
                                   </div>
                                 ) : (
                                   <CopyableText
                                     value={entry.modelSpec}
-                                    className="mt-1 font-mono text-xs text-admin-muted"
+                                    className="mt-1 font-mono text-v5-sm text-admin-muted"
                                   />
                                 )}
                               </div>
@@ -353,12 +353,12 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
               />
             </FormField>
             <div className="space-y-1">
-              <span className="text-xs font-medium text-admin-muted">
+              <span className="text-v5-sm font-medium text-admin-muted">
                 {t('settings.chainPresets.candidates')}
               </span>
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-admin p-2">
                 {entries.map((entry) => (
-                  <label key={entry.id} className="flex cursor-pointer items-center gap-2 text-sm text-admin">
+                  <label key={entry.id} className="flex cursor-pointer items-center gap-2 text-v5-base text-admin">
                     <input
                       type="checkbox"
                       className="admin-v4-checkbox"
@@ -367,7 +367,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                     />
                     <span className={cn(!entry.enabled && 'text-admin-muted')}>
                       {entryLabel(entry.id)}
-                      <span className="ml-1 text-xs text-admin-muted">
+                      <span className="ml-1 text-v5-sm text-admin-muted">
                         {(entry.mode ?? 'KEY') === 'CLI' ? 'CLI' : 'KEY'}
                         {entry.defaultEntry ? ` · ${t('settings.chainPresets.defaultMark')}` : ''}
                         {entry.enabled ? '' : ` · ${t('settings.chainPresets.disabledMark')}`}
@@ -378,15 +378,15 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
               </div>
             </div>
             <div className="space-y-1">
-              <span className="text-xs font-medium text-admin-muted">
+              <span className="text-v5-sm font-medium text-admin-muted">
                 {t('settings.chainPresets.members')}
               </span>
               {draft.entryIds.length === 0 ? (
-                <p className="text-sm text-admin-muted">{t('settings.chainPresets.noMembers')}</p>
+                <p className="text-v5-base text-admin-muted">{t('settings.chainPresets.noMembers')}</p>
               ) : (
                 <ol className="space-y-1">
                   {draft.entryIds.map((entryId, index) => (
-                    <li key={entryId} className="flex items-center gap-2 text-sm text-admin">
+                    <li key={entryId} className="flex items-center gap-2 text-v5-base text-admin">
                       <span className="w-6 text-admin-muted">{index + 1}.</span>
                       <span className="flex-1">{entryLabel(entryId)}</span>
                       <button
@@ -452,7 +452,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('settings.chainPresets.deleteConfirmBody', { name: deleting.name })}
           </p>
           <div className={adminFormActionsClass}>

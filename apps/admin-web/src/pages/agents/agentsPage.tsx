@@ -164,7 +164,7 @@ export function AgentsPage() {
         className: 'w-[12%] min-w-0',
         headerClassName: 'w-[12%]',
         cell: (row) => (
-          <span className="block truncate font-mono text-xs text-admin-muted" title={row.agentCode}>
+          <span className="block truncate font-mono text-v5-sm text-admin-muted" title={row.agentCode}>
             {row.agentCode}
           </span>
         ),
@@ -174,7 +174,7 @@ export function AgentsPage() {
         header: t('list.columns.agentKind'),
         className: 'w-[10%]',
         headerClassName: 'w-[10%]',
-        cell: (row) => <span className="text-sm text-admin">{t(`list.kind.${row.agentKind}`)}</span>,
+        cell: (row) => <span className="text-v5-base text-admin">{t(`list.kind.${row.agentKind}`)}</span>,
       },
       {
         id: 'prompt',
@@ -186,7 +186,7 @@ export function AgentsPage() {
             row.promptTemplateName ??
             (row.promptConfigured ? t('list.associations.promptLocal') : t('list.associations.none'))
           return (
-            <span className="block truncate text-xs text-admin-muted" title={text}>
+            <span className="block truncate text-v5-sm text-admin-muted" title={text}>
               {text}
             </span>
           )
@@ -203,7 +203,7 @@ export function AgentsPage() {
             spaces: row.subscriptionCount,
           })
           return (
-            <span className="block truncate text-xs text-admin-muted" title={text}>
+            <span className="block truncate text-v5-sm text-admin-muted" title={text}>
               {text}
             </span>
           )
@@ -215,7 +215,7 @@ export function AgentsPage() {
         className: 'w-[10%]',
         headerClassName: 'w-[10%]',
         cell: (row) => (
-          <span className="whitespace-nowrap font-variant-numeric tabular-nums text-xs text-admin-muted">
+          <span className="whitespace-nowrap font-variant-numeric tabular-nums text-v5-sm text-admin-muted">
             {new Date(row.updatedAt).toLocaleString()}
           </span>
         ),

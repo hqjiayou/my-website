@@ -27,13 +27,13 @@ export function FilterTabs({ tabs, activeKey, onChange, className }: FilterTabsP
             aria-selected={active}
             onClick={() => onChange(tab.key)}
             className={cn(
-              'admin-focus-ring shrink-0 border-b-2 border-transparent py-[11px] text-sm font-medium text-admin-muted transition hover:text-admin',
+              'admin-focus-ring shrink-0 border-b-2 border-transparent py-[11px] text-v5-base font-medium text-admin-muted transition hover:text-admin',
               active && 'border-primary font-semibold text-admin',
             )}
           >
             <span>{tab.label}</span>
             {tab.count != null ? (
-              <span className="ml-1.5 text-xs font-semibold text-admin-muted tabular-nums">{tab.count}</span>
+              <span className="ml-1.5 text-v5-sm font-semibold text-admin-muted tabular-nums">{tab.count}</span>
             ) : null}
           </button>
         )

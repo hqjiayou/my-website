@@ -20,7 +20,7 @@ export function AgentConfigKnowledgePage({ variant = 'default' }: { variant?: 'd
   const allowed = useHasPermission(PERMISSION_CODES.aiKbList)
 
   if (!allowed) {
-    return <p className="text-sm text-admin-muted">{t('aiWorkspace.noPermission')}</p>
+    return <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
   }
 
   return (

@@ -50,13 +50,13 @@ function OverviewCard({
     <article className={cn('flex flex-col rounded-xl border border-admin bg-admin-surface', className)}>
       <header className="flex items-center gap-2 px-4 pt-3.5">
         <Icon className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-        <h2 className="text-sm font-semibold text-admin">{title}</h2>
+        <h2 className="text-v5-base font-semibold text-admin">{title}</h2>
         {badge ? <span className="ml-auto">{badge}</span> : null}
       </header>
       <div className="min-w-0 flex-1 px-4 py-3">{children}</div>
       <Link
         to={to}
-        className="admin-focus-ring flex items-center gap-1 border-t border-admin px-4 py-2 text-xs font-semibold text-primary hover:bg-admin-surface-muted"
+        className="admin-focus-ring flex items-center gap-1 border-t border-admin px-4 py-2 text-v5-sm font-semibold text-primary hover:bg-admin-surface-muted"
       >
         {linkLabel}
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
@@ -81,15 +81,15 @@ function ChainPill({ index, slot, missingLabel }: { index: number; slot: ChainSl
     >
       <span
         className={cn(
-          'flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-v4-xs font-semibold tabular-nums',
+          'flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-v5-label font-semibold tabular-nums',
           primary ? 'bg-primary text-primary-foreground' : 'bg-admin-surface-muted text-admin-muted',
         )}
       >
         {index + 1}
       </span>
-      <span className="truncate text-xs font-medium text-admin">{name}</span>
+      <span className="truncate text-v5-sm font-medium text-admin">{name}</span>
       {model !== name ? (
-        <span className={cn('truncate font-mono text-v4-xs', entry ? 'text-admin-muted' : 'text-warning-emphasis')}>
+        <span className={cn('truncate font-mono text-v5-label', entry ? 'text-admin-muted' : 'text-warning-emphasis')}>
           {model}
         </span>
       ) : null}
@@ -135,9 +135,9 @@ export function AgentOverviewPage() {
     enabled: canKnowledge,
   })
 
-  const loadingNode = <p className="text-sm text-admin-muted">{t('agentOverview.loading')}</p>
-  const errorNode = <p className="text-sm text-danger-emphasis">{t('agentOverview.loadError')}</p>
-  const forbiddenNode = <p className="text-sm text-admin-muted">{t('agentOverview.noPermission')}</p>
+  const loadingNode = <p className="text-v5-base text-admin-muted">{t('agentOverview.loading')}</p>
+  const errorNode = <p className="text-v5-base text-danger-emphasis">{t('agentOverview.loadError')}</p>
+  const forbiddenNode = <p className="text-v5-base text-admin-muted">{t('agentOverview.noPermission')}</p>
 
   // 模型链
   const entryById = new Map((modelEntriesQuery.data ?? []).map((entry) => [entry.id, entry]))
@@ -158,9 +158,9 @@ export function AgentOverviewPage() {
       <div className="space-y-3">
         {chainRows.map((row) => (
           <div key={row.mode} className="flex items-start gap-3">
-            <span className="w-9 shrink-0 pt-1 text-xs font-semibold text-admin-muted">{row.mode}</span>
+            <span className="w-9 shrink-0 pt-1 text-v5-sm font-semibold text-admin-muted">{row.mode}</span>
             {row.slots.length === 0 ? (
-              <span className="pt-1 text-xs text-admin-muted">{t('agentOverview.model.notConfigured')}</span>
+              <span className="pt-1 text-v5-sm text-admin-muted">{t('agentOverview.model.notConfigured')}</span>
             ) : (
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 {row.slots.map((slot, index) => (
@@ -173,7 +173,7 @@ export function AgentOverviewPage() {
             )}
           </div>
         ))}
-        <p className={cn('text-xs', hasMissing ? 'text-warning-emphasis' : 'text-admin-muted')}>
+        <p className={cn('text-v5-sm', hasMissing ? 'text-warning-emphasis' : 'text-admin-muted')}>
           {hasMissing ? t('agentOverview.model.missingHint') : t('agentOverview.model.legend')}
         </p>
       </div>
@@ -193,19 +193,19 @@ export function AgentOverviewPage() {
   } else if (promptConfigQuery.isError) {
     promptNode = errorNode
   } else if (!promptConfigured) {
-    promptNode = <p className="text-sm text-admin-muted">{t('agentOverview.prompt.notConfigured')}</p>
+    promptNode = <p className="text-v5-base text-admin-muted">{t('agentOverview.prompt.notConfigured')}</p>
   } else {
     promptNode = (
       <div className="space-y-1.5">
         {promptConfig?.promptTemplateName ? (
-          <p className="truncate text-xs text-admin-muted">
+          <p className="truncate text-v5-sm text-admin-muted">
             {t('agentOverview.prompt.fromTemplate', { name: promptConfig.promptTemplateName })}
           </p>
         ) : null}
         {promptText ? (
-          <p className="line-clamp-3 text-xs leading-5 text-admin">{promptText}</p>
+          <p className="line-clamp-3 text-v5-sm leading-5 text-admin">{promptText}</p>
         ) : (
-          <p className="text-xs text-admin-muted">{t('agentOverview.prompt.empty')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('agentOverview.prompt.empty')}</p>
         )}
       </div>
     )
@@ -222,12 +222,12 @@ export function AgentOverviewPage() {
   } else if (knowledgeQuery.isError) {
     knowledgeNode = errorNode
   } else if (linkedSpaces.length === 0) {
-    knowledgeNode = <p className="text-sm text-admin-muted">{t('agentOverview.knowledge.none')}</p>
+    knowledgeNode = <p className="text-v5-base text-admin-muted">{t('agentOverview.knowledge.none')}</p>
   } else {
     knowledgeNode = (
       <ul className="space-y-1">
         {linkedSpaces.slice(0, KNOWLEDGE_PREVIEW).map((base) => (
-          <li key={base.id} className="flex items-baseline justify-between gap-2 text-xs">
+          <li key={base.id} className="flex items-baseline justify-between gap-2 text-v5-sm">
             <span className="truncate text-admin">{base.name}</span>
             <span className="shrink-0 tabular-nums text-admin-muted">
               {t('list.subscriptions.documents', { count: base.documentCount })}
@@ -235,7 +235,7 @@ export function AgentOverviewPage() {
           </li>
         ))}
         {linkedSpaces.length > KNOWLEDGE_PREVIEW ? (
-          <li className="text-xs text-admin-muted">
+          <li className="text-v5-sm text-admin-muted">
             {t('agentOverview.knowledge.more', { count: linkedSpaces.length - KNOWLEDGE_PREVIEW })}
           </li>
         ) : null}
@@ -276,7 +276,7 @@ export function AgentOverviewPage() {
           title={t('agentOverview.cards.knowledge')}
           badge={
             canKnowledge && knowledgeQuery.isSuccess ? (
-              <span className="text-xs tabular-nums text-admin-muted">{linkedSpaces.length}</span>
+              <span className="text-v5-sm tabular-nums text-admin-muted">{linkedSpaces.length}</span>
             ) : null
           }
           to={ROUTES.apps.agentConfigKnowledge(site.id)}
@@ -320,40 +320,40 @@ function CapabilityStrip({
 
   let body: ReactNode
   if (runtimePending) {
-    body = <p className="px-4 py-3 text-sm text-admin-muted">{t('agentOverview.loading')}</p>
+    body = <p className="px-4 py-3 text-v5-base text-admin-muted">{t('agentOverview.loading')}</p>
   } else if (runtimeError) {
-    body = <p className="px-4 py-3 text-sm text-danger-emphasis">{t('agentOverview.loadError')}</p>
+    body = <p className="px-4 py-3 text-v5-base text-danger-emphasis">{t('agentOverview.loadError')}</p>
   } else if (!status) {
-    body = <p className="px-4 py-3 text-sm text-danger-emphasis">{t('agentOverview.model.unreachable')}</p>
+    body = <p className="px-4 py-3 text-v5-base text-danger-emphasis">{t('agentOverview.model.unreachable')}</p>
   } else {
     const enabledMcp = status.mcpServers.filter((server) => server.enabled)
     body = (
       <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         <div className="space-y-1.5 px-4 py-3">
-          <p className="text-xs text-admin-muted">{t('agentOverview.harness.skills')}</p>
-          <p className="text-sm font-semibold tabular-nums text-admin">
+          <p className="text-v5-sm text-admin-muted">{t('agentOverview.harness.skills')}</p>
+          <p className="text-v5-base font-semibold tabular-nums text-admin">
             {defaultSkillCount != null && defaultSkillCount > 0
               ? t('agentOverview.harness.defaultSkills', { count: defaultSkillCount })
               : t('agentOverview.harness.platformSkills', { count: loadedSkillCount ?? 0 })}
           </p>
         </div>
         <div className="space-y-1.5 px-4 py-3">
-          <p className="text-xs text-admin-muted">{t('agentOverview.harness.mcp')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('agentOverview.harness.mcp')}</p>
           {enabledMcp.length === 0 ? (
-            <p className="text-sm text-admin-muted">{t('agentOverview.harness.noMcp')}</p>
+            <p className="text-v5-base text-admin-muted">{t('agentOverview.harness.noMcp')}</p>
           ) : (
-            <p className="truncate font-mono text-sm text-admin" title={enabledMcp.map((s) => s.name).join(', ')}>
+            <p className="truncate font-mono text-v5-base text-admin" title={enabledMcp.map((s) => s.name).join(', ')}>
               {enabledMcp.map((server) => server.name).join(', ')}
             </p>
           )}
         </div>
         <div className="space-y-1.5 px-4 py-3">
-          <p className="text-xs text-admin-muted">{t('agentOverview.harness.title')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('agentOverview.harness.title')}</p>
           <ul className="flex flex-wrap gap-x-3 gap-y-1">
             {HARNESS_FILES.map((key) => {
               const on = status.harness?.[key] === true
               return (
-                <li key={key} className="flex items-center gap-1.5 text-xs" title={t(`agentOverview.harness.${key}`)}>
+                <li key={key} className="flex items-center gap-1.5 text-v5-sm" title={t(`agentOverview.harness.${key}`)}>
                   <span
                     className={cn('h-1.5 w-1.5 rounded-full', on ? 'bg-admin-success' : 'bg-warning')}
                     aria-hidden
@@ -365,10 +365,10 @@ function CapabilityStrip({
           </ul>
         </div>
         <div className="space-y-1.5 px-4 py-3">
-          <p className="text-xs text-admin-muted">{t('aiWorkspace.runtime.limits.title')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.runtime.limits.title')}</p>
           <dl className="space-y-0.5">
             {LIMIT_KEYS.map((key) => (
-              <div key={key} className="flex items-baseline justify-between gap-2 text-xs">
+              <div key={key} className="flex items-baseline justify-between gap-2 text-v5-sm">
                 <dt className="truncate text-admin-muted">{t(`aiWorkspace.runtime.limits.${key}`)}</dt>
                 <dd className="font-mono tabular-nums text-admin">
                   {status.limits[key] ?? t('aiWorkspace.runtime.limits.unlimited')}
@@ -385,10 +385,10 @@ function CapabilityStrip({
     <article className="overflow-hidden rounded-xl border border-admin bg-admin-surface">
       <header className="flex items-center gap-2 border-b border-admin px-4 py-2.5">
         <Wrench className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-        <h2 className="text-sm font-semibold text-admin">{t('agentOverview.cards.capabilities')}</h2>
+        <h2 className="text-v5-base font-semibold text-admin">{t('agentOverview.cards.capabilities')}</h2>
         <Link
           to={ROUTES.apps.agentConfigTools(agentId)}
-          className="admin-focus-ring ml-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          className="admin-focus-ring ml-auto inline-flex items-center gap-1 text-v5-sm font-semibold text-primary hover:underline"
         >
           {t('agentOverview.actions.openTools')}
           <ChevronRight className="h-3.5 w-3.5" aria-hidden />

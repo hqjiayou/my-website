@@ -20,12 +20,12 @@ export const adminSecondaryButtonClass =
 
 /** 次按钮 sm 档：行内次级操作；与 md 档同一视觉家族。 */
 export const adminSecondaryButtonSmClass =
-  `inline-flex h-v5-sm items-center justify-center gap-1 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
+  `inline-flex h-v5-sm items-center justify-center gap-1 rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 text-v5-sm font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
 export const adminGhostButtonClass =
-  `inline-flex items-center gap-1 rounded-[var(--admin-radius-sm)] border-0 bg-transparent px-2 py-1 text-xs text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
+  `inline-flex items-center gap-1 rounded-[var(--admin-radius-sm)] border-0 bg-transparent px-2 py-1 text-v5-sm text-admin-muted transition hover:bg-admin-surface-muted hover:text-admin disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`
 
-const adminDangerSm = 'h-v5-sm gap-1 rounded-[var(--admin-radius-sm)] px-2 text-xs'
+const adminDangerSm = 'h-v5-sm gap-1 rounded-[var(--admin-radius-sm)] px-2 text-v5-sm'
 const adminDangerMd =
   'h-[var(--admin-control-height)] gap-2 rounded-[var(--admin-radius-sm)] px-3 text-v5-base'
 const adminDangerLg = 'h-11 gap-2 rounded-[var(--admin-radius-sm)] px-4 text-v5-base'

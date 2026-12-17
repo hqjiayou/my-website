@@ -54,13 +54,13 @@ function ConversationTraceList({
     queryFn: () => aiApi.listConversationTraces(agentId, conversationId),
   })
 
-  if (isPending) return <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+  if (isPending) return <p className="m-auto px-4 text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
   if (isError) {
     return (
       <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" role="alert">
         <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
-        <p className="text-sm text-admin-danger">{t('aiWorkspace.conversations.tracesError')}</p>
-        {error instanceof Error ? <p className="max-w-sm break-words text-xs text-admin-muted">{error.message}</p> : null}
+        <p className="text-v5-base text-admin-danger">{t('aiWorkspace.conversations.tracesError')}</p>
+        {error instanceof Error ? <p className="max-w-sm break-words text-v5-sm text-admin-muted">{error.message}</p> : null}
         <button type="button" onClick={() => void refetch()} className={adminGhostButtonClass}>
           {tCommon('table.retry')}
         </button>
@@ -74,7 +74,7 @@ function ConversationTraceList({
     return (
       <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" data-testid="runs-trace-empty">
         <Inbox className="h-5 w-5 text-admin-muted" />
-        <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.tracesEmpty')}</p>
+        <p className="text-v5-base text-admin-muted">{t('aiWorkspace.conversations.tracesEmpty')}</p>
       </div>
     )
   }
@@ -82,7 +82,7 @@ function ConversationTraceList({
     <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" data-testid="runs-trace-list">
       {source === 'PORTAL' ? (
         // V4 BE-1b / FE-3d：Portal 只落结构与时钟，明示无 I/O，避免误以为"漏了"。
-        <li role="note" className="text-xs text-admin-muted" data-testid="runs-trace-portal-note">
+        <li role="note" className="text-v5-sm text-admin-muted" data-testid="runs-trace-portal-note">
           {t('aiWorkspace.conversations.portalTraceNote')}
         </li>
       ) : null}
@@ -92,7 +92,7 @@ function ConversationTraceList({
           className="rounded-md border border-admin bg-admin-surface px-3 py-2"
           data-testid="runs-trace-turn"
         >
-          <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-admin-muted">
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-v5-sm text-admin-muted">
             <span className="font-medium text-admin">{t('aiWorkspace.conversations.turnLabel', { n: index + 1 })}</span>
             <span>{t(`aiWorkspace.preview.run.status.${turn.trace.status}`)}</span>
             {turn.trace.durationMs != null ? <span className="tabular-nums">{turn.trace.durationMs} ms</span> : null}
@@ -112,7 +112,7 @@ function SourceBadge({ source }: { source: AiConversationListItem['source'] }) {
   return (
     <span
       className={cn(
-        'shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium',
+        'shrink-0 rounded-md px-1.5 py-0.5 text-v5-sm font-medium',
         isPreview ? 'bg-info-muted text-info-emphasis' : 'bg-admin-surface-muted text-admin-muted',
       )}
     >
@@ -203,7 +203,7 @@ export function AgentAiConversationsPanel({
       return (
         <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center" role="alert">
           <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
-          <p className="text-sm text-admin-danger">
+          <p className="text-v5-base text-admin-danger">
             {error instanceof Error ? error.message : tCommon('table.error')}
           </p>
           <button type="button" onClick={() => void refetch()} className={adminGhostButtonClass}>
@@ -216,7 +216,7 @@ export function AgentAiConversationsPanel({
       return (
         <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center">
           <Inbox className="h-5 w-5 text-admin-muted" />
-          <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.empty')}</p>
+          <p className="text-v5-base text-admin-muted">{t('aiWorkspace.conversations.empty')}</p>
         </div>
       )
     }
@@ -239,13 +239,13 @@ export function AgentAiConversationsPanel({
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 font-mono text-xs text-admin">#{item.id}</span>
+                    <span className="shrink-0 font-mono text-v5-sm text-admin">#{item.id}</span>
                     <SourceBadge source={item.source} />
-                    <span className="ml-auto shrink-0 text-xs tabular-nums text-admin-muted">
+                    <span className="ml-auto shrink-0 text-v5-sm tabular-nums text-admin-muted">
                       {formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}
                     </span>
                   </div>
-                  <p className="truncate text-xs text-admin-muted">{title}</p>
+                  <p className="truncate text-v5-sm text-admin-muted">{title}</p>
                 </button>
               </li>
             )
@@ -266,12 +266,12 @@ export function AgentAiConversationsPanel({
               )}
             >
               <div className="flex items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-sm font-medium text-admin">
+                <p className="min-w-0 flex-1 truncate text-v5-base font-medium text-admin">
                   {item.title?.trim() || t('aiWorkspace.conversations.untitled')}
                 </p>
                 <SourceBadge source={item.source} />
               </div>
-              <p className="mt-1 flex items-center gap-2 text-xs tabular-nums text-admin-muted">
+              <p className="mt-1 flex items-center gap-2 text-v5-sm tabular-nums text-admin-muted">
                 <span>{formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}</span>
                 <span className="font-mono">#{item.id}</span>
               </p>
@@ -290,7 +290,7 @@ export function AgentAiConversationsPanel({
           studio ? 'border-t border-admin-subtle' : 'border-t border-admin',
         )}
       >
-        <span className="text-xs text-admin-muted">{tCommon('table.paginationTotal', { total })}</span>
+        <span className="text-v5-sm text-admin-muted">{tCommon('table.paginationTotal', { total })}</span>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -303,7 +303,7 @@ export function AgentAiConversationsPanel({
           >
             {tCommon('table.prev')}
           </button>
-          <span className="px-1 text-xs tabular-nums text-admin-muted">
+          <span className="px-1 text-v5-sm tabular-nums text-admin-muted">
             {pageNum} / {totalPages}
           </span>
           <button
@@ -343,14 +343,14 @@ export function AgentAiConversationsPanel({
         >
           {studio ? null : (
             <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-admin px-3.5 py-2.5">
-              <h2 className="text-sm font-semibold text-admin">{t('aiWorkspace.conversations.listTitle')}</h2>
-              <span className="text-xs tabular-nums text-admin-muted">{total}</span>
+              <h2 className="text-v5-base font-semibold text-admin">{t('aiWorkspace.conversations.listTitle')}</h2>
+              <span className="text-v5-sm tabular-nums text-admin-muted">{total}</span>
             </div>
           )}
           <div className={cn('min-h-0 flex-1 overflow-y-auto', studio && 'pr-0.5')}>{listBody}</div>
           {/* studio：列表下一条诚实说明（对齐 prototype .future）；与 Workspace 顶栏 note 不叠放。 */}
           {studio ? (
-            <p role="note" className="mt-2 shrink-0 text-xs text-admin-muted">
+            <p role="note" className="mt-2 shrink-0 text-v5-sm text-admin-muted">
               {t('studio.runs.note')}
             </p>
           ) : null}
@@ -369,11 +369,11 @@ export function AgentAiConversationsPanel({
         >
           {!showDetail ? (
             <div className="m-auto flex max-w-sm flex-col items-center gap-2 px-4 text-center">
-              <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.selectHint')}</p>
+              <p className="text-v5-base text-admin-muted">{t('aiWorkspace.conversations.selectHint')}</p>
               {studio ? null : (
                 <>
-                  <p className="text-xs text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
-                  <p role="note" className="text-xs text-admin-muted">
+                  <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
+                  <p role="note" className="text-v5-sm text-admin-muted">
                     {t('studio.runs.historicalTraceFuture')}
                   </p>
                 </>
@@ -409,7 +409,7 @@ export function AgentAiConversationsPanel({
                   </button>
                   {selected ? (
                     // basis-24：剩余宽不足一枚徽章时整组换行，而不是缩到 0 宽压在右侧按钮上（390 实测过）。
-                    <div className="flex min-w-0 grow basis-24 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-admin-muted">
+                    <div className="flex min-w-0 grow basis-24 flex-wrap items-center gap-x-2 gap-y-1 text-v5-sm text-admin-muted">
                       <span className="font-mono text-admin">#{selected.id}</span>
                       <SourceBadge source={selected.source} />
                       {studio ? null : (
@@ -459,7 +459,7 @@ export function AgentAiConversationsPanel({
                         data-testid={`runs-view-${view}`}
                         onClick={() => setDetailView(view)}
                         className={cn(
-                          'admin-focus-ring rounded px-2 py-0.5 text-xs font-medium transition max-sm:min-h-11',
+                          'admin-focus-ring rounded px-2 py-0.5 text-v5-sm font-medium transition max-sm:min-h-11',
                           detailView === view
                             ? 'bg-admin-surface-muted text-admin'
                             : 'text-admin-muted hover:text-admin',
@@ -471,7 +471,7 @@ export function AgentAiConversationsPanel({
                       </button>
                     ))}
                   </div>
-                  <p role="note" className="min-w-0 flex-1 basis-48 text-xs text-admin-muted">
+                  <p role="note" className="min-w-0 flex-1 basis-48 text-v5-sm text-admin-muted">
                     {t('studio.runs.historicalTraceFuture')}
                   </p>
                 </div>
@@ -479,13 +479,13 @@ export function AgentAiConversationsPanel({
               {detailView === 'trace' && selectedId != null ? (
                 <ConversationTraceList agentId={agentId} conversationId={selectedId} source={selected?.source ?? null} />
               ) : messagesPending ? (
-                <p className="m-auto px-4 text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+                <p className="m-auto px-4 text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
               ) : messagesError ? (
                 <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" role="alert">
                   <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
-                  <p className="text-sm text-admin-danger">{t('aiWorkspace.conversations.messagesError')}</p>
+                  <p className="text-v5-base text-admin-danger">{t('aiWorkspace.conversations.messagesError')}</p>
                   {messagesErrorValue instanceof Error ? (
-                    <p className="max-w-sm break-words text-xs text-admin-muted">{messagesErrorValue.message}</p>
+                    <p className="max-w-sm break-words text-v5-sm text-admin-muted">{messagesErrorValue.message}</p>
                   ) : null}
                   <button type="button" onClick={() => void refetchMessages()} className={adminGhostButtonClass}>
                     {tCommon('table.retry')}
@@ -494,7 +494,7 @@ export function AgentAiConversationsPanel({
               ) : (messages ?? []).length === 0 ? (
                 <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center">
                   <Inbox className="h-5 w-5 text-admin-muted" />
-                  <p className="text-sm text-admin-muted">{t('aiWorkspace.conversations.messagesEmpty')}</p>
+                  <p className="text-v5-base text-admin-muted">{t('aiWorkspace.conversations.messagesEmpty')}</p>
                 </div>
               ) : (
                 <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
@@ -512,7 +512,7 @@ export function AgentAiConversationsPanel({
                       >
                         <p
                           className={cn(
-                            'mb-1 flex items-center gap-1.5 text-xs font-medium text-admin-muted',
+                            'mb-1 flex items-center gap-1.5 text-v5-sm font-medium text-admin-muted',
                             isUser && 'justify-end',
                           )}
                         >
@@ -525,7 +525,7 @@ export function AgentAiConversationsPanel({
                         </p>
                         <div
                           className={cn(
-                            'w-fit max-w-full rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+                            'w-fit max-w-full rounded-2xl px-3.5 py-2.5 text-v5-base leading-relaxed',
                             isUser
                               ? 'rounded-br-md bg-admin-primary text-admin-on-primary'
                               : 'rounded-bl-md border border-admin bg-admin-surface',
@@ -543,7 +543,7 @@ export function AgentAiConversationsPanel({
                           item.agentMeta ? (
                             <AiRunMetaSummary meta={item.agentMeta} />
                           ) : (
-                            <p className="mt-1 text-xs leading-4 text-admin-muted">
+                            <p className="mt-1 text-v5-sm leading-4 text-admin-muted">
                               {t('aiWorkspace.conversations.noRunMeta')}
                             </p>
                           )

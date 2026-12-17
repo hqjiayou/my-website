@@ -49,14 +49,14 @@ export function AgentConfigMemoryPanel({ agentId }: { agentId: number }) {
 
   return (
     <div className="space-y-5" data-testid="studio-memory-panel">
-      <p className="text-sm text-admin-muted">{t('studio.build.capabilities.memoryIntro')}</p>
+      <p className="text-v5-base text-admin-muted">{t('studio.build.capabilities.memoryIntro')}</p>
 
       <fieldset className="space-y-2" disabled={!canUpdate || policyQuery.isPending || saveMutation.isPending}>
-        <legend className="mb-2 text-xs font-semibold text-admin">
+        <legend className="mb-2 text-v5-sm font-semibold text-admin">
           {t('studio.build.capabilities.memoryModeLegend')}
         </legend>
         {policyQuery.isError ? (
-          <p className="text-sm text-admin-danger">{t('studio.build.capabilities.memoryLoadFailed')}</p>
+          <p className="text-v5-base text-admin-danger">{t('studio.build.capabilities.memoryLoadFailed')}</p>
         ) : (
           MODES.map((mode) => {
             const checked = current === mode
@@ -77,8 +77,8 @@ export function AgentConfigMemoryPanel({ agentId }: { agentId: number }) {
                   className="admin-v4-radio mt-1"
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-admin">{t(memoryModeLabelKey(mode))}</span>
-                  <span className="block text-xs text-admin-muted">
+                  <span className="block text-v5-base font-medium text-admin">{t(memoryModeLabelKey(mode))}</span>
+                  <span className="block text-v5-sm text-admin-muted">
                     {t(`${memoryModeLabelKey(mode)}Hint`)}
                   </span>
                 </span>
@@ -87,26 +87,26 @@ export function AgentConfigMemoryPanel({ agentId }: { agentId: number }) {
           })
         )}
         {!canUpdate ? (
-          <p className="text-xs text-admin-muted">{t('studio.build.capabilities.memoryReadOnlyPermission')}</p>
+          <p className="text-v5-sm text-admin-muted">{t('studio.build.capabilities.memoryReadOnlyPermission')}</p>
         ) : null}
       </fieldset>
 
       <section className="space-y-1.5 rounded-md border border-admin px-3 py-2.5" data-testid="studio-memory-stats">
-        <h3 className="text-xs font-semibold text-admin">{t('studio.build.capabilities.memoryStatsTitle')}</h3>
+        <h3 className="text-v5-sm font-semibold text-admin">{t('studio.build.capabilities.memoryStatsTitle')}</h3>
         {summaryQuery.isPending ? (
-          <p className="text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+          <p className="text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
         ) : summaryQuery.isError || !summary ? (
-          <p className="text-sm text-admin-muted">{t('studio.build.capabilities.memoryLoadFailed')}</p>
+          <p className="text-v5-base text-admin-muted">{t('studio.build.capabilities.memoryLoadFailed')}</p>
         ) : (
           <>
-            <p className="text-sm tabular-nums text-admin">
+            <p className="text-v5-base tabular-nums text-admin">
               {t('studio.build.capabilities.memoryStats', {
                 count: summary.memoryCount,
                 users: summary.userCount,
               })}
             </p>
             {summary.lastCreatedAt ? (
-              <p className="text-xs text-admin-muted">
+              <p className="text-v5-sm text-admin-muted">
                 {t('studio.build.capabilities.memoryLastWrite', {
                   time: new Date(summary.lastCreatedAt).toLocaleString(i18n.language),
                 })}
@@ -114,10 +114,10 @@ export function AgentConfigMemoryPanel({ agentId }: { agentId: number }) {
             ) : null}
           </>
         )}
-        <p className="text-xs text-admin-muted">{t('studio.build.capabilities.memoryPrivacy')}</p>
+        <p className="text-v5-sm text-admin-muted">{t('studio.build.capabilities.memoryPrivacy')}</p>
       </section>
 
-      <p className="text-xs text-admin-muted">{t('studio.build.capabilities.memoryPublishHint')}</p>
+      <p className="text-v5-sm text-admin-muted">{t('studio.build.capabilities.memoryPublishHint')}</p>
     </div>
   )
 }

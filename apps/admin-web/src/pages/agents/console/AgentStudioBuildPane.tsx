@@ -49,7 +49,7 @@ function BuildSection({ title, action, children }: { title: string; action?: Rea
   return (
     <section className="space-y-2">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-[-0.1px] text-admin">{title}</h2>
+        <h2 className="text-v5-sm font-semibold tracking-[-0.1px] text-admin">{title}</h2>
         {action}
       </header>
       {children}
@@ -60,9 +60,9 @@ function BuildSection({ title, action, children }: { title: string; action?: Rea
 function ModeChip({ mode, label, detail }: { mode: AiChainMode; label: string; detail?: string }) {
   return (
     <span className="inline-flex min-w-0 max-w-full items-baseline gap-1.5">
-      <span className="shrink-0 text-v4-micro font-semibold uppercase tracking-[0.04em] text-admin-muted">{mode}</span>
-      <span className="min-w-0 truncate text-sm font-medium text-admin">{label}</span>
-      {detail ? <span className="hidden min-w-0 truncate text-xs text-admin-muted sm:inline">{detail}</span> : null}
+      <span className="shrink-0 text-v5-label font-semibold uppercase tracking-[0.04em] text-admin-muted">{mode}</span>
+      <span className="min-w-0 truncate text-v5-base font-medium text-admin">{label}</span>
+      {detail ? <span className="hidden min-w-0 truncate text-v5-sm text-admin-muted sm:inline">{detail}</span> : null}
     </span>
   )
 }
@@ -192,11 +192,11 @@ export function AgentStudioBuildPane() {
 
   let modelNode: ReactNode
   if (!canChain) {
-    modelNode = <p className="text-sm text-admin-muted">{t('studio.build.model.noPermission')}</p>
+    modelNode = <p className="text-v5-base text-admin-muted">{t('studio.build.model.noPermission')}</p>
   } else if (chainQuery.isPending || modelEntriesQuery.isPending) {
-    modelNode = <p className="text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+    modelNode = <p className="text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
   } else if (chainQuery.isError || modelEntriesQuery.isError) {
-    modelNode = <p className="text-sm text-danger-emphasis">{t('studio.build.model.loadFailed')}</p>
+    modelNode = <p className="text-v5-base text-danger-emphasis">{t('studio.build.model.loadFailed')}</p>
   } else {
     const segments = CHAIN_ORDER.map((mode) => {
       const ids = mode === 'KEY' ? chainQuery.data.keyEntryIds : chainQuery.data.cliEntryIds
@@ -254,7 +254,7 @@ export function AgentStudioBuildPane() {
           {canPrompt ? (
             <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink variant="studio" />
           ) : (
-            <p className="text-sm text-admin-muted">{t('aiWorkspace.noPermission')}</p>
+            <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
           )}
         </BuildSection>
 
@@ -268,8 +268,8 @@ export function AgentStudioBuildPane() {
               >
                 <Plug className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                  <span className="shrink-0 text-sm font-medium text-admin">{t('studio.build.capabilities.tools')}</span>
-                  <span className="min-w-0 truncate text-xs text-admin-muted" data-testid="studio-cap-tools-trail">
+                  <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.tools')}</span>
+                  <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-tools-trail">
                     {toolsTrail}
                   </span>
                 </span>
@@ -284,10 +284,10 @@ export function AgentStudioBuildPane() {
               >
                 <BookOpen className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                  <span className="shrink-0 text-sm font-medium text-admin">
+                  <span className="shrink-0 text-v5-base font-medium text-admin">
                     {t('studio.build.capabilities.knowledge')}
                   </span>
-                  <span className="min-w-0 truncate text-xs text-admin-muted" data-testid="studio-cap-knowledge-trail">
+                  <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-knowledge-trail">
                     {knowledgeTrail}
                   </span>
                 </span>
@@ -302,8 +302,8 @@ export function AgentStudioBuildPane() {
               >
                 <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                  <span className="shrink-0 text-sm font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
-                  <span className="min-w-0 truncate text-xs text-admin-muted" data-testid="studio-cap-memory-trail">
+                  <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
+                  <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-memory-trail">
                     {memoryTrail}
                   </span>
                 </span>

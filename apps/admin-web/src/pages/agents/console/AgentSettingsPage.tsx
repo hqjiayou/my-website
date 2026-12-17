@@ -77,8 +77,8 @@ export function AgentSettingsPage() {
 
         <section className="space-y-3">
           <div>
-            <h2 className="text-sm font-semibold text-admin">{t('workspace.settings.accessSection')}</h2>
-            <p className="mt-0.5 text-xs text-admin-muted">{t('workspace.settings.accessHint')}</p>
+            <h2 className="text-v5-base font-semibold text-admin">{t('workspace.settings.accessSection')}</h2>
+            <p className="mt-0.5 text-v5-sm text-admin-muted">{t('workspace.settings.accessHint')}</p>
           </div>
           <AgentAccessPage embedded />
         </section>
@@ -86,13 +86,13 @@ export function AgentSettingsPage() {
 
       <div className="space-y-4">
         <section className="rounded-xl border border-admin bg-admin-surface px-4 py-3">
-          <h2 className="text-sm font-semibold text-admin">{t('workspace.settings.advancedSection')}</h2>
+          <h2 className="text-v5-base font-semibold text-admin">{t('workspace.settings.advancedSection')}</h2>
           <ul className="mt-1 divide-y divide-border">
             {advanced.map((item) => (
               <li key={item.key}>
                 <Link
                   to={item.to}
-                  className="admin-focus-ring flex items-center justify-between gap-3 rounded-md py-2.5 text-sm font-medium text-admin transition hover:text-primary"
+                  className="admin-focus-ring flex items-center justify-between gap-3 rounded-md py-2.5 text-v5-base font-medium text-admin transition hover:text-primary"
                 >
                   <span>{t(item.labelKey)}</span>
                   <ChevronRight className="h-4 w-4 text-admin-muted" aria-hidden />
@@ -106,8 +106,8 @@ export function AgentSettingsPage() {
           <section className="space-y-3 rounded-xl border border-admin bg-admin-surface px-4 py-3">
             {canStatus ? (
               <div>
-                <h2 className="text-sm font-semibold text-admin">{t('workspace.settings.statusSection')}</h2>
-                <p className="mt-0.5 text-xs text-admin-muted">
+                <h2 className="text-v5-base font-semibold text-admin">{t('workspace.settings.statusSection')}</h2>
+                <p className="mt-0.5 text-v5-sm text-admin-muted">
                   {t(active ? 'workspace.settings.statusActiveHint' : 'workspace.settings.statusDisabledHint')}
                 </p>
               </div>
@@ -145,7 +145,7 @@ export function AgentSettingsPage() {
           size="s"
           danger={active}
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t(active ? 'list.messages.confirmDisable' : 'list.messages.confirmEnable', { name: site.agentName })}
           </p>
           <div className={adminFormActionsClass}>
@@ -172,7 +172,7 @@ export function AgentSettingsPage() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('list.messages.confirmDelete', { name: site.agentName })}</p>
+          <p className="text-v5-base text-admin">{t('list.messages.confirmDelete', { name: site.agentName })}</p>
           <div className={adminFormActionsClass}>
             <button type="button" className={adminSecondaryButtonClass} onClick={() => setDeleteOpen(false)}>
               {t('list.actions.cancel')}

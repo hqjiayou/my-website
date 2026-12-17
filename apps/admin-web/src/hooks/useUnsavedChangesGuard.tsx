@@ -68,7 +68,7 @@ export function useUnsavedChangesGuard() {
         size="s"
         danger
       >
-        <p className="text-sm text-admin">{t('unsavedChanges.body')}</p>
+        <p className="text-v5-base text-admin">{t('unsavedChanges.body')}</p>
         <div className={adminFormActionsClass}>
           <button type="button" className={adminSecondaryButtonClass} onClick={() => blocker.reset()}>
             {t('unsavedChanges.stay')}

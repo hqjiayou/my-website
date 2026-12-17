@@ -12,8 +12,8 @@ export function SkillCatalogItem({
   id,
   version,
   description,
-  titleClassName = 'font-mono text-xs font-medium text-admin',
-  descriptionClassName = 'mt-1 text-xs leading-5 text-admin-muted',
+  titleClassName = 'font-mono text-v5-sm font-medium text-admin',
+  descriptionClassName = 'mt-1 text-v5-sm leading-5 text-admin-muted',
   versionClassName = 'ml-1.5 font-normal text-admin-muted',
 }: {
   id: string

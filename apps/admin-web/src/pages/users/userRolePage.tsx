@@ -77,12 +77,12 @@ export function UserRolePage({
   const readOnly = isSelf || protectedUser
 
   if (!Number.isFinite(parsedUserId)) {
-    return <p className="text-sm text-muted-foreground">{t('roles.invalidId')}</p>
+    return <p className="text-v5-base text-muted-foreground">{t('roles.invalidId')}</p>
   }
 
   if (isRolesError || isUserError || isUserRolesError) {
     return (
-      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-sm text-danger-emphasis">
+      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-v5-base text-danger-emphasis">
         <p>
           {(rolesError instanceof Error && rolesError.message) ||
             (userError instanceof Error && userError.message) ||
@@ -105,7 +105,7 @@ export function UserRolePage({
   }
 
   if (isRolesPending || isUserPending || isUserRolesPending || !user || !userRoles) {
-    return <p className="text-sm text-muted-foreground">{t('roles.loading')}</p>
+    return <p className="text-v5-base text-muted-foreground">{t('roles.loading')}</p>
   }
 
   return (
@@ -212,7 +212,7 @@ function UserRoleEditor({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-card-muted"
+              className="rounded-lg border border-border px-3 py-2 text-v5-base text-foreground hover:bg-card-muted"
             >
               {t('roles.back')}
             </button>
@@ -221,29 +221,29 @@ function UserRoleEditor({
       )}
 
       {restrictionHint ? (
-        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
+        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
           {restrictionHint}
         </div>
       ) : null}
-      <p className="mb-4 text-sm text-admin-muted">{t('roles.cannotAssignSuperAdmin')}</p>
+      <p className="mb-4 text-v5-base text-admin-muted">{t('roles.cannotAssignSuperAdmin')}</p>
 
       <div>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           {embedded ? (
-            <p className="text-sm text-admin-muted">
+            <p className="text-v5-base text-admin-muted">
               {username ? t('roles.description', { username, userCode }) : t('roles.descriptionFallback')}
             </p>
           ) : (
             <div>
-              <h2 className="text-base font-semibold text-admin">{t('roles.title')}</h2>
-              <p className="mt-1 text-sm text-admin-muted">{t('roles.descriptionFallback')}</p>
+              <h2 className="text-v5-section font-semibold text-admin">{t('roles.title')}</h2>
+              <p className="mt-1 text-v5-base text-admin-muted">{t('roles.descriptionFallback')}</p>
             </div>
           )}
           {!readOnly && assignableRoles.length > 0 ? (
             <button
               type="button"
               onClick={() => toggleAll(!allSelected)}
-              className="text-sm text-admin underline-offset-2 hover:underline"
+              className="text-v5-base text-admin underline-offset-2 hover:underline"
             >
               {allSelected ? t('roles.clearAll') : t('roles.selectAll')}
             </button>
@@ -251,7 +251,7 @@ function UserRoleEditor({
         </div>
 
         {assignableRoles.length === 0 ? (
-          <p className="text-sm text-admin-muted">{t('roles.emptyRoles')}</p>
+          <p className="text-v5-base text-admin-muted">{t('roles.emptyRoles')}</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {assignableRoles.map((role) => (
@@ -273,14 +273,14 @@ function UserRoleEditor({
                   onChange={() => toggleCode(role.roleCode)}
                 />
                 <span>
-                  <span className="block text-sm font-medium text-admin">{role.roleName}</span>
-                  <span className="mt-0.5 block text-xs text-admin-muted">{role.roleCode}</span>
+                  <span className="block text-v5-base font-medium text-admin">{role.roleName}</span>
+                  <span className="mt-0.5 block text-v5-sm text-admin-muted">{role.roleCode}</span>
                 </span>
               </label>
             ))}
           </div>
         )}
-        {localError ? <p className="mt-3 text-xs text-danger-emphasis">{localError}</p> : null}
+        {localError ? <p className="mt-3 text-v5-sm text-danger-emphasis">{localError}</p> : null}
       </div>
 
       <div className={v5FormActionsClass}>

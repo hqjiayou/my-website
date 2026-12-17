@@ -86,7 +86,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
       <PermissionGate code={PERMISSION_CODES.agentCreate}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm text-admin">
+            <label className="block text-v5-base text-admin">
               <span className="font-medium">{t('create.fields.agentName')}</span>
               <input
                 className={`${adminFieldClass} mt-1.5`}
@@ -95,7 +95,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
                 onChange={(event) => setAgentName(event.target.value)}
               />
             </label>
-            <label className="block text-sm text-admin">
+            <label className="block text-v5-base text-admin">
               <span className="font-medium">{t('create.fields.agentCode')}</span>
               <input
                 className={`${adminFieldClass} mt-1.5`}
@@ -105,7 +105,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
               />
             </label>
           </div>
-          <label className="block text-sm text-admin">
+          <label className="block text-v5-base text-admin">
             <span className="font-medium">{t('create.fields.agentType')}</span>
             <Select
               className={`${adminFieldClass} mt-1.5`}
@@ -128,7 +128,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
               />
             ) : null}
           </label>
-          <label className="block text-sm text-admin">
+          <label className="block text-v5-base text-admin">
             <span className="font-medium">{t('create.fields.defaultDomain')}</span>
             <input
               className={`${adminFieldClass} mt-1.5`}
@@ -137,7 +137,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
               onChange={(event) => setDefaultDomain(event.target.value)}
             />
           </label>
-          <label className="block text-sm text-admin">
+          <label className="block text-v5-base text-admin">
             <span className="font-medium">{t('create.fields.agentDescription')}</span>
             <textarea
               className={`${adminFieldClass} mt-1.5`}

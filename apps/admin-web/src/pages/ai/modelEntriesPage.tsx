@@ -116,8 +116,8 @@ export function AiModelEntriesPage() {
             <ProxyStatusCard />
             <section>
               <div className="border-b border-admin-subtle px-0 py-3">
-                <h3 className="text-sm font-semibold text-admin">{t('proxyServices.usageKeysTitle')}</h3>
-                <p className="mt-1 text-xs text-admin-muted">{t('proxyServices.keysSectionHint')}</p>
+                <h3 className="text-v5-base font-semibold text-admin">{t('proxyServices.usageKeysTitle')}</h3>
+                <p className="mt-1 text-v5-sm text-admin-muted">{t('proxyServices.keysSectionHint')}</p>
               </div>
               <ProxyClientKeysPane createNonce={proxyCreateNonce} />
             </section>

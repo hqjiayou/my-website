@@ -115,16 +115,16 @@ export function RoleEditPage({
   })
 
   if (!isCreate && !Number.isFinite(parsedId)) {
-    return <p className="text-sm text-muted-foreground">{t('edit.invalidId')}</p>
+    return <p className="text-v5-base text-muted-foreground">{t('edit.invalidId')}</p>
   }
 
   if (!isCreate && isRolePending) {
-    return <p className="text-sm text-muted-foreground">{t('edit.loading')}</p>
+    return <p className="text-v5-base text-muted-foreground">{t('edit.loading')}</p>
   }
 
   if (!isCreate && isRoleError) {
     return (
-      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-sm text-danger-emphasis">
+      <div className="rounded-lg border border-danger/35 bg-danger-muted px-4 py-3 text-v5-base text-danger-emphasis">
         <p>{roleError instanceof Error ? roleError.message : t('edit.loadError')}</p>
         <button type="button" onClick={() => void refetch()} className="mt-2 underline">
           {t('edit.retry')}

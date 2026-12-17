@@ -74,7 +74,7 @@ export function AiTraceSpanTree({
   function renderSpan(span: AiAgentSpan, depth: number, isLast: boolean) {
     const kids = childrenOf(span.spanId)
     return (
-      <li key={span.spanId} className="text-xs">
+      <li key={span.spanId} className="text-v5-sm">
         <div className="flex justify-between gap-2" style={depth > 0 ? { paddingLeft: depth * 12 } : undefined}>
           <span className="flex min-w-0 items-center gap-1.5 truncate font-mono text-admin">
             {depth > 0 ? (
@@ -184,7 +184,7 @@ function AiTraceSpanIoBlock({ label, text, testId }: { label: string; text: stri
         </button>
       </div>
       <pre
-        className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-admin-surface-muted p-1.5 font-mono text-xs leading-snug text-admin"
+        className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-admin-surface-muted p-1.5 font-mono text-v5-sm leading-snug text-admin"
         data-testid={testId}
       >
         {text}
@@ -206,7 +206,7 @@ function AiTraceSpanIo({ span, indent }: { span: AiAgentSpan; indent: number }) 
   if (input == null && output == null && !omitted && !dropped && !expired) return null
   return (
     <details
-      className="mt-0.5 text-xs"
+      className="mt-0.5 text-v5-sm"
       style={indent ? { paddingLeft: indent } : undefined}
       data-testid="trace-span-io"
     >
@@ -250,10 +250,10 @@ function AiTraceSpanIo({ span, indent }: { span: AiAgentSpan; indent: number }) 
 export function AiRunUsageLine({ usage }: { usage: AiRunUsage }) {
   const { t } = useTranslation('sites')
   if (!usageHasAny(usage)) {
-    return <p className="font-mono text-xs text-admin-muted">{t('aiWorkspace.preview.run.notProvided')}</p>
+    return <p className="font-mono text-v5-sm text-admin-muted">{t('aiWorkspace.preview.run.notProvided')}</p>
   }
   return (
-    <p className="font-mono text-xs text-admin-muted">
+    <p className="font-mono text-v5-sm text-admin-muted">
       {t('aiWorkspace.runMeta.usage', {
         requests: usage.requests ?? '—',
         toolCalls: usage.toolCalls ?? '—',
@@ -274,14 +274,14 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {meta.bundle?.source === 'LIVE' && meta.bundle.revisionNo != null ? (
           <p
-            className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin"
+            className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-sm text-admin"
             data-testid="run-meta-bundle"
           >
             {t('aiWorkspace.runMeta.bundleLive', { revisionNo: meta.bundle.revisionNo })}
           </p>
         ) : meta.bundle?.source === 'WORKING_COPY' ? (
           <p
-            className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-xs text-admin"
+            className="rounded-md bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-sm text-admin"
             data-testid="run-meta-bundle"
           >
             {t('aiWorkspace.runMeta.bundleWorkingCopy')}
@@ -294,7 +294,7 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
           {meta.tools.map((tool, index) => (
             <li
               key={`${tool.name}-${index}`}
-              className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${
+              className={`rounded-md px-1.5 py-0.5 font-mono text-v5-sm ${
                 tool.ok ? 'bg-success-muted text-success-emphasis' : 'bg-danger-muted text-danger-emphasis'
               }`}
               title={t(`aiWorkspace.preview.run.toolState.${tool.ok ? 'ok' : 'failed'}`)}
@@ -306,7 +306,7 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
       ) : null}
       {historySpans.length && meta.trace ? (
         <div className="pt-1">
-          <p className="mb-1 text-xs text-admin-muted">{t('aiWorkspace.runMeta.traceTree')}</p>
+          <p className="mb-1 text-v5-sm text-admin-muted">{t('aiWorkspace.runMeta.traceTree')}</p>
           <AiTraceSpanTree trace={meta.trace} />
         </div>
       ) : null}
@@ -317,29 +317,29 @@ export function AiRunMetaSummary({ meta }: { meta: AiRunMeta }) {
       meta.mode ? (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           {meta.skillsApplied.length ? (
-            <p className="text-xs text-admin-muted">
+            <p className="text-v5-sm text-admin-muted">
               {t('aiWorkspace.runMeta.skills', { ids: meta.skillsApplied.join(', ') })}
             </p>
           ) : null}
           {meta.model ? (
-            <p className="font-mono text-xs text-admin-muted">
+            <p className="font-mono text-v5-sm text-admin-muted">
               {t('aiWorkspace.runMeta.modelActual', { model: meta.model })}
             </p>
           ) : null}
           {meta.requestedModel && meta.model && modelPartOfSpec(meta.requestedModel) !== meta.model ? (
-            <p className="font-mono text-xs text-admin-muted">
+            <p className="font-mono text-v5-sm text-admin-muted">
               {t('aiWorkspace.runMeta.modelRequested', { model: meta.requestedModel })}
             </p>
           ) : null}
           {meta.mode ? (
-            <p className="text-xs text-admin-muted">{t('aiWorkspace.runMeta.mode', { mode: meta.mode })}</p>
+            <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.runMeta.mode', { mode: meta.mode })}</p>
           ) : null}
         </div>
       ) : null}
       {meta.citations?.length ? (
         <ul className="space-y-0.5">
           {meta.citations.map((citation, index) => (
-            <li key={`${citation.sourceId}-${citation.chunkIndex}-${index}`} className="text-xs text-admin-muted">
+            <li key={`${citation.sourceId}-${citation.chunkIndex}-${index}`} className="text-v5-sm text-admin-muted">
               {t('aiWorkspace.runMeta.citation', {
                 n: citation.cite ?? index + 1,
                 title: citation.title || citation.sourceId,

@@ -44,20 +44,20 @@ export function AgentConfigSectionShell({
             {showTitle ? (
               <h2
                 data-testid="agent-config-page-title"
-                className="text-v4-title font-semibold tracking-[-0.25px] text-admin"
+                className="text-v5-title font-semibold tracking-[-0.25px] text-admin"
               >
                 {title}
               </h2>
             ) : null}
-            {summary ? <span className="text-xs text-admin-muted">{summary}</span> : null}
-            {showDescription ? <p className="basis-full text-xs text-admin-muted">{description}</p> : null}
+            {summary ? <span className="text-v5-sm text-admin-muted">{summary}</span> : null}
+            {showDescription ? <p className="basis-full text-v5-sm text-admin-muted">{description}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {action}
             {editState && editState !== 'clean' && editStateLabel ? (
               <span
                 className={cn(
-                  'sticky top-2 z-[1] shrink-0 rounded-md px-2.5 py-1 text-xs font-medium',
+                  'sticky top-2 z-[1] shrink-0 rounded-md px-2.5 py-1 text-v5-sm font-medium',
                   editState === 'dirty' && 'bg-warning-muted text-warning-emphasis',
                   editState === 'saving' && 'bg-info-muted text-info-emphasis',
                   editState === 'saved' && 'bg-success-muted text-success-emphasis',

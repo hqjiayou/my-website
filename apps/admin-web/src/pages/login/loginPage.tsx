@@ -29,7 +29,7 @@ type LoginFormValues = z.infer<ReturnType<typeof createLoginSchema>>
 
 /** V4 表单控件：44 高（触控目标）、6px 圆角、走 admin token；焦点环用全站 admin-focus-ring。 */
 const LOGIN_FIELD_CLASS =
-  'admin-focus-ring h-11 w-full rounded-md border border-admin bg-admin-surface pl-3 text-sm text-admin outline-none transition placeholder:text-admin-muted focus:border-primary aria-[invalid=true]:border-danger'
+  'admin-focus-ring h-11 w-full rounded-md border border-admin bg-admin-surface pl-3 text-v5-base text-admin outline-none transition placeholder:text-admin-muted focus:border-primary aria-[invalid=true]:border-danger'
 
 const LOGIN_ICON_BUTTON_CLASS =
   'admin-focus-ring inline-flex h-11 w-11 items-center justify-center rounded-md text-admin-muted transition hover:text-admin'
@@ -96,17 +96,17 @@ export function LoginPage() {
         data-testid="login-card"
       >
         <div className="mb-7">
-          <p className="flex items-center gap-2 text-v4-xs font-medium uppercase tracking-wide text-admin-muted">
+          <p className="flex items-center gap-2 text-v5-label font-medium uppercase tracking-wide text-admin-muted">
             <span className="inline-block h-[18px] w-[18px] rounded-v4-xs bg-primary" aria-hidden />
             {t('kicker')}
           </p>
-          <h1 className="mt-3 text-xl font-semibold tracking-tight text-admin">{t('title')}</h1>
-          <p className="mt-1.5 text-sm text-admin-muted">{t('description')}</p>
+          <h1 className="mt-3 text-v5-title font-semibold tracking-tight text-admin">{t('title')}</h1>
+          <p className="mt-1.5 text-v5-base text-admin-muted">{t('description')}</p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div>
-            <label htmlFor="username" className="mb-1.5 block text-v4-base font-medium text-admin">
+            <label htmlFor="username" className="mb-1.5 block text-v5-base font-medium text-admin">
               {t('fields.username')}
             </label>
             <div className="relative">
@@ -129,11 +129,11 @@ export function LoginPage() {
                 </button>
               ) : null}
             </div>
-            {errors.username ? <p className="mt-1.5 text-xs text-danger-emphasis">{errors.username.message}</p> : null}
+            {errors.username ? <p className="mt-1.5 text-v5-sm text-danger-emphasis">{errors.username.message}</p> : null}
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-v4-base font-medium text-admin">
+            <label htmlFor="password" className="mb-1.5 block text-v5-base font-medium text-admin">
               {t('fields.password')}
             </label>
             <div className="relative">
@@ -166,10 +166,10 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
-            {errors.password ? <p className="mt-1.5 text-xs text-danger-emphasis">{errors.password.message}</p> : null}
+            {errors.password ? <p className="mt-1.5 text-v5-sm text-danger-emphasis">{errors.password.message}</p> : null}
           </div>
 
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-admin-muted">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-v5-base text-admin-muted">
             <input type="checkbox" className="admin-check" {...register('rememberUsername')} />
             <span>{t('fields.rememberUsername')}</span>
           </label>
@@ -177,7 +177,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="admin-focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-md bg-admin-primary px-4 text-sm font-medium text-admin-on-primary transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+            className="admin-focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-md bg-admin-primary px-4 text-v5-base font-medium text-admin-on-primary transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? <Spinner /> : null}
             {submitting ? t('actions.submitting') : t('actions.submit')}

@@ -450,7 +450,7 @@ export function AgentAiKnowledgePanel({
           <div>
             <div>{item.title}</div>
             {item.originalFilename ? (
-              <div className="text-xs text-admin-muted">
+              <div className="text-v5-sm text-admin-muted">
                 {item.originalFilename}
                 {item.sourceFormat ? ` · ${item.sourceFormat}` : ''}
                 {item.fileSizeBytes != null ? ` · ${formatFileSize(item.fileSizeBytes)}` : ''}
@@ -484,12 +484,12 @@ export function AgentAiKnowledgePanel({
               })}
             </span>
             {item.indexStale ? (
-              <span className="ml-2 rounded bg-warning/[0.12] px-1.5 py-0.5 text-xs font-medium text-warning-emphasis">
+              <span className="ml-2 rounded bg-warning/[0.12] px-1.5 py-0.5 text-v5-sm font-medium text-warning-emphasis">
                 {t('aiWorkspace.knowledge.indexStale')}
               </span>
             ) : null}
             {(item.unevaluatedFormulaCount ?? 0) > 0 ? (
-              <span className="ml-2 rounded bg-warning/[0.12] px-1.5 py-0.5 text-xs font-medium text-warning-emphasis">
+              <span className="ml-2 rounded bg-warning/[0.12] px-1.5 py-0.5 text-v5-sm font-medium text-warning-emphasis">
                 {t('aiWorkspace.knowledge.unevaluatedFormulas')}
               </span>
             ) : null}
@@ -510,19 +510,19 @@ export function AgentAiKnowledgePanel({
               <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
                 <button
                   type="button"
-                  className="text-sm underline"
+                  className="text-v5-base underline"
                   onClick={() => void openEditor(item.id)}
                 >
                   {t('aiWorkspace.knowledge.edit')}
                 </button>
               </PermissionGate>
             ) : (
-              <span className="text-xs text-admin-muted">{t('aiWorkspace.knowledge.sharedBadge')}</span>
+              <span className="text-v5-sm text-admin-muted">{t('aiWorkspace.knowledge.sharedBadge')}</span>
             )}
             {item.hasOriginal ? (
               <button
                 type="button"
-                className="text-sm underline"
+                className="text-v5-base underline"
                 onClick={() => {
                   void aiApi
                     .getKnowledgeDocumentFile(agentId, item.id)
@@ -539,7 +539,7 @@ export function AgentAiKnowledgePanel({
               <PermissionGate code={PERMISSION_CODES.aiKbUpdate}>
                 <button
                   type="button"
-                  className="text-sm underline"
+                  className="text-v5-base underline"
                   disabled={reindexMutation.isPending}
                   onClick={() => reindexMutation.mutate(item.id)}
                 >
@@ -551,7 +551,7 @@ export function AgentAiKnowledgePanel({
               <PermissionGate code={PERMISSION_CODES.aiKbDelete}>
                 <button
                   type="button"
-                  className="text-sm text-danger-emphasis underline"
+                  className="text-v5-base text-danger-emphasis underline"
                   onClick={() => setDeletingDoc(item)}
                 >
                   {t('aiWorkspace.knowledge.delete')}
@@ -585,12 +585,12 @@ export function AgentAiKnowledgePanel({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-admin bg-card-muted/50 px-3 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {lockedBaseId == null ? (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="shrink-0 text-xs font-medium text-admin-muted">
+            <label className="flex items-center gap-2 text-v5-base">
+              <span className="shrink-0 text-v5-sm font-medium text-admin-muted">
                 {t('aiWorkspace.knowledge.baseLabel')}
               </span>
               <Select
-                className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
+                className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-v5-base"
                 value={selectedBaseId == null ? '' : String(selectedBaseId)}
                 onChange={(event) => {
                   setSelectedBaseId(event.target.value === '' ? null : Number(event.target.value))
@@ -613,7 +613,7 @@ export function AgentAiKnowledgePanel({
             </label>
           ) : null}
           <Select
-            className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-sm"
+            className="rounded-lg border border-admin bg-admin-surface px-2.5 py-1.5 text-v5-base"
             value={filters.status}
             onChange={(event) =>
               setFilters((prev) => ({
@@ -631,7 +631,7 @@ export function AgentAiKnowledgePanel({
             ))}
           </Select>
           {viewingShared ? (
-            <span className="text-xs text-warning-emphasis">{t('aiWorkspace.knowledge.sharedReadOnly')}</span>
+            <span className="text-v5-sm text-warning-emphasis">{t('aiWorkspace.knowledge.sharedReadOnly')}</span>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -644,7 +644,7 @@ export function AgentAiKnowledgePanel({
               ) : (
                 <span className="flex items-center gap-1">
                   <input
-                    className="w-36 rounded-lg border border-admin px-2 py-1.5 text-sm"
+                    className="w-36 rounded-lg border border-admin px-2 py-1.5 text-v5-base"
                     value={newBaseName}
                     onChange={(event) => setNewBaseName(event.target.value)}
                     placeholder={t('aiWorkspace.knowledge.baseNamePlaceholder')}
@@ -687,7 +687,7 @@ export function AgentAiKnowledgePanel({
             <PermissionGate code={PERMISSION_CODES.aiKbDelete}>
               <button
                 type="button"
-                className="rounded-lg border border-danger/35 px-3 py-1.5 text-sm text-danger-emphasis disabled:opacity-50"
+                className="rounded-lg border border-danger/35 px-3 py-1.5 text-v5-base text-danger-emphasis disabled:opacity-50"
                 disabled={deleteBaseMutation.isPending}
                 onClick={() => setDeletingBase({ id: selectedBase.id, name: selectedBase.name })}
               >
@@ -698,7 +698,7 @@ export function AgentAiKnowledgePanel({
         </div>
       </div>
 
-      <p className="text-xs text-admin-muted">
+      <p className="text-v5-sm text-admin-muted">
         {uploadBusy ? t('aiWorkspace.knowledge.uploading') : t('aiWorkspace.knowledge.dropHint')}
       </p>
 
@@ -739,12 +739,12 @@ export function AgentAiKnowledgePanel({
             }}
           >
             {(editor.unevaluatedFormulaCount ?? 0) > 0 ? (
-              <p className="rounded-lg bg-warning-muted px-3 py-2 text-sm text-warning-emphasis">
+              <p className="rounded-lg bg-warning-muted px-3 py-2 text-v5-base text-warning-emphasis">
                 {t('aiWorkspace.knowledge.unevaluatedFormulas')}
               </p>
             ) : null}
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-admin-muted">
+              <span className="text-v5-sm font-medium text-admin-muted">
                 {t('aiWorkspace.knowledge.titleLabel')}
               </span>
               <input
@@ -756,11 +756,11 @@ export function AgentAiKnowledgePanel({
               />
             </label>
             <label className="flex min-h-0 flex-1 flex-col space-y-1.5">
-              <span className="text-xs font-medium text-admin-muted">
+              <span className="text-v5-sm font-medium text-admin-muted">
                 {t('aiWorkspace.knowledge.contentLabel')}
               </span>
               <textarea
-                className={`${adminFieldClass} min-h-[24rem] flex-1 resize-y font-mono text-v4-base leading-6`}
+                className={`${adminFieldClass} min-h-[24rem] flex-1 resize-y font-mono text-v5-base leading-6`}
                 value={editor.content}
                 onChange={(event) => setEditor({ ...editor, content: event.target.value })}
                 required
@@ -768,7 +768,7 @@ export function AgentAiKnowledgePanel({
             </label>
             {editor.mode === 'edit' ? (
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-admin-muted">
+                <span className="text-v5-sm font-medium text-admin-muted">
                   {t('aiWorkspace.knowledge.allStatus')}
                 </span>
                 <Select
@@ -815,11 +815,11 @@ export function AgentAiKnowledgePanel({
           size="l"
         >
           <form className="flex min-h-0 flex-col gap-4" onSubmit={onUploadSubmit}>
-            <p className="text-xs leading-relaxed text-admin-muted">
+            <p className="text-v5-sm leading-relaxed text-admin-muted">
               {t('aiWorkspace.knowledge.uploadHint')}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-admin-muted">
+              <span className="text-v5-sm font-medium text-admin-muted">
                 {t('aiWorkspace.knowledge.uploadModeLabel')}
               </span>
               {(['CLI', 'KEY'] as const).map((value) => (
@@ -830,8 +830,8 @@ export function AgentAiKnowledgePanel({
                   disabled={uploadBusy}
                   className={
                     uploadMode === value
-                      ? 'rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground'
-                      : 'rounded-lg border border-admin bg-admin-surface px-3 py-1.5 text-xs font-medium text-admin'
+                      ? 'rounded-lg bg-primary px-3 py-1.5 text-v5-sm font-medium text-primary-foreground'
+                      : 'rounded-lg border border-admin bg-admin-surface px-3 py-1.5 text-v5-sm font-medium text-admin'
                   }
                   onClick={() => chooseUploadMode(value)}
                 >
@@ -839,7 +839,7 @@ export function AgentAiKnowledgePanel({
                 </button>
               ))}
             </div>
-            <p className="text-xs leading-relaxed text-admin-muted">
+            <p className="text-v5-sm leading-relaxed text-admin-muted">
               {t('aiWorkspace.knowledge.uploadTranscribeHint')}
             </p>
             <input
@@ -853,12 +853,12 @@ export function AgentAiKnowledgePanel({
             <button
               type="button"
               disabled={uploadBusy}
-              className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin bg-card-muted/40 px-4 py-8 text-sm transition hover:border-ring/50 hover:bg-admin-surface-muted disabled:opacity-50"
+              className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin bg-card-muted/40 px-4 py-8 text-v5-base transition hover:border-ring/50 hover:bg-admin-surface-muted disabled:opacity-50"
               onClick={() => uploadInputRef.current?.click()}
             >
               <FileUp className="size-6 text-admin-muted" aria-hidden />
               <span className="font-medium text-admin">{t('aiWorkspace.knowledge.chooseFile')}</span>
-              <span className="text-xs text-admin-muted">{t('aiWorkspace.knowledge.queueHint')}</span>
+              <span className="text-v5-sm text-admin-muted">{t('aiWorkspace.knowledge.queueHint')}</span>
             </button>
 
             {uploadItems.length > 0 ? (
@@ -867,7 +867,7 @@ export function AgentAiKnowledgePanel({
                   <li
                     key={item.id}
                     className={cn(
-                      'flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm',
+                      'flex items-start gap-3 rounded-lg border px-3 py-2.5 text-v5-base',
                       uploadRowClass(item.status),
                     )}
                   >
@@ -885,11 +885,11 @@ export function AgentAiKnowledgePanel({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="truncate font-medium text-admin">{item.file.name}</span>
-                        <span className="shrink-0 text-xs text-admin-muted">
+                        <span className="shrink-0 text-v5-sm text-admin-muted">
                           {formatFileSize(item.file.size)}
                         </span>
                       </div>
-                      <p className={cn('mt-0.5 text-xs', uploadStatusClass(item.status))}>
+                      <p className={cn('mt-0.5 text-v5-sm', uploadStatusClass(item.status))}>
                         {item.fieldError === 'extension'
                           ? t('aiWorkspace.knowledge.invalidExtension')
                           : item.fieldError === 'size'
@@ -912,14 +912,14 @@ export function AgentAiKnowledgePanel({
                 ))}
               </ul>
             ) : (
-              <p className="rounded-lg border border-admin bg-card-muted/30 px-3 py-6 text-center text-sm text-admin-muted">
+              <p className="rounded-lg border border-admin bg-card-muted/30 px-3 py-6 text-center text-v5-base text-admin-muted">
                 {t('aiWorkspace.knowledge.queueEmpty')}
               </p>
             )}
 
             {singleQueued ? (
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-admin-muted">
+                <span className="text-v5-sm font-medium text-admin-muted">
                   {t('aiWorkspace.knowledge.titleLabel')}
                 </span>
                 <input
@@ -968,7 +968,7 @@ export function AgentAiKnowledgePanel({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('aiWorkspace.knowledge.confirmDelete', { title: deletingDoc.title })}
           </p>
           <div className={adminFormActionsClass}>
@@ -1000,7 +1000,7 @@ export function AgentAiKnowledgePanel({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('aiWorkspace.knowledge.baseDeleteConfirm', { name: deletingBase.name })}
           </p>
           <div className={adminFormActionsClass}>

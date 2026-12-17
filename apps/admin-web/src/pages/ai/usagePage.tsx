@@ -185,7 +185,7 @@ export function AiUsagePage() {
 
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium uppercase tracking-wide text-admin-muted">{t('usage.filterSource')}</p>
+          <p className="text-v5-sm font-medium uppercase tracking-wide text-admin-muted">{t('usage.filterSource')}</p>
           <FilterTabs
             tabs={[
               { key: 'ALL', label: t('usage.sourceAll') },
@@ -198,7 +198,7 @@ export function AiUsagePage() {
           />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium uppercase tracking-wide text-admin-muted">{t('usage.filterDays')}</p>
+          <p className="text-v5-sm font-medium uppercase tracking-wide text-admin-muted">{t('usage.filterDays')}</p>
           <FilterTabs
             tabs={DAYS_OPTIONS.map((option) => ({ key: option, label: t('usage.daysValue', { days: option }) }))}
             activeKey={days}
@@ -213,7 +213,7 @@ export function AiUsagePage() {
           className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3"
         >
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+          <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {t('usage.refreshFailed')}
           </p>
           <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void refetch()}>
@@ -280,8 +280,8 @@ export function AiUsagePage() {
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <article className="rounded-xl border border-admin bg-admin-surface p-5">
-      <p className="text-xs text-admin-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums text-admin">{value}</p>
+      <p className="text-v5-sm text-admin-muted">{label}</p>
+      <p className="mt-1 text-v5-display font-semibold tabular-nums text-admin">{value}</p>
     </article>
   )
 }
@@ -301,8 +301,8 @@ function UsageSection({
     <section className="space-y-2 pt-2">
       <div className="flex items-center gap-2">
         <Icon className="h-4.5 w-4.5 text-admin-muted" />
-        <h2 className="text-base font-semibold text-admin">{title}</h2>
-        {hint ? <span className="text-xs text-admin-muted">{hint}</span> : null}
+        <h2 className="text-v5-section font-semibold text-admin">{title}</h2>
+        {hint ? <span className="text-v5-sm text-admin-muted">{hint}</span> : null}
       </div>
       {children}
     </section>

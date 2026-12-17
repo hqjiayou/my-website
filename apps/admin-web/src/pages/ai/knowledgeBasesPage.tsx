@@ -369,7 +369,7 @@ export function AiKnowledgeBasesPage() {
       />
 
       {conflicts ? (
-        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-sm text-warning-emphasis">
+        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
           <p>{t('knowledgeBases.reembed.conflicts')}</p>
           <ul className="mt-2 list-disc pl-5">
             {conflicts.map((conflict) => (
@@ -381,7 +381,7 @@ export function AiKnowledgeBasesPage() {
         </div>
       ) : null}
       {result ? (
-        <div className="mb-4 rounded-lg border border-admin bg-admin-surface px-4 py-3 text-sm text-admin">
+        <div className="mb-4 rounded-lg border border-admin bg-admin-surface px-4 py-3 text-v5-base text-admin">
           <p>{t('knowledgeBases.reembed.usage')}</p>
           <p className="mt-2">
             {t('knowledgeBases.reembed.sites')} {result.sites}
@@ -433,13 +433,13 @@ export function AiKnowledgeBasesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin px-4 py-3">
             <button
               type="button"
-              className="flex items-center gap-2 text-sm font-semibold text-danger-emphasis"
+              className="flex items-center gap-2 text-v5-base font-semibold text-danger-emphasis"
               onClick={() => setFailuresOpen((open) => !open)}
             >
               {failuresOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
               <span className="h-2 w-2 rounded-full bg-danger" aria-hidden />
               {t('knowledgeBases.overview.recentFailures')}
-              <span className="text-xs font-normal text-admin-muted tabular-nums">
+              <span className="text-v5-sm font-normal text-admin-muted tabular-nums">
                 {overview.recentFailures.length}
               </span>
             </button>
@@ -467,14 +467,14 @@ export function AiKnowledgeBasesPage() {
                     <FileText className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-admin">{failure.title}</div>
+                    <div className="truncate text-v5-base font-semibold text-admin">{failure.title}</div>
                     {failure.indexError ? (
-                      <div className="truncate text-xs text-danger-emphasis" title={failure.indexError}>
+                      <div className="truncate text-v5-sm text-danger-emphasis" title={failure.indexError}>
                         {failure.indexError}
                       </div>
                     ) : null}
                   </div>
-                  <span className="shrink-0 rounded-full bg-admin-surface-muted px-2 py-0.5 text-xs text-admin-muted">
+                  <span className="shrink-0 rounded-full bg-admin-surface-muted px-2 py-0.5 text-v5-sm text-admin-muted">
                     {failure.agentName ?? `#${failure.agentId}`}
                   </span>
                 </div>
@@ -488,7 +488,7 @@ export function AiKnowledgeBasesPage() {
         <div className="mb-4">
           <button
             type="button"
-            className="flex items-center gap-1 text-xs font-medium text-admin-muted transition hover:text-admin"
+            className="flex items-center gap-1 text-v5-sm font-medium text-admin-muted transition hover:text-admin"
             onClick={() => setOverviewOpen((open) => !open)}
           >
             {overviewOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -541,7 +541,7 @@ export function AiKnowledgeBasesPage() {
             <div className="m-2 flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-muted px-3 py-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-emphasis" aria-hidden />
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-danger-emphasis">
+                <p className="text-v5-base text-danger-emphasis">
                   {basesQuery.error instanceof Error
                     ? basesQuery.error.message
                     : t('knowledgeBases.loadFailed')}
@@ -556,7 +556,7 @@ export function AiKnowledgeBasesPage() {
               </div>
             </div>
           ) : filteredBases.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-admin-muted">
+            <p className="px-3 py-8 text-center text-v5-base text-admin-muted">
               {bases.length === 0 ? t('knowledgeBases.empty') : t('knowledgeBases.searchEmpty')}
             </p>
           ) : (
@@ -585,7 +585,7 @@ export function AiKnowledgeBasesPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-sm font-medium">{base.name}</span>
+                        <span className="truncate text-v5-base font-medium">{base.name}</span>
                         {base.isDefault ? (
                           <StatusTag
                             status="DEFAULT"
@@ -594,7 +594,7 @@ export function AiKnowledgeBasesPage() {
                           />
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-admin-muted">
+                      <span className="mt-0.5 block truncate text-v5-sm text-admin-muted">
                         {base.ownerAgentName ?? `#${base.agentId}`}
                         {' · '}
                         {t('knowledgeBases.bases.documents')} {base.documentCount}
@@ -620,8 +620,8 @@ export function AiKnowledgeBasesPage() {
               <span className="admin-empty-mark">
                 <BookOpen className="h-6 w-6" aria-hidden />
               </span>
-              <p className="text-sm font-medium text-admin">{t('knowledgeBases.noSelection')}</p>
-              <p className="text-xs text-admin-muted">{t('knowledgeBases.noSelectionHint')}</p>
+              <p className="text-v5-base font-medium text-admin">{t('knowledgeBases.noSelection')}</p>
+              <p className="text-v5-sm text-admin-muted">{t('knowledgeBases.noSelectionHint')}</p>
               {canCreate ? (
                 <button type="button" className={cn(v5PrimaryButtonClass, 'mt-2')} onClick={openCreate}>
                   <Plus className="h-4 w-4" aria-hidden />
@@ -635,7 +635,7 @@ export function AiKnowledgeBasesPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-semibold text-admin">{resolvedBase.name}</h2>
+                      <h2 className="truncate text-v5-section font-semibold text-admin">{resolvedBase.name}</h2>
                       {resolvedBase.isDefault ? (
                         <StatusTag
                           status="DEFAULT"
@@ -644,7 +644,7 @@ export function AiKnowledgeBasesPage() {
                         />
                       ) : null}
                     </div>
-                    <p className="mt-1 text-xs text-admin-muted">
+                    <p className="mt-1 text-v5-sm text-admin-muted">
                       {t('knowledgeBases.bases.owner')}{' '}
                       {resolvedBase.ownerAgentName ?? `#${resolvedBase.agentId}`}
                       {' · '}
@@ -712,9 +712,9 @@ export function AiKnowledgeBasesPage() {
           onClose={closeCreate}
           size="s"
         >
-          <p className="mb-3 text-sm text-admin-muted">{t('knowledgeBases.create.hint')}</p>
+          <p className="mb-3 text-v5-base text-admin-muted">{t('knowledgeBases.create.hint')}</p>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.create.name')}</span>
+            <span className="text-v5-sm font-medium text-admin-muted">{t('knowledgeBases.create.name')}</span>
             <input
               className={v5BlockFieldClass}
               value={createName}
@@ -724,16 +724,16 @@ export function AiKnowledgeBasesPage() {
             />
           </label>
           <div className="mt-3 space-y-1.5">
-            <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.create.owner')}</span>
+            <span className="text-v5-sm font-medium text-admin-muted">{t('knowledgeBases.create.owner')}</span>
             {sitesQuery.isPending ? (
-              <div className="flex items-center gap-2 rounded-lg border border-admin px-3 py-2.5 text-sm text-admin-muted">
+              <div className="flex items-center gap-2 rounded-lg border border-admin px-3 py-2.5 text-v5-base text-admin-muted">
                 <Spinner />
               </div>
             ) : sitesQuery.isError ? (
               <div className="flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-muted px-3 py-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-emphasis" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-danger-emphasis">{t('knowledgeBases.create.ownerLoadFailed')}</p>
+                  <p className="text-v5-base text-danger-emphasis">{t('knowledgeBases.create.ownerLoadFailed')}</p>
                   <button
                     type="button"
                     className={cn(v5SecondaryButtonClass, 'mt-2')}
@@ -744,12 +744,12 @@ export function AiKnowledgeBasesPage() {
                 </div>
               </div>
             ) : sites.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-admin px-3 py-2.5 text-sm text-admin-muted">
+              <p className="rounded-lg border border-dashed border-admin px-3 py-2.5 text-v5-base text-admin-muted">
                 {t('knowledgeBases.create.noOwners')}
               </p>
             ) : (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-admin px-3 py-2.5">
-                <span className="min-w-0 flex-1 truncate text-sm text-admin">
+                <span className="min-w-0 flex-1 truncate text-v5-base text-admin">
                   {selectedOwner
                     ? selectedOwner.agentName
                     : t('knowledgeBases.create.pickOwner')}
@@ -810,7 +810,7 @@ export function AiKnowledgeBasesPage() {
             cell: (site) => (
               <div>
                 <div className="font-medium text-admin">{site.agentName}</div>
-                <div className="text-xs text-admin-muted">{site.agentCode}</div>
+                <div className="text-v5-sm text-admin-muted">{site.agentCode}</div>
               </div>
             ),
           },
@@ -831,7 +831,7 @@ export function AiKnowledgeBasesPage() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('knowledgeBases.delete.confirm', { name: deletingBase.name })}
           </p>
           <div className={v5FormActionsClass}>
@@ -859,7 +859,7 @@ export function AiKnowledgeBasesPage() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('knowledgeBases.reembed.confirm')}</p>
+          <p className="text-v5-base text-admin">{t('knowledgeBases.reembed.confirm')}</p>
           <div className={v5FormActionsClass}>
             <button
               type="button"
@@ -889,7 +889,7 @@ export function AiKnowledgeBasesPage() {
           size="s"
           danger
         >
-          <p className="text-sm text-admin">{t('knowledgeBases.overview.retryConfirm')}</p>
+          <p className="text-v5-base text-admin">{t('knowledgeBases.overview.retryConfirm')}</p>
           <div className={v5FormActionsClass}>
             <button
               type="button"
@@ -959,15 +959,15 @@ function SpaceLinksPanel({
 
   return (
     <div className="rounded-xl border border-admin bg-admin-surface p-4">
-      <p className="text-xs text-admin-muted">{t('knowledgeBases.bases.hint')}</p>
+      <p className="text-v5-sm text-admin-muted">{t('knowledgeBases.bases.hint')}</p>
       <div className="mt-3 space-y-2">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-admin px-3 py-2.5">
-          <span className="text-xs font-medium text-admin-muted">{t('knowledgeBases.bases.owner')}</span>
-          <span className="text-sm text-admin">{base.ownerAgentName ?? `#${base.agentId}`}</span>
+          <span className="text-v5-sm font-medium text-admin-muted">{t('knowledgeBases.bases.owner')}</span>
+          <span className="text-v5-base text-admin">{base.ownerAgentName ?? `#${base.agentId}`}</span>
           <StatusTag status="info" tone="info" label={t('knowledgeBases.bases.ownerBadge')} />
         </div>
         {base.linkedAgentIds.length === 0 ? (
-          <p className="px-1 py-2 text-sm text-admin-muted">{t('knowledgeBases.bases.noneLinked')}</p>
+          <p className="px-1 py-2 text-v5-base text-admin-muted">{t('knowledgeBases.bases.noneLinked')}</p>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-admin">
             {base.linkedAgentIds.map((linkedAgentId) => (
@@ -976,8 +976,8 @@ function SpaceLinksPanel({
                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-admin">{agentName(linkedAgentId)}</div>
-                  <div className="text-xs text-admin-muted">{t('knowledgeBases.bases.subscriber')}</div>
+                  <div className="text-v5-base font-medium text-admin">{agentName(linkedAgentId)}</div>
+                  <div className="text-v5-sm text-admin-muted">{t('knowledgeBases.bases.subscriber')}</div>
                 </div>
                 {canUpdate ? (
                   <button
@@ -1032,7 +1032,7 @@ function SpaceLinksPanel({
           size="s"
           danger
         >
-          <p className="text-sm text-admin">
+          <p className="text-v5-base text-admin">
             {t('knowledgeBases.bases.unlinkConfirm', {
               name: unlinkTarget.name,
               base: base.name,

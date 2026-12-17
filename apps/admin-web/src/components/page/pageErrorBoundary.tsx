@@ -26,7 +26,7 @@ function PageCrash({ error, onRetry, fullScreen }: { error: unknown; onRetry: ()
       onRetry={onRetry}
       retryLabel={t('errorPage.retry')}
       action={
-        <Link to={ROUTES.apps.sites} className="text-sm text-admin-muted underline-offset-4 hover:underline">
+        <Link to={ROUTES.apps.sites} className="text-v5-base text-admin-muted underline-offset-4 hover:underline">
           {t('errorPage.backHome')}
         </Link>
       }

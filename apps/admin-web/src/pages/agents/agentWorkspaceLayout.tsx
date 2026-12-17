@@ -92,11 +92,11 @@ const STUDIO_TOUCH_TARGET_ICON_X_CLASS = 'max-sm:before:-inset-x-1'
 
 /** Studio 左栏专用：贴 prototype .nav / .agent-item 密度，不走全局侧栏 admin-nav-item 的 density min-height。 */
 const railItemClass =
-  'admin-focus-ring flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-v4-base font-medium text-admin-muted transition-colors hover:bg-sidebar-accent/55'
+  'admin-focus-ring flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-v5-base font-medium text-admin-muted transition-colors hover:bg-sidebar-accent/55'
 
 function RailLabel({ children }: { children: string }) {
   return (
-    <p className="px-2 pb-2 text-v4-micro font-semibold uppercase tracking-[0.06em] text-admin-muted">{children}</p>
+    <p className="px-2 pb-2 text-v5-label font-semibold uppercase tracking-[0.06em] text-admin-muted">{children}</p>
   )
 }
 
@@ -213,14 +213,14 @@ export function AgentWorkspaceLayout() {
 
   if (!Number.isFinite(parsedId) || isError || (!isPending && !site)) {
     return (
-      <p className="p-6 text-sm text-danger-emphasis">
+      <p className="p-6 text-v5-base text-danger-emphasis">
         {error instanceof Error ? error.message : t('workspace.notFound.title')}
       </p>
     )
   }
 
   if (isPending || !site) {
-    return <p className="p-6 text-sm text-admin-muted">{t('workspace.loading')}</p>
+    return <p className="p-6 text-v5-base text-admin-muted">{t('workspace.loading')}</p>
   }
 
   const showPlayground = canPrompt && playgroundOpen
@@ -274,7 +274,7 @@ export function AgentWorkspaceLayout() {
             >
               <RailLabel>{t('studio.rail.agents')}</RailLabel>
               {agentsQuery.isError ? (
-                <p role="alert" className="px-2 text-xs text-danger-emphasis">
+                <p role="alert" className="px-2 text-v5-sm text-danger-emphasis">
                   {t('studio.rail.loadFailed')}
                 </p>
               ) : null}
@@ -326,7 +326,7 @@ export function AgentWorkspaceLayout() {
                     <PanelLeft className="size-4" aria-hidden />
                   </button>
                 ) : null}
-                <h1 className="min-w-0 max-w-full truncate text-base font-semibold leading-6 tracking-[-0.2px] text-admin">
+                <h1 className="min-w-0 max-w-full truncate text-v5-section font-semibold leading-6 tracking-[-0.2px] text-admin">
                   {site.agentName}
                 </h1>
                 <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
@@ -335,7 +335,7 @@ export function AgentWorkspaceLayout() {
                   <span
                     data-testid="studio-live-chip"
                     className={cn(
-                      'inline-flex h-5 items-center rounded-md bg-admin-surface-muted px-1.5 text-xs',
+                      'inline-flex h-5 items-center rounded-md bg-admin-surface-muted px-1.5 text-v5-sm',
                       workingCopyQuery.data.liveRevisionNo != null ? 'font-mono text-admin' : 'text-admin-muted',
                     )}
                   >
@@ -349,7 +349,7 @@ export function AgentWorkspaceLayout() {
                   role="status"
                   title={hasUnsaved ? t('studio.draft.dirtyTitle') : t('studio.draft.savedTitle')}
                   className={cn(
-                    'inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium',
+                    'inline-flex h-5 items-center rounded-full border px-2 text-v5-sm font-medium',
                     hasUnsaved
                       ? 'border-transparent bg-warning-muted text-warning-emphasis'
                       : 'border-admin bg-admin-surface-muted text-admin-muted',
@@ -417,7 +417,7 @@ export function AgentWorkspaceLayout() {
                       aria-current={selected ? 'page' : undefined}
                       className={cn(
                         // <sm：触控目标 ≥44（min-h/min-w 11）；≥sm 保持原 py-1.5 的紧凑高度。
-                        'admin-focus-ring inline-flex shrink-0 items-center justify-center border-b-2 border-transparent py-1.5 text-sm font-medium text-admin-muted transition hover:text-admin max-sm:min-h-11 max-sm:min-w-11 max-sm:px-2',
+                        'admin-focus-ring inline-flex shrink-0 items-center justify-center border-b-2 border-transparent py-1.5 text-v5-base font-medium text-admin-muted transition hover:text-admin max-sm:min-h-11 max-sm:min-w-11 max-sm:px-2',
                         // Studio Tab：中性墨色下划线；亮色下主按钮/焦点同走 V4 中性墨色（theme.css .studio-skin-v4），暗色仍为紫。
                         selected && 'border-foreground font-semibold text-admin',
                       )}

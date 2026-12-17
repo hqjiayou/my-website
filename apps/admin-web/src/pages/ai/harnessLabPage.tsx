@@ -290,7 +290,7 @@ export function AiHarnessLabPage() {
         placeholder={t('harnessLab.searchPlaceholder')}
         extra={
           modelOptions.length > 0 ? (
-            <label className="inline-flex items-center gap-2 text-xs text-admin-muted">
+            <label className="inline-flex items-center gap-2 text-v5-sm text-admin-muted">
               <span>{t('harnessLab.colModel')}</span>
               <Select
                 className={adminFilterFieldClass}
@@ -313,7 +313,7 @@ export function AiHarnessLabPage() {
       />
 
       {listQuery.data?.truncated ? (
-        <p className="text-sm text-admin-muted">{t('harnessLab.truncatedNotice')}</p>
+        <p className="text-v5-base text-admin-muted">{t('harnessLab.truncatedNotice')}</p>
       ) : null}
 
       {!listQuery.isPending && !listQuery.isError && items.length === 0 ? (
@@ -322,10 +322,10 @@ export function AiHarnessLabPage() {
             <span className="admin-empty-mark">
               <FileText className="h-6 w-6" aria-hidden />
             </span>
-            <p className="text-sm font-medium text-admin">
+            <p className="text-v5-base font-medium text-admin">
               {tabItems.length === 0 ? t('harnessLab.emptyTitle') : t('harnessLab.filterEmptyTitle')}
             </p>
-            <p className="max-w-md text-xs text-admin-muted">
+            <p className="max-w-md text-v5-sm text-admin-muted">
               {tabItems.length === 0 ? t('harnessLab.emptyHint') : t('harnessLab.filterEmptyHint')}
             </p>
           </div>
@@ -344,13 +344,13 @@ export function AiHarnessLabPage() {
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="min-w-0 truncate text-base font-semibold text-admin">
+                <h3 className="min-w-0 truncate text-v5-section font-semibold text-admin">
                   {selectedItem.name}
                 </h3>
                 <KindBadge kind={selectedItem.kind} />
                 <StatusTag status="READONLY" tone="neutral" label={t('harnessLab.readonlyBadge')} />
               </div>
-              <p className="text-xs text-admin-muted">
+              <p className="text-v5-sm text-admin-muted">
                 {[selectedItem.model, formatTime(selectedItem.generatedAt)].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -371,7 +371,7 @@ export function AiHarnessLabPage() {
           ) : detailQuery.isError ? (
             <div className="flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
               <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-              <p className="min-w-0 flex-1 text-sm text-danger-emphasis">
+              <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
                 {t('harnessLab.detailLoadFailed')}
               </p>
               <button
@@ -391,7 +391,7 @@ export function AiHarnessLabPage() {
               ) : selectedItem.kind === 'experiment' ? (
                 <ExperimentDetail report={detailQuery.data as AiExperimentSummaryDetail} />
               ) : (
-                <p className="text-sm text-admin-muted">{t('harnessLab.unsupportedKind')}</p>
+                <p className="text-v5-base text-admin-muted">{t('harnessLab.unsupportedKind')}</p>
               )}
               <RawJsonBlock payload={detailQuery.data} />
             </div>

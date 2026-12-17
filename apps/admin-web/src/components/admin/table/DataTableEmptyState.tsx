@@ -37,8 +37,8 @@ export function DataTableEmptyState({
       <span className="admin-empty-mark">
         <Icon className="h-6 w-6" aria-hidden />
       </span>
-      <p className="text-sm font-medium text-admin">{resolvedTitle}</p>
-      {description ? <p className="max-w-md text-xs text-admin-muted">{description}</p> : null}
+      <p className="text-v5-base font-medium text-admin">{resolvedTitle}</p>
+      {description ? <p className="max-w-md text-v5-sm text-admin-muted">{description}</p> : null}
       {kind === 'filtered' && onClearFilters ? (
         <button type="button" className={adminSecondaryButtonClass} onClick={onClearFilters}>
           {t('table.clearFilters')}

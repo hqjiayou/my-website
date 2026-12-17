@@ -50,7 +50,7 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-admin px-2.5 py-1.5 text-xs font-medium text-admin transition hover:bg-admin-surface-muted"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-admin px-2.5 py-1.5 text-v5-sm font-medium text-admin transition hover:bg-admin-surface-muted"
           disabled={probeQuery.isFetching}
           onClick={() => void probeQuery.refetch()}
         >
@@ -58,17 +58,17 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
           {probeQuery.isFetching ? t('aiWorkspace.runtime.mcpReady.probing') : t('aiWorkspace.runtime.mcpReady.probe')}
         </button>
         {probeQuery.isError ? (
-          <p className="text-xs text-danger-emphasis" role="alert">
+          <p className="text-v5-sm text-danger-emphasis" role="alert">
             {t('aiWorkspace.runtime.mcpReady.loadError')}
           </p>
         ) : null}
         {probe && !probe.reachable ? (
-          <p className="text-xs text-warning-emphasis">
+          <p className="text-v5-sm text-warning-emphasis">
             {t('aiWorkspace.runtime.mcpReady.unreachable', { code: probe.errorCode ?? 'SYSTEM_ERROR' })}
           </p>
         ) : null}
         {probe?.reachable && probe.probe ? (
-          <p className={cn('text-xs font-medium', probe.probe.ok ? 'text-success-emphasis' : 'text-danger-emphasis')}>
+          <p className={cn('text-v5-sm font-medium', probe.probe.ok ? 'text-success-emphasis' : 'text-danger-emphasis')}>
             {t(probe.probe.ok ? 'aiWorkspace.runtime.mcpReady.ok' : 'aiWorkspace.runtime.mcpReady.failed')}
           </p>
         ) : null}
@@ -76,7 +76,7 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
       {probe?.reachable && probe.probe && probe.probe.servers.length > 0 ? (
         <ul className="mt-2 space-y-1.5">
           {probe.probe.servers.map((server) => (
-            <li key={server.name} className="flex justify-between gap-2 text-xs">
+            <li key={server.name} className="flex justify-between gap-2 text-v5-sm">
               <span className="truncate font-mono text-admin">{server.name}</span>
               <span className={server.ok ? 'text-success-emphasis' : 'text-danger-emphasis'}>
                 {server.ok
@@ -150,12 +150,12 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-admin">{t('prompts.defaultSkills')}</h3>
-        <span className="text-xs text-admin-muted">{t('prompts.defaultSkillsHint')}</span>
+        <h3 className="text-v5-base font-semibold text-admin">{t('prompts.defaultSkills')}</h3>
+        <span className="text-v5-sm text-admin-muted">{t('prompts.defaultSkillsHint')}</span>
         <div className="ml-auto flex items-center gap-2">
           {dirty ? (
             <>
-              <span className="text-xs font-medium text-warning-emphasis" role="status">
+              <span className="text-v5-sm font-medium text-warning-emphasis" role="status">
                 {tSites('aiWorkspace.chainPreset.dirty')}
               </span>
               <button
@@ -192,16 +192,16 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
       </div>
 
       {configQuery.isPending ? (
-        <p className="text-xs text-admin-muted">{tSites('aiWorkspace.loading')}</p>
+        <p className="text-v5-sm text-admin-muted">{tSites('aiWorkspace.loading')}</p>
       ) : configQuery.isError ? (
-        <div className="text-xs text-danger-emphasis" role="alert">
+        <div className="text-v5-sm text-danger-emphasis" role="alert">
           <p>{configQuery.error instanceof Error ? configQuery.error.message : tSites('aiWorkspace.error')}</p>
           <button type="button" className="mt-1 underline" onClick={() => void configQuery.refetch()}>
             {tSites('aiWorkspace.retry')}
           </button>
         </div>
       ) : current.length === 0 ? (
-        <p className="text-xs text-admin-muted">{t('prompts.noSkills')}</p>
+        <p className="text-v5-sm text-admin-muted">{t('prompts.noSkills')}</p>
       ) : (
         <ul className="flex flex-wrap gap-1.5">
           {current.map((skillId) => {
@@ -211,7 +211,7 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
                 key={skillId}
                 title={meta?.description ?? t('prompts.skillMissing')}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2.5 font-mono text-xs',
+                  'inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2.5 font-mono text-v5-sm',
                   meta ? 'border-admin text-admin' : 'border-warning/40 bg-warning-muted text-warning-emphasis',
                 )}
               >
@@ -376,11 +376,11 @@ function McpSelectionSection({
   return (
     <section className="space-y-3 border-t border-admin pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.runtime.mcpSelection.title')}</h3>
+        <h3 className="text-v5-base font-semibold text-admin">{t('aiWorkspace.runtime.mcpSelection.title')}</h3>
         <div className="ml-auto flex items-center gap-2">
           {serverDirty ? (
             <>
-              <span className="text-xs font-medium text-warning-emphasis" role="status">
+              <span className="text-v5-sm font-medium text-warning-emphasis" role="status">
                 {t('aiWorkspace.chainPreset.dirty')}
               </span>
               <button
@@ -410,9 +410,9 @@ function McpSelectionSection({
       </div>
 
       {selectionQuery.isPending ? (
-        <p className="text-xs text-admin-muted">{t('aiWorkspace.loading')}</p>
+        <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
       ) : selectionQuery.isError ? (
-        <div className="text-xs text-danger-emphasis">
+        <div className="text-v5-sm text-danger-emphasis">
           <p>{t('aiWorkspace.runtime.mcpSelection.loadError')}</p>
           <button type="button" className="mt-1 underline" onClick={() => void selectionQuery.refetch()}>
             {t('aiWorkspace.retry')}
@@ -425,7 +425,7 @@ function McpSelectionSection({
               <label
                 key={item.value}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs',
+                  'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-v5-sm',
                   mode === item.value
                     ? 'border-primary/50 bg-primary/10 font-medium text-admin'
                     : 'border-admin bg-admin-surface text-admin-muted',
@@ -460,7 +460,7 @@ function McpSelectionSection({
                   </button>
                 </PermissionGate>
                 {selected.length === 0 ? (
-                  <p className="text-xs text-warning-emphasis">
+                  <p className="text-v5-sm text-warning-emphasis">
                     {t('aiWorkspace.runtime.mcpSelection.customEmpty')}
                   </p>
                 ) : null}
@@ -472,7 +472,7 @@ function McpSelectionSection({
                     const enabled = row?.enabled === true
                     return (
                       <li key={name}>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-admin px-2 py-1 font-mono text-xs">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-admin px-2 py-1 font-mono text-v5-sm">
                           {name}
                           {!row ? (
                             <StatusTag
@@ -503,12 +503,12 @@ function McpSelectionSection({
           ) : null}
 
           {staleNames.length > 0 ? (
-            <p className="text-xs text-warning-emphasis">
+            <p className="text-v5-sm text-warning-emphasis">
               {t('aiWorkspace.runtime.mcpSelection.staleNames', { names: staleNames.join(', ') })}
             </p>
           ) : null}
 
-          <p className="text-xs text-admin-muted">
+          <p className="text-v5-sm text-admin-muted">
             {t('aiWorkspace.runtime.mcpSelection.effective')}：
             {effective.length > 0 ? (
               <span className="font-mono text-admin">{effective.join(', ')}</span>
@@ -536,7 +536,7 @@ function McpSelectionSection({
           {
             id: 'name',
             header: t('aiWorkspace.runtime.mcpSelection.colName'),
-            cell: (server) => <span className="font-mono text-xs">{server.name}</span>,
+            cell: (server) => <span className="font-mono text-v5-sm">{server.name}</span>,
           },
           {
             id: 'transport',
@@ -570,7 +570,7 @@ function McpSelectionSection({
 function StatusCell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1.5 px-3 py-2.5">
-      <p className="text-xs text-admin-muted">{label}</p>
+      <p className="text-v5-sm text-admin-muted">{label}</p>
       {children}
     </div>
   )
@@ -597,8 +597,8 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
   return (
     <section className="space-y-3 border-t border-admin pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-admin">{t('aiWorkspace.runtime.statusTitle')}</h3>
-        <span className="rounded-full bg-admin-surface-muted px-2 py-0.5 text-xs font-medium text-admin-muted">
+        <h3 className="text-v5-base font-semibold text-admin">{t('aiWorkspace.runtime.statusTitle')}</h3>
+        <span className="rounded-full bg-admin-surface-muted px-2 py-0.5 text-v5-sm font-medium text-admin-muted">
           {t('aiWorkspace.runtime.readonlyBadge')}
         </span>
         <button
@@ -613,16 +613,16 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
       </div>
 
       {runtimeQuery.isPending ? (
-        <p className="text-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
+        <p className="text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
       ) : runtimeQuery.isError ? (
-        <div className="text-sm text-danger-emphasis" role="alert">
+        <div className="text-v5-base text-danger-emphasis" role="alert">
           <p>{t('aiWorkspace.runtime.loadError')}</p>
           <button type="button" className="mt-1 underline" onClick={() => void runtimeQuery.refetch()}>
             {t('aiWorkspace.retry')}
           </button>
         </div>
       ) : !status ? (
-        <p className="rounded-lg border border-warning/30 bg-warning-muted px-3 py-2 text-sm text-warning-emphasis" role="alert">
+        <p className="rounded-lg border border-warning/30 bg-warning-muted px-3 py-2 text-v5-base text-warning-emphasis" role="alert">
           {t('aiWorkspace.runtime.unreachable', { code: runtime?.errorCode ?? 'SYSTEM_ERROR' })}
         </p>
       ) : (
@@ -630,7 +630,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
           <div className="grid divide-y divide-border rounded-lg border border-admin sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <StatusCell label={t('aiWorkspace.runtime.provider')}>
               <div className="flex items-center gap-2">
-                <span className="truncate font-mono text-sm text-admin">
+                <span className="truncate font-mono text-v5-base text-admin">
                   {status.provider ? modelIdFromSpec(status.provider) : '—'}
                 </span>
                 <StatusTag
@@ -640,7 +640,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
                 />
               </div>
               {status.fallbackProviders.length > 0 ? (
-                <p className="truncate text-xs text-admin-muted">
+                <p className="truncate text-v5-sm text-admin-muted">
                   {t('aiWorkspace.runtime.fallbacks', {
                     ids: status.fallbackProviders.map(modelIdFromSpec).join(', '),
                   })}
@@ -653,7 +653,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
                 tone={runtimeStatusTone(status.retrievalStatus)}
               />
               {status.retrievalStatus === 'BLOCKED' && status.retrievalBlockedReason ? (
-                <p className="text-xs text-warning-emphasis">{status.retrievalBlockedReason}</p>
+                <p className="text-v5-sm text-warning-emphasis">{status.retrievalBlockedReason}</p>
               ) : null}
             </StatusCell>
             <StatusCell label="MCP">
@@ -663,7 +663,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
                   tone={runtimeStatusTone(status.mcpStatus)}
                 />
                 {status.mcpServers.length > 0 ? (
-                  <span className="truncate font-mono text-xs text-admin-muted">
+                  <span className="truncate font-mono text-v5-sm text-admin-muted">
                     {status.mcpServers.filter((server) => server.enabled).map((server) => server.name).join(', ')}
                   </span>
                 ) : null}
@@ -672,7 +672,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
             </StatusCell>
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-v5-sm sm:grid-cols-3 lg:grid-cols-5">
             {LIMIT_KEYS.map((key) => (
               <div key={key} className="flex items-baseline justify-between gap-2">
                 <dt className="text-admin-muted">{t(`aiWorkspace.runtime.limits.${key}`)}</dt>
@@ -684,20 +684,20 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
           </dl>
 
           <details className="group">
-            <summary className="admin-focus-ring cursor-pointer list-none text-xs font-medium text-admin-muted hover:text-admin">
+            <summary className="admin-focus-ring cursor-pointer list-none text-v5-sm font-medium text-admin-muted hover:text-admin">
               <span className="inline-flex items-center gap-1">
                 <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" aria-hidden />
                 {t('aiWorkspace.runtime.loadedSkills', { count: skillsQuery.data?.length ?? 0 })}
               </span>
             </summary>
             {skillsQuery.isPending ? (
-              <p className="mt-2 text-xs text-admin-muted">{t('aiWorkspace.loading')}</p>
+              <p className="mt-2 text-v5-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
             ) : skillsQuery.isError ? (
-              <p className="mt-2 text-xs text-danger-emphasis" role="alert">
+              <p className="mt-2 text-v5-sm text-danger-emphasis" role="alert">
                 {t('aiWorkspace.preview.skills.error')}
               </p>
             ) : skillsQuery.data.length === 0 ? (
-              <p className="mt-2 text-xs text-admin-muted">{t('aiWorkspace.preview.skills.empty')}</p>
+              <p className="mt-2 text-v5-sm text-admin-muted">{t('aiWorkspace.preview.skills.empty')}</p>
             ) : (
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                 {skillsQuery.data.map((skill) => (
