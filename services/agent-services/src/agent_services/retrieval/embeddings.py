@@ -20,6 +20,7 @@ import httpx
 
 from agent_services.api.errors import external_failure_message
 from agent_services.config import Settings
+from agent_services.tools.business_api import resolve_docker_loopback_url
 
 logger = logging.getLogger(__name__)
 
@@ -387,7 +388,8 @@ def create_embedding_client_for(
     if not spec:
         return None, "Embedding model is not configured (missing AI_EMBEDDING_MODEL)."
     api_key = (api_key or "").strip() or None
-    base_url = (base_url or "").strip() or None
+    raw_base = (base_url or "").strip()
+    base_url = resolve_docker_loopback_url(raw_base) if raw_base else None
     if spec.startswith("openai:"):
         if not api_key and not base_url:
             return None, "Embedding provider credentials are not configured."

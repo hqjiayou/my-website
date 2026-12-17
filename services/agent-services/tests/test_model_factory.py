@@ -295,6 +295,26 @@ def test_openai_compatible_channel_prefix_keeps_real_model_profile() -> None:
     assert handle.model.profile.get("openai_supports_phase") is True
 
 
+def test_openai_entry_rewrites_loopback_base_url_in_docker(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_resolve(base_url: str, *, in_docker: bool | None = None) -> str:
+        seen["in"] = base_url
+        return "http://host.docker.internal:8317/v1"
+
+    monkeypatch.setattr(
+        "agent_services.agent.model_factory.resolve_docker_loopback_url",
+        fake_resolve,
+    )
+    handle = create_model_for_entry(
+        spec="openai:codex-oauth/gpt-6-sol",
+        api_key="client-key",
+        base_url="http://127.0.0.1:8317/v1",
+    )
+    assert handle.live
+    assert seen["in"] == "http://127.0.0.1:8317/v1"
+
+
 def test_entry_failure_does_not_echo_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(model_name: str, *, api_key: str | None, base_url: str | None) -> Model:
         raise RuntimeError(f"rejected {api_key}")

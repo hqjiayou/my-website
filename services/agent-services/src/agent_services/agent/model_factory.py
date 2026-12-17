@@ -15,6 +15,7 @@ from pydantic_ai.models import Model
 
 from agent_services.api.errors import external_failure_message
 from agent_services.config import Settings
+from agent_services.tools.business_api import resolve_docker_loopback_url
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +92,8 @@ def _entry_spec_supported(spec: str) -> bool:
 
 
 def _build_primary(spec: str, *, api_key: str, base_url: str) -> Model:
+    # CLI 入口常带宿主机 loopback（如 proxy :8317）；容器内须改写，否则 ModelConnectionError。
+    base_url = resolve_docker_loopback_url(base_url) if base_url else ""
     google_name = _google_model_name(spec)
     if google_name is not None:
         # 未直配 key 时传 None，GoogleProvider 再读 GOOGLE_API_KEY 或 GEMINI_API_KEY。

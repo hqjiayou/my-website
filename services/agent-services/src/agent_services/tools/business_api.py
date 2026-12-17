@@ -23,12 +23,13 @@ def running_in_docker() -> bool:
     return _DOCKERENV.is_file()
 
 
-def resolve_business_api_base_url(base_url: str, *, in_docker: bool | None = None) -> str:
+def resolve_docker_loopback_url(base_url: str, *, in_docker: bool | None = None) -> str:
     """容器内把 loopback 改写为 host.docker.internal。
 
-    本地常见拓扑是 Java 在宿主机、agent-services 在 Docker：Java local 默认下发
-    ``http://127.0.0.1:8082``，容器内回环地址打不到宿主机 agent-app（Issue #265）。
-    非 Docker、非 loopback、空串均原样返回。``in_docker`` 仅供单测注入。
+    本地常见拓扑是 Java / proxy 在宿主机、agent-services 在 Docker：下发的
+    ``http://127.0.0.1:8082``（business API）或 ``http://127.0.0.1:8317/v1``（CLI 模型入口）
+    在容器内回环打不到宿主机（Issue #265）。非 Docker、非 loopback、空串均原样返回。
+    ``in_docker`` 仅供单测注入。
     """
     value = base_url.strip().rstrip("/")
     if not value:
@@ -44,7 +45,7 @@ def resolve_business_api_base_url(base_url: str, *, in_docker: bool | None = Non
     netloc = f"host.docker.internal:{port}" if port is not None else "host.docker.internal"
     rewritten = urlunsplit((parsed.scheme, netloc, parsed.path, "", "")).rstrip("/")
     if rewritten != value:
-        logger.info("Rewrote Business API loopback URL for Docker: %s -> %s", value, rewritten)
+        logger.info("Rewrote loopback URL for Docker: %s -> %s", value, rewritten)
     return rewritten
 
 
@@ -83,7 +84,7 @@ class BusinessApiClient:
         timeout_seconds: float = 10.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._base_url = resolve_business_api_base_url(base_url)
+        self._base_url = resolve_docker_loopback_url(base_url)
         self._token = internal_service_token
         self._timeout = timeout_seconds
         self._transport = transport
