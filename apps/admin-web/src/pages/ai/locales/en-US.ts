@@ -313,6 +313,7 @@ export default {
       emptyOtherTitle: 'No items in this state',
       emptyOtherHint: 'Switch the status tabs above to see items in other states.',
       loadFailed: 'Failed to load experience candidates',
+      detailLoadFailed: 'Failed to load lesson details',
       sourceAgent: 'Source agent #{{id}}',
       sourceManual: 'Created manually',
       sourceConversation: 'Source conversation #{{id}}',

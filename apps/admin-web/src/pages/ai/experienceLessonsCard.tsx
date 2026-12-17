@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
+import { ErrorDetailText } from '@/components/page/errorDetailText'
 import { FilterTabs, FormDialog, Spinner, StatusTag } from '@/components/admin'
 import {
   adminDangerButtonMdClass,
@@ -65,6 +66,7 @@ export function ExperienceLessonsCard() {
       <p className="text-v5-base text-admin-muted">{t('settings.experience.description')}</p>
 
       <FilterTabs
+        size="sm"
         tabs={STATUSES.map((item) => ({ key: item, label: t(`settings.experience.tab.${item}`) }))}
         activeKey={status}
         onChange={(key) => {
@@ -90,9 +92,7 @@ export function ExperienceLessonsCard() {
           <AlertCircle className="h-[18px] w-[18px] shrink-0 text-admin-danger" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-v5-base text-admin">{t('settings.experience.loadFailed')}</p>
-            <p className="truncate text-v5-sm text-admin-muted">
-              {listQuery.error instanceof Error ? listQuery.error.message : t('error')}
-            </p>
+            <ErrorDetailText error={listQuery.error} />
           </div>
           <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void listQuery.refetch()}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden />
@@ -227,9 +227,10 @@ function LessonDetail({ id, canUpdate, onChanged }: { id: number; canUpdate: boo
     return (
       <div className="mt-3 flex items-center gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
         <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
-        <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
-          {detailQuery.error instanceof Error ? detailQuery.error.message : t('error')}
-        </p>
+        <div className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
+          <p>{t('settings.experience.detailLoadFailed')}</p>
+          <ErrorDetailText error={detailQuery.error} />
+        </div>
         <button
           type="button"
           className={adminSecondaryButtonSmClass}

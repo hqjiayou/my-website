@@ -307,6 +307,7 @@ export default {
       emptyOtherTitle: '暂无该状态的条目',
       emptyOtherHint: '切换上方状态页签，查看其他状态的条目。',
       loadFailed: '经验候选加载失败',
+      detailLoadFailed: '经验详情加载失败',
       sourceAgent: '来源 agent #{{id}}',
       sourceManual: '手动新建',
       sourceConversation: '来源对话 #{{id}}',

@@ -313,6 +313,7 @@ export default {
       emptyOtherTitle: 'この状態の項目はありません',
       emptyOtherHint: '上のステータスタブを切り替えて、他の状態の項目を確認してください。',
       loadFailed: '経験候補の読み込みに失敗しました',
+      detailLoadFailed: '経験の詳細を読み込めませんでした',
       sourceAgent: '出典 agent #{{id}}',
       sourceManual: '手動作成',
       sourceConversation: '出典会話 #{{id}}',
