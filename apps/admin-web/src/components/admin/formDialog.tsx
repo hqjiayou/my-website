@@ -34,6 +34,7 @@ export function FormDialog({
   onClose: () => void
   wide?: boolean
   size?: 's' | 'm' | 'l'
+  /** placement=end + wide：加宽到 880（Prompt 专用编辑抽屉）。 */
   placement?: 'center' | 'end'
   danger?: boolean
   dirty?: boolean
@@ -134,7 +135,9 @@ export function FormDialog({
 
   const widthClass =
     placement === 'end'
-      ? 'h-full w-full max-w-[560px]'
+      ? wide
+        ? 'h-full w-full max-w-[880px]'
+        : 'h-full w-full max-w-[560px]'
       : resolvedSize === 's'
         ? 'max-w-[480px]'
         : resolvedSize === 'l'

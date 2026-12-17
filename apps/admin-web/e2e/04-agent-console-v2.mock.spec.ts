@@ -1067,7 +1067,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await promptBox.click()
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('Draft must survive cap panels')
-    await expect(page.getByText('Draft · unsaved').or(page.getByText('Unsaved changes'))).toBeVisible()
+    await expect(page.getByText('Draft · unsaved').or(page.getByText('Unsaved changes')).first()).toBeVisible()
 
     await page.getByRole('button', { name: /Tools \/ Skills \/ MCP/ }).click()
 

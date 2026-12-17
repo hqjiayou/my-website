@@ -675,6 +675,9 @@ export default {
     readOnly: 'Read-only (no write permission)',
     find: 'Find',
     findShortcut: 'Ctrl/⌘+F',
+    expandEditor: 'Expand editor',
+    editorDrawerTitle: 'Prompt editor',
+    temperatureShort: 'Temperature',
     search: {
       find: 'Find',
       findPlaceholder: 'Find in instructions',

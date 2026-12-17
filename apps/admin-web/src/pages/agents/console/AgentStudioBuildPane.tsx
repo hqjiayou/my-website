@@ -35,7 +35,7 @@ const STUDIO_CAP_PARAM = 'cap'
 type StudioCapability = 'tools' | 'knowledge' | 'models' | 'memory'
 
 /** 原型 .caps：共享边框 + 行间分割，避免每行一张独立卡。 */
-const capsShellClass = 'overflow-hidden rounded-md border border-admin bg-admin-surface'
+const capsShellClass = 'overflow-hidden rounded-v5-md border border-admin bg-admin-surface'
 const capRowClass =
   'flex w-full items-center gap-2 border-b border-admin-subtle px-3 py-2.5 text-left last:border-b-0'
 
@@ -49,7 +49,7 @@ function BuildSection({ title, action, children }: { title: string; action?: Rea
   return (
     <section className="space-y-2">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-v5-sm font-semibold tracking-[-0.1px] text-admin">{title}</h2>
+        <h2 className="text-v5-section font-semibold text-admin">{title}</h2>
         {action}
       </header>
       {children}

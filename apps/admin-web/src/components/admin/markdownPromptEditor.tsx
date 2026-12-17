@@ -35,6 +35,10 @@ type MarkdownPromptEditorProps = {
   readOnly?: boolean
   className?: string
   minHeightClassName?: string
+  /** 文档式编辑：关掉行号与当前行高亮（Build 默认）。 */
+  showLineNumbers?: boolean
+  /** 随内容增高：min 12rem / max 60vh，超出后编辑器内部滚动。 */
+  autoHeight?: boolean
 }
 
 // V5 暗色编辑器：不用 oneDark 的蓝灰底（#282c34），底透明落在 V5 卡片面上；活动行 / 选区 / 行号 / 占位都走 --v5-*。
@@ -123,6 +127,8 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
       readOnly = false,
       className,
       minHeightClassName = 'min-h-[320px]',
+      showLineNumbers = true,
+      autoHeight = false,
     },
     ref,
   ) {
@@ -167,9 +173,7 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
     })
 
     const extensions = [
-      lineNumbers(),
-      highlightActiveLineGutter(),
-      highlightActiveLine(),
+      ...(showLineNumbers ? [lineNumbers(), highlightActiveLineGutter(), highlightActiveLine()] : []),
       history(),
       bracketMatching(),
       markdown(),
@@ -187,7 +191,7 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
       placeholderCompartment.current.of(buildPlaceholderExtensions(placeholder)),
       EditorView.theme({
         '&': {
-          height: '100%',
+          ...(autoHeight ? { height: 'auto', minHeight: '12rem', maxHeight: '60vh' } : { height: '100%' }),
           fontSize: '13px',
           backgroundColor: 'transparent',
         },
@@ -197,7 +201,7 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
           overflow: 'auto',
         },
         '.cm-content': {
-          padding: '12px 0',
+          padding: showLineNumbers ? '12px 0' : '12px 14px',
           caretColor: 'rgb(var(--foreground))',
           color: 'rgb(var(--foreground))',
         },
@@ -239,7 +243,7 @@ export const MarkdownPromptEditor = forwardRef<MarkdownPromptEditorHandle, Markd
     }
     // documentEpoch：模板/放弃等重置历史；主题等用 Compartment，不进此依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount / epoch / maxLength / aria only
-  }, [ariaLabel, documentEpoch, maxLength])
+  }, [ariaLabel, documentEpoch, maxLength, showLineNumbers, autoHeight])
 
   useEffect(() => {
     const view = viewRef.current

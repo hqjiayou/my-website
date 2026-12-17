@@ -42,7 +42,7 @@ source_of_truth: code（dev）
 - [x] 2.5 Harness Lab 实验对比表——V5 DataTable（行 36，<640 卡片）：评测页签一列一个指标（通过率 / 拒答正确率 / 检索命中 / 引用精度 / 关键词覆盖 / 题数），差值相对「同模型上一份评测」（百分点，正差 success、负差 danger、零差 tertiary），任一侧缺值只显示值、缺值为「—」不计差；rescore 只显示拒答正确率；三臂实验页签一列一臂，差值相对 baseline 臂（列表 headline 没有基线字段，按臂名 baseline 认定——详情里的 comparison.baseline_arm 才是权威）。页签 / 子类 / 模型 / 搜索 / 选中报告写 URL（`?tab=&kind=&model=&q=&report=`，replace），详情改右侧 560 SidePeek（Esc 关闭清掉 report）。空 / 筛选空 / 错误走 DataTable 共享态（ErrorState 带重试）。mock：评测 3、rescore 1、三臂实验 1、run 1（不进页签）。证据：e2e `21-v5-harness-lab` 5 条（评测对比与差值、缺引用精度为「—」、rescore、三臂差值、URL 刷新还原、390 卡片 + 全宽 SidePeek、错误态与筛选空态）；截图 `scratch/v5/compare/p2-harness-lab-{1440,390}-{light,dark}-after.png`。限制：差值基线由前端按清单推断（同模型上一份），不是后端给的 baseline 字段
 
 ## 阶段 3 Agent 配置（LobeHub，4–6 天）
-- [ ] 3.1 构建页改文档式 Profile（名称 → 模型胶囊 → 能力 chip → Prompt 正文）
+- [ ] 3.1 构建页改文档式 Profile（名称 → 模型胶囊 → 能力 chip → Prompt 正文）——进行中（Push A 已落）：分区标题升级 15px（`text-v5-section`），Prompt 编辑器改为文档式（无代码行号、随内容增高 `12rem–60vh`、工具栏去常驻禁用保存按钮、新增「展开编辑」宽抽屉 `?prompt=editor`），Temperature 从折叠「高级」移出到常驻参数行（紧凑 `inputMode=decimal` + 滑块，无原生 spinner），底部统一 52px `SettingsSaveBar`（dirty 时出现 + ⌘/Ctrl+S），390 下「高级」可点区 ≥ 44px。证据：e2e `22-v5-studio-build` 2 条；截图 `/workspace/scratch/v5/compare/p3-build-{1440,390}-{light,dark}-after.png`。**剩余（Push B）：LobeHub 能力 chip 直显绑定工具/技能/MCP/知识名称、Prompt 与已绑工具联动提示、单抽屉内切换视图、工具抽屉内统一保存栏/ErrorState/28px 控件/空 Skills 说明。**
 - [ ] 3.2 ModelPicker 模型胶囊（带厂商图标）
 - [ ] 3.3 CapabilityChip + ResourcePicker（Skills / Connectors / 知识 / 文件 / 记忆）
 - [ ] 3.4 工具三态权限（运行 / 需批准 / 关闭）——需后端改动与 Flyway 迁移

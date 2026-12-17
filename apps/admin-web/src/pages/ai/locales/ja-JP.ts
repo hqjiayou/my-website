@@ -675,6 +675,9 @@ export default {
     readOnly: '読み取り専用（書き込み権限なし）',
     find: '検索',
     findShortcut: 'Ctrl/⌘+F',
+    expandEditor: '拡大して編集',
+    editorDrawerTitle: 'Prompt エディター',
+    temperatureShort: 'Temperature',
     search: {
       find: '検索',
       findPlaceholder: '指示内を検索',

@@ -660,6 +660,9 @@ export default {
     readOnly: '只读（无写权限）',
     find: '查找',
     findShortcut: 'Ctrl/⌘+F',
+    expandEditor: '展开编辑',
+    editorDrawerTitle: 'Prompt 编辑器',
+    temperatureShort: '温度',
     search: {
       find: '查找',
       findPlaceholder: '在指令中查找',
