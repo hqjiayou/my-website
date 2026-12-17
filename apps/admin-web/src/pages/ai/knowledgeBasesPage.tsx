@@ -345,7 +345,7 @@ export function AiKnowledgeBasesPage() {
         className="mb-3"
         title={t('knowledgeBases.title')}
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {canUpdate ? (
               <button
                 type="button"
@@ -365,12 +365,12 @@ export function AiKnowledgeBasesPage() {
                 {t('knowledgeBases.create.action')}
               </button>
             ) : null}
-          </div>
+          </>
         }
       />
 
       {conflicts ? (
-        <div className="mb-4 rounded-lg border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
+        <div className="mb-4 rounded-v5-md border border-warning/35 bg-warning-muted px-4 py-3 text-v5-base text-warning-emphasis">
           <p>{t('knowledgeBases.reembed.conflicts')}</p>
           <ul className="mt-2 list-disc pl-5">
             {conflicts.map((conflict) => (
@@ -382,7 +382,7 @@ export function AiKnowledgeBasesPage() {
         </div>
       ) : null}
       {result ? (
-        <div className="mb-4 rounded-lg border border-admin bg-admin-surface px-4 py-3 text-v5-base text-admin">
+        <div className="mb-4 rounded-v5-md border border-v5-border-strong bg-v5-bg px-4 py-3 text-v5-base text-admin">
           <p>{t('knowledgeBases.reembed.usage')}</p>
           <p className="mt-2">
             {t('knowledgeBases.reembed.sites')} {result.sites}
@@ -413,7 +413,7 @@ export function AiKnowledgeBasesPage() {
       {stats ? (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {stats.map((stat) => (
-            <div key={stat.key} className="rounded-v5-md border border-v5-border px-4 py-3" data-testid="kb-stat">
+            <div key={stat.key} className="rounded-v5-md border border-v5-border-strong px-4 py-3" data-testid="kb-stat">
               <div className={cn('text-v5-title leading-none font-semibold text-v5-text tabular-nums', stat.valueClassName)}>
                 {stat.value ?? '—'}
               </div>
@@ -430,8 +430,8 @@ export function AiKnowledgeBasesPage() {
       ) : null}
 
       {overview && overview.recentFailures.length > 0 ? (
-        <article className="mb-4 overflow-hidden rounded-xl border border-danger/30 bg-admin-surface">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin px-4 py-3">
+        <article className="mb-4 overflow-hidden rounded-v5-md border border-danger/30 bg-v5-bg">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-v5-border px-4 py-3">
             <button
               type="button"
               className="flex items-center gap-2 text-v5-base font-semibold text-danger-emphasis"
@@ -462,9 +462,9 @@ export function AiKnowledgeBasesPage() {
               {overview.recentFailures.map((failure) => (
                 <div
                   key={failure.documentId}
-                  className="flex items-center gap-3 border-b border-admin px-4 py-3 last:border-b-0"
+                  className="flex items-center gap-3 border-b border-v5-border px-4 py-3 last:border-b-0"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger-muted text-danger-emphasis">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-v5-md bg-danger-muted text-danger-emphasis">
                     <FileText className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -475,7 +475,7 @@ export function AiKnowledgeBasesPage() {
                       </div>
                     ) : null}
                   </div>
-                  <span className="shrink-0 rounded-full bg-admin-surface-muted px-2 py-0.5 text-v5-sm text-admin-muted">
+                  <span className="shrink-0 rounded-full bg-v5-hover px-2 py-0.5 text-v5-sm text-admin-muted">
                     {failure.agentName ?? `#${failure.agentId}`}
                   </span>
                 </div>
@@ -499,7 +499,7 @@ export function AiKnowledgeBasesPage() {
             </span>
           </button>
           {overviewOpen ? (
-            <article className="mt-2 overflow-hidden rounded-xl border border-admin bg-admin-surface">
+            <article className="mt-2 overflow-hidden rounded-v5-md border border-v5-border-strong bg-v5-bg">
               <DataTable
                 className="rounded-none border-0"
                 columns={overviewColumns}
@@ -512,7 +512,7 @@ export function AiKnowledgeBasesPage() {
       ) : null}
 
       <div className="grid items-start gap-4 @[56rem]:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-admin bg-admin-surface p-2">
+        <aside className="rounded-v5-md border border-v5-border-strong bg-v5-bg p-2">
           <div className="space-y-2 p-2">
             <label className="relative block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-v5-tertiary" />
@@ -560,15 +560,15 @@ export function AiKnowledgeBasesPage() {
                     type="button"
                     onClick={() => selectBase(base.id, panel)}
                     className={cn(
-                      'admin-focus-ring flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition',
+                      'admin-focus-ring flex w-full items-start gap-2 rounded-v5-md px-3 py-2.5 text-left transition',
                       selected
                         ? 'bg-primary/[0.12] text-primary'
-                        : 'text-admin hover:bg-admin-surface-muted',
+                        : 'text-admin hover:bg-v5-hover',
                     )}
                   >
                     <span
                       className={cn(
-                        'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                        'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-v5-md',
                         selected ? 'bg-primary/15 text-primary' : 'bg-info-muted text-info-emphasis',
                       )}
                     >
@@ -607,7 +607,7 @@ export function AiKnowledgeBasesPage() {
               <div className="admin-skeleton h-64 w-full" />
             </div>
           ) : resolvedBase == null ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-admin px-4 py-12 text-center">
+            <div className="flex flex-col items-center gap-2 rounded-v5-md border border-dashed border-v5-border px-4 py-12 text-center">
               <span className="admin-empty-mark">
                 <BookOpen className="h-6 w-6" aria-hidden />
               </span>
@@ -622,7 +622,7 @@ export function AiKnowledgeBasesPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-xl border border-admin bg-admin-surface px-4 py-4">
+              <div className="rounded-v5-md border border-v5-border-strong bg-v5-bg px-4 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -668,7 +668,7 @@ export function AiKnowledgeBasesPage() {
               </div>
 
               {panel === 'docs' ? (
-                <div className="rounded-xl border border-admin bg-admin-surface p-4">
+                <div className="rounded-v5-md border border-v5-border-strong bg-v5-bg p-4">
                   <AgentAiKnowledgePanel
                     key={`${resolvedBase.agentId}-${resolvedBase.id}`}
                     agentId={resolvedBase.agentId}
@@ -687,7 +687,7 @@ export function AiKnowledgeBasesPage() {
               ) : null}
 
               {panel === 'embedding' ? (
-                <div className="rounded-xl border border-admin bg-admin-surface p-4">
+                <div className="rounded-v5-md border border-v5-border-strong bg-v5-bg p-4">
                   <EmbeddingRegistrationCard key={resolvedBase.id} baseId={resolvedBase.id} />
                 </div>
               ) : null}
@@ -717,11 +717,11 @@ export function AiKnowledgeBasesPage() {
           <div className="mt-3 space-y-1.5">
             <span className="text-v5-sm font-medium text-admin-muted">{t('knowledgeBases.create.owner')}</span>
             {sitesQuery.isPending ? (
-              <div className="flex items-center gap-2 rounded-lg border border-admin px-3 py-2.5 text-v5-base text-admin-muted">
+              <div className="flex items-center gap-2 rounded-v5-md border border-v5-border px-3 py-2.5 text-v5-base text-admin-muted">
                 <Spinner />
               </div>
             ) : sitesQuery.isError ? (
-              <div className="flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-muted px-3 py-2">
+              <div className="flex items-start gap-2 rounded-v5-md border border-danger/35 bg-danger-muted px-3 py-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-emphasis" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-v5-base text-danger-emphasis">{t('knowledgeBases.create.ownerLoadFailed')}</p>
@@ -735,11 +735,11 @@ export function AiKnowledgeBasesPage() {
                 </div>
               </div>
             ) : sites.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-admin px-3 py-2.5 text-v5-base text-admin-muted">
+              <p className="rounded-v5-md border border-dashed border-v5-border px-3 py-2.5 text-v5-base text-admin-muted">
                 {t('knowledgeBases.create.noOwners')}
               </p>
             ) : (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-admin px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 rounded-v5-md border border-v5-border px-3 py-2.5">
                 <span className="min-w-0 flex-1 truncate text-v5-base text-admin">
                   {selectedOwner
                     ? selectedOwner.agentName
@@ -949,10 +949,10 @@ function SpaceLinksPanel({
   })
 
   return (
-    <div className="rounded-xl border border-admin bg-admin-surface p-4">
+    <div className="rounded-v5-md border border-v5-border-strong bg-v5-bg p-4">
       <p className="text-v5-sm text-admin-muted">{t('knowledgeBases.bases.hint')}</p>
       <div className="mt-3 space-y-2">
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-admin px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 rounded-v5-md border border-v5-border px-3 py-2.5">
           <span className="text-v5-sm font-medium text-admin-muted">{t('knowledgeBases.bases.owner')}</span>
           <span className="text-v5-base text-admin">{base.ownerAgentName ?? `#${base.agentId}`}</span>
           <StatusTag status="info" tone="info" label={t('knowledgeBases.bases.ownerBadge')} />
@@ -960,7 +960,7 @@ function SpaceLinksPanel({
         {base.linkedAgentIds.length === 0 ? (
           <p className="px-1 py-2 text-v5-base text-admin-muted">{t('knowledgeBases.bases.noneLinked')}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-admin">
+          <ul className="divide-y divide-v5-border rounded-v5-md border border-v5-border">
             {base.linkedAgentIds.map((linkedAgentId) => (
               <li
                 key={linkedAgentId}
@@ -989,7 +989,7 @@ function SpaceLinksPanel({
         )}
       </div>
       {canUpdate && candidates.length > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-admin pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-v5-border pt-4">
           <Select
             className={cn(v5BlockFieldClass, 'w-56')}
             value={chosen}
