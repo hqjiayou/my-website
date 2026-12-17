@@ -16,6 +16,7 @@
     "test:prompt-workspace": "node --experimental-strip-types scripts/check-prompt-workspace.ts",
     "test:chart-palette": "node --experimental-strip-types scripts/check-chart-palette.ts",
     "test:design": "node scripts/check-design-tokens.mjs",
+    "test:qa": "node scripts/check-v5-qa.mjs",
     "test:e2e": "playwright test",
     "test:e2e:mock": "playwright test -c playwright.mock.config.ts",
     "test:e2e:gate2-shots": "playwright test -c playwright.gate2-shots.config.ts",

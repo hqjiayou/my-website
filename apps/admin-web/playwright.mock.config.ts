@@ -27,6 +27,7 @@ export default defineConfig({
     '**/20-v5-usage.mock.spec.ts',
     '**/21-v5-harness-lab.mock.spec.ts',
     '**/22-v5-studio-build.mock.spec.ts',
+    '**/23-v5-qa-assertions.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

@@ -19,7 +19,7 @@ source_of_truth: code（dev）
 - [x] 0.1 路由 errorElement + 内容区错误边界 + 中文 ErrorPage（e7250afd）
 - [x] 0.2 知识空间页空数据崩溃（P0-1，e7250afd）
 - [x] 0.3 中文 ErrorState：DataTable 错误态中文标题 + 可展开详情（P0-6）；AI 用量首次失败只出一个错误态（P1-7）（e7250afd）
-- [ ] 0.4 导航、面包屑、页头、错误态的英文汉化（P0-7、P1-11 局部）——侧栏/顶栏菜单名与面包屑已完成（33d84896）；剩余：品牌名 Agent Console→Agent Studio（并入 1.4）、页内术语（Skills 货架、READY 徽标、temperature 等，P1-11）
+- [x] 0.4 导航、面包屑、页头、错误态的英文汉化（P0-7、P1-11）——侧栏/顶栏菜单名与面包屑已完成（`33d84896`），品牌统一 Agent Studio（`1457557b`），运行时 StatusTag 本地化（`b2dfac6e`），阶段 4 Push A 清零 `zh-CN` 页内英文残留（`Skills` / `Provider 默认` / `Prompt` / `Candidate` / `Deferred` / `Playground` / `MCP Selection` / `permissions`），并由 `pnpm test:qa` 持续守门。
 - [x] 0.5a 原生 select → 自定义 Select（1f5a2b33）；radio / checkbox（9876f441）；查找面板（b39de7fe）
 - [x] 0.5b 剩余原生控件：number spinner 已去掉（1ba9b631）；复选框此前已用 .admin-check 自定义；~~剩余：AI 设置的 datetime-local 原生日期选择器~~ 已换成 DateTimePicker，时 / 分改 V5 Select（809cc4ef），第三轮复审实测页面内原生 select / datetime-local 为 0（scratch/v5/rereview3/report.md）
 - [x] 0.6 手机表格：<640 最小宽 40rem + 横向滚动（P0-5，38afd2fa）；卡片模式留到 1.6 DataTable
@@ -51,7 +51,7 @@ source_of_truth: code（dev）
 ## 阶段 4 验收 + 暗色 QA（4–5 天）
 - [ ] 4.1 重跑审查截图脚本（亮 + 暗，1440 + 390）逐页对照
 - [ ] 4.2 更新像素基线
-- [ ] 4.3 CI 断言：原生控件 = 0、zh-CN 英文残留 = 0
+- [x] 4.3 CI 断言：原生控件 = 0、英文残留 = 0——静态脚本 `scripts/check-v5-qa.mjs`（`pnpm test:qa`，已接入 `verify.sh`）断言原生 `<select>` = 0、`datetime-local` = 0、`number` spinner 清除规则存在、`zh-CN` 16 个语言包禁用英文 UI 残留 = 0；运行期 e2e `e2e/23-v5-qa-assertions.mock.spec.ts` 巡检 20 个核心路由断言 DOM 原生控件 = 0、console/page error = 0 及 `zh-CN` 实渲染无英文残留。
 - [ ] 4.4 暗色逐页核对对比度
 
 ## 逐页验收清单（V5）

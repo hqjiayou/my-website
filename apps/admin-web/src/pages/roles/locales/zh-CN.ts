@@ -8,7 +8,7 @@ export default {
     loading: '加载中…',
     error: '加载角色列表失败',
     retry: '重试',
-    permissionHint: '按钮可见性由当前账号 permissions 控制，最终以后端鉴权为准。',
+    permissionHint: '按钮可见性由当前账号权限控制，最终以后端鉴权为准。',
     filters: {
       searchPlaceholder: '搜索角色编码或名称',
       roleCode: '角色编码',
