@@ -116,3 +116,60 @@ test("DateTimePicker: arrow keys move the focused day, Enter picks it, PageDown 
   void nextMonth;
 });
 
+
+test("dialog widths 480, overlay token, footer 32; prompt drawer 560 (§4 / §11.9)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithMocks(page);
+  await page.goto("/system/users");
+  await page.getByRole("button", { name: "New user" }).click();
+  let dlg = page.getByRole("dialog").first();
+  await expect(dlg).toBeVisible();
+  expect(Math.round((await dlg.boundingBox())?.width ?? 0)).toBe(480);
+  const overlay = await page.locator(".admin-overlay").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(overlay).toBe("rgba(0, 0, 0, 0.32)");
+  const footer = dlg.locator(".admin-form-actions > button");
+  for (let i = 0; i < (await footer.count()); i++) {
+    expect(Math.round((await footer.nth(i).boundingBox())?.height ?? 0)).toBe(32);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.goto("/ai/prompt-templates");
+  await page.getByRole("button", { name: /New template/ }).click();
+  dlg = page.getByRole("dialog").first();
+  await expect(dlg).toBeVisible();
+  expect(Math.round((await dlg.boundingBox())?.width ?? 0)).toBe(560);
+});
+
+test("danger confirm: default focus on Cancel", async ({ page }) => {
+  await loginWithMocks(page);
+  await page.goto("/system/users");
+  const table = page.locator("table.admin-data-table-v5");
+  await table.locator("tbody tr", { hasText: "carol" }).locator("input[type=checkbox]").check();
+  await page.getByTestId("list-bulk-bar").getByRole("button", { name: "Delete" }).click();
+  const dlg = page.getByRole("dialog").first();
+  await expect(dlg).toBeVisible();
+  await expect(dlg.getByRole("button", { name: "Cancel" })).toBeFocused();
+  expect(Math.round((await dlg.boundingBox())?.width ?? 0)).toBe(480);
+});
+
+
+test("models form: Add model opens a V5 form, focuses the first field, Esc asks before discarding edits", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithMocks(page);
+  await page.goto("/ai/model-entries?tab=channels&channel=11");
+  await page.getByRole("button", { name: "Add model" }).click();
+  const dlg = page.getByRole("dialog").first();
+  await expect(dlg).toBeVisible();
+  const width = Math.round((await dlg.boundingBox())?.width ?? 0);
+  expect([480, 560, 640]).toContain(width);
+  const first = dlg.locator('input:not([type="hidden"]), textarea, select').first();
+  await expect(first).toBeFocused();
+  await first.fill("gpt-e2e");
+  await page.keyboard.press("Escape");
+  // 有未保存修改：先确认，不直接丢
+  await expect(page.getByRole("dialog")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(dlg).toBeVisible();
+  await expect(first).toHaveValue("gpt-e2e");
+});
