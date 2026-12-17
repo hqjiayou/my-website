@@ -19,4 +19,4 @@ export const v5BlockFieldClass = `w-full ${v5FieldClass}`
 export const v5DangerGhostButtonClass = `${base} bg-transparent text-v5-danger hover:bg-v5-hover active:bg-v5-selected disabled:hover:bg-transparent`
 
 /** V5 表单 / 弹窗底部操作行：右对齐，主操作在最右（§11.8）。 */
-export const v5FormActionsClass = 'mt-5 flex justify-end gap-2'
+export const v5FormActionsClass = 'admin-form-actions mt-5 flex justify-end gap-2'

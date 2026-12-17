@@ -649,10 +649,12 @@ html[data-density='compact'] {
 
 .admin-overlay {
   /* V5 §11.2：遮罩亮 rgba(0,0,0,.32) / 暗 .56 */
-  background-color: rgb(0 0 0 / 0.32);
+  background-color: var(--v5-overlay);
 }
-.dark .admin-overlay {
-  background-color: rgb(0 0 0 / 0.56);
+/* V5 §4：弹窗底部按钮统一 md 32 / 圆角 6，不随页面密度变（审查第 12 项：曾 32/8 与 28/6 混用） */
+.admin-dialog-panel .admin-form-actions > :is(button, a) {
+  height: var(--spacing-v5-md);
+  border-radius: var(--radius-v5-sm);
 }
 
 /* 不写死 display：须由 className 提供 inline-flex / hidden / lg:hidden，避免盖掉响应式显隐 */

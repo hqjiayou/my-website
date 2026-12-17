@@ -81,8 +81,9 @@ export function FormDialog({
     const focusTimer = window.setTimeout(() => {
       if (!panel) return
       // V5 §11.2：表单弹窗初始焦点落在第一个可编辑字段；无字段（或危险确认）时落标题，读屏先读到上下文。
+      // 危险确认默认焦点在「取消」（§11.4），即页脚第一个按钮。
       const firstField = danger
-        ? null
+        ? panel.querySelector<HTMLElement>('.admin-form-actions button:not([disabled])')
         : panel.querySelector<HTMLElement>(
             'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled])',
           )
@@ -102,7 +103,7 @@ export function FormDialog({
     placement === 'end'
       ? 'h-full w-full max-w-[560px]'
       : resolvedSize === 's'
-        ? 'max-w-[400px]'
+        ? 'max-w-[480px]'
         : resolvedSize === 'l'
           ? 'max-w-[640px]'
           : 'max-w-[480px]'
@@ -142,15 +143,15 @@ export function FormDialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'shadow-admin-overlay relative z-10 flex w-full flex-col border border-admin bg-admin-surface outline-none motion-safe:transition-transform',
-          placement === 'end' ? 'h-full border-y-0 border-r-0' : 'max-h-[min(90vh,48rem)] overflow-hidden rounded-xl',
+          'admin-dialog-panel relative z-10 flex w-full flex-col border border-v5-border bg-v5-elevated shadow-v5-pop outline-none motion-safe:transition-transform',
+          placement === 'end' ? 'h-full border-y-0 border-r-0' : 'max-h-[min(90vh,48rem)] overflow-hidden rounded-v5-lg',
           widthClass,
         )}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-admin px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-v5-border px-5">
           <div className="flex min-w-0 items-center gap-3">
             {danger ? (
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-admin-danger-muted text-admin-danger">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-v5-md bg-admin-danger-muted text-v5-danger">
                 <TriangleAlert className="h-5 w-5" aria-hidden />
               </span>
             ) : null}
@@ -159,12 +160,12 @@ export function FormDialog({
                 id={titleId}
                 ref={titleRef}
                 tabIndex={-1}
-                className="truncate text-v5-section font-semibold text-admin outline-none"
+                className="truncate text-v5-section font-semibold text-v5-text outline-none"
               >
                 {title}
               </h2>
               {description ? (
-                <p id={descriptionId} className="truncate text-v5-base text-admin-muted">
+                <p id={descriptionId} className="truncate text-v5-sm text-v5-secondary">
                   {description}
                 </p>
               ) : null}
@@ -192,7 +193,7 @@ export function FormDialog({
           size="s"
           danger
         >
-          <p className="text-v5-base text-admin">{t('unsavedChanges.body')}</p>
+          <p className="text-v5-base text-v5-text">{t('unsavedChanges.body')}</p>
           <div className={adminFormActionsClass}>
             <button type="button" className={adminSecondaryButtonClass} onClick={() => setConfirmingDiscard(false)}>
               {t('unsavedChanges.stay')}

@@ -10,7 +10,7 @@ export const adminFieldClass = `w-full ${adminFieldChrome}`
 /** 列表筛选：短宽、与按钮同高，避免工具栏视觉臃肿。 */
 export const adminFilterFieldClass = `w-36 ${adminFieldChrome}`
 
-export const adminFormActionsClass = 'mt-4 flex justify-end gap-2'
+export const adminFormActionsClass = 'admin-form-actions mt-4 flex justify-end gap-2'
 
 export const adminPrimaryButtonClass =
   `inline-flex h-[var(--admin-control-height)] items-center justify-center gap-1.5 rounded-[var(--admin-radius-sm)] bg-admin-primary px-3 text-v5-base font-medium leading-5 text-admin-on-primary transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${adminFocusRing}`
