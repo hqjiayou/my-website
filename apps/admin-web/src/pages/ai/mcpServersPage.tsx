@@ -675,7 +675,7 @@ function McpServersCard() {
     ) : null
 
   return (
-    <SettingsPage title={t('settings.mcp.title')} actions={headerActions}>
+    <SettingsPage title={t('settings.mcp.title')} actions={headerActions} className="admin-content-settings-wide">
     <div className="space-y-4">
       {isPending ? (
         <div className="space-y-3" aria-hidden>
@@ -758,8 +758,8 @@ function McpServersCard() {
               ) : null}
             </div>
           ) : (
-            <div className="@container/mcp grid items-start gap-4 @[40rem]:grid-cols-[12rem_minmax(0,1fr)]">
-              <aside className="rounded-v5-md border border-v5-border bg-v5-bg p-2">
+            <div className="flex flex-wrap items-start gap-4">
+              <aside className="w-full rounded-v5-md border border-v5-border bg-v5-bg p-2 sm:w-48 sm:shrink-0">
                 <nav className="space-y-1" aria-label={t('settings.mcp.title')}>
                   {drafts.map((draft, index) => {
                     const active = selected?.localId === draft.localId
@@ -821,7 +821,7 @@ function McpServersCard() {
                 </nav>
               </aside>
 
-              <div className="min-w-0 rounded-v5-md border border-v5-border bg-v5-bg p-4" data-form-stacked>
+              <div className="min-w-0 flex-1 basis-80 rounded-v5-md border border-v5-border bg-v5-bg p-4" data-form-stacked>
                 {selected ? (
                   <>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

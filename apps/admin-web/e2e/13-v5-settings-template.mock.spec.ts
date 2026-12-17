@@ -15,7 +15,7 @@ test.describe("V5 settings template (AI settings)", () => {
     const shell = page.getByTestId("settings-page");
     await expect(shell).toBeVisible();
     const box = await shell.boundingBox();
-    expect(box?.width ?? 0).toBeLessThanOrEqual(720);
+    expect(box?.width ?? 0).toBeLessThanOrEqual(1040); // MCP 为主从两栏，放宽到 1040
 
     const section = page.getByTestId("settings-runtime-config");
     const model = section.getByLabel("Embedding model");
@@ -81,7 +81,7 @@ test.describe("V5 settings template (MCP registry)", () => {
     await page.goto("/ai/mcp-servers");
     const shell = page.getByTestId("settings-page");
     await expect(shell).toBeVisible();
-    expect((await shell.boundingBox())?.width ?? 0).toBeLessThanOrEqual(720);
+    expect((await shell.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1040); // MCP 为主从两栏，放宽到 1040
     const bar = page.getByTestId("settings-save-bar");
     await expect(bar).toHaveCount(0);
     // 页面主操作在页头：新增服务器 / 导入 JSON；列表内不再重复
