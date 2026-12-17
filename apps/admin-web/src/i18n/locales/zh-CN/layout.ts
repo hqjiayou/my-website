@@ -1,6 +1,6 @@
 export default {
   sidebar: {
-    kicker: 'Console',
+    kicker: '控制台',
     title: 'Agent Studio',
     emptyMenus: '暂无可见菜单',
   },

@@ -19,7 +19,7 @@ const DEFAULT_MENU_NAMES: Record<string, string[]> = {
   ai_knowledgebases: ['Knowledge spaces', '知识空间', 'ナレッジスペース'],
   ai_prompttemplates: ['Prompt templates', 'Prompt 模板', 'Prompt テンプレート'],
   ai_mcpservers: ['MCP'],
-  ai_skills: ['Skills', 'Skills 货架'],
+  ai_skills: ['Skills', 'Skills 货架', '技能库'],
   ai_settings: ['Runtime settings', '运行设置', '実行設定'],
   stats: ['Observe', '统计', '观测', '観測'],
   ai_usage: ['AI usage', 'AI 用量', 'AI 使用量'],

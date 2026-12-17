@@ -637,7 +637,6 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
                   className="ml-auto"
                   status={status.providerStatus ?? 'UNKNOWN'}
                   tone={runtimeStatusTone(status.providerStatus)}
-                  label={status.providerStatus ?? t('aiWorkspace.runtime.statusUnknown')}
                 />
               </div>
               {status.fallbackProviders.length > 0 ? (
@@ -652,7 +651,6 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
               <StatusTag
                 status={status.retrievalStatus ?? 'UNKNOWN'}
                 tone={runtimeStatusTone(status.retrievalStatus)}
-                label={status.retrievalStatus ?? t('aiWorkspace.runtime.statusUnknown')}
               />
               {status.retrievalStatus === 'BLOCKED' && status.retrievalBlockedReason ? (
                 <p className="text-xs text-warning-emphasis">{status.retrievalBlockedReason}</p>
@@ -663,7 +661,6 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
                 <StatusTag
                   status={status.mcpStatus ?? 'UNKNOWN'}
                   tone={runtimeStatusTone(status.mcpStatus)}
-                  label={status.mcpStatus ?? t('aiWorkspace.runtime.statusUnknown')}
                 />
                 {status.mcpServers.length > 0 ? (
                   <span className="truncate font-mono text-xs text-admin-muted">
