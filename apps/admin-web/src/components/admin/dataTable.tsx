@@ -148,7 +148,7 @@ export function DataTable<T>({
                 <th className="w-10" data-mobile={density ? 'select' : undefined} data-label={density ? t('table.selectPage') : undefined}>
                   <input
                     type="checkbox"
-                    className="admin-check"
+                    className="admin-v4-checkbox"
                     aria-label={t('table.selectPage')}
                     checked={allPageSelected}
                     disabled={selectablePageKeys.length === 0 || isLoading || isError}
@@ -290,7 +290,7 @@ export function DataTable<T>({
                       <td data-mobile="select" onClick={(event) => event.stopPropagation()}>
                         <input
                           type="checkbox"
-                          className="admin-check"
+                          className="admin-v4-checkbox"
                           aria-label={t('table.selectRow')}
                           checked={selected}
                           disabled={!selectable}

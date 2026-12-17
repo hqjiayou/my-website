@@ -434,7 +434,7 @@ function McpSelectionSection({
                 <input
                   type="radio"
                   name={`mcp-selection-mode-${agentId}`}
-                  className="accent-primary"
+                  className="admin-v4-radio"
                   checked={mode === item.value}
                   onChange={() => setDraft({ mode: item.value, serverNames: selected })}
                 />

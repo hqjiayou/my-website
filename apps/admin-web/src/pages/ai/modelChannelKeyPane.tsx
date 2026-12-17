@@ -629,7 +629,7 @@ export function ModelChannelKeyPane({
               <label className="flex items-center gap-2 text-v5-base text-admin">
                 <input
                   type="checkbox"
-                  className="admin-check"
+                  className="admin-v4-checkbox"
                   checked={draft.enabled}
                   onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })}
                 />
@@ -638,7 +638,7 @@ export function ModelChannelKeyPane({
               <label className="flex items-center gap-2 text-v5-base text-admin">
                 <input
                   type="checkbox"
-                  className="admin-check"
+                  className="admin-v4-checkbox"
                   checked={draft.defaultEntry}
                   onChange={(event) => setDraft({ ...draft, defaultEntry: event.target.checked })}
                 />

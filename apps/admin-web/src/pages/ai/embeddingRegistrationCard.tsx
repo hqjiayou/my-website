@@ -241,7 +241,7 @@ export function EmbeddingRegistrationCard({ baseId }: { baseId?: number }) {
                   <label className="flex shrink-0 items-center gap-2 text-v5-sm text-admin">
                     <input
                       type="checkbox"
-                      className="admin-check"
+                      className="admin-v4-checkbox"
                       checked={row.enabled}
                       disabled={!canUpdate}
                       onChange={(event) =>

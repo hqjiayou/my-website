@@ -170,7 +170,7 @@ export function LoginPage() {
           </div>
 
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-v5-base text-admin-muted">
-            <input type="checkbox" className="admin-check" {...register('rememberUsername')} />
+            <input type="checkbox" className="admin-v4-checkbox" {...register('rememberUsername')} />
             <span>{t('fields.rememberUsername')}</span>
           </label>
 

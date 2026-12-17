@@ -228,7 +228,7 @@ function ResourcePickerDrawerSession<T>({
                         <td className="px-3 py-1.5 align-middle">
                           <input
                             type={mode === 'single' ? 'radio' : 'checkbox'}
-                            className="admin-check"
+                            className="admin-v4-checkbox"
                             name={mode === 'single' ? 'resource-picker-single' : undefined}
                             checked={checked}
                             aria-label={`${id} · ${t('resourcePicker.unavailable')}`}
@@ -265,7 +265,7 @@ function ResourcePickerDrawerSession<T>({
                         <td className="px-3 py-1.5 align-middle">
                           <input
                             type={mode === 'single' ? 'radio' : 'checkbox'}
-                            className="admin-check"
+                            className="admin-v4-checkbox"
                             name={mode === 'single' ? 'resource-picker-single' : undefined}
                             checked={checked}
                             disabled={locked}

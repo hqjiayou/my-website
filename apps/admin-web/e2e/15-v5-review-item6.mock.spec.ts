@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+
+import { loginWithMocks } from "./mockApi";
+
+/** 阶段 1 审查第 6 项：知识空间错误态、复选 / 单选控件。 */
+test.describe("V5 review item 6", () => {
+  test("knowledge spaces list error uses the shared ErrorState, raw message in details", async ({ page }) => {
+    await loginWithMocks(page);
+    await page.route("**/admin/ai/knowledge-bases*", (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ code: 500, message: "Internal Server Error" }),
+      });
+    });
+    await page.goto("/ai/knowledge-bases");
+    const alert = page.getByRole("alert").filter({ hasText: /knowledge spaces/i }).first();
+    await expect(alert).toBeVisible();
+    await expect(alert.getByText("Failed to load knowledge spaces")).toBeVisible();
+    // 原文不直接摆在页面上，收进「查看详情」
+    await expect(alert.getByText("Internal Server Error")).toBeHidden();
+    await alert.getByText("Show details").click();
+    await expect(alert.getByText("Internal Server Error")).toBeVisible();
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+
+  test("checkboxes use the V5 custom control (appearance none, 14px), not native .admin-check", async ({ page }) => {
+    await loginWithMocks(page);
+    await page.goto("/system/users");
+    const box = page.locator("main input[type=checkbox]").first();
+    await expect(box).toBeVisible();
+    const style = await box.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { appearance: cs.appearance, w: cs.width, cls: el.className };
+    });
+    expect(style.cls).toContain("admin-v4-checkbox");
+    expect(style.appearance).toBe("none");
+    expect(style.w).toBe("14px");
+  });
+});
+
+test("prompt templates: missing updated time shows —, never Invalid Date", async ({ page }) => {
+  await loginWithMocks(page);
+  await page.goto("/ai/prompt-templates");
+  await expect(page.getByText("Support template").first()).toBeVisible();
+  await expect(page.getByText("Invalid Date")).toHaveCount(0);
+  await expect(page.locator("main").getByText("—").first()).toBeVisible();
+});

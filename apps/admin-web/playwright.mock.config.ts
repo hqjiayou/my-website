@@ -19,6 +19,7 @@ export default defineConfig({
     '**/12-v5-list-template.mock.spec.ts',
     '**/13-v5-settings-template.mock.spec.ts',
     '**/14-v5-mobile.mock.spec.ts',
+    '**/15-v5-review-item6.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

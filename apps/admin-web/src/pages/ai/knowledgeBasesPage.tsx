@@ -30,6 +30,7 @@ import {
 } from '@/components/admin'
 import { v5BlockFieldClass, v5DangerButtonClass, v5FormActionsClass, v5GhostButtonClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
+import { ErrorState } from '@/components/page'
 import { AgentAiKnowledgePanel } from '@/components/ai/agentAiKnowledgePanel'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type {
@@ -538,23 +539,13 @@ export function AiKnowledgeBasesPage() {
               ))}
             </div>
           ) : basesQuery.isError ? (
-            <div className="m-2 flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-muted px-3 py-2">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-emphasis" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="text-v5-base text-danger-emphasis">
-                  {basesQuery.error instanceof Error
-                    ? basesQuery.error.message
-                    : t('knowledgeBases.loadFailed')}
-                </p>
-                <button
-                  type="button"
-                  className={cn(v5SecondaryButtonClass, 'mt-2')}
-                  onClick={() => void basesQuery.refetch()}
-                >
-                  {t('retry')}
-                </button>
-              </div>
-            </div>
+            <ErrorState
+              compact
+              className="m-2"
+              title={t('knowledgeBases.loadFailed')}
+              detail={basesQuery.error instanceof Error ? basesQuery.error.message : null}
+              onRetry={() => void basesQuery.refetch()}
+            />
           ) : filteredBases.length === 0 ? (
             <p className="px-3 py-8 text-center text-v5-base text-admin-muted">
               {bases.length === 0 ? t('knowledgeBases.empty') : t('knowledgeBases.searchEmpty')}

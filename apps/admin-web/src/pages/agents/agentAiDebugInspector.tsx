@@ -106,7 +106,7 @@ function PreviewSkillRow({
       <div className="flex items-start gap-2">
         <input
           type="checkbox"
-          className="admin-check mt-1"
+          className="admin-v4-checkbox mt-1"
           checked={checked}
           onChange={onToggle}
           aria-label={id}

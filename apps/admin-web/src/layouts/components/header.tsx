@@ -428,7 +428,7 @@ function AppearanceDrawer({
               <span className="text-v5-base text-admin-muted">{t('preferences.sidebar.collapsed')}</span>
               <input
                 type="checkbox"
-                className="admin-check"
+                className="admin-v4-checkbox"
                 checked={preferences.sidebarCollapsed}
                 onChange={(event) => setSidebarCollapsed(event.target.checked)}
               />

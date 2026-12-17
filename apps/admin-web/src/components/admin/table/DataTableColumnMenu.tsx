@@ -79,7 +79,7 @@ export function DataTableColumnMenu({
                   >
                     <input
                       type="checkbox"
-                      className="admin-check"
+                      className="admin-v4-checkbox"
                       checked={column.visible}
                       disabled={locked}
                       onChange={() => {

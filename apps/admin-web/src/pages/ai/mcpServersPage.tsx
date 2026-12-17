@@ -494,7 +494,7 @@ function EntryEditor({
       <label className="flex items-center gap-2 text-v5-base text-v5-text">
         <input
           type="checkbox"
-          className="admin-check"
+          className="admin-v4-checkbox"
           checked={draft.enabled}
           disabled={!canUpdate}
           onChange={(event) => onChange({ enabled: event.target.checked })}
