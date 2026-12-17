@@ -284,6 +284,10 @@ export default {
         notConfigured: '未設定',
         manage: 'モデルチェーンを管理',
         loadFailed: 'モデルチェーン概要の読み込みに失敗しました',
+        quickSwitch: 'モデル一覧',
+        searchPlaceholder: 'モデル・プロバイダーを検索…',
+        emptyEntries: '一致するモデルがありません',
+        manageChain: 'モデルチェーンを管理…',
         noPermission: 'モデルの読み取り権限が必要です。',
       },
       instructions: { title: '指示' },
@@ -324,6 +328,7 @@ export default {
         closeDrawer: '閉じる',
         switchView: '機能ビューを切り替え',
         moreChips: '+{{count}}',
+        filesCount: '文書 {{count}} 件',
       },
     },
     versions: {

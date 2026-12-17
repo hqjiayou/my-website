@@ -133,6 +133,51 @@ test.describe('Phase 3 Build tab V5 document editor & capability linkage', () =>
     await expect(panel.getByRole('button', { name: 'Retry' }).first()).toBeVisible()
   })
 
+
+  test('ModelPicker capsule shows provider icon, supports searchable keyboard popover, and CapabilityChips cover all rows', async ({
+    page,
+  }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+
+    // 1. ModelPicker capsule shows inferred OpenAI provider icon for openai:gpt-test
+    const keyCapsule = page.getByTestId('model-capsule-key')
+    await expect(keyCapsule).toBeVisible()
+    await expect(keyCapsule.locator('[data-provider="openai"]')).toBeVisible()
+
+    // 2. ModelPicker popover opens, filters by query, supports ArrowDown & Escape, and opens models drawer
+    const trigger = page.getByTestId('studio-model-picker-trigger')
+    await expect(trigger).toBeVisible()
+    await trigger.click()
+    const popover = page.getByTestId('studio-model-picker-popover')
+    await expect(popover).toBeVisible()
+    await expect(popover.getByRole('listbox')).toBeVisible()
+    await popover.getByRole('textbox').fill('Mock')
+    await expect(popover.getByRole('option').first()).toContainText('Mock Model')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Escape')
+    await expect(popover).toHaveCount(0)
+
+    await trigger.click()
+    await page.getByTestId('studio-model-picker-popover').getByRole('button', { name: /Manage model chain/ }).click()
+    await expect(page).toHaveURL(/[?&]cap=models/)
+    await page.keyboard.press('Escape')
+
+    // 3. Consistent CapabilityChips across Tools, Knowledge (+ files), and Memory
+    await expect(page.getByTestId('studio-cap-tools-chips')).toBeVisible()
+    await expect(page.getByTestId('studio-cap-knowledge-chips')).toBeVisible()
+    await expect(page.getByTestId('studio-cap-memory-chips')).toContainText('On')
+
+    // 4. ResourcePickerDrawer opens cleanly from Tools drawer empty CTA with search input & no native controls
+    await page.goto('/agent/42/agent?cap=tools')
+    await page.getByTestId('studio-skills-empty').getByRole('button', { name: 'Choose from catalog' }).click()
+    const picker = page.getByRole('dialog', { name: 'Select agent default skills' })
+    await expect(picker).toBeVisible()
+    await picker.getByRole('textbox').fill('orchestration')
+    await expect(picker.getByRole('checkbox', { name: 'orchestration' })).toBeVisible()
+  })
+
   test('390 mobile has no horizontal overflow and >=44px Advanced summary tap target', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 390, height: 844 })

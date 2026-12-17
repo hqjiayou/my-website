@@ -33,3 +33,25 @@ export function embeddingClassName(spec: string | null | undefined): string | nu
   const text = spec.trim()
   return text.startsWith('google-gla:') ? `google:${text.slice('google-gla:'.length)}` : text
 }
+
+export type ModelProviderId =
+  | 'openai'
+  | 'anthropic'
+  | 'google'
+  | 'deepseek'
+  | 'xai'
+  | 'qwen'
+  | 'generic'
+
+/** 从 modelSpec / 模型名推断厂商，用于 ModelPicker 模型胶囊图标展示。 */
+export function inferModelProvider(spec: string | null | undefined): ModelProviderId {
+  if (!spec) return 'generic'
+  const s = spec.trim().toLowerCase()
+  if (s.includes('anthropic') || s.includes('claude')) return 'anthropic'
+  if (s.includes('google') || s.includes('gemini') || s.includes('antigravity')) return 'google'
+  if (s.includes('deepseek')) return 'deepseek'
+  if (s.includes('xai') || s.includes('grok')) return 'xai'
+  if (s.includes('qwen') || s.includes('alibaba') || s.includes('dashscope')) return 'qwen'
+  if (s.includes('openai') || /(^|[:/_-])(gpt|o1|o3|o4|codex)/.test(s)) return 'openai'
+  return 'generic'
+}

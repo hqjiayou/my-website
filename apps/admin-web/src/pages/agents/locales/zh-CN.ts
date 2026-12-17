@@ -282,6 +282,10 @@ export default {
         notConfigured: '未配置',
         manage: '管理模型链',
         loadFailed: '模型链摘要加载失败',
+        quickSwitch: '模型目录',
+        searchPlaceholder: '搜索模型或厂商…',
+        emptyEntries: '没有匹配的模型',
+        manageChain: '管理模型链…',
         noPermission: '没有模型读取权限。',
       },
       instructions: { title: '指令' },
@@ -322,6 +326,7 @@ export default {
         closeDrawer: '关闭',
         switchView: '切换能力视图',
         moreChips: '+{{count}}',
+        filesCount: '{{count}} 份文档',
       },
     },
     versions: {

@@ -285,6 +285,10 @@ export default {
         notConfigured: 'Not configured',
         manage: 'Manage model chain',
         loadFailed: 'Failed to load model chain summary',
+        quickSwitch: 'Catalog',
+        searchPlaceholder: 'Search models or providers…',
+        emptyEntries: 'No matching models',
+        manageChain: 'Manage model chain…',
         noPermission: 'Model read permission is required.',
       },
       instructions: { title: 'Instructions' },
@@ -325,6 +329,7 @@ export default {
         closeDrawer: 'Close',
         switchView: 'Switch capability view',
         moreChips: '+{{count}}',
+        filesCount: '{{count}} files',
       },
     },
     versions: {

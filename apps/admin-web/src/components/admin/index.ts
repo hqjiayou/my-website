@@ -69,3 +69,6 @@ export {
   type TableSortScope,
   type TableSortState,
 } from './table'
+
+export { CapabilityChip, CapabilityChipGroup, type CapabilityChipItem } from './CapabilityChip'
+export { ModelPicker, ModelPickerCapsule, ModelProviderIcon } from './ModelPicker'

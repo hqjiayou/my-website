@@ -43,9 +43,9 @@ source_of_truth: code（dev）
 
 ## 阶段 3 Agent 配置（LobeHub，4–6 天）
 - [x] 3.1 构建页改文档式 Profile（名称 → 模型胶囊 → 能力 chip → Prompt 正文）——Push A（`6bb13025`）+ Push B 已落：分区标题 15px（`text-v5-section`）；Prompt 编辑器文档式无代码行号、自适应 `12rem–60vh`、工具栏去常驻禁用保存按钮、新增「展开编辑」880px 抽屉（`?prompt=editor`）；Temperature 移出折叠「高级」到常驻参数行（紧凑 `inputMode=decimal` + 滑块）；高级区桌面 200px 左标签列（§11.8）；底部统一 52px `SettingsSaveBar`；LobeHub 能力 chip 直显绑定技能 / MCP / 知识空间名称（超出 `+N`）；Prompt 下方（Build 与展开抽屉内）展示已绑能力条并检测提示词中提及但未绑定的技能（带「去绑定」直达）；单抽屉内顶部 tab 切换视图不叠抽屉；工具抽屉统一单条 `SettingsSaveBar`、共用中文 `ErrorState`、空技能说明 + 选择 CTA、28px/6px 控件与 2 列运行限额、390 手机 ≥44px 点击区。证据：e2e `22-v5-studio-build` 4 条；截图 `/workspace/scratch/v5/compare/p3-{build,tools-drawer}-{1440,390}-{light,dark}-after.png`。
-- [ ] 3.2 ModelPicker 模型胶囊（带厂商图标）
-- [ ] 3.3 CapabilityChip + ResourcePicker（Skills / Connectors / 知识 / 文件 / 记忆）
-- [ ] 3.4 工具三态权限（运行 / 需批准 / 关闭）——需后端改动与 Flyway 迁移
+- [x] 3.2 ModelPicker 模型胶囊（带厂商图标）——新增可复用 `ModelPicker` / `ModelPickerCapsule` / `ModelProviderIcon`（`components/admin/ModelPicker.tsx`，厂商推断在 `utils/modelSpec.ts`，覆盖 OpenAI / Anthropic / Google / DeepSeek / xAI / Qwen 与通用兜底，纯 `currentColor` 亮暗适配）；Build 模型区展示带厂商图标的胶囊 + 28px/6px 可搜索模型目录弹层（支持 Esc / 上下方向键 / Enter 及直达模型链抽屉）。证据：e2e `22-v5-studio-build`；截图 `/workspace/scratch/v5/compare/p3-build-{1440,390}-{light,dark}-after.png`。
+- [x] 3.3 CapabilityChip + ResourcePicker（Skills / Connectors / 知识 / 文件 / 记忆）——抽离共用 `CapabilityChip` / `CapabilityChipGroup`（`components/admin/CapabilityChip.tsx`，统一 6px 圆角、图标、状态点与 `+N` 溢出），统一用于 Build 工具/技能/MCP、知识与关联文档数（后端无独立 Agent 文件绑定接口，文档归属知识空间，诚实汇总文档数）、记忆行及 Prompt 下方已绑能力条；`ResourcePickerDrawer` 补共用中文 `ErrorState` 与 `rounded-v5-md`（无原生控件）。证据：e2e `22-v5-studio-build`；截图 `/workspace/scratch/v5/compare/p3-build-{1440,390}-{light,dark}-after.png`。
+- [ ] 3.4 工具三态权限（运行 / 需批准 / 关闭）——**暂缓（阻塞于后端）**：只读核查 `src/types/ai.ts`（`AiAgentPromptConfig` / `AiAgentRuntimeSnapshot` / `AiMcpSelection`）确认尚无三态权限字段，待后端接口与 Flyway 迁移落地后再接，不做前端假持久化。
 - [x] 3.5 工具抽屉密度与 StatusTag 中文化（P1-8）——工具抽屉统一单条保存栏、探测 MCP 按钮 28px/6px、运行限额改为 2 列防换行、运行时 StatusTag（READY/LIVE/CONFIGURED/BLOCKED/DISABLED/UNKNOWN/EMPTY/ERROR）全部本地化中文并补绿态 tone；证据：e2e `22-v5-studio-build` 与 `p3-tools-drawer-{1440,390}-{light,dark}-after.png`。
 
 ## 阶段 4 验收 + 暗色 QA（4–5 天）

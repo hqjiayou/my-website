@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { FormDialog, Spinner } from '@/components/admin'
+import { CapabilityChip, FormDialog, Spinner } from '@/components/admin'
 import { ErrorState, SettingsSaveBar } from '@/components/page'
 import {
   MarkdownPromptEditor,
@@ -393,14 +393,7 @@ export function AgentAiPromptPanel({
         </span>
         {boundSkillIds.length > 0 ? (
           boundSkillIds.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={openToolsDrawer}
-              className="admin-focus-ring inline-flex items-center rounded-v5-sm border border-admin bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-label text-admin transition hover:bg-admin-surface"
-            >
-              {id}
-            </button>
+            <CapabilityChip key={id} label={id} tone="active" mono onClick={openToolsDrawer} />
           ))
         ) : (
           <button
@@ -412,13 +405,11 @@ export function AgentAiPromptPanel({
           </button>
         )}
         {mcpChipLabel ? (
-          <button
-            type="button"
+          <CapabilityChip
+            label={mcpChipLabel}
+            tone={mcpData?.mode === 'OFF' ? 'neutral' : 'active'}
             onClick={openToolsDrawer}
-            className="admin-focus-ring inline-flex items-center rounded-v5-sm border border-admin-subtle px-1.5 py-0.5 text-v5-label text-admin-muted transition hover:border-admin hover:text-admin"
-          >
-            {mcpChipLabel}
-          </button>
+          />
         ) : null}
       </div>
       {unboundSkills.length > 0 ? (

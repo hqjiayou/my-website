@@ -12,6 +12,7 @@ import {
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from './controls'
+import { ErrorState } from '@/components/page'
 import { FormDialog } from './formDialog'
 
 export type ResourcePickerMode = 'single' | 'multiple'
@@ -188,17 +189,11 @@ function ResourcePickerDrawerSession<T>({
               {t('table.loading')}
             </p>
           ) : isError ? (
-            <div
-              className="rounded-lg border border-danger/35 bg-danger-muted px-3 py-2 text-v5-base text-danger-emphasis"
-              role="alert"
-            >
-              <p>{errorMessage ?? t('table.error')}</p>
-              {onRetry ? (
-                <button type="button" className="admin-focus-ring mt-2 underline" onClick={onRetry}>
-                  {t('table.retry')}
-                </button>
-              ) : null}
-            </div>
+            <ErrorState
+              title={t('table.error')}
+              detail={errorMessage ?? null}
+              onRetry={onRetry}
+            />
           ) : filtered.length === 0 && orphanSelectedIds.length === 0 ? (
             <p className="text-v5-base text-admin-muted" role="status">
               {query.trim()
@@ -206,7 +201,7 @@ function ResourcePickerDrawerSession<T>({
                 : (emptyMessage ?? t('table.empty'))}
             </p>
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-admin">
+            <div className="min-h-0 flex-1 overflow-auto rounded-v5-md border border-admin">
               <table className="w-full min-w-[28rem] border-collapse text-left text-v5-base">
                 <thead className="sticky top-0 bg-admin-surface-muted text-v5-sm font-semibold tracking-wide text-admin-muted uppercase">
                   <tr>

@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, Brain, ChevronRight, Plug } from 'lucide-react'
+import { BookOpen, Brain, ChevronRight, FileText, Plug, Wrench } from 'lucide-react'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import { aiApi } from '@/api/apps/aiApi'
-import { FormDialog } from '@/components/admin'
+import { CapabilityChipGroup, FormDialog, ModelPicker, ModelPickerCapsule, type CapabilityChipItem } from '@/components/admin'
 import { RouteFallback } from '@/components/page'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
@@ -38,15 +38,11 @@ type StudioCapability = 'tools' | 'knowledge' | 'models' | 'memory'
 const capsShellClass = 'overflow-hidden rounded-v5-md border border-admin bg-admin-surface'
 const capRowClass =
   'flex w-full flex-col gap-1.5 border-b border-admin-subtle px-3 py-2.5 text-left last:border-b-0'
-const capChipClass =
-  'inline-flex max-w-[11rem] items-center truncate rounded-v5-sm border border-admin bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-label text-admin'
-
 function parseStudioCapability(value: string | null): StudioCapability | null {
   if (value === 'tools' || value === 'knowledge' || value === 'models' || value === 'memory') return value
   return null
 }
 
-/** 原型 .field-label：小字号分区标签，动作靠右，不抢 Instructions 主视觉。 */
 function BuildSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-2">
@@ -56,46 +52,6 @@ function BuildSection({ title, action, children }: { title: string; action?: Rea
       </header>
       {children}
     </section>
-  )
-}
-
-function ModeChip({ mode, label, detail }: { mode: AiChainMode; label: string; detail?: string }) {
-  return (
-    <span className="inline-flex min-w-0 max-w-full items-baseline gap-1.5">
-      <span className="shrink-0 text-v5-label font-semibold uppercase tracking-[0.04em] text-admin-muted">{mode}</span>
-      <span className="min-w-0 truncate text-v5-base font-medium text-admin">{label}</span>
-      {detail ? <span className="hidden min-w-0 truncate text-v5-sm text-admin-muted sm:inline">{detail}</span> : null}
-    </span>
-  )
-}
-
-const MAX_VISIBLE_CHIPS = 4
-
-function CapabilityChipStrip({
-  items,
-  moreLabel,
-  testId,
-}: {
-  items: string[]
-  moreLabel: (count: number) => string
-  testId: string
-}) {
-  if (items.length === 0) return null
-  const shown = items.slice(0, MAX_VISIBLE_CHIPS)
-  const overflow = items.length - shown.length
-  return (
-    <span className="flex flex-wrap items-center gap-1 pl-6" data-testid={testId}>
-      {shown.map((name) => (
-        <span key={name} className={capChipClass} title={name}>
-          {name}
-        </span>
-      ))}
-      {overflow > 0 ? (
-        <span className="inline-flex items-center rounded-v5-sm border border-admin-subtle px-1.5 py-0.5 text-v5-label tabular-nums text-admin-muted">
-          {moreLabel(overflow)}
-        </span>
-      ) : null}
-    </span>
   )
 }
 
@@ -223,24 +179,87 @@ export function AgentStudioBuildPane() {
     }
   }
 
-  const toolChips: string[] = []
+  const toolChips: CapabilityChipItem[] = []
   if (canPrompt && !promptConfigQuery.isError && promptConfigQuery.data) {
-    toolChips.push(...promptConfigQuery.data.defaultSkillIds)
+    for (const id of promptConfigQuery.data.defaultSkillIds) {
+      toolChips.push({
+        id: `skill:${id}`,
+        label: id,
+        icon: <Wrench className="h-3 w-3" />,
+        tone: 'active',
+        mono: true,
+      })
+    }
   }
   if (canPrompt && !mcpSelectionQuery.isError && mcpSelectionQuery.data) {
     if (mcpSelectionQuery.data.mode === 'CUSTOM') {
-      toolChips.push(...mcpSelectionQuery.data.serverNames.map((n) => `mcp:${n}`))
+      for (const name of mcpSelectionQuery.data.serverNames) {
+        toolChips.push({
+          id: `mcp:${name}`,
+          label: `mcp:${name}`,
+          icon: <Plug className="h-3 w-3" />,
+          tone: 'active',
+          mono: true,
+        })
+      }
     } else if (mcpSelectionQuery.data.mode === 'INHERIT') {
-      toolChips.push(t('studio.build.capabilities.toolsTrailMcpInherit'))
+      toolChips.push({
+        id: 'mcp:inherit',
+        label: t('studio.build.capabilities.toolsTrailMcpInherit'),
+        icon: <Plug className="h-3 w-3" />,
+        tone: 'active',
+      })
     } else if (mcpSelectionQuery.data.mode === 'OFF') {
-      toolChips.push(t('studio.build.capabilities.toolsTrailMcpOff'))
+      toolChips.push({
+        id: 'mcp:off',
+        label: t('studio.build.capabilities.toolsTrailMcpOff'),
+        icon: <Plug className="h-3 w-3" />,
+        tone: 'neutral',
+      })
     }
   }
-  const knowledgeChips: string[] =
+
+  const linkedBases =
     canKnowledge && !knowledgeBasesQuery.isError && knowledgeBasesQuery.data
-      ? knowledgeBasesQuery.data
-          .filter((base) => base.agentId === site.id || base.linkedAgentIds.includes(site.id))
-          .map((base) => base.name)
+      ? knowledgeBasesQuery.data.filter(
+          (base) => base.agentId === site.id || base.linkedAgentIds.includes(site.id),
+        )
+      : []
+  const totalLinkedFiles = linkedBases.reduce((acc, base) => acc + (base.documentCount ?? 0), 0)
+  const knowledgeChips: CapabilityChipItem[] = [
+    ...linkedBases.map((base) => ({
+      id: `kb:${base.id}`,
+      label: base.name,
+      icon: <BookOpen className="h-3 w-3" />,
+      tone: 'active' as const,
+    })),
+    ...(totalLinkedFiles > 0
+      ? [
+          {
+            id: 'kb:files-total',
+            label: t('studio.build.capabilities.filesCount', { count: totalLinkedFiles }),
+            icon: <FileText className="h-3 w-3" />,
+            tone: 'neutral' as const,
+          },
+        ]
+      : []),
+  ]
+
+  const memoryChips: CapabilityChipItem[] =
+    canPrompt && memorySummaryQuery.data
+      ? [
+          {
+            id: 'memory:mode',
+            label: t(memoryModeLabelKey(memorySummaryQuery.data.memoryMode)),
+            icon: <Brain className="h-3 w-3" />,
+            tone:
+              memorySummaryQuery.data.memoryMode === 'ON'
+                ? 'active'
+                : memorySummaryQuery.data.memoryMode === 'READ_ONLY'
+                  ? 'warning'
+                  : 'neutral',
+          },
+        ]
       : []
 
   const drawerTabs: Array<{ id: StudioCapability; label: string }> = [
@@ -261,7 +280,14 @@ export function AgentStudioBuildPane() {
     const segments = CHAIN_ORDER.map((mode) => {
       const ids = mode === 'KEY' ? chainQuery.data.keyEntryIds : chainQuery.data.cliEntryIds
       if (ids.length === 0) {
-        return <ModeChip key={mode} mode={mode} label={t('studio.build.model.notConfigured')} />
+        return (
+          <ModelPickerCapsule
+            key={mode}
+            mode={mode}
+            label={t('studio.build.model.notConfigured')}
+            empty
+          />
+        )
       }
       const primary = entryById.get(ids[0])
       const label = primary ? primary.displayName : `#${ids[0]}`
@@ -273,7 +299,15 @@ export function AgentStudioBuildPane() {
         ids.length > 1 ? `+${ids.length - 1}` : null,
       ].filter(Boolean)
       const detail = detailParts.length > 0 ? detailParts.join(' · ') : undefined
-      return <ModeChip key={mode} mode={mode} label={label} detail={detail} />
+      return (
+        <ModelPickerCapsule
+          key={mode}
+          mode={mode}
+          label={label}
+          modelSpec={primary?.modelSpec}
+          detail={detail}
+        />
+      )
     })
 
     const summary = (
@@ -308,7 +342,27 @@ export function AgentStudioBuildPane() {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Build 主面始终保留：抽屉叠在上面，不必「返回」、也不卸 Prompt。 */}
       <div className="@container space-y-5">
-        <BuildSection title={t('studio.build.model.title')}>{modelNode}</BuildSection>
+        <BuildSection
+          title={t('studio.build.model.title')}
+          action={
+            canModel && modelEntriesQuery.data && modelEntriesQuery.data.length > 0 ? (
+              <ModelPicker
+                entries={modelEntriesQuery.data}
+                activeEntryIds={[
+                  ...(chainQuery.data?.cliEntryIds ?? []),
+                  ...(chainQuery.data?.keyEntryIds ?? []),
+                ]}
+                triggerLabel={t('studio.build.model.quickSwitch')}
+                searchPlaceholder={t('studio.build.model.searchPlaceholder')}
+                emptyLabel={t('studio.build.model.emptyEntries')}
+                manageLabel={t('studio.build.model.manageChain')}
+                onManage={() => openCapability('models')}
+              />
+            ) : undefined
+          }
+        >
+          {modelNode}
+        </BuildSection>
 
         <BuildSection title={t('studio.build.instructions.title')}>
           {canPrompt ? (
@@ -336,7 +390,8 @@ export function AgentStudioBuildPane() {
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 </span>
-                <CapabilityChipStrip
+                <CapabilityChipGroup
+                  className="pl-6"
                   items={toolChips}
                   moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
                   testId="studio-cap-tools-chips"
@@ -361,7 +416,8 @@ export function AgentStudioBuildPane() {
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 </span>
-                <CapabilityChipStrip
+                <CapabilityChipGroup
+                  className="pl-6"
                   items={knowledgeChips}
                   moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
                   testId="studio-cap-knowledge-chips"
@@ -384,6 +440,12 @@ export function AgentStudioBuildPane() {
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 </span>
+                <CapabilityChipGroup
+                  className="pl-6"
+                  items={memoryChips}
+                  moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
+                  testId="studio-cap-memory-chips"
+                />
               </button>
             ) : null}
           </div>
