@@ -684,6 +684,15 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(MODEL_ENTRIES))
       return
     }
+    if (path === '/admin/ai/harness-lab/reports' && method === 'GET') {
+      await json(route, ok(HARNESS_LAB_REPORTS))
+      return
+    }
+    if (path.startsWith('/admin/ai/harness-lab/reports/') && method === 'GET') {
+      const detail = harnessLabReportDetail(decodeURIComponent(path.slice('/admin/ai/harness-lab/reports/'.length)))
+      await json(route, detail == null ? fail('report not found') : ok(detail), detail == null ? 404 : 200)
+      return
+    }
     if (path === '/admin/ai/usage' && method === 'GET') {
       await json(route, ok(mockAiUsage(url.searchParams.get('source'), Number(url.searchParams.get('days') ?? 14))))
       return
@@ -1300,4 +1309,62 @@ export function mockAiUsage(source: string | null, days: number) {
     }
   })
   return { daily, byAgent, byModel, recent }
+}
+
+/**
+ * Harness Lab mock（V5 2.5）：评测 3 份（同模型 2 份可对比 + 1 份 rescore）、三臂实验 1 份、run 1 份（不进页签）。
+ * 指标为确定性小数；有一份旧报告缺 citation_precision（null，页面须显示「—」而不是 0）。
+ */
+export const HARNESS_LAB_REPORTS = {
+  truncated: false,
+  reports: [
+    { name: 'eval-2026-11-09-gpt-4.1-mini.json', kind: 'eval', generatedAt: '2026-11-09T08:00:00Z', model: 'gpt-4.1-mini', headline: { passed: 0.82, refusal_correct: 0.9, retrieval_hit: 0.88, citation_precision: 0.74, keyword_coverage: 0.79, count: 50 } },
+    { name: 'eval-2026-11-02-gpt-4.1-mini.json', kind: 'eval', generatedAt: '2026-11-02T08:00:00Z', model: 'gpt-4.1-mini', headline: { passed: 0.76, refusal_correct: 0.86, retrieval_hit: 0.84, citation_precision: null, keyword_coverage: 0.75, count: 50 } },
+    { name: 'eval-2026-11-05-claude-sonnet.json', kind: 'eval', generatedAt: '2026-11-05T08:00:00Z', model: 'claude-sonnet', headline: { passed: 0.86, refusal_correct: 0.94, retrieval_hit: 0.9, citation_precision: 0.81, keyword_coverage: 0.83, count: 50 } },
+    { name: 'rescore-2026-11-06.json', kind: 'rescore', generatedAt: '2026-11-06T09:30:00Z', model: 'gpt-4.1-mini', headline: { refusal_correct: 0.92, count: 12 } },
+    { name: 'experiment-2026-11-07-harness.json', kind: 'experiment', generatedAt: '2026-11-07T12:00:00Z', model: 'gpt-4.1-mini', headline: { arms: { baseline: 0.74, library: 0.8, proposer: 0.83 } } },
+    { name: 'run-2026-11-08.json', kind: 'run', generatedAt: '2026-11-08T10:00:00Z', model: null, headline: {} },
+  ],
+}
+
+export function harnessLabReportDetail(name: string): unknown {
+  const item = HARNESS_LAB_REPORTS.reports.find((report) => report.name === name)
+  if (!item) return null
+  if (item.kind === 'experiment') {
+    const arm = (key: string, rate: number, desc: string) => ({
+      arm: key,
+      description: desc,
+      metrics: { pass_rate: rate, retrieval_hit: rate + 0.06, citation_precision: rate - 0.05, keyword_coverage: rate - 0.02 },
+      library_entries: key === 'baseline' ? 0 : 14,
+      proposer_calls: key === 'proposer' ? 9 : 0,
+    })
+    return {
+      experiment: 'harness-2026-11-07',
+      k: 3,
+      task_sets: { optimization: ['opt-01', 'opt-02'], validation: ['val-01', 'val-02', 'val-03'] },
+      arms: { baseline: arm('baseline', 0.74, '无经验库'), library: arm('library', 0.8, '经验库'), proposer: arm('proposer', 0.83, '经验库 + 提议器') },
+      comparison: {
+        baseline_arm: 'baseline',
+        pass_rate_delta_vs_baseline: { library: 0.06, proposer: 0.09 },
+        flips_vs_baseline: { library: { passToFail: ['val-02'], failToPass: ['val-01', 'val-03'] }, proposer: { passToFail: [], failToPass: ['val-01', 'val-03', 'opt-02'] } },
+      },
+    }
+  }
+  if (item.kind === 'rescore') {
+    return { generatedBy: 'rescore_baseline', sourceGeneratedAt: '2026-11-02T08:00:00Z', model: item.model }
+  }
+  const h = item.headline as Record<string, number | null>
+  return {
+    model: item.model,
+    generatedAt: item.generatedAt,
+    passRule: 'keyword_coverage>=0.6 && citation_precision>=0.5',
+    summary: { overall: { count: 50, passed: h.passed, retrieval_hit: h.retrieval_hit, citation_precision: h.citation_precision, keyword_coverage: h.keyword_coverage, refusal_correct: h.refusal_correct } },
+    cases: Array.from({ length: 6 }, (_, i) => ({
+      id: 'case-' + String(i + 1).padStart(2, '0'),
+      category: i % 2 ? 'refusal' : 'answer',
+      scores: { passed: i !== 3, retrieval_hit: i === 3 ? 0 : 1, citation_precision: 0.8, keyword_coverage: 0.75, refusal_correct: true },
+      durationMs: 1200 + i * 140,
+    })),
+    meanLatencyMs: 1480,
+  }
 }

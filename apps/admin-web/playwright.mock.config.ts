@@ -25,6 +25,7 @@ export default defineConfig({
     '**/18-v5-rereview-p2p3.mock.spec.ts',
     '**/19-v5-workbench.mock.spec.ts',
     '**/20-v5-usage.mock.spec.ts',
+    '**/21-v5-harness-lab.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },
