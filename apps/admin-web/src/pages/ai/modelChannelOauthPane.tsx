@@ -270,9 +270,11 @@ function useAccountColumns(canUpdate: boolean, onRelogin: () => void): DataTable
         header: t('modelChannels.accountColumn'),
         headerClassName: 'w-1/2',
         cell: (account) => (
-          <div className="min-w-0">
-            <p className="truncate text-v5-base text-v5-text">{accountTitle(account)}</p>
-            <p className="truncate font-mono text-v5-label text-v5-tertiary">{account.name}</p>
+          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+            <span className="shrink-0 truncate text-v5-base text-v5-text">{accountTitle(account)}</span>
+            {accountTitle(account) !== account.name ? (
+              <span className="min-w-0 truncate font-mono text-v5-label text-v5-tertiary">{account.name}</span>
+            ) : null}
           </div>
         ),
       },
@@ -324,9 +326,11 @@ function useModelColumns(type: AiModelChannelType): DataTableColumn<AiModelEntry
         header: t('modelChannels.modelSpecColumn'),
         headerClassName: 'w-3/5',
         cell: (entry) => (
-          <div className={cn('min-w-0 space-y-0.5', !entry.enabled && 'opacity-60')}>
-            <div className="truncate text-v5-base font-medium text-v5-text">{channelModelId(entry.modelSpec, type)}</div>
-            <CopyableText value={entry.modelSpec} className="font-mono text-v5-label text-v5-tertiary" />
+          <div className={cn('flex min-w-0 items-center gap-2 whitespace-nowrap', !entry.enabled && 'opacity-60')}>
+            <span className="shrink-0 text-v5-base font-medium text-v5-text">{channelModelId(entry.modelSpec, type)}</span>
+            {channelModelId(entry.modelSpec, type) !== entry.modelSpec ? (
+              <CopyableText value={entry.modelSpec} className="min-w-0 font-mono text-v5-label text-v5-tertiary" />
+            ) : null}
           </div>
         ),
       },

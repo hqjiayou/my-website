@@ -443,20 +443,19 @@ function ChannelNavItem({
       type="button"
       aria-current={selected ? 'page' : undefined}
       onClick={onSelect}
-      className="admin-nav-item admin-focus-ring flex w-full flex-col gap-0.5 px-2.5 py-1.5 text-left"
+      className="admin-nav-item admin-focus-ring flex h-v5-sm w-full items-center gap-2 px-2.5 text-left"
+      title={sublabel ? `${label} · ${sublabel}` : undefined}
     >
-      <span className="flex w-full items-center gap-2">
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate text-v5-base',
-            selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted',
-          )}
-        >
-          {label}
-        </span>
-        {meta}
+      <span
+        className={cn(
+          'min-w-0 shrink truncate text-v5-base',
+          selected ? 'font-semibold text-admin' : 'font-medium text-admin-muted',
+        )}
+      >
+        {label}
       </span>
-      {sublabel ? <span className="min-w-0 truncate text-v5-sm text-admin-muted">{sublabel}</span> : null}
+      {sublabel ? <span className="min-w-0 flex-1 truncate text-v5-sm text-admin-muted">{sublabel}</span> : <span className="flex-1" />}
+      {meta}
     </button>
   )
 }

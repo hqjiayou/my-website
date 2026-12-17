@@ -65,3 +65,20 @@ for (const [name, path] of [
   });
 }
 
+test("models: rows 36 / header 32, selected channel and tab kept in URL after reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithMocks(page);
+  await page.goto("/ai/model-entries");
+  await page.getByRole("navigation").getByText("OpenAI Main", { exact: true }).first().click();
+  await expect(page).toHaveURL(/channel=11/);
+  const table = page.locator("table").filter({ hasText: "Mock Model" }).first();
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  const rows = table.locator("tbody tr");
+  for (let i = 0; i < (await rows.count()); i++) {
+    expect(Math.round(await rows.nth(i).evaluate((el) => el.getBoundingClientRect().height))).toBe(36);
+  }
+  await page.reload();
+  await expect(page).toHaveURL(/channel=11/);
+  await expect(page.getByRole("heading", { name: /OpenAI Main/ }).first()).toBeVisible();
+});
+

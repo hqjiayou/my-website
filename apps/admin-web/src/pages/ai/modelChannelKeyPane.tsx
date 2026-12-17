@@ -323,12 +323,15 @@ export function ModelChannelKeyPane({
       {
         id: 'model',
         header: t('modelChannels.columns.model'),
+        className: 'min-w-56',
         cell: (row) => {
           const modelId = channelModelId(row.modelSpec, type)
           return (
-            <div className="min-w-0 space-y-1">
-              <div className="truncate font-semibold text-admin">{row.displayName || modelId}</div>
-              <CopyableText value={row.modelSpec} className="font-mono text-v5-sm text-admin-muted" />
+            <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+              <span className="shrink-0 font-medium text-admin">{row.displayName || modelId}</span>
+              {row.displayName && row.displayName !== modelId ? (
+                <CopyableText value={row.modelSpec} className="min-w-0 font-mono text-v5-sm text-admin-muted" />
+              ) : null}
             </div>
           )
         },
