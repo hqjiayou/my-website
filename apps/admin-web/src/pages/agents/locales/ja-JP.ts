@@ -288,6 +288,7 @@ export default {
         searchPlaceholder: 'モデル・プロバイダーを検索…',
         emptyEntries: '一致するモデルがありません',
         manageChain: 'モデルチェーンを管理…',
+        manageHint: '選択するとモデルチェーン設定を開き、順序とフォールバックを編集できます',
         noPermission: 'モデルの読み取り権限が必要です。',
       },
       instructions: { title: '指示' },

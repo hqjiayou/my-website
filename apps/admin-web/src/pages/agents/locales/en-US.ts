@@ -289,6 +289,7 @@ export default {
         searchPlaceholder: 'Search models or providers…',
         emptyEntries: 'No matching models',
         manageChain: 'Manage model chain…',
+        manageHint: 'Selecting opens the model chain drawer to edit order & fallback',
         noPermission: 'Model read permission is required.',
       },
       instructions: { title: 'Instructions' },

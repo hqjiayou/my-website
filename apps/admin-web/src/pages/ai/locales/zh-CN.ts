@@ -661,7 +661,7 @@ export default {
     find: '查找',
     findShortcut: 'Ctrl/⌘+F',
     expandEditor: '展开编辑',
-    editorDrawerTitle: 'Prompt 编辑器',
+    editorDrawerTitle: '提示词编辑器',
     temperatureShort: '温度',
     boundToolsLabel: '已绑定能力',
     boundToolsEmpty: '未绑定默认技能',

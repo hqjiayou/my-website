@@ -286,6 +286,7 @@ export default {
         searchPlaceholder: '搜索模型或厂商…',
         emptyEntries: '没有匹配的模型',
         manageChain: '管理模型链…',
+        manageHint: '选择条目将打开模型链抽屉以调整顺序与备援',
         noPermission: '没有模型读取权限。',
       },
       instructions: { title: '指令' },

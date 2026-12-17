@@ -178,6 +178,78 @@ test.describe('Phase 3 Build tab V5 document editor & capability linkage', () =>
     await expect(picker.getByRole('checkbox', { name: 'orchestration' })).toBeVisible()
   })
 
+
+  test('regex metacharacter skill IDs do not crash and invalid temperature disables Save button', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route('**/admin/ai/skills', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            skills: [
+              { id: 'web.search', version: '1.0', description: 'Search web' },
+              { id: 'ops+run(v2)', version: '2.0', description: 'Ops runner' },
+            ],
+          },
+        }),
+      }),
+    )
+    await page.goto('/agent/42/agent')
+    const editor = page.locator('.cm-content').first()
+    await expect(editor).toBeVisible()
+    await editor.click()
+    await page.keyboard.type(' Call web.search and ops+run(v2) when needed.')
+    const warning = page.getByTestId('studio-prompt-unbound-warning')
+    await expect(warning).toBeVisible()
+    await expect(warning).toContainText('web.search')
+    await expect(warning).toContainText('ops+run(v2)')
+
+    // Invalid temperature keeps SettingsSaveBar visible (for Discard) while disabling primary Save
+    const tempInput = page.getByTestId('studio-temperature-row').locator('input[id^="prompt-temp-"]')
+    await tempInput.fill('9')
+    await expect(page.getByTestId('studio-temperature-row').getByRole('alert')).toBeVisible()
+    const saveBar = page.getByTestId('settings-save-bar')
+    await expect(saveBar).toBeVisible()
+    await expect(saveBar.getByTestId('settings-save')).toBeDisabled()
+  })
+
+  test('switching capability drawer tabs while dirty prompts before discarding edits', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent?cap=tools')
+    const panel = page.getByTestId('studio-capability-panel')
+    await expect(panel).toBeVisible()
+
+    // Make MCP mode dirty
+    const radios = panel.locator('input[type="radio"]')
+    const n = await radios.count()
+    for (let i = 0; i < n; i++) {
+      if (!(await radios.nth(i).isChecked())) {
+        await radios.nth(i).check({ force: true })
+        break
+      }
+    }
+    await expect(panel.getByTestId('settings-save-bar')).toBeVisible()
+
+    // Click Knowledge tab -> dirty confirm dialog appears
+    const switcher = page.getByTestId('studio-cap-switcher')
+    await switcher.getByRole('tab', { name: 'Knowledge' }).click()
+    const confirmDialog = page.getByRole('dialog', { name: 'Unsaved changes' })
+    await expect(confirmDialog).toBeVisible()
+
+    // Cancel -> stays on tools with unsaved bar intact
+    await confirmDialog.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(page).toHaveURL(/[?&]cap=tools/)
+    await expect(panel.getByTestId('settings-save-bar')).toBeVisible()
+
+    // Confirm -> switches to knowledge
+    await switcher.getByRole('tab', { name: 'Knowledge' }).click()
+    await page.getByRole('dialog', { name: 'Unsaved changes' }).getByRole('button', { name: 'Discard and leave' }).click()
+    await expect(page).toHaveURL(/[?&]cap=knowledge/)
+  })
+
   test('390 mobile has no horizontal overflow and >=44px Advanced summary tap target', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 390, height: 844 })

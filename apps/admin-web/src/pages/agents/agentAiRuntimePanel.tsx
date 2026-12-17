@@ -872,7 +872,8 @@ export function AgentAiRuntimePanel({
           id={`agent-tools-bar-${agentId}`}
           dirty={anyDirty}
           saving={anySaving}
-          canSave={canSubmit}
+          canSave={canUpdate}
+          saveDisabled={!canSubmit}
           onSave={() => {
             if (skillsHandle.dirty) skillsHandle.save()
             if (mcpHandle.dirty) mcpHandle.save()

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { useTranslation } from 'react-i18next'
 
 import { setUnsavedDirtyKey } from '@/hooks/unsavedDirtyStore'
-import { FormDialogDirtyContext } from '@/hooks/useFormDialogDirty'
+import { FormDialogDirtyContext, FormDialogIsDirtyContext } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
 
 import { adminFormActionsClass, adminPrimaryButtonClass, adminSecondaryButtonClass } from './controls'
@@ -221,7 +221,7 @@ export function FormDialog({
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-          <FormDialogDirtyContext.Provider value={reportDirty}>{children}</FormDialogDirtyContext.Provider>
+          <FormDialogDirtyContext.Provider value={reportDirty}><FormDialogIsDirtyContext.Provider value={effectiveDirty}>{children}</FormDialogIsDirtyContext.Provider></FormDialogDirtyContext.Provider>
         </div>
       </div>
       {/* 草稿在确认期间被清空（如异步保存完成）则不再显示确认 */}

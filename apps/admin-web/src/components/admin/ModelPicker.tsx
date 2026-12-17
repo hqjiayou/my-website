@@ -131,6 +131,7 @@ export function ModelPicker({
   searchPlaceholder,
   emptyLabel,
   manageLabel,
+  manageHint,
   onSelect,
   onManage,
 }: {
@@ -140,6 +141,7 @@ export function ModelPicker({
   searchPlaceholder: string
   emptyLabel: string
   manageLabel?: string
+  manageHint?: string
   onSelect?: (entry: AiModelEntry) => void
   onManage?: () => void
 }) {
@@ -295,6 +297,9 @@ export function ModelPicker({
 
           {onManage && manageLabel ? (
             <div className="border-t border-admin-subtle p-1">
+              {manageHint ? (
+                <p className="px-2 pt-1 pb-0.5 text-v5-label text-admin-muted">{manageHint}</p>
+              ) : null}
               <button
                 type="button"
                 className="admin-focus-ring flex w-full items-center justify-between rounded-v5-sm px-2 py-1.5 text-v5-sm font-medium text-primary hover:bg-admin-surface-muted"

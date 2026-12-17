@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, Brain, ChevronRight, FileText, Plug, Wrench } from 'lucide-react'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { CapabilityChipGroup, FormDialog, ModelPicker, ModelPickerCapsule, type CapabilityChipItem } from '@/components/admin'
 import { RouteFallback } from '@/components/page'
+import { adminDangerButtonMdClass, adminFormActionsClass, adminSecondaryButtonClass } from '@/components/admin/controls'
+import { useFormDialogIsDirty } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import type { AiChainMode, AiMcpSelectionMode } from '@/types/ai'
@@ -38,6 +40,91 @@ type StudioCapability = 'tools' | 'knowledge' | 'models' | 'memory'
 const capsShellClass = 'overflow-hidden rounded-v5-md border border-admin bg-admin-surface'
 const capRowClass =
   'flex w-full flex-col gap-1.5 border-b border-admin-subtle px-3 py-2.5 text-left last:border-b-0'
+function CapabilityDrawerSwitcher({
+  tabs,
+  activeId,
+  ariaLabel,
+  onSwitch,
+}: {
+  tabs: Array<{ id: StudioCapability; label: string }>
+  activeId: StudioCapability
+  ariaLabel: string
+  onSwitch: (id: StudioCapability) => void
+}) {
+  const { t: tCommon } = useTranslation('common')
+  const isDirty = useFormDialogIsDirty()
+  const [pendingTab, setPendingTab] = useState<StudioCapability | null>(null)
+
+  if (tabs.length <= 1) return null
+
+  return (
+    <>
+      <div
+        role="tablist"
+        aria-label={ariaLabel}
+        data-testid="studio-cap-switcher"
+        className="flex flex-wrap items-center gap-1 border-b border-admin-subtle pb-2"
+      >
+        {tabs.map((tab) => {
+          const active = activeId === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={cn(
+                'admin-focus-ring inline-flex min-h-11 items-center rounded-v5-sm px-2.5 text-v5-sm font-medium transition sm:min-h-0 sm:h-v5-sm',
+                active
+                  ? 'bg-admin-surface-muted text-admin'
+                  : 'text-admin-muted hover:bg-admin-surface-muted/60 hover:text-admin',
+              )}
+              onClick={() => {
+                if (tab.id === activeId) return
+                if (isDirty) {
+                  setPendingTab(tab.id)
+                  return
+                }
+                onSwitch(tab.id)
+              }}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {pendingTab != null ? (
+        <FormDialog
+          title={tCommon('unsavedChanges.title')}
+          closeLabel={tCommon('unsavedChanges.stay')}
+          onClose={() => setPendingTab(null)}
+          size="s"
+          danger
+        >
+          <p className="text-v5-base text-admin">{tCommon('unsavedChanges.body')}</p>
+          <div className={adminFormActionsClass}>
+            <button type="button" className={adminSecondaryButtonClass} onClick={() => setPendingTab(null)}>
+              {tCommon('unsavedChanges.stay')}
+            </button>
+            <button
+              type="button"
+              className={adminDangerButtonMdClass}
+              onClick={() => {
+                const target = pendingTab
+                setPendingTab(null)
+                onSwitch(target)
+              }}
+            >
+              {tCommon('unsavedChanges.leave')}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+    </>
+  )
+}
+
 function parseStudioCapability(value: string | null): StudioCapability | null {
   if (value === 'tools' || value === 'knowledge' || value === 'models' || value === 'memory') return value
   return null
@@ -356,6 +443,7 @@ export function AgentStudioBuildPane() {
                 searchPlaceholder={t('studio.build.model.searchPlaceholder')}
                 emptyLabel={t('studio.build.model.emptyEntries')}
                 manageLabel={t('studio.build.model.manageChain')}
+                manageHint={t('studio.build.model.manageHint')}
                 onManage={() => openCapability('models')}
               />
             ) : undefined
@@ -460,35 +548,12 @@ export function AgentStudioBuildPane() {
           placement="end"
         >
           <div data-testid="studio-capability-panel" className="flex min-h-0 flex-col gap-3">
-            {drawerTabs.length > 1 ? (
-              <div
-                role="tablist"
-                aria-label={t('studio.build.capabilities.switchView')}
-                data-testid="studio-cap-switcher"
-                className="flex flex-wrap items-center gap-1 border-b border-admin-subtle pb-2"
-              >
-                {drawerTabs.map((tab) => {
-                  const active = capability === tab.id
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={cn(
-                        'admin-focus-ring inline-flex min-h-11 items-center rounded-v5-sm px-2.5 text-v5-sm font-medium transition sm:min-h-0 sm:h-v5-sm',
-                        active
-                          ? 'bg-admin-surface-muted text-admin'
-                          : 'text-admin-muted hover:bg-admin-surface-muted/60 hover:text-admin',
-                      )}
-                      onClick={() => openCapability(tab.id, true)}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
-              </div>
-            ) : null}
+            <CapabilityDrawerSwitcher
+              tabs={drawerTabs}
+              activeId={capability}
+              ariaLabel={t('studio.build.capabilities.switchView')}
+              onSwitch={(id) => openCapability(id, true)}
+            />
             <Suspense fallback={<RouteFallback />}>
               {capability === 'tools' ? (
                 <AgentConfigToolsPage variant="studio" />

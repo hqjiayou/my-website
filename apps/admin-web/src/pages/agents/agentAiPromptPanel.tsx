@@ -20,7 +20,7 @@ import {
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
-import { v5GhostButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
+import { v5GhostButtonClass, v5PrimaryButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
@@ -358,7 +358,7 @@ export function AgentAiPromptPanel({
   if (studio && current.systemPrompt.trim() !== '') {
     for (const id of catalogSkillIds) {
       if (id.length < 3 || boundSkillSet.has(id.toLowerCase())) continue
-      const escaped = id.replace(/[.*+?^$()|[\]\\]/g, '\\  const advancedFields = (')
+      const escaped = id.replace(/[.*+?^$()|[\]\\]/g, '\\$&')
       if (new RegExp(`(^|[^a-z0-9_-])${escaped}($|[^a-z0-9_-])`, 'i').test(promptLower)) {
         unboundSet.add(id)
       }
@@ -601,7 +601,7 @@ export function AgentAiPromptPanel({
           className={cn(
             'flex min-w-0 flex-col overflow-hidden border border-admin',
             // studio：外壳随「高级」增高；编辑区固定高度且只让 CodeMirror 滚，禁止外层再出一条滚动条。
-            studio ? 'shrink-0 rounded-md' : 'min-h-[320px] rounded-v5-md',
+            studio ? 'shrink-0 rounded-v5-md' : 'min-h-[320px] rounded-v5-md',
           )}
         >
           <div
@@ -752,6 +752,8 @@ export function AgentAiPromptPanel({
           id={`agent-prompt-bar-${agentId}`}
           dirty={dirty}
           saving={saveMutation.isPending}
+          canSave={canUpdate}
+          saveDisabled={temperatureInvalid || writeBusy}
           onSave={() => {
             if (temperatureInvalid || writeBusy) return
             submitDraft()
@@ -763,7 +765,7 @@ export function AgentAiPromptPanel({
       {promptDrawerOpen ? (
         <FormDialog
           title={t('prompts.editorDrawerTitle')}
-          closeLabel={t('prompts.loadConfirmCancel')}
+          closeLabel={tSites('studio.build.capabilities.closeDrawer')}
           onClose={() => setPromptDrawer(false)}
           placement="end"
           wide
@@ -806,7 +808,7 @@ export function AgentAiPromptPanel({
                 </button>
                 <button
                   type="button"
-                  className={v5SecondaryButtonClass}
+                  className={v5PrimaryButtonClass}
                   disabled={writeBusy || temperatureInvalid}
                   onClick={submitDraft}
                 >

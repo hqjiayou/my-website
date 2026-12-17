@@ -83,11 +83,13 @@ export function SettingsSaveBar(props: {
   dirty: boolean
   saving?: boolean
   canSave?: boolean
+  /** dirty 时保留保存栏（允许放弃），但禁用主保存按钮与 ⌘S（例如校验未通过）。 */
+  saveDisabled?: boolean
   onSave: () => void
   onDiscard: () => void
 }) {
   const { t } = useTranslation('common')
-  const { id, dirty, saving = false, canSave = true } = props
+  const { id, dirty, saving = false, canSave = true, saveDisabled = false } = props
   useUnsavedDirtyKey(id, dirty && canSave)
   const saveRef = useRef(props.onSave)
   useEffect(() => {
@@ -99,12 +101,12 @@ export function SettingsSaveBar(props: {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        if (!saving) saveRef.current()
+        if (!saving && !saveDisabled) saveRef.current()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dirty, canSave, saving])
+  }, [dirty, canSave, saving, saveDisabled])
 
   const slot = useContext(SettingsSaveBarSlotContext)
   if (!dirty || !canSave) return null
@@ -127,7 +129,7 @@ export function SettingsSaveBar(props: {
         type="button"
         data-testid="settings-save"
         className={v5PrimaryButtonClass}
-        disabled={saving}
+        disabled={saving || saveDisabled}
         onClick={() => props.onSave()}
       >
         {saving ? <Spinner /> : null}

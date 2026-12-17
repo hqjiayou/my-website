@@ -6,6 +6,11 @@ import { createContext, useContext, useId, useLayoutEffect } from 'react'
  * 由子组件调用 `useReportFormDialogDirty(dirty)`，FormDialog 据此在 Esc / 遮罩 / 关闭时先确认。
  */
 export const FormDialogDirtyContext = createContext<((key: string, dirty: boolean) => void) | null>(null)
+export const FormDialogIsDirtyContext = createContext<boolean>(false)
+
+export function useFormDialogIsDirty(): boolean {
+  return useContext(FormDialogIsDirtyContext)
+}
 
 export function useReportFormDialogDirty(dirty: boolean) {
   const report = useContext(FormDialogDirtyContext)

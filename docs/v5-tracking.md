@@ -2,7 +2,7 @@
 artifact_type: IMPLEMENTATION_PLAN
 status: CURRENT
 owner: admin-web（V5）
-last_verified: 2026-12-16
+last_verified: 2026-12-18
 source_of_truth: code（dev）
 ---
 
@@ -42,7 +42,7 @@ source_of_truth: code（dev）
 - [x] 2.5 Harness Lab 实验对比表——V5 DataTable（行 36，<640 卡片）：评测页签一列一个指标（通过率 / 拒答正确率 / 检索命中 / 引用精度 / 关键词覆盖 / 题数），差值相对「同模型上一份评测」（百分点，正差 success、负差 danger、零差 tertiary），任一侧缺值只显示值、缺值为「—」不计差；rescore 只显示拒答正确率；三臂实验页签一列一臂，差值相对 baseline 臂（列表 headline 没有基线字段，按臂名 baseline 认定——详情里的 comparison.baseline_arm 才是权威）。页签 / 子类 / 模型 / 搜索 / 选中报告写 URL（`?tab=&kind=&model=&q=&report=`，replace），详情改右侧 560 SidePeek（Esc 关闭清掉 report）。空 / 筛选空 / 错误走 DataTable 共享态（ErrorState 带重试）。mock：评测 3、rescore 1、三臂实验 1、run 1（不进页签）。证据：e2e `21-v5-harness-lab` 5 条（评测对比与差值、缺引用精度为「—」、rescore、三臂差值、URL 刷新还原、390 卡片 + 全宽 SidePeek、错误态与筛选空态）；截图 `scratch/v5/compare/p2-harness-lab-{1440,390}-{light,dark}-after.png`。限制：差值基线由前端按清单推断（同模型上一份），不是后端给的 baseline 字段
 
 ## 阶段 3 Agent 配置（LobeHub，4–6 天）
-- [x] 3.1 构建页改文档式 Profile（名称 → 模型胶囊 → 能力 chip → Prompt 正文）——Push A（`6bb13025`）+ Push B 已落：分区标题 15px（`text-v5-section`）；Prompt 编辑器文档式无代码行号、自适应 `12rem–60vh`、工具栏去常驻禁用保存按钮、新增「展开编辑」880px 抽屉（`?prompt=editor`）；Temperature 移出折叠「高级」到常驻参数行（紧凑 `inputMode=decimal` + 滑块）；高级区桌面 200px 左标签列（§11.8）；底部统一 52px `SettingsSaveBar`；LobeHub 能力 chip 直显绑定技能 / MCP / 知识空间名称（超出 `+N`）；Prompt 下方（Build 与展开抽屉内）展示已绑能力条并检测提示词中提及但未绑定的技能（带「去绑定」直达）；单抽屉内顶部 tab 切换视图不叠抽屉；工具抽屉统一单条 `SettingsSaveBar`、共用中文 `ErrorState`、空技能说明 + 选择 CTA、28px/6px 控件与 2 列运行限额、390 手机 ≥44px 点击区。证据：e2e `22-v5-studio-build` 4 条；截图 `/workspace/scratch/v5/compare/p3-{build,tools-drawer}-{1440,390}-{light,dark}-after.png`。
+- [x] 3.1 构建页改文档式 Profile（名称 → 模型胶囊 → 能力 chip → Prompt 正文）——Push A（`6bb13025`）+ Push B 已落：分区标题 15px（`text-v5-section`）；Prompt 编辑器文档式无代码行号、自适应 `12rem–60vh`、工具栏去常驻禁用保存按钮、新增「展开编辑」880px 抽屉（`?prompt=editor`）；Temperature 移出折叠「高级」到常驻参数行（紧凑 `inputMode=decimal` + 滑块）；高级区桌面 200px 左标签列（§11.8）；底部统一 52px `SettingsSaveBar`；LobeHub 能力 chip 直显绑定技能 / MCP / 知识空间名称（超出 `+N`）；Prompt 下方（Build 与展开抽屉内）展示已绑能力条并检测提示词中提及但未绑定的技能（带「去绑定」直达）；单抽屉内顶部 tab 切换视图不叠抽屉；工具抽屉统一单条 `SettingsSaveBar`、共用中文 `ErrorState`、空技能说明 + 选择 CTA、28px/6px 控件与 2 列运行限额、390 手机 ≥44px 点击区。证据：e2e `22-v5-studio-build` 7 条；截图 `/workspace/scratch/v5/compare/p3-{build,tools-drawer}-{1440,390}-{light,dark}-after.png`。
 - [x] 3.2 ModelPicker 模型胶囊（带厂商图标）——新增可复用 `ModelPicker` / `ModelPickerCapsule` / `ModelProviderIcon`（`components/admin/ModelPicker.tsx`，厂商推断在 `utils/modelSpec.ts`，覆盖 OpenAI / Anthropic / Google / DeepSeek / xAI / Qwen 与通用兜底，纯 `currentColor` 亮暗适配）；Build 模型区展示带厂商图标的胶囊 + 28px/6px 可搜索模型目录弹层（支持 Esc / 上下方向键 / Enter 及直达模型链抽屉）。证据：e2e `22-v5-studio-build`；截图 `/workspace/scratch/v5/compare/p3-build-{1440,390}-{light,dark}-after.png`。
 - [x] 3.3 CapabilityChip + ResourcePicker（Skills / Connectors / 知识 / 文件 / 记忆）——抽离共用 `CapabilityChip` / `CapabilityChipGroup`（`components/admin/CapabilityChip.tsx`，统一 6px 圆角、图标、状态点与 `+N` 溢出），统一用于 Build 工具/技能/MCP、知识与关联文档数（后端无独立 Agent 文件绑定接口，文档归属知识空间，诚实汇总文档数）、记忆行及 Prompt 下方已绑能力条；`ResourcePickerDrawer` 补共用中文 `ErrorState` 与 `rounded-v5-md`（无原生控件）。证据：e2e `22-v5-studio-build`；截图 `/workspace/scratch/v5/compare/p3-build-{1440,390}-{light,dark}-after.png`。
 - [ ] 3.4 工具三态权限（运行 / 需批准 / 关闭）——**暂缓（阻塞于后端）**：只读核查 `src/types/ai.ts`（`AiAgentPromptConfig` / `AiAgentRuntimeSnapshot` / `AiMcpSelection`）确认尚无三态权限字段，待后端接口与 Flyway 迁移落地后再接，不做前端假持久化。
