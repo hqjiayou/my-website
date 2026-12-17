@@ -21,14 +21,14 @@ source_of_truth: code（dev）
 - [x] 0.3 中文 ErrorState：DataTable 错误态中文标题 + 可展开详情（P0-6）；AI 用量首次失败只出一个错误态（P1-7）（e7250afd）
 - [ ] 0.4 导航、面包屑、页头、错误态的英文汉化（P0-7、P1-11 局部）——侧栏/顶栏菜单名与面包屑已完成（33d84896）；剩余：品牌名 Agent Console→Agent Studio（并入 1.4）、页内术语（Skills 货架、READY 徽标、temperature 等，P1-11）
 - [x] 0.5a 原生 select → 自定义 Select（1f5a2b33）；radio / checkbox（9876f441）；查找面板（b39de7fe）
-- [ ] 0.5b 剩余原生控件：number spinner 已去掉（1ba9b631）；复选框此前已用 .admin-check 自定义；剩余：AI 设置的 datetime-local 原生日期选择器（需 DateTimePicker，并入 1.6）
+- [x] 0.5b 剩余原生控件：number spinner 已去掉（1ba9b631）；复选框此前已用 .admin-check 自定义；~~剩余：AI 设置的 datetime-local 原生日期选择器~~ 已换成 DateTimePicker，时 / 分改 V5 Select（809cc4ef），第三轮复审实测页面内原生 select / datetime-local 为 0（scratch/v5/rereview3/report.md）
 - [x] 0.6 手机表格：<640 最小宽 40rem + 横向滚动（P0-5，38afd2fa）；卡片模式留到 1.6 DataTable
 
 ## 阶段 1 规范 + 外壳（Linear，5–6 天）
 - [x] 1.1 Inter 字体自托管（49443221）
 - [x] 1.2 V5 token（亮/暗 --v5-* + Tailwind 映射；暗色语义值整体换 V5；沿用既有 system/light/dark 偏好并加 data-theme）（49443221）。亮色语义三元组仍是 FE-1b 墨色皮肤，逐页迁移时改用 v5 类
 - [x] 1.3 token lint：test:design 新增 v5-off-scale-text/radius/size 与 off-scale-radius（49443221）
-- [x] 1.4 合并外壳：品牌统一 Agent Studio、侧栏 220/52、28px 导航、发丝线、120/200ms、页面淡入（1457557b）；Studio 改用同一侧栏 + 44 顶栏，面包屑末级 Agent 名，Agent 列表为页内面板（≥xl 200 宽，<xl 抽屉），e2e `04 › Studio in the shared shell`；截图 `scratch/v5/compare/shell-studio-build-{1440,390}-{light,dark}-before-after.png`。仍缺：侧栏一级项高 33（应 28）
+- [x] 1.4 合并外壳：品牌统一 Agent Studio、侧栏 220/52、28px 导航、发丝线、120/200ms、页面淡入（1457557b）；Studio 改用同一侧栏 + 44 顶栏，面包屑末级 Agent 名，Agent 列表为页内面板（≥xl 200 宽，<xl 抽屉），e2e `04 › Studio in the shared shell`；截图 `scratch/v5/compare/shell-studio-build-{1440,390}-{light,dark}-before-after.png`。~~仍缺：侧栏一级项高 33（应 28）~~ 已在第 5 项改为 28，第三轮复审实测侧栏链接 28
 - [x] 1.5 Cmd-K 跳转（1c10f2af）；常用动作与其他快捷键留到以后
 - [ ] 1.6 PageHeader / 列表模板（DataTable、Pagination、行操作）/ 设置模板（max-w 720）
 - [ ] 1.7 迁移列表与设置各页（P1-2、P1-3、P1-4、P1-5、P1-6、P1-9、P1-12、P1-13、P1-14）
@@ -77,7 +77,7 @@ source_of_truth: code（dev）
 | Prompt 模板 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | MCP | ☐ | ☐ | ☑ | ☑ | ☑ | ☑ | 设置模板（720 单列、吸底保存栏 + ⌘S、放弃更改、离开守卫）；e2e `13 › MCP registry`（改动出栏、放弃还原、⌘S 保存后刷新保留）；截图 `scratch/v5/compare/s1-ai-mcp-1440-{light,dark}-before-after.png`、`s1-ai-mcp-390-light-dark.png`；条目编辑器内表单仍是旧控件、列表在 720 下上下堆叠；阶段 1 审查回退项处理（审查第 3 项）：「新增服务器 / 导入 JSON」已移到页头右侧（e2e 13 断言页头 `mcp-add-server`、全页仅 1 个「Add server」），列表内按钮删除；条目编辑器控件、按钮、圆角、边框全部换 v5Controls / v5 token；主从窄栏内表单保持标签上置（`data-form-stacked`，不套 200 标签列）；截图 `scratch/v5/compare/item3-ai-mcp-{1440,390}-{light,dark}-before-after.png`。**仍开放：.admin-check 复选框（并入第 6 项统一处理）**；~~720 下列表与编辑器上下堆叠~~ 已过时：e04bb8d1 改为 flex-wrap 后 720 左右并排，独立复审实测确认 |
 | Skills | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 运行设置（AI 设置） | ☐ | ☑ | ☐ | ☑ | ☑ | ☑ | 设置模板 + SettingsSection 分区；运行配置 dirty 吸底保存栏、⌘S、放弃、离开确认；e2e `13 › AI settings`（720 宽、放弃还原、⌘S 保存后刷新保留、离开确认 继续编辑/放弃并离开）；截图 `scratch/v5/compare/s1-ai-settings-1440-{light,dark}-before-after.png`、`s1-ai-settings-390-light-dark.png`；经验沉淀 / 嵌入登记卡片内部仍旧样式；审查第 3 项已处理：保存栏 52（`h-13`，e2e 13 断言 52），`.admin-main` 有保存栏时 `scroll-padding-bottom: 68px`，聚焦字段不被遮挡；≥768 设置页 FormField 为左 200 标签列 + 16 间距（e2e 13 断言控件 x − 标签 x = 216、同行）；截图 `scratch/v5/compare/item3-ai-settings-{1440,390}-{light,dark}-before-after.png`。**仍开放：经验沉淀页签高 44、分区报错英文（第 6 项）**。**独立复审（a0acd78e）：保存栏仍以 sticky 盖住「Gemini API key」一行，逻辑列暂不视为通过，见下方复审记录** |
+| 运行设置（AI 设置） | ☐ | ☑ | ☐ | ☑ | ☑ | ☑ | 设置模板 + SettingsSection 分区；运行配置 dirty 吸底保存栏、⌘S、放弃、离开确认；e2e `13 › AI settings`（720 宽、放弃还原、⌘S 保存后刷新保留、离开确认 继续编辑/放弃并离开）；截图 `scratch/v5/compare/s1-ai-settings-1440-{light,dark}-before-after.png`、`s1-ai-settings-390-light-dark.png`；经验沉淀 / 嵌入登记卡片内部仍旧样式；审查第 3 项已处理：保存栏 52（`h-13`，e2e 13 断言 52），`.admin-main` 有保存栏时 `scroll-padding-bottom: 68px`，聚焦字段不被遮挡；≥768 设置页 FormField 为左 200 标签列 + 16 间距（e2e 13 断言控件 x − 标签 x = 216、同行）；截图 `scratch/v5/compare/item3-ai-settings-{1440,390}-{light,dark}-before-after.png`。~~仍开放：经验沉淀页签高 44、分区报错英文~~ 已在第 6 项处理；经验沉淀「手动新建候选」左 200 标签列见 809cc4ef。~~独立复审（a0acd78e）：保存栏仍以 sticky 盖住「Gemini API key」一行~~ 已修复（ba29896e，保存栏移出滚动区），第三轮复审 3 尺寸 × 2 主题实测保存栏与控件相交 0 次 |
 | AI 用量 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 实验与评测 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
 | 系统设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
@@ -107,7 +107,7 @@ source_of_truth: code（dev）
 - 2026-12-18 DateTimePicker 键盘：日历网格支持 ←→ ±1 天、↑↓ ±1 周、Home/End 本周首尾、PageUp/PageDown 上 / 下月，焦点日跨月时切换视图，早于 min 的日期跳过；roving tabindex 只让焦点日进入 Tab 顺序，打开时焦点落在选中日 / 今天（此前中断时未推的改动，从 stash@{0} 恢复）。e2e `15-v5-review-item6` 新增方向键用例。verify full ALL_OK。
 - 2026-12-18 e2e 补齐（从 stash@{0} 恢复）：`15-v5-review-item6` 新增三个用例——新建用户弹窗宽 480、遮罩 rgba(0,0,0,.32)、页脚按钮 32，Prompt 模板抽屉宽 560（§4 / §11.9）；批量删除危险确认默认焦点在「取消」且宽 480（§11.4）；模型「添加模型」表单宽为 V5 档（480/560/640）、初始焦点进第一个字段、有修改时 Esc 先确认再丢弃。三条均通过。
 - 2026-12-18 独立复审（scratch/v5/rereview/report.md，对象 a0acd78e）P1 修复：
-  - N1 弹窗未保存守卫：逐个核对全部 `<FormDialog>`。补上 dirty 的有：用户新建 / 编辑 / 分配角色，角色新建 / 编辑 / 分配菜单权限（表单嵌在弹窗里，新增 `hooks/useFormDialogDirty.ts`，子表单用 `useReportFormDialogDirty` 上报，按 react-hook-form isDirty 或勾选与初始值比较），新建 Agent，新建知识空间，MCP 导入 JSON，签发网关 Key，代理服务新建客户端 Key，知识文档编辑抽屉，知识文档上传。菜单新建 / 编辑、链预设、模型渠道 / Key、Prompt 模板抽屉原本已传 dirty，复查通过。ResourcePicker 抽屉自己在 requestClose 里处理 dirty。无需守卫：各类确认框、代理登录弹窗、维度变更确认。**未处理：Studio 构建页能力抽屉（placement=end）里的工具 / 知识 / 记忆 / 模型配置若有改动，Esc 关闭抽屉是否拦截未验证。** 上报用 layout effect 并同步写 ref，避免刚改完立刻按 Esc 时漏判（测试中出现过偶发）。e2e `16-v5-rereview-dirty`（10 条：输入 / 勾选后 Esc 出现「有未保存的修改」，继续编辑保留内容；未改动时 Esc 直接关闭）。
+  - N1 弹窗未保存守卫：逐个核对全部 `<FormDialog>`。补上 dirty 的有：用户新建 / 编辑 / 分配角色，角色新建 / 编辑 / 分配菜单权限（表单嵌在弹窗里，新增 `hooks/useFormDialogDirty.ts`，子表单用 `useReportFormDialogDirty` 上报，按 react-hook-form isDirty 或勾选与初始值比较），新建 Agent，新建知识空间，MCP 导入 JSON，签发网关 Key，代理服务新建客户端 Key，知识文档编辑抽屉，知识文档上传。菜单新建 / 编辑、链预设、模型渠道 / Key、Prompt 模板抽屉原本已传 dirty，复查通过。ResourcePicker 抽屉自己在 requestClose 里处理 dirty。无需守卫：各类确认框、代理登录弹窗、维度变更确认。~~未处理：Studio 构建页能力抽屉~~ 已在 809cc4ef 补上（工具 / 技能 / MCP、模型链；记忆即时保存、知识走 ResourcePicker 自带守卫），第三轮复审确认。 上报用 layout effect 并同步写 ref，避免刚改完立刻按 Esc 时漏判（测试中出现过偶发）。e2e `16-v5-rereview-dirty`（10 条：输入 / 勾选后 Esc 出现「有未保存的修改」，继续编辑保留内容；未改动时 Esc 直接关闭）。
   - N4 保存栏遮挡：SettingsPage 改为占满内容区高度（admin-page-fill），正文在内部 `.admin-pane-scroll` 滚动，保存栏 portal 到滚动区外面的底部槽位，不再 sticky 浮在内容上；AI 设置与 MCP 共用。页头也放在滚动区外，页面根放开 overflow，避免裁掉页头按钮向上扩展的 44 可点区（否则 e2e 14 失败）。实测 1440×900、1440×600、390：Gemini API key 在保存栏上方完整可见，滚到底最后一个控件在保存栏上方。e2e `17-v5-rereview-savebar`（6 条）。截图 `scratch/v5/compare/r2-settings-savebar-{1440x900,1440x600,390x844}-{before,after}.png`、`r2-probe-*-bottom.png`。
   - verify full ALL_OK：mock e2e 129 通过（含新增 16 条），gate2 1/1，studio-v4 3/3，visual 5/5。
 - 2026-12-18 独立复审 P2 / P3 与 Studio 能力抽屉守卫：
@@ -119,4 +119,5 @@ source_of_truth: code（dev）
   - P3 空态说明：用户、角色空态补说明文字（zh / en / ja），有筛选时不显示。截图 `r2-empty-{users,roles}-{before,after}.png`。
   - P3 焦点环：原因是 v5 按钮的 `outline-none` 把 `--tw-outline-style` 设为 none，`focus-visible:outline-2` 仍不可见；改为 `not-focus-visible:outline-none` 后「新建用户」「刷新」等按钮键盘焦点可见。**颜色未完全按规范**：规范 §焦点写 `--v5-ring`（45% 透明），白底对比度约 1.9:1，低于 e2e 04 要求的 ≥3:1；按钮焦点环与其余 `.admin-focus-ring` 等仍用实色 `--ring`（#2f6fdf，同色相，约 4.7:1）。需决定是否改规范或放宽对比度要求。截图 `r2-focus-{new-user,search}-{before,after}.png`。
   - P3 经验沉淀「手动新建候选」：四个字段改用 FormField，≥768 套设置页左 200 标签列（e2e 18 断言控件 x − 标签 x = 216）。截图 `r2-lessons-manual-form-{before,after}.png`。
-  - 新增 e2e `18-v5-rereview-p2p3`（11 条）。verify full ALL_OK：mock e2e 138 通过（上一轮 129；本轮计数以日志为准），gate2 1/1，studio-v4 3/3，visual 5/5。
+  - 新增 e2e `18-v5-rereview-p2p3`（11 条）。verify full ALL_OK：mock e2e 140 通过（129 + 11；提交说明里的 138 为计数笔误，第三轮复审 `--list` 确认 140），gate2 1/1，studio-v4 3/3，visual 5/5。
+- 2026-12-18 第三轮独立复审（scratch/v5/rereview3/report.md，对象 809cc4ef）：GO，0 P0 / 0 P1。收尾：焦点色统一——`--v5-ring` 由 45% / 50% 透明改为实色 #2F6FDF / #6B9BFF（白底约 4.7:1，深底约 7:1，满足 ≥3:1），按钮、Select 触发器、表格行、复选框及 `.admin-focus-ring` 等全部用 `--v5-ring`，DESIGN_SYSTEM.md 色板同步。上面各处过时备注已划掉并注明修复提交。

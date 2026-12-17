@@ -3,9 +3,8 @@
  * 悬停叠 --v5-bg-hover，键盘焦点 2px --v5-ring，禁用不响应悬停。列表 / 设置模板只用这里的类，不另写尺寸。
  */
 // outline-none 会把 --tw-outline-style 设为 none，导致 focus-visible:outline-2 仍然不可见（V5 复审 N8）；只在非键盘焦点时去掉默认描边。
-// 颜色用实色 --ring（#2f6fdf，与 --v5-ring 同色相）：--v5-ring 是 45% 透明，白底对比度约 1.9:1，低于 e2e 04 要求的 3:1。
 const focus =
-  'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]'
+  'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v5-ring)]'
 const base = `inline-flex h-v5-sm shrink-0 items-center justify-center gap-1.5 rounded-v5-sm px-2.5 text-v5-base font-medium transition-colors duration-[120ms] ease-out disabled:cursor-not-allowed disabled:text-v5-disabled ${focus}`
 
 export const v5PrimaryButtonClass = `${base} bg-v5-primary text-v5-primary-fg hover:opacity-92 disabled:bg-v5-selected`

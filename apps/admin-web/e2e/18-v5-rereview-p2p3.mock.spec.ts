@@ -22,7 +22,7 @@ async function settledOutline(page: Page) {
     const el = document.activeElement as HTMLElement;
     const cs = getComputedStyle(el);
     const probe = document.createElement("span");
-    probe.style.color = "var(--ring)";
+    probe.style.color = "var(--v5-ring)";
     document.body.appendChild(probe);
     const ring = getComputedStyle(probe).color;
     probe.remove();
