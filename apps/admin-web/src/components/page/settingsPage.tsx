@@ -59,7 +59,8 @@ export function SettingsSection(props: {
 }
 
 /**
- * 吸底保存栏：dirty 时出现；登记到未保存 store，配合页级离开守卫。
+ * 吸底保存栏（§11.6）：dirty 时出现，高 52、贴内容区底部、发丝线分隔；在文档流里占位，
+ * 并通过 .admin-main 的 scroll-padding-bottom 保证聚焦滚动不会被它盖住。登记到未保存 store，配合页级离开守卫。
  * ⌘S / Ctrl+S 仅在 dirty 且未在保存中时触发 onSave，并阻止浏览器“另存为”。
  */
 export function SettingsSaveBar(props: {
@@ -96,7 +97,7 @@ export function SettingsSaveBar(props: {
       role="region"
       aria-label={t('unsavedChanges.bar')}
       data-testid="settings-save-bar"
-      className="sticky bottom-4 z-10 mt-4 flex items-center gap-2 rounded-v5-md border border-v5-border bg-v5-elevated px-4 py-2 shadow-v5-pop"
+      className="sticky bottom-0 z-10 mt-4 flex h-13 items-center gap-2 border-t border-v5-border bg-v5-bg px-4"
     >
       <span className="min-w-0 flex-1 truncate text-v5-sm text-v5-secondary">{t('unsavedChanges.bar')}</span>
       <kbd className="hidden text-v5-label text-v5-tertiary sm:inline">{t('unsavedChanges.shortcut')}</kbd>

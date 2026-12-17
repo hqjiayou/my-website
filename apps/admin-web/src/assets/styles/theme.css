@@ -618,6 +618,29 @@ html[data-density='compact'] {
   margin-inline: auto;
 }
 
+/* §11.8：设置页表单左标签列 200、右控件；<768 回到上下排列（弹窗 portal 到 body，不受影响） */
+@media (min-width: 768px) {
+  .admin-content-settings .admin-form-field:not([data-form-stacked] *) {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  .admin-content-settings .admin-form-field:not([data-form-stacked] *) > label {
+    grid-row: span 2;
+    margin-bottom: 0;
+    padding-top: 6px;
+  }
+  .admin-content-settings .admin-form-field:not([data-form-stacked] *) > :not(label) {
+    grid-column: 2;
+  }
+}
+
+/* §11.6：保存栏出现时，键盘 / 聚焦滚动给吸底栏（52）留出空间，不让它盖住正在编辑的字段 */
+.admin-main:has([data-testid='settings-save-bar']) {
+  scroll-padding-bottom: 68px;
+}
+
 .admin-content-doc {
   width: 100%;
   max-width: 880px;

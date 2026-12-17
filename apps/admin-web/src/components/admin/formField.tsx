@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react'
 
 type FormFieldProps = {
@@ -48,7 +49,7 @@ export function FormField({
   const labelFor = htmlFor ?? (canInject || id != null || childId != null ? controlId : undefined)
 
   return (
-    <div className={className}>
+    <div className={cn('admin-form-field', className)}>
       <label htmlFor={labelFor} className="mb-1.5 block text-v5-sm font-medium text-v5-secondary">
         {label}
         {required ? (

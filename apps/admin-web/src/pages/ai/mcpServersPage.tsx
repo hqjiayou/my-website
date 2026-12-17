@@ -7,16 +7,15 @@ import { toast } from 'sonner'
 import { aiApi } from '@/api/apps/aiApi'
 import { FormDialog, FormField, StatusTag } from '@/components/admin'
 import {
-  adminDangerButtonMdClass,
-  adminDangerGhostButtonSmClass,
-  adminFieldClass,
-  adminFormActionsClass,
-  adminGhostButtonClass,
-  adminPrimaryButtonClass,
-  adminSecondaryButtonClass,
-  adminSecondaryButtonSmClass,
-} from '@/components/admin/controls'
-import { v5GhostButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
+  v5BlockFieldClass,
+  v5DangerButtonClass,
+  v5DangerGhostButtonClass,
+  v5FieldClass,
+  v5FormActionsClass,
+  v5GhostButtonClass,
+  v5PrimaryButtonClass,
+  v5SecondaryButtonClass,
+} from '@/components/admin/v5Controls'
 import { SettingsPage, SettingsSaveBar } from '@/components/page'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
@@ -283,14 +282,14 @@ function KvEditor({
       {rows.map((row, index) => (
         <div key={index} className="flex flex-wrap items-center gap-2">
           <input
-            className={`${adminFieldClass} w-44 shrink-0 font-mono`}
+            className={`${v5FieldClass} w-44 shrink-0 font-mono`}
             value={row.key}
             disabled={disabled || row.clear}
             placeholder={t('settings.mcp.kvKey')}
             onChange={(event) => updateRow(index, { key: event.target.value })}
           />
           <input
-            className={`${adminFieldClass} min-w-40 flex-1 font-mono`}
+            className={`${v5FieldClass} min-w-40 flex-1 font-mono`}
             type="password"
             autoComplete="new-password"
             value={row.value}
@@ -305,12 +304,12 @@ function KvEditor({
             onChange={(event) => updateRow(index, { value: event.target.value })}
           />
           {!row.isNew && row.valueHint ? (
-            <span className="shrink-0 font-mono text-v5-sm text-admin-muted">••••{row.valueHint}</span>
+            <span className="shrink-0 font-mono text-v5-sm text-v5-secondary">••••{row.valueHint}</span>
           ) : null}
           {row.isNew ? (
             <button
               type="button"
-              className={cn(adminDangerGhostButtonSmClass, 'shrink-0')}
+              className={cn(v5DangerGhostButtonClass, 'shrink-0')}
               disabled={disabled}
               onClick={() => onChange(rows.filter((_, i) => i !== index))}
             >
@@ -319,7 +318,7 @@ function KvEditor({
           ) : (
             <button
               type="button"
-              className={cn(adminGhostButtonClass, 'shrink-0')}
+              className={cn(v5GhostButtonClass, 'shrink-0')}
               disabled={disabled}
               onClick={() => updateRow(index, { clear: !row.clear })}
             >
@@ -330,13 +329,13 @@ function KvEditor({
       ))}
       <button
         type="button"
-        className={adminGhostButtonClass}
+        className={v5GhostButtonClass}
         disabled={disabled}
         onClick={() =>
           onChange([...rows, { key: '', value: '', clear: false, isNew: true, valueHint: null }])
         }
       >
-        <Plus className="h-4 w-4" aria-hidden />
+        <Plus className="size-3.5" aria-hidden />
         {t('settings.mcp.kvAdd')}
       </button>
     </div>
@@ -357,8 +356,8 @@ function EntryEditor({
   return (
     <div className="space-y-3">
       {draft.transport === 'stdio' ? (
-        <div className="flex gap-2 rounded-lg border border-warning/35 bg-warning-muted px-3 py-2 text-v5-sm text-warning-emphasis">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <div className="flex gap-2 rounded-v5-sm border border-warning/35 bg-warning-muted px-3 py-2 text-v5-sm text-warning-emphasis">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <p>{t('settings.mcp.stdioWarning')}</p>
         </div>
       ) : null}
@@ -370,7 +369,7 @@ function EntryEditor({
           help={draft.isNew ? t('settings.mcp.nameHint') : t('settings.mcp.nameLocked')}
         >
           <input
-            className={`${adminFieldClass} font-mono`}
+            className={`${v5BlockFieldClass} font-mono`}
             value={draft.name}
             disabled={!canUpdate || !draft.isNew}
             placeholder="my-server"
@@ -379,7 +378,7 @@ function EntryEditor({
         </FormField>
         <FormField label={t('settings.mcp.transport')}>
           <Select
-            className={adminFieldClass}
+            className={v5BlockFieldClass}
             value={draft.transport}
             disabled={!canUpdate}
             onChange={(event) => onChange({ transport: event.target.value as McpTransport })}
@@ -395,7 +394,7 @@ function EntryEditor({
         <>
           <FormField required label={t('settings.mcp.command')}>
             <input
-              className={`${adminFieldClass} font-mono`}
+              className={`${v5BlockFieldClass} font-mono`}
               value={draft.command}
               disabled={!canUpdate}
               placeholder="npx"
@@ -403,11 +402,11 @@ function EntryEditor({
             />
           </FormField>
           <div className="space-y-1.5">
-            <span className="block text-v5-sm font-medium text-admin-muted">{t('settings.mcp.args')}</span>
+            <span className="block text-v5-sm font-medium text-v5-secondary">{t('settings.mcp.args')}</span>
             {draft.args.map((arg, argIndex) => (
               <div key={argIndex} className="flex items-center gap-2">
                 <input
-                  className={`${adminFieldClass} flex-1 font-mono`}
+                  className={`${v5FieldClass} flex-1 font-mono`}
                   value={arg}
                   disabled={!canUpdate}
                   onChange={(event) => {
@@ -418,7 +417,7 @@ function EntryEditor({
                 />
                 <button
                   type="button"
-                  className={cn(adminDangerGhostButtonSmClass, 'shrink-0')}
+                  className={cn(v5DangerGhostButtonClass, 'shrink-0')}
                   disabled={!canUpdate}
                   onClick={() => onChange({ args: draft.args.filter((_, i) => i !== argIndex) })}
                 >
@@ -428,17 +427,17 @@ function EntryEditor({
             ))}
             <button
               type="button"
-              className={adminGhostButtonClass}
+              className={v5GhostButtonClass}
               disabled={!canUpdate}
               onClick={() => onChange({ args: [...draft.args, ''] })}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus className="size-3.5" aria-hidden />
               {t('settings.mcp.argsAdd')}
             </button>
           </div>
           <FormField label={t('settings.mcp.cwd')}>
             <input
-              className={`${adminFieldClass} font-mono`}
+              className={`${v5BlockFieldClass} font-mono`}
               value={draft.cwd}
               disabled={!canUpdate}
               onChange={(event) => onChange({ cwd: event.target.value })}
@@ -458,7 +457,7 @@ function EntryEditor({
           }
         >
           <input
-            className={`${adminFieldClass} font-mono`}
+            className={`${v5BlockFieldClass} font-mono`}
             type="password"
             autoComplete="new-password"
             value={draft.url}
@@ -472,7 +471,7 @@ function EntryEditor({
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label={t('settings.mcp.toolPrefix')} help={t('settings.mcp.toolPrefixHint')}>
           <input
-            className={`${adminFieldClass} font-mono`}
+            className={`${v5BlockFieldClass} font-mono`}
             value={draft.toolPrefix}
             disabled={!canUpdate}
             onChange={(event) => onChange({ toolPrefix: event.target.value })}
@@ -480,7 +479,7 @@ function EntryEditor({
         </FormField>
         <FormField label={t('settings.mcp.timeout')} help={t('settings.mcp.timeoutHint')}>
           <input
-            className={adminFieldClass}
+            className={v5BlockFieldClass}
             type="number"
             min={1}
             max={600}
@@ -492,7 +491,7 @@ function EntryEditor({
         </FormField>
       </div>
 
-      <label className="flex items-center gap-2 text-v5-base text-admin">
+      <label className="flex items-center gap-2 text-v5-base text-v5-text">
         <input
           type="checkbox"
           className="admin-check"
@@ -505,7 +504,7 @@ function EntryEditor({
 
       {draft.transport === 'stdio' ? (
         <div className="space-y-1.5">
-          <span className="block text-v5-sm font-medium text-admin-muted">{t('settings.mcp.env')}</span>
+          <span className="block text-v5-sm font-medium text-v5-secondary">{t('settings.mcp.env')}</span>
           <KvEditor
             rows={draft.env}
             disabled={!canUpdate}
@@ -514,7 +513,7 @@ function EntryEditor({
         </div>
       ) : (
         <div className="space-y-1.5">
-          <span className="block text-v5-sm font-medium text-admin-muted">{t('settings.mcp.headers')}</span>
+          <span className="block text-v5-sm font-medium text-v5-secondary">{t('settings.mcp.headers')}</span>
           <KvEditor
             rows={draft.headers}
             disabled={!canUpdate}
@@ -661,29 +660,44 @@ function McpServersCard() {
 
   const pushStatus = data?.lastPushStatus ?? null
 
+  // §11.7：页面主操作在页头右侧（导入 / 新增）；空态里的同名按钮是空态主操作，不重复出现在列表内。
+  const headerActions =
+    canUpdate && data && drafts.length > 0 ? (
+      <>
+        <button type="button" className={v5SecondaryButtonClass} onClick={() => setImportOpen(true)}>
+          {t('settings.mcp.importJson')}
+        </button>
+        <button type="button" data-testid="mcp-add-server" className={v5PrimaryButtonClass} onClick={addDraft}>
+          <Plus className="size-3.5" aria-hidden />
+          {t('settings.mcp.add')}
+        </button>
+      </>
+    ) : null
+
   return (
+    <SettingsPage title={t('settings.mcp.title')} actions={headerActions}>
     <div className="space-y-4">
       {isPending ? (
         <div className="space-y-3" aria-hidden>
-          <div className="admin-skeleton h-12 w-full rounded-xl" />
-          <div className="admin-skeleton h-72 w-full rounded-xl" />
+          <div className="admin-skeleton h-12 w-full rounded-v5-md" />
+          <div className="admin-skeleton h-72 w-full rounded-v5-md" />
         </div>
       ) : isError ? (
-        <div className="flex items-start gap-3 rounded-xl border border-danger/35 bg-danger-muted px-4 py-3">
-          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
+        <div className="flex items-start gap-3 rounded-v5-md border border-danger/35 bg-danger-muted px-4 py-3">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger-emphasis" aria-hidden />
           <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">
             {error instanceof Error ? error.message : t('error')}
           </p>
-          <button type="button" className={adminSecondaryButtonSmClass} onClick={() => void refetch()}>
-            <RefreshCw className="h-4 w-4" aria-hidden />
+          <button type="button" className={v5SecondaryButtonClass} onClick={() => void refetch()}>
+            <RefreshCw className="size-3.5" aria-hidden />
             {t('retry')}
           </button>
         </div>
       ) : data ? (
         <>
           {data.configVersion > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-admin bg-admin-surface px-4 py-3">
-              <span className="text-v5-base font-medium text-admin">{t('settings.runtimeConfig.pushTitle')}</span>
+            <div className="flex flex-wrap items-center gap-2 rounded-v5-md border border-v5-border bg-v5-bg px-4 py-3">
+              <span className="text-v5-base font-medium text-v5-text">{t('settings.runtimeConfig.pushTitle')}</span>
               {pushStatus === 'APPLIED' ? (
                 <StatusTag
                   status="APPLIED"
@@ -702,21 +716,21 @@ function McpServersCard() {
                 <StatusTag status="FAILED" tone="danger" label={t('settings.runtimeConfig.pushFailed')} />
               ) : null}
               {data.lastPushedAt ? (
-                <span className="text-v5-sm text-admin-muted">
+                <span className="text-v5-sm text-v5-secondary">
                   {t('settings.runtimeConfig.lastPushAtTag')} {new Date(data.lastPushedAt).toLocaleString()}
                 </span>
               ) : null}
               {data.lastPushMessage ? (
-                <span className="basis-full text-v5-sm text-admin-muted">{data.lastPushMessage}</span>
+                <span className="basis-full text-v5-sm text-v5-secondary">{data.lastPushMessage}</span>
               ) : null}
               {(pushStatus === 'BLOCKED' || pushStatus === 'FAILED') && canUpdate ? (
                 <button
                   type="button"
-                  className={adminGhostButtonClass}
+                  className={v5GhostButtonClass}
                   disabled={retryMutation.isPending}
                   onClick={() => retryMutation.mutate()}
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden />
+                  <RefreshCw className="size-3.5" aria-hidden />
                   {retryMutation.isPending
                     ? t('settings.runtimeConfig.retrying')
                     : t('settings.runtimeConfig.retryPush')}
@@ -726,18 +740,18 @@ function McpServersCard() {
           ) : null}
 
           {drafts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin px-4 py-12 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-v5-md border border-dashed border-v5-border px-4 py-12 text-center">
               <span className="admin-empty-mark">
                 <Server className="h-6 w-6" aria-hidden />
               </span>
-              <p className="text-v5-base font-medium text-admin">{t('settings.mcp.empty')}</p>
+              <p className="text-v5-base font-medium text-v5-text">{t('settings.mcp.empty')}</p>
               {canUpdate ? (
                 <div className="mt-2 flex flex-wrap justify-center gap-2">
-                  <button type="button" className={adminPrimaryButtonClass} onClick={addDraft}>
-                    <Plus className="h-4 w-4" aria-hidden />
+                  <button type="button" className={v5PrimaryButtonClass} onClick={addDraft}>
+                    <Plus className="size-3.5" aria-hidden />
                     {t('settings.mcp.add')}
                   </button>
-                  <button type="button" className={adminSecondaryButtonClass} onClick={() => setImportOpen(true)}>
+                  <button type="button" className={v5SecondaryButtonClass} onClick={() => setImportOpen(true)}>
                     {t('settings.mcp.importJson')}
                   </button>
                 </div>
@@ -745,7 +759,7 @@ function McpServersCard() {
             </div>
           ) : (
             <div className="@container/mcp grid items-start gap-4 @[40rem]:grid-cols-[12rem_minmax(0,1fr)]">
-              <aside className="rounded-xl border border-admin bg-admin-surface p-2">
+              <aside className="rounded-v5-md border border-v5-border bg-v5-bg p-2">
                 <nav className="space-y-1" aria-label={t('settings.mcp.title')}>
                   {drafts.map((draft, index) => {
                     const active = selected?.localId === draft.localId
@@ -753,22 +767,22 @@ function McpServersCard() {
                       <div
                         key={draft.localId}
                         className={cn(
-                          'flex items-start gap-1 rounded-lg px-1 py-1',
-                          active ? 'bg-primary/[0.12]' : 'hover:bg-admin-surface-muted',
+                          'flex items-start gap-1 rounded-v5-sm px-1 py-1',
+                          active ? 'bg-primary/[0.12]' : 'hover:bg-v5-bg-muted',
                         )}
                       >
                         <button
                           type="button"
                           className={cn(
-                            'admin-focus-ring min-w-0 flex-1 rounded-md px-2 py-2 text-left',
-                            active ? 'text-primary' : 'text-admin',
+                            'admin-focus-ring min-w-0 flex-1 rounded-v5-sm px-2 py-2 text-left',
+                            active ? 'text-primary' : 'text-v5-text',
                           )}
                           onClick={() => setSelectedLocalId(draft.localId)}
                         >
                           <span className="block truncate text-v5-base font-medium">
                             {draft.name.trim() || t('settings.mcp.unnamed')}
                           </span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-v5-label text-admin-muted">
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-v5-label text-v5-secondary">
                             <span className="font-mono">{draft.transport}</span>
                             {!draft.enabled ? (
                               <StatusTag
@@ -788,7 +802,7 @@ function McpServersCard() {
                               aria-label={t('settings.mcp.moveUp')}
                               onClick={() => moveDraft(index, -1)}
                             >
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+                              <ArrowUp className="size-3.5" aria-hidden />
                             </button>
                             <button
                               type="button"
@@ -797,7 +811,7 @@ function McpServersCard() {
                               aria-label={t('settings.mcp.moveDown')}
                               onClick={() => moveDraft(index, 1)}
                             >
-                              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+                              <ArrowDown className="size-3.5" aria-hidden />
                             </button>
                           </div>
                         ) : null}
@@ -805,41 +819,22 @@ function McpServersCard() {
                     )
                   })}
                 </nav>
-                {canUpdate ? (
-                  <div className="mt-2 space-y-1 border-t border-admin p-2">
-                    <button
-                      type="button"
-                      className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
-                      onClick={addDraft}
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden />
-                      {t('settings.mcp.add')}
-                    </button>
-                    <button
-                      type="button"
-                      className={cn(adminSecondaryButtonSmClass, 'w-full justify-center')}
-                      onClick={() => setImportOpen(true)}
-                    >
-                      {t('settings.mcp.importJson')}
-                    </button>
-                  </div>
-                ) : null}
               </aside>
 
-              <div className="min-w-0 rounded-xl border border-admin bg-admin-surface p-4">
+              <div className="min-w-0 rounded-v5-md border border-v5-border bg-v5-bg p-4" data-form-stacked>
                 {selected ? (
                   <>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="truncate text-v5-base font-semibold text-admin">
+                      <h2 className="truncate text-v5-base font-semibold text-v5-text">
                         {selected.name.trim() || t('settings.mcp.unnamed')}
                       </h2>
                       {canUpdate ? (
                         <button
                           type="button"
-                          className={adminDangerGhostButtonSmClass}
+                          className={v5DangerGhostButtonClass}
                           onClick={() => setRemoving(selected)}
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden />
+                          <Trash2 className="size-3.5" aria-hidden />
                           {t('settings.mcp.remove')}
                         </button>
                       ) : null}
@@ -856,13 +851,6 @@ function McpServersCard() {
             </div>
           )}
 
-          {drafts.length === 0 || !canUpdate ? null : (
-            <div className="flex justify-end">
-              <button type="button" className={v5SecondaryButtonClass} onClick={() => setImportOpen(true)}>
-                {t('settings.mcp.importJson')}
-              </button>
-            </div>
-          )}
           <SettingsSaveBar
             id="ai-mcp-config"
             dirty={dirty}
@@ -882,19 +870,19 @@ function McpServersCard() {
           size="m"
         >
           <textarea
-            className={`${adminFieldClass} min-h-40 font-mono text-v5-sm`}
+            className={`${v5BlockFieldClass} min-h-40 font-mono text-v5-sm`}
             value={importText}
             placeholder={t('settings.mcp.importPlaceholder')}
             onChange={(event) => setImportText(event.target.value)}
             autoFocus
           />
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setImportOpen(false)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setImportOpen(false)}>
               {t('settings.mcp.importCancel')}
             </button>
             <button
               type="button"
-              className={adminPrimaryButtonClass}
+              className={v5PrimaryButtonClass}
               disabled={importText.trim() === ''}
               onClick={handleImport}
             >
@@ -912,18 +900,18 @@ function McpServersCard() {
           size="s"
           danger
         >
-          <p className="text-v5-base text-admin">
+          <p className="text-v5-base text-v5-text">
             {t('settings.mcp.removeConfirmBody', {
               name: removing.name.trim() || t('settings.mcp.unnamed'),
             })}
           </p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setRemoving(null)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setRemoving(null)}>
               {t('settings.mcp.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               onClick={() => {
                 const removedId = removing.localId
                 setDrafts((current) => {
@@ -950,14 +938,14 @@ function McpServersCard() {
           size="s"
           danger
         >
-          <p className="text-v5-base text-admin">{t('settings.mcp.confirmClearAll')}</p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setClearAllOpen(false)}>
+          <p className="text-v5-base text-v5-text">{t('settings.mcp.confirmClearAll')}</p>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setClearAllOpen(false)}>
               {t('settings.mcp.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               disabled={saveMutation.isPending}
               onClick={() => {
                 setClearAllOpen(false)
@@ -978,16 +966,16 @@ function McpServersCard() {
           size="s"
           danger
         >
-          <p className="text-v5-base text-admin">
+          <p className="text-v5-base text-v5-text">
             {t('settings.mcp.importReplaceConfirm', { count: pendingImport.length })}
           </p>
-          <div className={adminFormActionsClass}>
-            <button type="button" className={adminSecondaryButtonClass} onClick={() => setPendingImport(null)}>
+          <div className={v5FormActionsClass}>
+            <button type="button" className={v5SecondaryButtonClass} onClick={() => setPendingImport(null)}>
               {t('settings.mcp.cancel')}
             </button>
             <button
               type="button"
-              className={adminDangerButtonMdClass}
+              className={v5DangerButtonClass}
               onClick={() => {
                 const imported = pendingImport
                 setPendingImport(null)
@@ -1000,16 +988,11 @@ function McpServersCard() {
         </FormDialog>
       ) : null}
     </div>
+    </SettingsPage>
   )
 }
 
 /** MCP 独立页（V5 设置模板）：注册表整表保存，改动后吸底保存栏 + ⌘S，未保存离开有确认。 */
 export function AiMcpServersPage() {
-  const { t } = useTranslation('aiAdmin')
-
-  return (
-    <SettingsPage title={t('settings.mcp.title')}>
-      <McpServersCard />
-    </SettingsPage>
-  )
+  return <McpServersCard />
 }

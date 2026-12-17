@@ -25,6 +25,13 @@ test.describe("V5 settings template (AI settings)", () => {
 
     await model.fill("text-embedding-3-large");
     await expect(bar).toBeVisible();
+    // §11.6：保存栏高 52、贴底；§11.8：≥768 左标签列 200、控件在右
+    expect(Math.round((await bar.boundingBox())?.height ?? 0)).toBe(52);
+    const label = section.getByText("Embedding model", { exact: true });
+    const labelBox = await label.boundingBox();
+    const fieldBox = await model.boundingBox();
+    expect(Math.round((fieldBox?.x ?? 0) - (labelBox?.x ?? 0))).toBe(216);
+    expect(Math.abs((fieldBox?.y ?? 0) - (labelBox?.y ?? 0))).toBeLessThan(12);
     await bar.getByRole("button", { name: "Discard" }).click();
     await expect(model).toHaveValue("text-embedding-3-small");
     await expect(bar).toHaveCount(0);
@@ -77,6 +84,10 @@ test.describe("V5 settings template (MCP registry)", () => {
     expect((await shell.boundingBox())?.width ?? 0).toBeLessThanOrEqual(720);
     const bar = page.getByTestId("settings-save-bar");
     await expect(bar).toHaveCount(0);
+    // 页面主操作在页头：新增服务器 / 导入 JSON；列表内不再重复
+    const headerActions = page.getByTestId("page-header-actions");
+    await expect(headerActions.getByTestId("mcp-add-server")).toBeVisible();
+    await expect(shell.getByRole("button", { name: "Add server" })).toHaveCount(1);
 
     const command = shell.getByRole("textbox", { name: /^Command/ });
     await expect(command).toHaveValue("npx");
