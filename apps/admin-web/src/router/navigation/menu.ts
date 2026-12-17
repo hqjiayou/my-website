@@ -79,6 +79,10 @@ export function resolveNavTitleKey(pathname: string): string | undefined {
   if (/^\/agent\/(?!api(?:\/|$)|create(?:\/|$))[^/]+(?:\/|$)/.test(pathname)) {
     return 'items.sites'
   }
+  // 对话记录不在侧栏（从 Agent / 观测入口进入），没有菜单可派生标题；不写这条会落到兜底「工作台」，与页头「对话记录」不一致。
+  if (pathname === ROUTES.ai.conversations || pathname.startsWith(`${ROUTES.ai.conversations}/`)) {
+    return 'items.aiConversations'
+  }
 
   let best: { labelKey: string; pathLength: number } | undefined
   for (const section of NAV_SECTIONS) {

@@ -662,6 +662,10 @@ export default {
       messagesEmpty: '该会话暂无消息。',
       roleUser: '用户',
       roleAssistant: '助手',
+      columns: { title: '会话', source: '来源', user: '用户', lastMessageAt: '最后消息', createdAt: '创建时间' },
+      emptyDescription: '用户端或后台试聊产生对话后，会出现在这里。',
+      detailTitle: '会话 #{{id}}',
+      stepHint: '按 J / K 切换上一条 / 下一条，Esc 关闭',
     },
     runMeta: {
       usage: '{{requests}} 次模型请求 · {{toolCalls}} 次工具 · tokens 输入 {{inputTokens}} / 输出 {{outputTokens}}',

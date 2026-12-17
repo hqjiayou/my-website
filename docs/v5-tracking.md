@@ -35,8 +35,8 @@ source_of_truth: code（dev）
 - [ ] 1.8 登录、403/404 套外壳（P2-1、P2-2）
 
 ## 阶段 2 工作台（Langfuse，4–6 天）
-- [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图——进行中：对话记录的 Agent、页码、选中会话、详情视图已进 URL（`?agent=&page=&id=&view=`）；**分面筛选（来源 / 用户）和时间范围需要后端：`listConversations` 目前只收 pageNum / pageSize**；表格化与预设视图未开始
-- [ ] 2.2 SidePeek 详情 + J/K 翻条——进行中：`hooks/useRecordStepper` J / K 翻条已接到对话记录（当前页内，首尾不循环，输入框 / 下拉菜单打开时不响应）；详情仍是右栏，未改为 560 SidePeek
+- [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图——进行中：平台对话记录已改为 V5 DataTable（行 36，<640 卡片），Agent / 页码 / 选中会话 / 详情视图进 URL（`?agent=&page=&id=&view=`）；面包屑末级由「工作台」改为「对话记录」。**阻塞（后端）：分面筛选 `source` / `user` 与时间范围 `timeRange` 需要 `listConversations` 支持参数，目前只收 pageNum / pageSize；不在前端按当前页假筛选。预设视图依赖筛选参数，暂不做。** Studio 运行记录仍是卡片 + 右栏（04 / 08 有密度断言），未迁移
+- [ ] 2.2 SidePeek 详情 + J/K 翻条——平台对话记录已完成：行点击 / Enter 打开右侧 560 SidePeek（复用 FormDialog placement=end，390 下占满宽），Esc 关闭，焦点回到最后查看的那一行；打开时 J / K 翻条（当前页内、首尾不循环、输入框内不响应）。Studio 运行记录未迁移
 - [ ] 2.3 Trace 树（耗时条）+ Preview/JSON
 - [ ] 2.4 AI 用量 / 数据分析仪表盘
 - [ ] 2.5 Harness Lab 实验对比表
@@ -123,3 +123,4 @@ source_of_truth: code（dev）
 - 2026-12-18 第三轮独立复审（scratch/v5/rereview3/report.md，对象 809cc4ef）：GO，0 P0 / 0 P1。收尾：焦点色统一——`--v5-ring` 由 45% / 50% 透明改为实色 #2F6FDF / #6B9BFF（白底约 4.7:1，深底约 7:1，满足 ≥3:1），按钮、Select 触发器、表格行、复选框及 `.admin-focus-ring` 等全部用 `--v5-ring`，DESIGN_SYSTEM.md 色板同步。上面各处过时备注已划掉并注明修复提交。
 - 2026-12-18 阶段 2 开始。before 截图（809cc4ef，zh-CN，1440 / 390 × 亮 / 暗）：`scratch/v5/compare/p2-{conversations,conversations-detail,studio-runs,usage,harness-lab,analytics}-{1440,390}-{light,dark}-before.png`。发现：mock 后端没有 AI 用量数据，用量页在 mock 下只显示错误态，做 2.4 前要先补 mock；对话记录页面包屑末级显示「工作台」而页头是「对话记录」。
 - 2026-12-18 阶段 2.1 / 2.2（1/n）：对话记录（平台 /ai/conversations 与 Studio 运行记录共用面板）的页码、选中会话、消息 / Trace 视图同步到 URL，刷新和分享链接可还原；平台页所选 Agent 进 `?agent=`，切换 Agent 清掉页码与选中项；新增 `useRecordStepper`，详情打开时 J / K 翻条。e2e `19-v5-workbench`（2 条：URL 同步 + 刷新还原；J / K 翻条且到尾不越界）。
+- 2026-12-18 阶段 2.1 / 2.2（2/n）平台对话记录：列表改 V5 DataTable（会话 / 来源 / 用户 / 最后消息 / 创建时间，行 36，<640 卡片），详情改右侧 560 SidePeek（标题为会话名，副标题提示 J / K / Esc），关闭后焦点回到最后查看的行（DataTable 行加 `data-row-key`）；连按 J / K 不丢步（新位置先同步写 ref）；面包屑「工作台」→「对话记录」（`resolveNavTitleKey` 补静态映射）；空态补说明（三语）。e2e `19-v5-workbench` 5 条（行高 36 + 面包屑；Enter 打开 560、Esc 关闭焦点回行；URL 同步 + 刷新还原；J / K 首尾不越界、输入框内不响应、关闭回到最后一行；390 卡片 + 抽屉占满无横向溢出）；e2e 08 平台用例改为点行。

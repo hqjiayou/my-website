@@ -177,9 +177,9 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible({
       timeout: 20_000,
     })
-    await expect(page.getByRole('button', { name: /Preview debug session/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /Preview debug session/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open playground' })).toHaveCount(0)
-    await page.getByRole('button', { name: /Preview debug session/ }).click()
+    await page.getByRole('row', { name: /Preview debug session/ }).click()
     await expect(page.getByText('Hello from preview')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open playground' })).toHaveCount(0)
     await expect(
@@ -193,7 +193,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible({
       timeout: 20_000,
     })
-    await page.getByRole('button', { name: /Portal user chat/ }).click()
+    await page.getByRole('row', { name: /Portal user chat/ }).click()
     await page.getByTestId('runs-view-trace').click()
     await expect(page.getByTestId('runs-trace-portal-note')).toContainText('structure and timing only')
     const turn = page.getByTestId('runs-trace-turn')

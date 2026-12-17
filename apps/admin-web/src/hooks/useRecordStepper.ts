@@ -34,7 +34,10 @@ export function useRecordStepper<K extends string | number>(options: {
       event.preventDefault()
       if (nextIndex < 0) return onBoundary?.('prev')
       if (nextIndex >= keys.length) return onBoundary?.('next')
-      onChange(keys[nextIndex]!)
+      const next = keys[nextIndex]!
+      // 先同步记下新位置：连按 J / K 时下一次按键可能早于重渲染
+      ref.current = { ...ref.current, current: next }
+      onChange(next)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

@@ -668,6 +668,10 @@ export default {
       messagesEmpty: 'No messages in this conversation.',
       roleUser: 'User',
       roleAssistant: 'Assistant',
+      columns: { title: 'Conversation', source: 'Source', user: 'User', lastMessageAt: 'Last message', createdAt: 'Created' },
+      emptyDescription: 'Conversations from the portal or admin previews appear here.',
+      detailTitle: 'Conversation #{{id}}',
+      stepHint: 'J / K for next / previous, Esc to close',
     },
     runMeta: {
       usage: '{{requests}} model requests · {{toolCalls}} tool calls · tokens in {{inputTokens}} / out {{outputTokens}}',

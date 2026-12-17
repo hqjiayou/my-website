@@ -255,6 +255,7 @@ export function DataTable<T>({
                 return (
                   <tr
                     key={key}
+                    data-row-key={key}
                     className={cn('admin-table-hover', selected && 'bg-primary/8', clickable && 'cursor-pointer')}
                     aria-selected={showSelection ? selected : undefined}
                     // V5（§11.2 / §11.7）：可点行可用键盘聚焦，Enter 打开，↑↓ 在行间移动
