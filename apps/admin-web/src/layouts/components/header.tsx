@@ -2,7 +2,7 @@ import { ChevronDown, LogOut, Menu, Search, Settings2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import {
   adminDangerButtonMdClass,
@@ -15,6 +15,7 @@ import { FormDialog } from '@/components/admin/formDialog'
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
 import type { FontSize, PageDensity, ThemeMode } from '@/config/preferences'
 import { useMenuKeyboard } from '@/hooks/useMenuKeyboard'
+import { usePageCrumbValue } from '@/hooks/pageCrumbStore'
 import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
 import { cn } from '@/lib/cn'
@@ -41,6 +42,9 @@ export function Header() {
   const titleKey = resolveNavTitleKey(location.pathname)
   const menuTitle = resolveMenuTitle(menus, location.pathname, createMenuLabelResolver(tNav))
   const pageTitle = titleKey ? tNav(titleKey) : menuTitle ?? tLayout('fallbackPageTitle')
+  // 详情页（Agent Studio）登记的对象名：页面标题变成可点的上一级，对象名为末级。
+  const crumb = usePageCrumbValue()
+  const parentTo = crumb ? location.pathname.split('/').slice(0, 2).join('/') || '/' : null
 
   return (
     <header
@@ -62,9 +66,30 @@ export function Header() {
           className="mr-auto flex min-w-0 items-center gap-2.5 text-xs text-admin-muted"
           aria-label={tLayout('header.subtitle')}
         >
-          <span className="shrink-0">{tLayout('header.workspace')}</span>
-          <span aria-hidden>/</span>
-          <b className="truncate font-semibold text-admin">{pageTitle}</b>
+          {/* §10：<640 去掉「工作区 /」，只留当前层级 */}
+          <span className="shrink-0 max-sm:hidden">{tLayout('header.workspace')}</span>
+          <span aria-hidden className="max-sm:hidden">
+            /
+          </span>
+          {crumb && parentTo ? (
+            <>
+              <Link
+                to={parentTo}
+                className="admin-focus-ring shrink-0 rounded-v5-xs hover:text-v5-text max-sm:hidden"
+                data-testid="header-crumb-parent"
+              >
+                {pageTitle}
+              </Link>
+              <span aria-hidden className="max-sm:hidden">
+                /
+              </span>
+              <b className="truncate font-semibold text-admin" data-testid="header-crumb-current">
+                {crumb}
+              </b>
+            </>
+          ) : (
+            <b className="truncate font-semibold text-admin">{pageTitle}</b>
+          )}
         </nav>
 
         <button

@@ -221,7 +221,7 @@ export default {
   },
   studio: {
     brand: 'Agent Studio',
-    crumb: { workspace: '工作区', agents: 'Agents' },
+    crumb: { workspace: '工作区', agents: '智能体' },
     draft: {
       dirty: '草稿 · 未保存',
       saved: '已保存',
@@ -242,12 +242,13 @@ export default {
     },
     rail: {
       workspace: '工作区',
-      agents: '你的 Agent',
+      agents: '智能体',
       models: '模型',
       tools: '工具',
       knowledge: '知识',
       usage: '观测',
       agentList: '当前工作区 Agent',
+      switchAgent: '切换智能体',
       loadFailed: 'Agent 列表加载失败',
     },
     tabs: { build: '构建', runs: '运行记录', versions: '版本', settings: '设置' },

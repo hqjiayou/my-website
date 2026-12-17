@@ -55,13 +55,16 @@ test.describe('Agent Console V2 (mock API)', () => {
     // 有 update 权限且未 dirty → Publish 可点（契约已接线）。
     await expect(page.getByTestId('studio-publish')).toBeEnabled()
 
-    // 刀 8：lg 左栏 Workspace + Agent 列表可见；点另一 Agent 切换（默认视口 ≥ lg）。
+    // V5 单一外壳：全局顶栏面包屑末级为 Agent 名、上一级可回列表；Studio 不再有自己的顶栏 / Workspace 导航。
+    await expect(page.getByTestId('header-crumb-current')).toHaveText('Demo Agent')
+    await expect(page.getByTestId('header-crumb-parent')).toHaveAttribute('href', '/agent')
+    await expect(page.getByTestId('studio-rail-workspace')).toHaveCount(0)
+    // ≥xl：页内 Agent 面板常驻（宽 200）；点另一 Agent 切换。
     await page.setViewportSize({ width: 1280, height: 800 })
-    const railWorkspace = page.getByTestId('studio-rail-workspace')
     const railAgents = page.getByTestId('studio-rail-agents')
-    await expect(railWorkspace).toBeVisible()
-    await expect(railWorkspace.getByText('Workspace', { exact: true })).toBeVisible()
     await expect(railAgents).toBeVisible()
+    expect(Math.round((await page.getByTestId('studio-agent-panel').boundingBox())?.width ?? 0)).toBe(200)
+    await expect(page.getByTestId('studio-agent-switcher')).toBeHidden()
     await expect(railAgents.getByText('Your Agents', { exact: true })).toBeVisible()
     await expect(railAgents.getByRole('link', { name: 'Demo Agent' })).toHaveAttribute('aria-current', 'page')
     await railAgents.getByRole('link', { name: 'Other Agent' }).click()
@@ -1092,7 +1095,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByText('Draft · unsaved')).toBeVisible()
   })
 
-  test('Studio top bar: account menu shows user, Appearance drawer changes theme without remounting Studio', async ({
+  test('Studio in the shared shell: global account menu shows user, Appearance drawer changes theme without remounting Studio', async ({
     page,
   }) => {
     await loginWithMocks(page)
@@ -1100,9 +1103,9 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
 
-    // 菜单：当前用户 + 外观 + 退出登录（语言在外观抽屉里）
+    // 菜单：与平台页同一个全局顶栏账户菜单（触发器带用户名）+ 外观 + 退出登录
+    await expect(page.getByTestId('account-menu-trigger')).toContainText('Mock Admin')
     await page.getByTestId('account-menu-trigger').click()
-    await expect(page.getByTestId('account-menu-user')).toHaveText('Mock Admin')
     await expect(page.getByTestId('account-menu-appearance')).toBeVisible()
     await expect(page.getByTestId('account-menu-logout')).toBeVisible()
 
@@ -1168,7 +1171,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('Studio top bar: stays one line at 390px and the account menu remains clickable', async ({ page }) => {
+  test('Studio in the shared shell at 390px: one-line global header, sidebar menu button, agent switcher drawer, account menu', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/agent/42/agent')
@@ -1176,14 +1179,38 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     const bar = page.locator('header').first()
     const metrics = () => bar.evaluate((el) => ({ height: el.getBoundingClientRect().height, overflow: el.scrollWidth - el.clientWidth }))
-    expect(await metrics()).toEqual({ height: 44, overflow: 0 })
+    // 全局顶栏 44 + 下边框 1，与平台页一致
+    expect(await metrics()).toEqual({ height: 45, overflow: 0 })
+    // §10：手机不显示「工作区 /」，面包屑只留 Agent 名
+    await expect(page.getByTestId('header-crumb-current')).toHaveText('Demo Agent')
+    await expect(page.getByTestId('header-crumb-parent')).toBeHidden()
+
+    // 菜单按钮打开全局侧栏（Studio 不再藏掉它）
+    await expect(bar.getByRole('button').first()).toBeVisible()
+
+    // <xl：标题带「切换智能体」打开 Agent 抽屉；点另一个 Agent 跳转并自动关闭；Esc 也能关
+    const switcher = page.getByTestId('studio-agent-switcher')
+    await expect(switcher).toBeVisible()
+    const panel = page.getByTestId('studio-agent-panel')
+    await expect(panel).toBeHidden()
+    await switcher.click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await switcher.click()
+    await panel.getByRole('link', { name: 'Other Agent' }).click()
+    await page.waitForURL('**/agent/43/agent')
+    await expect(panel).toBeHidden()
+    await expect(page.getByTestId('header-crumb-current')).toHaveText('Other Agent')
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
 
     // 最长的状态（dirty）下也不换行、不横向溢出
     const promptBox = page.locator('.cm-content').first()
     await promptBox.click()
     await page.keyboard.type(' x')
     await expect(page.getByText('Draft · unsaved')).toBeVisible()
-    expect(await metrics()).toEqual({ height: 44, overflow: 0 })
+    expect(await metrics()).toEqual({ height: 45, overflow: 0 })
 
     const triggerBox = await page.getByTestId('account-menu-trigger').boundingBox()
     expect(triggerBox && triggerBox.x + triggerBox.width <= 390).toBeTruthy()
@@ -1762,7 +1789,7 @@ test.describe('Studio debt (knife 20)', () => {
     })
   }
 
-  test('390: Studio avatar hit area is >= 44x44, visual box and 44px top bar are unchanged', async ({ page }) => {
+  test('390: Studio shows the same global header avatar (hit area >= 44x44, header 44 + border)', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/agent/42/agent')
@@ -1770,10 +1797,10 @@ test.describe('Studio debt (knife 20)', () => {
     const m = await measureAvatar(page)
     expect(m.allHit, 'a 44x44 box centred on the avatar button must hit it').toBe(true)
     expect(m.trigger.w).toBeGreaterThanOrEqual(44)
-    // 视觉不变：按钮本体仍是 32 高（不是靠放大本体凑 44），头像 28
-    expect(m.trigger.h).toBe(32)
+    // 与平台页同一个全局 Header：按钮本体 36、头像 28、顶栏 44 + 下边框 1
+    expect(m.trigger.h).toBe(36)
     expect(m.avatarW).toBe(28)
-    expect(m.headerH).toBe(44)
+    expect(m.headerH).toBe(45)
     expect(m.headerOverflow).toBe(0)
     expect(m.neighboursOk).toBe(true)
   })
@@ -1836,12 +1863,12 @@ test.describe('Studio debt (knife 20)', () => {
     expect(playground.allHit, 'Playground 44x44 hit box: ' + JSON.stringify(playground.hit)).toBe(true)
     expect(playground.h).toBe(28)
 
-    // 顶栏仍是一行 44 高，没溢出
+    // 全局顶栏仍是一行（44 + 下边框 1），没溢出
     const bar = await page.evaluate(() => {
       const header = document.querySelector('header') as HTMLElement
       return { h: Math.round(header.getBoundingClientRect().height), overflow: header.scrollWidth - header.clientWidth }
     })
-    expect(bar.h).toBe(44)
+    expect(bar.h).toBe(45)
     expect(bar.overflow).toBe(0)
   })
 

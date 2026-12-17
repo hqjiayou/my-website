@@ -28,7 +28,7 @@ source_of_truth: code（dev）
 - [x] 1.1 Inter 字体自托管（49443221）
 - [x] 1.2 V5 token（亮/暗 --v5-* + Tailwind 映射；暗色语义值整体换 V5；沿用既有 system/light/dark 偏好并加 data-theme）（49443221）。亮色语义三元组仍是 FE-1b 墨色皮肤，逐页迁移时改用 v5 类
 - [x] 1.3 token lint：test:design 新增 v5-off-scale-text/radius/size 与 off-scale-radius（49443221）
-- [ ] 1.4 合并外壳：品牌统一 Agent Studio、侧栏 220/52、28px 导航、发丝线、120/200ms、页面淡入已完成（1457557b）；剩余：Studio 自己的顶栏/左栏仍是独立壳，需要改成同一个 AppShell
+- [x] 1.4 合并外壳：品牌统一 Agent Studio、侧栏 220/52、28px 导航、发丝线、120/200ms、页面淡入（1457557b）；Studio 改用同一侧栏 + 44 顶栏，面包屑末级 Agent 名，Agent 列表为页内面板（≥xl 200 宽，<xl 抽屉），e2e `04 › Studio in the shared shell`；截图 `scratch/v5/compare/shell-studio-build-{1440,390}-{light,dark}-before-after.png`。仍缺：侧栏一级项高 33（应 28）
 - [x] 1.5 Cmd-K 跳转（1c10f2af）；常用动作与其他快捷键留到以后
 - [ ] 1.6 PageHeader / 列表模板（DataTable、Pagination、行操作）/ 设置模板（max-w 720）
 - [ ] 1.7 迁移列表与设置各页（P1-2、P1-3、P1-4、P1-5、P1-6、P1-9、P1-12、P1-13、P1-14）

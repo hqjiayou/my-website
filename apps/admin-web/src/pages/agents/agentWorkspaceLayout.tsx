@@ -1,15 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Activity,
-  BookOpen,
-  Bot,
-  ChevronRight,
-  Cpu,
+  PanelLeft,
   PanelRight,
-  Plug,
-  type LucideIcon,
 } from 'lucide-react'
-import { Suspense, useCallback, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -17,10 +11,12 @@ import { toast } from 'sonner'
 import { agentApi, aiApi, type Site } from '@/api'
 import { listAllSitesForAggregation } from '@/api/operation/aggregateSites'
 import { StatusTag } from '@/components/admin'
+import { registerModalLayer } from '@/components/admin/modalLayer'
 import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { RouteFallback } from '@/components/page'
+import { usePageCrumb } from '@/hooks/pageCrumbStore'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
-import { UserMenu } from '@/layouts/components/header'
+import { v5GhostButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
@@ -188,6 +184,20 @@ export function AgentWorkspaceLayout() {
     [agentsQuery.data, site],
   )
   const activeTab = resolveActiveTab(location.pathname)
+  usePageCrumb(site?.agentName)
+
+  // <xl 没有常驻 Agent 面板：标题带「切换智能体」打开左侧抽屉；路由变化即关闭，Esc 经弹层栈关闭。
+  const [agentListOpen, setAgentListOpen] = useState(false)
+  const [agentListPath, setAgentListPath] = useState(location.pathname)
+  if (agentListPath !== location.pathname) {
+    setAgentListPath(location.pathname)
+    if (agentListOpen) setAgentListOpen(false)
+  }
+  const agentPanelRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!agentListOpen) return
+    return registerModalLayer({ panel: agentPanelRef.current, onEscape: () => setAgentListOpen(false) })
+  }, [agentListOpen])
 
   const tabs = useMemo(() => {
     if (!site) return []
@@ -200,14 +210,6 @@ export function AgentWorkspaceLayout() {
     ]
     return items.filter((item) => item.visible)
   }, [canAi, canConversations, canModel, site])
-
-  const workspaceLinks: Array<{ key: string; to: string; icon: LucideIcon; visible: boolean }> = [
-    { key: 'agents', to: ROUTES.apps.sites, icon: Bot, visible: canList },
-    { key: 'models', to: ROUTES.ai.modelEntries, icon: Cpu, visible: canModel },
-    { key: 'tools', to: ROUTES.ai.mcpServers, icon: Plug, visible: canModel },
-    { key: 'knowledge', to: ROUTES.ai.knowledgeBases, icon: BookOpen, visible: canKnowledge },
-    { key: 'usage', to: ROUTES.ai.usage, icon: Activity, visible: canModel },
-  ]
 
   if (!Number.isFinite(parsedId) || isError || (!isPending && !site)) {
     return (
@@ -237,103 +239,34 @@ export function AgentWorkspaceLayout() {
   return (
     <>
       <div className={cn('admin-page-fill h-full bg-admin-workspace', STUDIO_SKIN_CLASS)}>
-        {/* 顶栏：品牌 · 面包屑 · Draft 态 · Playground 开关 · Publish（dirty / 无权限时禁用）· 账户菜单 */}
-        <header
-          className="flex h-11 shrink-0 items-center gap-3 border-b border-v5-border px-3.5"
-          style={{ background: 'var(--header-background)' }}
-        >
-          {/* <sm 只留图标：顶栏右侧多了账户菜单，dirty 时「Draft · unsaved」+ 三个控件放不下，品牌字样让位（aria-label 保名）。 */}
-          <Link
-            to={ROUTES.apps.sites}
-            aria-label={t('studio.brand')}
-            className="admin-focus-ring flex shrink-0 items-center gap-2 rounded-sm text-sm font-semibold text-admin lg:hidden"
-          >
-            <span className="inline-grid h-[18px] w-[18px] place-items-center rounded bg-primary text-primary-foreground">
-              <Bot className="h-3 w-3" aria-hidden />
-            </span>
-            <span className="hidden sm:inline">{t('studio.brand')}</span>
-          </Link>
-          <nav aria-label={t('studio.brand')} className="hidden min-w-0 items-center gap-1.5 text-xs text-admin-muted sm:flex">
-            <span>{t('studio.crumb.workspace')}</span>
-            <ChevronRight className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
-            {canList ? (
-              <Link to={ROUTES.apps.sites} className="admin-focus-ring rounded-sm hover:text-admin">
-                {t('studio.crumb.agents')}
-              </Link>
-            ) : (
-              <span>{t('studio.crumb.agents')}</span>
-            )}
-            <ChevronRight className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
-            <span className="min-w-0 truncate font-medium text-admin">{site.agentName}</span>
-          </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {canPrompt ? (
-              <button
-                type="button"
-                aria-pressed={playgroundOpen}
-                aria-label={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
-                title={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
-                className={cn(adminSecondaryButtonSmClass, STUDIO_TOUCH_TARGET_CLASS, STUDIO_TOUCH_TARGET_ICON_X_CLASS)}
-                onClick={() => setPlaygroundOpen((value) => !value)}
-              >
-                <PanelRight className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">{t('studio.playground.title')}</span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              disabled={publishDisabled}
-              aria-disabled={publishDisabled}
-              title={publishTooltip}
-              aria-label={publishTitle}
-              data-testid="studio-publish"
-              className={cn(
-                adminSecondaryButtonSmClass,
-                STUDIO_TOUCH_TARGET_CLASS,
-                STUDIO_TOUCH_TARGET_X_CLASS,
-                !publishDisabled &&
-                  'border-transparent bg-admin-primary text-admin-on-primary hover:brightness-95 hover:bg-admin-primary',
-                publishDisabled && 'opacity-60',
-              )}
-              onClick={() => {
-                if (publishDisabled) return
-                publishMutation.mutate()
-              }}
-            >
-              {publishMutation.isPending ? t('studio.publish.publishing') : t('studio.publish.label')}
-            </button>
-            {/* 账户菜单（外观 / 退出）：与全局 Header 同一组件；dirty 时退出走「未保存」确认。 */}
-            <UserMenu compact unsavedDirty={hasUnsaved} skinClassName={STUDIO_SKIN_CLASS} />
-          </div>
-        </header>
 
         <div
           className={cn(
-            'grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[var(--admin-sidebar-width)_minmax(0,1fr)]',
+            'grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[12.5rem_minmax(0,1fr)]',
             // 试跑列 23rem（368），避免更窄时 composer 过挤。
-            showPlayground && 'xl:grid-cols-[var(--admin-sidebar-width)_minmax(0,1fr)_23rem]',
+            showPlayground && 'xl:grid-cols-[12.5rem_minmax(0,1fr)_23rem]',
           )}
         >
-          {/* 左栏：Workspace 资源 + Agent 切换（沿用聚合列表；离开经 Link，由未保存守卫拦截） */}
-          <aside className="hidden min-h-0 flex-col overflow-hidden border-r border-v5-border bg-admin-sidebar lg:flex">
-            <nav
-              aria-label={t('studio.rail.workspace')}
-              data-testid="studio-rail-workspace"
-              className="shrink-0 px-2.5 pt-3.5 pb-2"
-            >
-              <RailLabel>{t('studio.rail.workspace')}</RailLabel>
-              <div className="flex flex-col gap-0.5">
-                {workspaceLinks
-                  .filter((item) => item.visible)
-                  .map((item) => (
-                    <Link key={item.key} to={item.to} className={railItemClass}>
-                      <item.icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
-                      {t(`studio.rail.${item.key}`)}
-                    </Link>
-                  ))}
-              </div>
-            </nav>
-            <div className="mx-3.5 my-1 h-px shrink-0 bg-[rgb(var(--border))]" aria-hidden />
+          {/* 页内 Agent 面板：只放 Agent 切换（平台导航由全局侧栏负责；离开经 Link，由未保存守卫拦截）。≥xl 显示，宽 200。 */}
+          {agentListOpen ? (
+            <button
+              type="button"
+              aria-hidden
+              tabIndex={-1}
+              className="admin-overlay fixed inset-0 z-40 xl:hidden"
+              onClick={() => setAgentListOpen(false)}
+            />
+          ) : null}
+          <aside
+            ref={agentPanelRef}
+            data-testid="studio-agent-panel"
+            className={cn(
+              'min-h-0 flex-col overflow-hidden border-r border-v5-border xl:static xl:z-auto xl:flex xl:w-auto xl:shadow-none',
+              agentListOpen
+                ? 'fixed top-0 bottom-0 left-0 z-50 flex w-[min(17.5rem,85vw)] bg-v5-bg shadow-v5-pop'
+                : 'hidden',
+            )}
+          >
             <nav
               aria-label={t('studio.rail.agentList')}
               data-testid="studio-rail-agents"
@@ -380,6 +313,19 @@ export function AgentWorkspaceLayout() {
             <div className="shrink-0 border-b border-admin-subtle px-4 pt-2">
               {/* 标题信息带：名称 · 状态 · live 版本 · 草稿态为一组（左），code / 更新时间为元信息（≥sm 靠右）。 */}
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2">
+                {canList ? (
+                  <button
+                    type="button"
+                    data-testid="studio-agent-switcher"
+                    aria-label={t('studio.rail.switchAgent')}
+                    title={t('studio.rail.switchAgent')}
+                    aria-expanded={agentListOpen}
+                    className={cn(v5GhostButtonClass, 'size-[var(--admin-control-height)] px-0 max-sm:size-11 xl:hidden')}
+                    onClick={() => setAgentListOpen(true)}
+                  >
+                    <PanelLeft className="size-4" aria-hidden />
+                  </button>
+                ) : null}
                 <h1 className="min-w-0 max-w-full truncate text-base font-semibold leading-6 tracking-[-0.2px] text-admin">
                   {site.agentName}
                 </h1>
@@ -411,7 +357,7 @@ export function AgentWorkspaceLayout() {
                 >
                   {hasUnsaved ? t('studio.draft.dirty') : t('studio.draft.saved')}
                 </span>
-                <p className="flex min-w-0 items-center gap-1.5 text-xs text-admin-muted sm:ml-auto">
+                <p className="flex min-w-0 items-center gap-1.5 text-v5-sm text-v5-tertiary">
                   <span className="truncate font-mono">{site.agentCode}</span>
                   {site.updatedAt ? (
                     <span className="hidden shrink-0 tabular-nums sm:inline">
@@ -422,6 +368,43 @@ export function AgentWorkspaceLayout() {
                     </span>
                   ) : null}
                 </p>
+                <div className="ml-auto flex shrink-0 items-center gap-2" data-testid="studio-header-actions">
+            {canPrompt ? (
+              <button
+                type="button"
+                aria-pressed={playgroundOpen}
+                aria-label={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
+                title={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
+                className={cn(adminSecondaryButtonSmClass, STUDIO_TOUCH_TARGET_CLASS, STUDIO_TOUCH_TARGET_ICON_X_CLASS)}
+                onClick={() => setPlaygroundOpen((value) => !value)}
+              >
+                <PanelRight className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">{t('studio.playground.title')}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              disabled={publishDisabled}
+              aria-disabled={publishDisabled}
+              title={publishTooltip}
+              aria-label={publishTitle}
+              data-testid="studio-publish"
+              className={cn(
+                adminSecondaryButtonSmClass,
+                STUDIO_TOUCH_TARGET_CLASS,
+                STUDIO_TOUCH_TARGET_X_CLASS,
+                !publishDisabled &&
+                  'border-transparent bg-admin-primary text-admin-on-primary hover:brightness-95 hover:bg-admin-primary',
+                publishDisabled && 'opacity-60',
+              )}
+              onClick={() => {
+                if (publishDisabled) return
+                publishMutation.mutate()
+              }}
+            >
+              {publishMutation.isPending ? t('studio.publish.publishing') : t('studio.publish.label')}
+            </button>
+                </div>
               </div>
               <nav className="-mb-px flex gap-2 overflow-x-auto sm:gap-4" aria-label={t('workspace.title')}>
                 {tabs.map((tab) => {

@@ -140,8 +140,9 @@ for (const spec of MATRIX) {
       await page.goto(STUDIO_ROOT)
       await waitBuildReady(page)
       await page.getByTestId('account-menu-trigger').click()
-      await expect(page.getByTestId('account-menu-user')).toHaveText('Mock Admin')
-      await shoot(page, spec, 'account-menu', STUDIO_ROOT, 'account-menu-user')
+      // V5 单一外壳：Studio 用全局顶栏的账户菜单（触发器带用户名，菜单内不再重复）
+      await expect(page.getByTestId('account-menu')).toBeVisible()
+      await shoot(page, spec, 'account-menu', STUDIO_ROOT, 'account-menu')
 
       await page.getByTestId('account-menu-appearance').click()
       const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })

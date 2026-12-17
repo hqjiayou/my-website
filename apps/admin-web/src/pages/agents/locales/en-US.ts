@@ -249,6 +249,7 @@ export default {
       knowledge: 'Knowledge',
       usage: 'Observability',
       agentList: 'Agents in workspace',
+      switchAgent: 'Switch agent',
       loadFailed: 'Failed to load agents',
     },
     tabs: { build: 'Build', runs: 'Runs', versions: 'Versions', settings: 'Settings' },

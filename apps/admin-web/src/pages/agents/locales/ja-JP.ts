@@ -248,6 +248,7 @@ export default {
       knowledge: '知識',
       usage: '可観測性',
       agentList: 'ワークスペースの Agent',
+      switchAgent: 'エージェントを切り替え',
       loadFailed: 'Agent 一覧の読み込みに失敗しました',
     },
     tabs: { build: 'ビルド', runs: '実行履歴', versions: 'バージョン', settings: '設定' },
