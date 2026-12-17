@@ -684,6 +684,10 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(MODEL_ENTRIES))
       return
     }
+    if (path === '/admin/ai/usage' && method === 'GET') {
+      await json(route, ok(mockAiUsage(url.searchParams.get('source'), Number(url.searchParams.get('days') ?? 14))))
+      return
+    }
     if (path === '/admin/ai/proxy-services' && method === 'GET') {
       await json(route, ok(PROXY_STATUS))
       return
@@ -1245,4 +1249,55 @@ export async function loginWithMocks(page: Page, options: MockAuthOptions = {}) 
   await installAgentConsoleMocks(page, options)
   await page.goto('/agent')
   await page.waitForLoadState('domcontentloaded')
+}
+
+/**
+ * AI 用量 mock（V5 2.4）：确定性数据，结束日固定 2026-11-09（与对话 mock 同期）；
+ * 来源筛选按比例缩放，day 3 / 第 9 日带 tokens 未知调用，明细含上游错误与 null tokens。
+ */
+export function mockAiUsage(source: string | null, days: number) {
+  const scale = source === 'PORTAL' ? 0.55 : source === 'ADMIN_PREVIEW' ? 0.15 : source === 'GATEWAY_V1' ? 0.3 : 1
+  const end = Date.UTC(2026, 10, 9)
+  const daily = Array.from({ length: days }, (_, i) => {
+    const date = new Date(end - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10)
+    const wave = 1 + 0.35 * Math.sin(i / 1.7) + (i % 7 === 5 || i % 7 === 6 ? -0.4 : 0)
+    const calls = Math.round(180 * wave * scale)
+    return {
+      date,
+      calls,
+      promptTokens: Math.round(calls * 1240),
+      completionTokens: Math.round(calls * 310),
+      unknownTokenCalls: i % 6 === 3 ? Math.max(1, Math.round(4 * scale)) : 0,
+    }
+  })
+  const sum = daily.reduce((a, d) => ({ calls: a.calls + d.calls, p: a.p + d.promptTokens, c: a.c + d.completionTokens }), { calls: 0, p: 0, c: 0 })
+  const split = <T extends object>(parts: [T, number][]) =>
+    parts.map(([key, share]) => ({ ...key, calls: Math.round(sum.calls * share), promptTokens: Math.round(sum.p * share), completionTokens: Math.round(sum.c * share) }))
+  const byAgent = split<{ agentId: number | null }>([[{ agentId: 1 }, 0.52], [{ agentId: 2 }, 0.31], [{ agentId: 3 }, 0.12], [{ agentId: null }, 0.05]])
+  const byModel = split<{ entryId: number | null; alias: string | null }>([
+    [{ entryId: 11, alias: null }, 0.46],
+    [{ entryId: 12, alias: 'gpt-4.1-mini' }, 0.29],
+    [{ entryId: 13, alias: 'claude-sonnet' }, 0.2],
+    [{ entryId: null, alias: null }, 0.05],
+  ])
+  const sources = ['PORTAL', 'ADMIN_PREVIEW', 'GATEWAY_V1'] as const
+  const recent = sum.calls === 0 ? [] : Array.from({ length: 12 }, (_, i) => {
+    const src = source && source !== 'ALL' ? source : sources[i % 3]
+    const unknown = i === 4
+    return {
+      id: 9000 - i,
+      createdAt: new Date(end + 20 * 3_600_000 - i * 47 * 60_000).toISOString(),
+      source: src,
+      agentId: i === 7 ? null : (i % 3) + 1,
+      entryId: 11 + (i % 3),
+      alias: src === 'GATEWAY_V1' ? 'gpt-4.1-mini' : null,
+      mode: i % 4 === 0 ? 'CLI' : 'KEY',
+      promptTokens: unknown ? null : 900 + i * 37,
+      completionTokens: unknown ? null : 210 + i * 11,
+      latencyMs: i === 9 ? null : 820 + i * 63,
+      status: i === 6 ? 'UPSTREAM_ERROR' : 'SUCCESS',
+      gatewayAccessKeyId: src === 'GATEWAY_V1' ? 3 : null,
+    }
+  })
+  return { daily, byAgent, byModel, recent }
 }

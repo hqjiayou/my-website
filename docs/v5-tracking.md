@@ -38,7 +38,7 @@ source_of_truth: code（dev）
 - [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图——进行中：平台对话记录已改为 V5 DataTable（行 36，<640 卡片），Agent / 页码 / 选中会话 / 详情视图进 URL（`?agent=&page=&id=&view=`）；面包屑末级由「工作台」改为「对话记录」。**阻塞（后端）：分面筛选 `source` / `user` 与时间范围 `timeRange` 需要 `listConversations` 支持参数，目前只收 pageNum / pageSize；不在前端按当前页假筛选。预设视图依赖筛选参数，暂不做。** Studio 运行记录仍是卡片 + 右栏（04 / 08 有密度断言），未迁移
 - [ ] 2.2 SidePeek 详情 + J/K 翻条——平台对话记录已完成：行点击 / Enter 打开右侧 560 SidePeek（复用 FormDialog placement=end，390 下占满宽），Esc 关闭，焦点回到最后查看的那一行；打开时 J / K 翻条（当前页内、首尾不循环、输入框内不响应）。Studio 运行记录未迁移
 - [x] 2.3 Trace 树（耗时条）+ Preview/JSON —— 对话记录 SidePeek 的 Trace 页：`AiTraceSpanTree waterfall` 按 startedAt 偏移、durationMs/总时长 画耗时条，无时钟的 span 显示「—」不编造；预览 / JSON 切换同步到 `?trace=json`。证据：e2e 19「trace tab」用例；截图 `/workspace/scratch/v5/compare/p2-trace-{1440,390}-{light,dark}-after.png`（before 无：809cc4ef 时详情不支持 URL 直达 Trace 页）。限制：mock 的 span 多无 startedAt，条从 0 起；Studio Runs 右栏同样受益但未单独截图
-- [ ] 2.4 AI 用量 / 数据分析仪表盘
+- [x] 2.4 AI 用量仪表盘（数据分析页除外）—— `/ai/usage` 改为 Langfuse 式：4 个 KPI（总调用+日均 / 合计 tokens+输入输出 / 平均每次 tokens（只除以 tokens 已知的调用）/ tokens 未知调用+占比）、按日堆叠柱状图（Tokens / 调用 / 表格 三态）、用量分布（按智能体 / 按模型入口，占比条）、近期明细；source / days / trend / by 全部写 URL（replace）；空窗口显示空态而不是 0 图。图表色：亮色 `--chart-1` 由旧紫色主色 93 80 199 改为 V5 蓝 47 111 223（chartPalette 兜底同步，test:chart-palette 守护），系列用 chart-1 / chart-3 / chart-4。mock：`mockAiUsage`（确定性，结束日 2026-11-09，按来源缩放）。证据：e2e 20（4 条）；截图 `scratch/v5/compare/p2-usage-{1440,390}-{light,dark}-after.png`。未做：数据分析页 `/analytics` 仍是 EmptyModulePage——没有后端接口，不造假数据；`p2-analytics-*-after.png` 与 before 相同
 - [ ] 2.5 Harness Lab 实验对比表
 
 ## 阶段 3 Agent 配置（LobeHub，4–6 天）
@@ -124,3 +124,4 @@ source_of_truth: code（dev）
 - 2026-12-18 阶段 2 开始。before 截图（809cc4ef，zh-CN，1440 / 390 × 亮 / 暗）：`scratch/v5/compare/p2-{conversations,conversations-detail,studio-runs,usage,harness-lab,analytics}-{1440,390}-{light,dark}-before.png`。发现：mock 后端没有 AI 用量数据，用量页在 mock 下只显示错误态，做 2.4 前要先补 mock；对话记录页面包屑末级显示「工作台」而页头是「对话记录」。
 - 2026-12-18 阶段 2.1 / 2.2（1/n）：对话记录（平台 /ai/conversations 与 Studio 运行记录共用面板）的页码、选中会话、消息 / Trace 视图同步到 URL，刷新和分享链接可还原；平台页所选 Agent 进 `?agent=`，切换 Agent 清掉页码与选中项；新增 `useRecordStepper`，详情打开时 J / K 翻条。e2e `19-v5-workbench`（2 条：URL 同步 + 刷新还原；J / K 翻条且到尾不越界）。
 - 2026-12-18 阶段 2.1 / 2.2（2/n）平台对话记录：列表改 V5 DataTable（会话 / 来源 / 用户 / 最后消息 / 创建时间，行 36，<640 卡片），详情改右侧 560 SidePeek（标题为会话名，副标题提示 J / K / Esc），关闭后焦点回到最后查看的行（DataTable 行加 `data-row-key`）；连按 J / K 不丢步（新位置先同步写 ref）；面包屑「工作台」→「对话记录」（`resolveNavTitleKey` 补静态映射）；空态补说明（三语）。e2e `19-v5-workbench` 5 条（行高 36 + 面包屑；Enter 打开 560、Esc 关闭焦点回行；URL 同步 + 刷新还原；J / K 首尾不越界、输入框内不响应、关闭回到最后一行；390 卡片 + 抽屉占满无横向溢出）；e2e 08 平台用例改为点行。
+- 2026-12-18 05:16 c5155cd8 推送 2.3；随后 2.4 用量仪表盘 + mock + e2e 20；19 的 J/K 用例改为每次翻条后等标题落定再按键（此前两轮各重试过一次）。

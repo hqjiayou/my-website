@@ -56,8 +56,10 @@ test.describe("workbench: conversations", () => {
     await expect(page).toHaveURL(/[?&]id=102\b/);
     await page.keyboard.press("k");
     await expect(page).toHaveURL(/[?&]id=101\b/);
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText("Preview debug session");
     await page.keyboard.press("j");
     await expect(page).toHaveURL(/[?&]id=102\b/);
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText("Portal user chat");
 
     // 输入框里打 j / k 不翻条
     await page.evaluate(() => {

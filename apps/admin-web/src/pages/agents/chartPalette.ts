@@ -5,7 +5,7 @@
  * 纯数据模块：不依赖 React / recharts，脚本可直接 import。
  */
 export const CHART_COLOR_FALLBACKS: Record<string, string> = {
-  '--chart-1': '93 80 199',
+  '--chart-1': '47 111 223',
   '--chart-2': '80 66 176',
   '--chart-3': '40 116 78',
   '--chart-4': '234 88 12',
