@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Layers } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 
 import { listAllSitesForAggregation } from '@/api/operation/aggregateSites'
 import { ResourcePickerDrawer } from '@/components/admin'
@@ -11,7 +12,19 @@ import { queryKeys } from '@/utils/http/queryKeys'
 
 export function AiAgentScope({ children }: { children: (agentId: number) => ReactNode }) {
   const { t } = useTranslation('aiAdmin')
-  const [selectedAgentId, setSelectedAgentId] = useState('')
+  // 阶段 2.1：所选 Agent 进 URL（?agent=），刷新 / 分享链接保留；切换 Agent 时清掉该 Agent 下的页码与选中项。
+  const [params, setParams] = useSearchParams()
+  const selectedAgentId = params.get('agent') ?? ''
+  const setSelectedAgentId = (id: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('agent', id)
+        for (const key of ['page', 'id', 'view']) next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
   const [pickerOpen, setPickerOpen] = useState(false)
   const sitesQuery = useQuery({
     queryKey: queryKeys.sites.list({ scope: 'aggregation' }),

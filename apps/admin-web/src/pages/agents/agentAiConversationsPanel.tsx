@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, ArrowLeft, Inbox, PanelRight } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { adminGhostButtonClass, adminSecondaryButtonSmClass } from '@/components/admin/controls'
+import { useRecordStepper } from '@/hooks/useRecordStepper'
 import { cn } from '@/lib/cn'
 import type { AiAgentTrace, AiConversationListItem } from '@/types/ai'
 
@@ -137,19 +138,40 @@ export function AgentAiConversationsPanel({
   // 平台 /ai/conversations 无 Studio outlet；不可硬解构 openPlayground。
   const workspace = useOutletContext<AgentWorkspaceOutletContext | null>()
   const openPlayground = workspace?.openPlayground
-  const [pageNum, setPageNum] = useState(1)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [detailView, setDetailView] = useState<DetailView>('messages')
+  // 阶段 2.1 / 2.2：页码、选中会话、详情视图同步到 URL（?page=&id=&view=），刷新 / 后退 / 分享链接都能还原（§11.7）。
+  const [params, setParams] = useSearchParams()
+  const pageNum = Math.max(1, Number(params.get('page')) || 1)
+  const rawId = Number(params.get('id'))
+  const selectedId = Number.isInteger(rawId) && rawId > 0 ? rawId : null
+  const detailView: DetailView = params.get('view') === 'trace' ? 'trace' : 'messages'
   const studio = variant === 'studio'
 
-  // 渲染期调整：切换 Agent 时清掉选中会话与页码，避免带着上一个 Agent 的会话 id 去查消息。
-  const [scopeAgentId, setScopeAgentId] = useState(agentId)
-  if (scopeAgentId !== agentId) {
-    setScopeAgentId(agentId)
-    setPageNum(1)
-    setSelectedId(null)
-    setDetailView('messages')
-  }
+  const patchParams = useCallback(
+    (patch: Record<string, string | null>) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          for (const [key, value] of Object.entries(patch)) {
+            if (value == null || value === '') next.delete(key)
+            else next.set(key, value)
+          }
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+  const setSelectedId = (id: number | null) => patchParams({ id: id == null ? null : String(id) })
+  const setDetailView = (view: DetailView) => patchParams({ view: view === 'trace' ? 'trace' : null })
+  const setPageNum = (page: number) => patchParams({ page: page > 1 ? String(page) : null, id: null })
+
+  // 切换 Agent 时清掉选中会话与页码，避免带着上一个 Agent 的会话 id 去查消息。
+  const scopeAgentRef = useRef(agentId)
+  useEffect(() => {
+    if (scopeAgentRef.current === agentId) return
+    scopeAgentRef.current = agentId
+    patchParams({ page: null, id: null, view: null })
+  }, [agentId, patchParams])
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['sites', agentId, 'ai', 'conversations', pageNum],
@@ -173,6 +195,14 @@ export function AgentAiConversationsPanel({
   const total = data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const showDetail = selectedId != null
+
+  // 阶段 2.2：详情打开时 J / K 翻到下一条 / 上一条（当前页内；输入框内不响应）。
+  useRecordStepper({
+    enabled: showDetail,
+    keys: records.map((item) => item.id),
+    current: selectedId,
+    onChange: (id) => setSelectedId(id),
+  })
 
   const listBody = (() => {
     if (isPending) {
@@ -295,10 +325,7 @@ export function AgentAiConversationsPanel({
           <button
             type="button"
             disabled={pageNum <= 1}
-            onClick={() => {
-              setPageNum((page) => page - 1)
-              setSelectedId(null)
-            }}
+            onClick={() => setPageNum(pageNum - 1)}
             className={cn(adminGhostButtonClass, 'max-sm:min-h-11 disabled:opacity-40')}
           >
             {tCommon('table.prev')}
@@ -309,10 +336,7 @@ export function AgentAiConversationsPanel({
           <button
             type="button"
             disabled={pageNum >= totalPages}
-            onClick={() => {
-              setPageNum((page) => page + 1)
-              setSelectedId(null)
-            }}
+            onClick={() => setPageNum(pageNum + 1)}
             className={cn(adminGhostButtonClass, 'max-sm:min-h-11 disabled:opacity-40')}
           >
             {tCommon('table.next')}

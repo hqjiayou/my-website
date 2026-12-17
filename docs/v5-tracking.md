@@ -35,8 +35,8 @@ source_of_truth: code（dev）
 - [ ] 1.8 登录、403/404 套外壳（P2-1、P2-2）
 
 ## 阶段 2 工作台（Langfuse，4–6 天）
-- [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图
-- [ ] 2.2 SidePeek 详情 + J/K 翻条
+- [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图——进行中：对话记录的 Agent、页码、选中会话、详情视图已进 URL（`?agent=&page=&id=&view=`）；**分面筛选（来源 / 用户）和时间范围需要后端：`listConversations` 目前只收 pageNum / pageSize**；表格化与预设视图未开始
+- [ ] 2.2 SidePeek 详情 + J/K 翻条——进行中：`hooks/useRecordStepper` J / K 翻条已接到对话记录（当前页内，首尾不循环，输入框 / 下拉菜单打开时不响应）；详情仍是右栏，未改为 560 SidePeek
 - [ ] 2.3 Trace 树（耗时条）+ Preview/JSON
 - [ ] 2.4 AI 用量 / 数据分析仪表盘
 - [ ] 2.5 Harness Lab 实验对比表
@@ -121,3 +121,5 @@ source_of_truth: code（dev）
   - P3 经验沉淀「手动新建候选」：四个字段改用 FormField，≥768 套设置页左 200 标签列（e2e 18 断言控件 x − 标签 x = 216）。截图 `r2-lessons-manual-form-{before,after}.png`。
   - 新增 e2e `18-v5-rereview-p2p3`（11 条）。verify full ALL_OK：mock e2e 140 通过（129 + 11；提交说明里的 138 为计数笔误，第三轮复审 `--list` 确认 140），gate2 1/1，studio-v4 3/3，visual 5/5。
 - 2026-12-18 第三轮独立复审（scratch/v5/rereview3/report.md，对象 809cc4ef）：GO，0 P0 / 0 P1。收尾：焦点色统一——`--v5-ring` 由 45% / 50% 透明改为实色 #2F6FDF / #6B9BFF（白底约 4.7:1，深底约 7:1，满足 ≥3:1），按钮、Select 触发器、表格行、复选框及 `.admin-focus-ring` 等全部用 `--v5-ring`，DESIGN_SYSTEM.md 色板同步。上面各处过时备注已划掉并注明修复提交。
+- 2026-12-18 阶段 2 开始。before 截图（809cc4ef，zh-CN，1440 / 390 × 亮 / 暗）：`scratch/v5/compare/p2-{conversations,conversations-detail,studio-runs,usage,harness-lab,analytics}-{1440,390}-{light,dark}-before.png`。发现：mock 后端没有 AI 用量数据，用量页在 mock 下只显示错误态，做 2.4 前要先补 mock；对话记录页面包屑末级显示「工作台」而页头是「对话记录」。
+- 2026-12-18 阶段 2.1 / 2.2（1/n）：对话记录（平台 /ai/conversations 与 Studio 运行记录共用面板）的页码、选中会话、消息 / Trace 视图同步到 URL，刷新和分享链接可还原；平台页所选 Agent 进 `?agent=`，切换 Agent 清掉页码与选中项；新增 `useRecordStepper`，详情打开时 J / K 翻条。e2e `19-v5-workbench`（2 条：URL 同步 + 刷新还原；J / K 翻条且到尾不越界）。

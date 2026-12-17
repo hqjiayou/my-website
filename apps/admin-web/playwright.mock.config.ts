@@ -23,6 +23,7 @@ export default defineConfig({
     '**/16-v5-rereview-dirty.mock.spec.ts',
     '**/17-v5-rereview-savebar.mock.spec.ts',
     '**/18-v5-rereview-p2p3.mock.spec.ts',
+    '**/19-v5-workbench.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },
