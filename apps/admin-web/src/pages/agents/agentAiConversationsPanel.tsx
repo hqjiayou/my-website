@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft, Inbox, PanelRight } from 'lucide-react'
+import { AlertCircle, Inbox, PanelRight } from 'lucide-react'
 import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
@@ -169,7 +169,7 @@ function SourceBadge({ source }: { source: AiConversationListItem['source'] }) {
 
 /**
  * Runs / 会话面板：真实数据源是 Conversations；详情可切到「Trace」逐轮看落库的 span 树（V4 FE-3c）。
- * variant=studio：对齐 prototype `.run-card` 密度（仅 Studio Runs）；default 保留平台会话页列表观感。
+ * 阶段 2.1 / 2.2：平台对话记录与 Studio Runs 共用 V5 DataTable + 560 SidePeek；studio 只多「打开试跑」与表下说明。
  */
 export function AgentAiConversationsPanel({
   agentId,
@@ -239,7 +239,6 @@ export function AgentAiConversationsPanel({
   const records = data?.records ?? []
   const selected = records.find((item) => item.id === selectedId) ?? null
   const total = data?.total ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const showDetail = selectedId != null
 
   // 阶段 2.2：详情打开时 J / K 翻到下一条 / 上一条（当前页内；输入框内不响应）。
@@ -250,172 +249,21 @@ export function AgentAiConversationsPanel({
     onChange: (id) => setSelectedId(id),
   })
 
-  const listBody = (() => {
-    if (isPending) {
-      if (studio) {
-        return (
-          <div className="grid gap-1.5">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="rounded-md border border-admin bg-admin-surface px-3 py-2">
-                <div className="admin-skeleton h-3 w-2/3" />
-                <div className="admin-skeleton mt-2 h-3 w-4/5" />
-              </div>
-            ))}
-          </div>
-        )
-      }
-      return (
-        <ul>
-          {Array.from({ length: 4 }, (_, index) => (
-            <li key={index} className="border-b border-admin px-3.5 py-3 last:border-b-0">
-              <div className="admin-skeleton h-3.5 w-3/4" />
-              <div className="admin-skeleton mt-2 h-3 w-1/2" />
-            </li>
-          ))}
-        </ul>
-      )
-    }
-    if (isError) {
-      return (
-        <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center" role="alert">
-          <AlertCircle className="h-5 w-5 text-admin-danger" aria-hidden />
-          <p className="text-v5-base text-admin-danger">
-            {error instanceof Error ? error.message : tCommon('table.error')}
-          </p>
-          <button type="button" onClick={() => void refetch()} className={adminGhostButtonClass}>
-            {tCommon('table.retry')}
-          </button>
-        </div>
-      )
-    }
-    if (records.length === 0) {
-      return (
-        <div className="flex flex-col items-center gap-2 px-3.5 py-8 text-center">
-          <Inbox className="h-5 w-5 text-admin-muted" />
-          <p className="text-v5-base text-admin-muted">{t('aiWorkspace.conversations.empty')}</p>
-        </div>
-      )
-    }
-    if (studio) {
-      return (
-        <ul className="grid gap-1.5">
-          {records.map((item) => {
-            const title = item.title?.trim() || t('aiWorkspace.conversations.untitled')
-            const selectedCard = selectedId === item.id
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  data-testid="studio-run-card"
-                  aria-pressed={selectedCard}
-                  onClick={() => setSelectedId(item.id)}
-                  className={cn(
-                    'admin-focus-ring grid w-full gap-1 rounded-md border border-admin bg-admin-surface px-3 py-2 text-left transition hover:bg-admin-surface-muted',
-                    selectedCard && 'border-foreground/25 bg-admin-surface-muted',
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 font-mono text-v5-sm text-admin">#{item.id}</span>
-                    <SourceBadge source={item.source} />
-                    <span className="ml-auto shrink-0 text-v5-sm tabular-nums text-admin-muted">
-                      {formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}
-                    </span>
-                  </div>
-                  <p className="truncate text-v5-sm text-admin-muted">{title}</p>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )
-    }
-    return (
-      <ul>
-        {records.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => setSelectedId(item.id)}
-              className={cn(
-                'admin-focus-ring w-full border-b border-admin px-3.5 py-3 text-left transition last:border-b-0 hover:bg-admin-surface-muted',
-                selectedId === item.id && 'admin-active-inset bg-primary/10',
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-v5-base font-medium text-admin">
-                  {item.title?.trim() || t('aiWorkspace.conversations.untitled')}
-                </p>
-                <SourceBadge source={item.source} />
-              </div>
-              <p className="mt-1 flex items-center gap-2 text-v5-sm tabular-nums text-admin-muted">
-                <span>{formatListTime(item.lastMessageAt ?? item.createdAt) ?? '—'}</span>
-                <span className="font-mono">#{item.id}</span>
-              </p>
-            </button>
-          </li>
-        ))}
-      </ul>
-    )
-  })()
-
-  const pagination =
-    total > PAGE_SIZE ? (
-      <div
-        className={cn(
-          'flex shrink-0 items-center justify-between gap-2 px-3 py-2',
-          studio ? 'border-t border-admin-subtle' : 'border-t border-admin',
-        )}
-      >
-        <span className="text-v5-sm text-admin-muted">{tCommon('table.paginationTotal', { total })}</span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled={pageNum <= 1}
-            onClick={() => setPageNum(pageNum - 1)}
-            className={cn(adminGhostButtonClass, 'max-sm:min-h-11 disabled:opacity-40')}
-          >
-            {tCommon('table.prev')}
-          </button>
-          <span className="px-1 text-v5-sm tabular-nums text-admin-muted">
-            {pageNum} / {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={pageNum >= totalPages}
-            onClick={() => setPageNum(pageNum + 1)}
-            className={cn(adminGhostButtonClass, 'max-sm:min-h-11 disabled:opacity-40')}
-          >
-            {tCommon('table.next')}
-          </button>
-        </div>
-      </div>
-    ) : null
-
   const detailContent = (
     <>
               <div
                 className={cn(
                   'shrink-0 border-b border-admin-subtle px-3 py-2',
-                  studio ? 'space-y-1.5' : 'space-y-2 border-admin px-4 py-3',
+                  'space-y-2 px-4 py-3',
                 )}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  {studio ? (
-                    <button
-                      type="button"
-                      className={cn(adminGhostButtonClass, 'gap-1.5 max-sm:min-h-11 @[48rem]:hidden')}
-                      onClick={() => setSelectedId(null)}
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                      {t('aiWorkspace.conversations.backToList')}
-                    </button>
-                  ) : null}
                   {selected ? (
                     // basis-24：剩余宽不足一枚徽章时整组换行，而不是缩到 0 宽压在右侧按钮上（390 实测过）。
                     <div className="flex min-w-0 grow basis-24 flex-wrap items-center gap-x-2 gap-y-1 text-v5-sm text-admin-muted">
                       <span className="font-mono text-admin">#{selected.id}</span>
                       <SourceBadge source={selected.source} />
-                      {studio ? null : (
+                      {(
                         <>
                           <span>
                             {selected.agentUserId != null
@@ -441,7 +289,11 @@ export function AgentAiConversationsPanel({
                       type="button"
                       className={cn(adminSecondaryButtonSmClass, 'ml-auto gap-1.5 max-sm:min-h-11')}
                       title={t('studio.runs.openPlaygroundHint')}
-                      onClick={() => openPlayground('trace')}
+                      onClick={() => {
+                        // SidePeek 是模态层：先关掉再打开试跑，免得试跑面板被压在遮罩下。
+                        setSelectedId(null)
+                        openPlayground('trace')
+                      }}
                     >
                       <PanelRight className="h-3.5 w-3.5" aria-hidden />
                       {t('studio.runs.openPlayground')}
@@ -559,22 +411,28 @@ export function AgentAiConversationsPanel({
     </>
   )
 
-  // 阶段 2.1 / 2.2（平台对话记录，Langfuse 式）：V5 DataTable（行 36，<640 卡片）+ 右侧 560 SidePeek。
+  // 阶段 2.1 / 2.2（平台对话记录 + Studio Runs，Langfuse 式）：V5 DataTable（行 36，<640 卡片）+ 右侧 560 SidePeek。
   // 关闭时焦点回到当前会话所在行（J / K 翻过之后也回到最后看的那一行）。
+  // 必须等提交之后再聚焦：URL 更新可能晚于 rAF，FormDialog 卸载时会把焦点还给「打开时的那一行」，这里要在它之后覆盖。
+  const returnFocusIdRef = useRef<number | null>(null)
   const closeDetail = () => {
-    const lastId = selectedId
+    returnFocusIdRef.current = selectedId
     setSelectedId(null)
-    window.requestAnimationFrame(() => {
-      if (lastId == null) return
-      tableRef.current?.querySelector<HTMLElement>(`tr[data-row-key="${lastId}"]`)?.focus()
-    })
   }
+  useEffect(() => {
+    if (showDetail) return
+    const id = returnFocusIdRef.current
+    returnFocusIdRef.current = null
+    if (id == null) return
+    tableRef.current?.querySelector<HTMLElement>('tr[data-row-key="' + id + '"]')?.focus()
+  }, [showDetail])
 
-  if (!studio) {
-    const columns: DataTableColumnDef<AiConversationListItem>[] = [
+  {
+    const allColumns: DataTableColumnDef<AiConversationListItem>[] = [
       {
         id: 'title',
         header: t('aiWorkspace.conversations.columns.title'),
+        headerClassName: 'min-w-40',
         cell: (item) => (
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-v5-base text-v5-text">
@@ -623,8 +481,10 @@ export function AgentAiConversationsPanel({
         ),
       },
     ]
+    // Studio 中栏窄（Playground 常驻右侧）：只留标题 / 来源 / 最近消息，用户与创建时间进 SidePeek 头。
+    const columns = studio ? allColumns.filter((column) => column.id !== 'user' && column.id !== 'createdAt') : allColumns
     return (
-      <div ref={tableRef} data-testid="conversations-workbench">
+      <div ref={tableRef} data-testid={studio ? 'studio-runs-workbench' : 'conversations-workbench'}>
         <DataTable
           density="default"
           columns={columns}
@@ -639,6 +499,12 @@ export function AgentAiConversationsPanel({
           onRowClick={(item) => setSelectedId(item.id)}
           pagination={{ page: pageNum, pageSize: PAGE_SIZE, total, onPageChange: setPageNum }}
         />
+        {/* studio：表下一条诚实说明（对齐 prototype .future）。 */}
+        {studio ? (
+          <p role="note" className="mt-2 text-v5-sm text-v5-secondary">
+            {t('studio.runs.note')}
+          </p>
+        ) : null}
         {showDetail ? (
           <FormDialog
             placement="end"
@@ -659,81 +525,4 @@ export function AgentAiConversationsPanel({
       </div>
     )
   }
-
-  return (
-    <div className="@container/runs flex h-full min-h-0 flex-col">
-      <div
-        className={cn(
-          'grid min-h-0 flex-1 overflow-hidden',
-          'grid-cols-1',
-          '@[48rem]:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]',
-          studio
-            ? 'gap-3'
-            : 'rounded-xl border border-admin bg-admin-surface @[48rem]:gap-0',
-        )}
-      >
-        {/* 左列：会话列表；窄屏选中后隐藏 */}
-        <div
-          className={cn(
-            'flex h-full min-h-0 flex-col',
-            !studio && 'border-admin @[48rem]:border-r',
-            showDetail && 'hidden @[48rem]:flex',
-          )}
-        >
-          {studio ? null : (
-            <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-admin px-3.5 py-2.5">
-              <h2 className="text-v5-base font-semibold text-admin">{t('aiWorkspace.conversations.listTitle')}</h2>
-              <span className="text-v5-sm tabular-nums text-admin-muted">{total}</span>
-            </div>
-          )}
-          <div className={cn('min-h-0 flex-1 overflow-y-auto', studio && 'pr-0.5')}>{listBody}</div>
-          {/* studio：列表下一条诚实说明（对齐 prototype .future）；与 Workspace 顶栏 note 不叠放。 */}
-          {studio ? (
-            <p role="note" className="mt-2 shrink-0 text-v5-sm text-admin-muted">
-              {t('studio.runs.note')}
-            </p>
-          ) : null}
-          {pagination}
-        </div>
-
-        {/* 右列：消息流；窄屏未选中时隐藏 */}
-        <div
-          className={cn(
-            'flex h-full min-h-0 flex-col',
-            studio
-              ? 'rounded-md border border-admin bg-admin-surface'
-              : 'bg-card-muted/50',
-            !showDetail && 'hidden @[48rem]:flex',
-          )}
-        >
-          {!showDetail ? (
-            <div className="m-auto flex max-w-sm flex-col items-center gap-2 px-4 text-center">
-              <p className="text-v5-base text-admin-muted">{t('aiWorkspace.conversations.selectHint')}</p>
-              {studio ? null : (
-                <>
-                  <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.conversations.noTraceHint')}</p>
-                  <p role="note" className="text-v5-sm text-admin-muted">
-                    {t('studio.runs.historicalTraceFuture')}
-                  </p>
-                </>
-              )}
-              {openPlayground ? (
-                <button
-                  type="button"
-                  className={cn(adminSecondaryButtonSmClass, 'mt-1 gap-1.5')}
-                  title={t('studio.runs.openPlaygroundHint')}
-                  onClick={() => openPlayground('trace')}
-                >
-                  <PanelRight className="h-3.5 w-3.5" aria-hidden />
-                  {t('studio.runs.openPlayground')}
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            detailContent
-          )}
-        </div>
-      </div>
-    </div>
-  )
 }

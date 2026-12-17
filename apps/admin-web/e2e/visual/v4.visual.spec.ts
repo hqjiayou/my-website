@@ -110,7 +110,8 @@ test.describe('V4 visual baseline', () => {
 
     await page.goto(STUDIO + '/runs')
     await page.waitForURL('**/agent/42/agent/runs')
-    await expect(page.getByTestId('studio-run-card').first()).toBeVisible()
+    // 阶段 2.1 / 2.2：Studio Runs 改为 V5 DataTable
+    await expect(page.getByRole('row', { name: /Preview debug session/ })).toBeVisible()
     await settle(page)
     await expect(page).toHaveScreenshot('studio-runs-1440.png')
 

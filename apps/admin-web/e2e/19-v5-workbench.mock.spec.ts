@@ -112,3 +112,44 @@ test.describe("workbench: conversations", () => {
     await expect(page.getByTestId("runs-trace-turn").getByTestId("trace-span-duration")).toHaveText(["900 ms", "—", "—"]);
   });
 });
+
+
+test.describe("workbench: Studio Runs", () => {
+  test("same V5 table + SidePeek: 36 rows, Esc returns focus, J / K steps, trace waterfall + JSON", async ({ page }) => {
+    await loginWithMocks(page);
+    await page.goto("/agent/42/agent/runs");
+    const row = page.getByRole("row", { name: /Preview debug session/ });
+    await expect(row).toBeVisible();
+    expect(Math.round((await row.boundingBox())?.height ?? 0)).toBe(36);
+    await row.focus();
+    await page.keyboard.press("Enter");
+    const peek = page.getByRole("dialog");
+    await expect(peek.getByRole("heading")).toHaveText("Preview debug session");
+    expect(Math.round((await peek.boundingBox())?.width ?? 0)).toBe(560);
+    await page.keyboard.press("j");
+    await expect(page).toHaveURL(/[?&]id=102\b/);
+    await expect(peek.getByRole("heading")).toHaveText("Portal user chat");
+    await peek.getByTestId("runs-view-trace").click();
+    await expect(peek.getByTestId("trace-span-bar")).toHaveCount(2);
+    await peek.getByTestId("runs-trace-mode-json").click();
+    await expect(peek.getByTestId("runs-trace-json")).toBeVisible();
+    await peek.getByRole("heading").focus();
+    await page.keyboard.press("Escape");
+    await expect(peek).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /Portal user chat/ })).toBeFocused();
+  });
+
+  test("390: Studio Runs render as cards and the peek fills the width", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginWithMocks(page);
+    await page.goto("/agent/42/agent/runs");
+    const row = page.getByRole("row", { name: /Preview debug session/ });
+    await expect(row).toBeVisible();
+    expect(await row.evaluate((el) => getComputedStyle(el).display)).not.toBe("table-row");
+    await row.click();
+    const peek = page.getByRole("dialog");
+    await expect(peek).toBeVisible();
+    expect(Math.round((await peek.boundingBox())?.width ?? 0)).toBe(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});

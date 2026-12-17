@@ -87,21 +87,21 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
   test('runs list distinguishes sources and shows no-trace hint', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent/runs')
-    await expect(page.getByTestId('studio-run-card').first()).toBeVisible()
+    await expect(page.getByTestId('studio-runs-workbench').getByRole('row').nth(1)).toBeVisible()
     await expect(page.getByText('Preview debug session')).toBeVisible()
     await expect(page.getByText('Portal user chat')).toBeVisible()
     await expect(page.getByText('Preview', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('Portal', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/conversation list. Open one and switch to Trace/i)).toBeVisible()
 
-    await page.getByRole('button', { name: /Preview debug session/ }).click()
+    await page.getByRole('row', { name: /Preview debug session/ }).click()
     await expect(page.getByText('Hello from preview')).toBeVisible()
     await expect(page.getByText(/No run metadata: conversation record only/)).toBeVisible()
     await expect(
       page.getByText(/meta\.trace\.spans is present|meta\.trace\.spans 存在|meta\.trace\.spans がある/i),
     ).toBeVisible()
     // 刀 6.1：Studio Runs 仍提供「打开试跑」；平台 Conversations 不得硬依赖 outlet。
-    await expect(page.getByRole('button', { name: 'Open playground' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Open playground' })).toBeVisible()
 
     await page.goto('/agent/43/agent/runs')
     await expect(page.getByText('Preview debug session')).toHaveCount(0)
@@ -158,7 +158,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     })
 
     await page.goto('/agent/42/agent/runs')
-    await page.getByRole('button', { name: /Preview debug session/ }).click()
+    await page.getByRole('row', { name: /Preview debug session/ }).click()
     await expect(page.getByText('answer from live')).toBeVisible()
 
     const bundleLines = page.getByTestId('run-meta-bundle')

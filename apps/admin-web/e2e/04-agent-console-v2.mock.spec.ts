@@ -468,10 +468,11 @@ test.describe('Agent Console V2 (mock API)', () => {
     await viewSwitch.getByRole('button', { name: 'Chat', exact: true }).click()
     await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
     await expect(page.getByText(/conversation list\. Open one and switch to Trace/i)).toBeVisible()
-    // 刀 6：紧凑 run-card；点进详情后仍可 Open playground，诚实 Trace 文案仍在。
-    const runCard = page.getByTestId('studio-run-card').first()
-    await expect(runCard).toBeVisible()
-    await runCard.click()
+    // 阶段 2.1 / 2.2：Studio Runs 与平台对话记录同一张 V5 表 + 560 SidePeek；详情里仍可 Open playground，诚实 Trace 文案仍在。
+    const runRow = page.getByRole('row', { name: /Preview debug session/ })
+    await expect(runRow).toBeVisible()
+    await runRow.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
     await expect(
       page.getByText(/meta\.trace\.spans is present|meta\.trace\.spans 存在|meta\.trace\.spans がある/i),
     ).toBeVisible()
@@ -492,7 +493,9 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByTestId('runs-view-messages').click()
     await expect(page.getByText('Mock reply without run meta')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Open playground' }).first().click()
+    // SidePeek 是模态层：Open playground 先关掉它再打开试跑
+    await page.getByRole('dialog').getByRole('button', { name: 'Open playground' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(playground).toBeVisible()
     await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -1337,14 +1340,15 @@ test.describe('Agent Console V2 (mock API)', () => {
         await page.getByRole('button', { name: 'Collapse playground', exact: true }).last().click()
       }
 
-      // 3) Runs：卡片更紧；归属在用量之前同一行；详情头不互相压盖
+      // 3) Runs：V5 表行 36（<640 卡片，触控 ≥44）；归属在用量之前同一行；SidePeek 详情头不互相压盖
       await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
-      const card = page.getByTestId('studio-run-card').first()
-      await expect(card).toBeVisible()
-      const cardBox = (await card.boundingBox())!
-      expect(cardBox.height).toBeLessThanOrEqual(58)
-      if (mobile) expect(cardBox.height).toBeGreaterThanOrEqual(44)
-      await card.click()
+      const runRow = page.getByRole('row', { name: /Preview debug session/ })
+      await expect(runRow).toBeVisible()
+      const rowBox = (await runRow.boundingBox())!
+      if (mobile) expect(rowBox.height).toBeGreaterThanOrEqual(44)
+      else expect(Math.round(rowBox.height)).toBe(36)
+      await runRow.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
       await expect(page.getByText('answer from live')).toBeVisible()
       const bundleBox = (await page.getByTestId('run-meta-bundle').boundingBox())!
       const usageBox = (await page.getByText(/1 model requests/).boundingBox())!
