@@ -82,3 +82,37 @@ test("models: rows 36 / header 32, selected channel and tab kept in URL after re
   await expect(page.getByRole("heading", { name: /OpenAI Main/ }).first()).toBeVisible();
 });
 
+test("DateTimePicker: arrow keys move the focused day, Enter picks it, PageDown moves a month", async ({ page }) => {
+  await loginWithMocks(page);
+  await page.goto("/ai/settings");
+  await page.getByTestId("settings-gateway-keys").getByRole("button", { name: "Issue" }).click();
+  const picker = page.getByTestId("gateway-key-expires");
+  await picker.getByRole("button", { name: "Expires at" }).click();
+  const panel = page.getByRole("dialog", { name: "Pick a date and time" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "In 30 days" }).click();
+  const selected = panel.locator('[role=gridcell][aria-selected="true"]');
+  await selected.focus();
+  const label = async () => (await panel.locator("[data-focus-day=true]").getAttribute("aria-label")) ?? "";
+  const start = await label();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.locator("[data-focus-day=true]")).toBeFocused();
+  const right = await label();
+  expect(right).not.toBe(start);
+  await page.keyboard.press("ArrowDown");
+  const down = await label();
+  expect(down).not.toBe(right);
+  const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  expect(days(start, right)).toBe(1);
+  expect(days(right, down)).toBe(7);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  expect(await label()).toBe(start);
+  await page.keyboard.press("Enter");
+  await expect(selected).toHaveAttribute("aria-label", start);
+  await page.keyboard.press("PageDown");
+  const nextMonth = new Date(Date.parse(start));
+  expect(new Date(Date.parse(await label())).getMonth()).not.toBe(new Date(start).getMonth());
+  void nextMonth;
+});
+

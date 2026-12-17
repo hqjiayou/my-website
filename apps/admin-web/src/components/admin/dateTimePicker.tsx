@@ -1,5 +1,5 @@
 import { CalendarClock, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { registerModalLayer } from '@/components/admin/modalLayer'
@@ -72,10 +72,7 @@ export function DateTimePicker(props: {
         triggerRef.current?.focus()
       },
     })
-    const target =
-      panel?.querySelector<HTMLButtonElement>('[aria-selected="true"]') ??
-      panel?.querySelector<HTMLButtonElement>('[data-today="true"]')
-    target?.focus()
+    panel?.querySelector<HTMLButtonElement>('[data-focus-day="true"]')?.focus()
     return release
   }, [open])
 
@@ -108,10 +105,63 @@ export function DateTimePicker(props: {
   }, [view])
   const minDay = min ? new Date(min.getFullYear(), min.getMonth(), min.getDate()) : null
   const today = new Date()
+  // §11.2 方向键：日历网格 ←→ ±1 天、↑↓ ±1 周、Home/End 到本周首尾、PageUp/PageDown 上 / 下月。
+  // 只有「焦点日」可 Tab 进入（roving tabindex），移动后焦点跟随；早于 min 的日子跳过。
+  const [focusDay, setFocusDay] = useState<Date | null>(null)
+  const pendingFocusRef = useRef(false)
+  const tabDay = (() => {
+    const candidate = focusDay ?? selected ?? today
+    const day = new Date(candidate.getFullYear(), candidate.getMonth(), candidate.getDate())
+    if (minDay && day < minDay) return minDay
+    return day
+  })()
+
+  useEffect(() => {
+    if (!pendingFocusRef.current) return
+    pendingFocusRef.current = false
+    panelRef.current?.querySelector<HTMLButtonElement>('[data-focus-day="true"]')?.focus()
+  })
+
+  function moveFocus(from: Date, deltaDays: number) {
+    const next = new Date(from.getFullYear(), from.getMonth(), from.getDate() + deltaDays)
+    if (minDay && next < minDay) return
+    setFocusDay(next)
+    if (next.getMonth() !== view.getMonth() || next.getFullYear() !== view.getFullYear()) {
+      setView(new Date(next.getFullYear(), next.getMonth(), 1))
+    }
+    pendingFocusRef.current = true
+  }
+
+  function onGridKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement
+    if (target.getAttribute('role') !== 'gridcell') return
+    const from = tabDay
+    const weekdayIndex = (from.getDay() + 6) % 7
+    const moves: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+      Home: -weekdayIndex,
+      End: 6 - weekdayIndex,
+    }
+    if (event.key in moves) {
+      event.preventDefault()
+      moveFocus(from, moves[event.key])
+    } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+      event.preventDefault()
+      const dir = event.key === 'PageUp' ? -1 : 1
+      const next = new Date(from.getFullYear(), from.getMonth() + dir, 1)
+      const last = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
+      next.setDate(Math.min(from.getDate(), last))
+      moveFocus(from, Math.round((next.getTime() - from.getTime()) / 86400000))
+    }
+  }
 
   function openPanel() {
     const base = selected ?? new Date()
     setView(new Date(base.getFullYear(), base.getMonth(), 1))
+    setFocusDay(null)
     setOpen(true)
   }
 
@@ -205,7 +255,7 @@ export function DateTimePicker(props: {
               <ChevronRight className="size-4" aria-hidden />
             </button>
           </div>
-          <div className="grid grid-cols-7 gap-0.5 text-center" role="grid">
+          <div className="grid grid-cols-7 gap-0.5 text-center" role="grid" onKeyDown={onGridKeyDown}>
             {weekdays.map((d, i) => (
               <span key={i} className="py-1 text-v5-label text-v5-tertiary">
                 {d}
@@ -225,6 +275,8 @@ export function DateTimePicker(props: {
                   data-today={isToday || undefined}
                   aria-label={day.toLocaleDateString(locale)}
                   disabled={blocked}
+                  tabIndex={sameDay(day, tabDay) ? 0 : -1}
+                  data-focus-day={sameDay(day, tabDay) || undefined}
                   onClick={() => pickDay(day)}
                   className={cn(
                     'h-v5-sm rounded-v5-sm text-v5-sm transition-colors duration-[120ms] hover:bg-v5-hover disabled:cursor-not-allowed disabled:text-v5-disabled disabled:hover:bg-transparent',
