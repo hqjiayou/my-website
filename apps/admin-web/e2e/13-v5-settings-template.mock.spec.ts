@@ -95,3 +95,33 @@ test.describe("V5 settings template (MCP registry)", () => {
     ).toHaveValue("uvx");
   });
 });
+
+test.describe('V5 DateTimePicker (gateway key expiry)', () => {
+  test('preset fills the value, Esc closes only the popover, clear resets', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/ai/settings')
+    await expect(page.getByText('No access keys yet.')).toBeVisible()
+    await page.getByTestId('settings-gateway-keys').getByRole('button', { name: 'Issue' }).click()
+    const dialog = page.locator('[role=dialog],dialog').filter({ hasText: 'Issue access key' }).first()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('input[type="datetime-local"]')).toHaveCount(0)
+
+    const picker = dialog.getByTestId('gateway-key-expires')
+    const value = picker.getByTestId('datetime-value')
+    await expect(value).toHaveText('Never expires')
+    await picker.getByRole('button', { name: 'Expires at' }).click()
+    const panel = page.getByRole('dialog', { name: 'Pick a date and time' })
+    await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'In 30 days' }).click()
+    await expect(value).not.toHaveText('Never expires')
+    await expect(panel.getByRole('combobox', { name: 'Hour' })).toHaveValue('23')
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await expect(picker.getByRole('button', { name: 'Expires at' })).toBeFocused()
+
+    await picker.getByRole('button', { name: 'Clear' }).click()
+    await expect(value).toHaveText('Never expires')
+  })
+})

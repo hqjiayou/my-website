@@ -18,6 +18,7 @@ import {
 } from '@/components/admin/controls'
 import { v5FieldClass, v5GhostButtonClass, v5PrimaryButtonClass } from '@/components/admin/v5Controls'
 import { SettingsPage, SettingsSaveBar, SettingsSection } from '@/components/page'
+import { DateTimePicker } from '@/components/admin/dateTimePicker'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
@@ -229,11 +230,13 @@ function GatewayAccessKeysCard() {
                 />
               </FormField>
               <FormField label={t('settings.gatewayKeys.expiresAt')} help={t('settings.gatewayKeys.expiresAtHint')}>
-                <input
-                  type="datetime-local"
-                  className={adminFieldClass}
+                <DateTimePicker
+                  testId="gateway-key-expires"
+                  aria-label={t('settings.gatewayKeys.expiresAt')}
                   value={expiresAt}
-                  onChange={(event) => setExpiresAt(event.target.value)}
+                  min={new Date()}
+                  placeholder={t('settings.gatewayKeys.neverExpires')}
+                  onChange={setExpiresAt}
                 />
               </FormField>
             </div>
