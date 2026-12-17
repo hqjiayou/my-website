@@ -1,5 +1,5 @@
 import { MoreHorizontal } from 'lucide-react'
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -31,8 +31,12 @@ function useIsNarrow() {
 function flattenActions(action: ReactNode): ReactNode[] {
   const out: ReactNode[] = []
   Children.forEach(action, (child) => {
-    if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
-      out.push(...flattenActions(child.props.children))
+    // 页面若用一层纯布局 div 包住多个操作，同样摊平，否则 <640 无法收进「⋯」
+    const el = isValidElement<{ children?: ReactNode; onClick?: unknown }>(child)
+      ? (child as ReactElement<{ children?: ReactNode; onClick?: unknown }>)
+      : null
+    if (el && (el.type === Fragment || (el.type === 'div' && el.props.onClick == null))) {
+      out.push(...flattenActions(el.props.children))
     } else if (child != null && child !== false) {
       out.push(child)
     }
@@ -171,7 +175,13 @@ export function AdminPageHeader({
       ) : null}
 
       {/* V5 页头（DESIGN_SYSTEM v5 §4 / §11.7）：18/600 标题 + 12 次要说明；主操作在右，所有页面同一位置 */}
-      <div className="flex min-h-v5-md flex-wrap items-start justify-between gap-3">
+      <div
+        className={cn(
+          'flex min-h-v5-md flex-wrap justify-between gap-3',
+          // 无说明时标题与右侧操作垂直居中（右侧按钮比 18 标题行高，顶对齐会显得标题偏上）
+          description ? 'items-start' : 'items-center',
+        )}
+      >
         <div className="min-w-0 flex-1">
           <h1 className="text-v5-title text-v5-text">{title}</h1>
           {description ? <div className="mt-1 max-w-3xl text-v5-sm text-v5-secondary">{description}</div> : null}

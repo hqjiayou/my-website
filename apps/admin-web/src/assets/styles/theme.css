@@ -618,6 +618,11 @@ html[data-density='compact'] {
   margin-inline: auto;
 }
 
+/* 设置模板里的主从编辑（MCP 服务器列表 + 编辑器）：720 放不下两栏，放宽到 1040，≥ 容器 40rem 时左右并排 */
+.admin-content-settings.admin-content-settings-wide {
+  max-width: 1040px;
+}
+
 /* §11.8：设置页表单左标签列 200、右控件；<768 回到上下排列（弹窗 portal 到 body，不受影响） */
 @media (min-width: 768px) {
   .admin-content-settings .admin-form-field:not([data-form-stacked] *) {
@@ -1617,6 +1622,10 @@ input.admin-v4-radio:disabled {
   .admin-nav-group-title {
     min-height: var(--spacing-v5-touch);
   }
+  /* 相邻按钮间距至少 16，两侧各扩 8 的可点区刚好相接、不重叠 */
+  .admin-main :is(.flex, .inline-flex):has(> :is(button, [role='button'])):not(.flex-col) {
+    column-gap: max(1rem, var(--tw-gap, 0px));
+  }
   /* 字段（输入框、原生 select、自定义 Select 触发器）直接 44 高，便于点按输入 */
   .admin-main :is(select, [role='combobox'][data-select]),
   .admin-main input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
@@ -1635,6 +1644,45 @@ input.admin-v4-radio:disabled {
     content: '';
     position: absolute;
     inset-block: min(0px, calc((100% - var(--spacing-v5-touch)) / 2));
-    inset-inline: min(0px, calc((100% - var(--spacing-v5-touch)) / 2));
+    inset-inline: max(-8px, calc((100% - var(--spacing-v5-touch)) / 2));
+  }
+
+  /*
+   * 复选 / 单选：可点区扩到 44×44。透明 ::before 对替换元素无效，改为 44 的盒子 +
+   * content-box 裁切，让底色 / 边框只画在中间 14px。
+   */
+  :is(.admin-main, .admin-header) :is(input.admin-v4-checkbox, input.admin-v4-radio) {
+    width: var(--spacing-v5-touch);
+    height: var(--spacing-v5-touch);
+    margin: calc((var(--spacing-v5-touch) - 14px) / -2);
+    border-color: transparent;
+    background-color: transparent;
+    background-clip: content-box;
+  }
+  :is(.admin-main, .admin-header) :is(input.admin-v4-checkbox, input.admin-v4-radio):checked {
+    border-color: transparent;
+    background-color: transparent;
+  }
+  :is(.admin-main, .admin-header) input.admin-v4-checkbox::before,
+  :is(.admin-main, .admin-header) input.admin-v4-radio::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    border: 1px solid rgb(var(--border));
+    background-color: rgb(var(--card));
+  }
+  :is(.admin-main, .admin-header) input.admin-v4-checkbox::before {
+    border-radius: var(--radius-v4-xs);
+  }
+  :is(.admin-main, .admin-header) input.admin-v4-radio::before {
+    border-radius: 999px;
+  }
+  :is(.admin-main, .admin-header) :is(input.admin-v4-checkbox, input.admin-v4-radio):checked::before {
+    border-color: rgb(var(--primary));
+    background-color: rgb(var(--primary));
   }
 }
