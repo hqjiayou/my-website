@@ -91,6 +91,9 @@ test.describe("workbench: Harness Lab comparison table", () => {
     await expect(alert.getByRole("button", { name: /Retry/i })).toBeVisible();
 
     await page.unroute("**/admin/ai/harness-lab/reports");
+    await page.goto("/ai/harness-lab?model=");
+    await expect(page.getByTestId("lab-table").locator("tbody tr")).toHaveCount(4);
+
     await page.goto("/ai/harness-lab?q=zzz-no-match");
     await expect(page.getByTestId("lab-table").getByText(/No matching reports|无匹配报告/)).toBeVisible();
   });

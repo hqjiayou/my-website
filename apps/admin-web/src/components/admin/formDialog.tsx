@@ -25,6 +25,7 @@ export function FormDialog({
   placement = 'center',
   danger = false,
   dirty = false,
+  onCloseAutoFocus,
   children,
 }: {
   title: string
@@ -36,6 +37,8 @@ export function FormDialog({
   placement?: 'center' | 'end'
   danger?: boolean
   dirty?: boolean
+  /** 关闭卸载时的焦点落点覆盖；调用 event.preventDefault() 则跳过默认还原到打开前焦点。 */
+  onCloseAutoFocus?: (event: { preventDefault: () => void }) => void
   children: ReactNode
 }) {
   const resolvedSize = size ?? (wide ? 'l' : 'm')
@@ -47,6 +50,7 @@ export function FormDialog({
   // 页面受控表单每次按键都会重渲染并换掉 onClose 引用；用 ref 持有最新回调，
   // 避免弹层因回调换引用而反复注销/重登记（重登记会把焦点拉回标题，输入框失焦）。
   const onCloseRef = useRef(onClose)
+  const onCloseAutoFocusRef = useRef(onCloseAutoFocus)
 
   const { t } = useTranslation('common')
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
@@ -71,6 +75,10 @@ export function FormDialog({
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  useEffect(() => {
+    onCloseAutoFocusRef.current = onCloseAutoFocus
+  }, [onCloseAutoFocus])
 
   useEffect(() => {
     dirtyRef.current = effectiveDirty
@@ -109,9 +117,17 @@ export function FormDialog({
     return () => {
       window.clearTimeout(focusTimer)
       release()
-      const restore = previouslyFocused.current
-      if (restore && document.contains(restore)) {
-        restore.focus?.()
+      let prevented = false
+      onCloseAutoFocusRef.current?.({
+        preventDefault: () => {
+          prevented = true
+        },
+      })
+      if (!prevented) {
+        const restore = previouslyFocused.current
+        if (restore && document.contains(restore)) {
+          restore.focus?.()
+        }
       }
     }
   }, [danger])

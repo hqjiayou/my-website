@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import { registerModalLayer } from '@/components/admin/modalLayer'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
@@ -31,6 +32,7 @@ export function CommandMenu() {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   const items = useMemo<CommandItem[]>(() => {
     const out: CommandItem[] = [
@@ -67,10 +69,6 @@ export function CommandMenu() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setOpen((value) => !value)
-      } else if (event.key === 'Escape') {
-        setOpen(false)
-        setQuery('')
-        setActive(0)
       }
     }
     const onOpen = () => setOpen(true)
@@ -83,8 +81,22 @@ export function CommandMenu() {
   }, [])
 
   useEffect(() => {
-    if (open) window.setTimeout(() => inputRef.current?.focus(), 0)
-  }, [open])
+    if (!open) return
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // 压进共享弹层栈：在 SidePeek / FormDialog 之上打开时，Esc 只关命令面板，不误关底层抽屉。
+    const release = registerModalLayer({
+      panel: panelRef.current,
+      onEscape: close,
+    })
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
+    return () => {
+      window.clearTimeout(timer)
+      release()
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus?.()
+      }
+    }
+  }, [open, close])
 
   if (!open) return null
 
@@ -115,6 +127,8 @@ export function CommandMenu() {
     <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]" data-testid="command-menu">
       <div className="absolute inset-0 bg-[var(--v5-overlay)]" aria-hidden onClick={close} />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t('commandMenu.title')}

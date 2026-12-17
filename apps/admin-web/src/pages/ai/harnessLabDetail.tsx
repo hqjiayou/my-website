@@ -80,7 +80,7 @@ function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <article className="rounded-xl border border-admin bg-admin-surface p-4">
       <p className="text-v5-sm text-admin-muted">{label}</p>
-      <p className="mt-1 text-v5-title font-semibold tabular-nums text-admin">{value}</p>
+      <p className="mt-1 whitespace-nowrap text-v5-title font-semibold tabular-nums text-admin">{value}</p>
     </article>
   )
 }
@@ -674,7 +674,7 @@ export function ExperimentSummaryDetail({ report }: { report: AiExperimentSummar
       cell: (row) =>
         row.role === 'baseline' || row.delta == null
           ? DASH
-          : `${row.delta >= 0 ? '+' : ''}${(row.delta * 100).toFixed(1)}%`,
+          : `${row.delta >= 0 ? '+' : '−'}${Math.abs(row.delta * 100).toFixed(1)} pp`,
     },
     {
       id: 'flips',

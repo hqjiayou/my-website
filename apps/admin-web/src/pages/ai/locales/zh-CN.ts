@@ -4,7 +4,7 @@ export default {
   error: '加载失败',
   retry: '重试',
   noSites: '暂无站点，请先创建站点。',
-  agentLabel: '选择站点',
+  agentLabel: '选择智能体',
   pickAgent: '选择智能体',
   agentSearchPlaceholder: '搜索名称、编码或 ID',
   modelManagement: {

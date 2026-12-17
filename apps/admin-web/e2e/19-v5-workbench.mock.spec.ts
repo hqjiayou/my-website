@@ -77,6 +77,18 @@ test.describe("workbench: conversations", () => {
     await expect(page.getByRole("row", { name: /Portal user chat/ })).toBeFocused();
   });
 
+  test("Cmd-K opened over SidePeek: Esc closes the palette, not the SidePeek underneath", async ({ page }) => {
+    await loginWithMocks(page);
+    await page.goto("/ai/conversations?id=101");
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText("Preview debug session");
+    await page.keyboard.press("Control+k");
+    await expect(page.getByTestId("command-menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("command-menu")).toHaveCount(0);
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText("Preview debug session");
+    await expect(page).toHaveURL(/[?&]id=101\b/);
+  });
+
   test("390: conversations render as cards and the peek fills the width", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await loginWithMocks(page);

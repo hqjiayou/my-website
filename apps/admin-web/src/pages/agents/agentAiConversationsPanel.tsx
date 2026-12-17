@@ -412,20 +412,12 @@ export function AgentAiConversationsPanel({
   )
 
   // 阶段 2.1 / 2.2（平台对话记录 + Studio Runs，Langfuse 式）：V5 DataTable（行 36，<640 卡片）+ 右侧 560 SidePeek。
-  // 关闭时焦点回到当前会话所在行（J / K 翻过之后也回到最后看的那一行）。
-  // 必须等提交之后再聚焦：URL 更新可能晚于 rAF，FormDialog 卸载时会把焦点还给「打开时的那一行」，这里要在它之后覆盖。
-  const returnFocusIdRef = useRef<number | null>(null)
-  const closeDetail = () => {
-    returnFocusIdRef.current = selectedId
-    setSelectedId(null)
-  }
+  // 关闭时焦点回到最后查看的那一行（J / K 翻过之后不再和 FormDialog 默认还原竞争）。
+  const lastViewedIdRef = useRef<number | null>(selectedId)
   useEffect(() => {
-    if (showDetail) return
-    const id = returnFocusIdRef.current
-    returnFocusIdRef.current = null
-    if (id == null) return
-    tableRef.current?.querySelector<HTMLElement>('tr[data-row-key="' + id + '"]')?.focus()
-  }, [showDetail])
+    if (selectedId != null) lastViewedIdRef.current = selectedId
+  }, [selectedId])
+  const closeDetail = () => setSelectedId(null)
 
   {
     const allColumns: DataTableColumnDef<AiConversationListItem>[] = [
@@ -516,6 +508,14 @@ export function AgentAiConversationsPanel({
             description={t('aiWorkspace.conversations.stepHint')}
             closeLabel={t('create.close')}
             onClose={closeDetail}
+            onCloseAutoFocus={(event) => {
+              const id = lastViewedIdRef.current
+              const row = id != null ? tableRef.current?.querySelector<HTMLElement>(`tr[data-row-key="${id}"]`) : null
+              if (row) {
+                event.preventDefault()
+                row.focus()
+              }
+            }}
           >
             <div className="-mx-5 -my-5 flex min-h-full flex-col" data-testid="conversation-peek">
               {detailContent}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
@@ -117,9 +117,14 @@ export function AiHarnessLabPage() {
   const tab: LabTab = params.get('tab') === 'experiments' ? 'experiments' : 'evals'
   const kindParam = params.get('kind')
   const evalKind: EvalKindFilter = kindParam === 'eval' || kindParam === 'rescore' ? kindParam : 'ALL'
-  const modelFilter = params.get('model') ?? 'ALL'
+  const modelFilter = params.get('model') || 'ALL'
   const query = params.get('q') ?? ''
   const selectedName = params.get('report')
+  const tableRef = useRef<HTMLDivElement>(null)
+  const lastReportRef = useRef<string | null>(selectedName)
+  useEffect(() => {
+    if (selectedName) lastReportRef.current = selectedName
+  }, [selectedName])
 
   // 以地址栏当前值为底再改：SearchToolbar 的防抖回调可能握着旧渲染的 setParams，
   // 用它自带的 prev 会把刚切换的 kind / model 冲掉（e2e 21 在负载下复现过）。
@@ -387,7 +392,7 @@ export function AiHarnessLabPage() {
         </p>
       ) : null}
 
-      <div data-testid="lab-table">
+      <div ref={tableRef} data-testid="lab-table">
         <DataTable
           density="default"
           columns={tab === 'evals' ? evalColumns : experimentColumns}
@@ -410,6 +415,15 @@ export function AiHarnessLabPage() {
           description={selectedItem ? [selectedItem.model, formatTime(selectedItem.generatedAt)].filter(Boolean).join(' · ') : undefined}
           closeLabel={t('harnessLab.closeDetail')}
           onClose={() => patch({ report: null })}
+          onCloseAutoFocus={(event) => {
+            const name = lastReportRef.current
+            if (!name) return
+            const row = tableRef.current?.querySelector<HTMLElement>(`tr[data-row-key="${CSS.escape(name)}"]`)
+            if (row) {
+              event.preventDefault()
+              row.focus()
+            }
+          }}
         >
           <DetailFrame>
             {selectedItem ? (
