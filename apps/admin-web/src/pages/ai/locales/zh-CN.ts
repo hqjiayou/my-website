@@ -663,6 +663,10 @@ export default {
     expandEditor: '展开编辑',
     editorDrawerTitle: 'Prompt 编辑器',
     temperatureShort: '温度',
+    boundToolsLabel: '已绑定能力',
+    boundToolsEmpty: '未绑定默认技能',
+    unboundWarning: '提示词提及未绑定技能：{{names}}',
+    bindNow: '去绑定',
     search: {
       find: '查找',
       findPlaceholder: '在指令中查找',

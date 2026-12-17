@@ -678,6 +678,10 @@ export default {
     expandEditor: 'Expand editor',
     editorDrawerTitle: 'Prompt editor',
     temperatureShort: 'Temperature',
+    boundToolsLabel: 'Bound capabilities',
+    boundToolsEmpty: 'No default skills bound',
+    unboundWarning: 'Prompt references unbound skills: {{names}}',
+    bindNow: 'Bind now',
     search: {
       find: 'Find',
       findPlaceholder: 'Find in instructions',

@@ -13,6 +13,8 @@ import {
   adminGhostButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { ErrorState } from '@/components/page'
+import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiKnowledgeBase } from '@/types/ai'
@@ -136,18 +138,17 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
         {basesQuery.isPending ? (
           <p className="text-v5-base text-admin-muted">{t('workspace.loading')}</p>
         ) : basesQuery.isError ? (
-          <div className="text-v5-base text-danger-emphasis">
-            <p>{basesQuery.error instanceof Error ? basesQuery.error.message : t('list.subscriptions.empty')}</p>
-            <button type="button" className="mt-1 underline" onClick={() => void basesQuery.refetch()}>
-              {t('aiWorkspace.retry')}
-            </button>
-          </div>
+          <ErrorState
+            title={t('aiWorkspace.error')}
+            detail={basesQuery.error instanceof Error ? basesQuery.error.message : null}
+            onRetry={() => void basesQuery.refetch()}
+          />
         ) : linked.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-admin px-4 py-6 text-center text-v5-base text-admin-muted">
+          <p className="rounded-v5-md border border-dashed border-admin px-4 py-6 text-center text-v5-base text-admin-muted">
             {t('workspace.configKnowledge.noLinked')}
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-admin">
+          <ul className="divide-y divide-border rounded-v5-md border border-admin">
             {linked.map((base) => {
               const owned = base.agentId === agentId
               return (
@@ -177,7 +178,7 @@ export function AgentKnowledgeSubscriptions({ agentId }: { agentId: number }) {
                   {!owned && canManage ? (
                     <button
                       type="button"
-                      className={adminGhostButtonClass}
+                      className={cn(adminGhostButtonClass, 'min-h-11 sm:min-h-0')}
                       disabled={unlinkMutation.isPending}
                       onClick={() => setUnlinkTarget(base)}
                     >

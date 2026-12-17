@@ -678,6 +678,10 @@ export default {
     expandEditor: '拡大して編集',
     editorDrawerTitle: 'Prompt エディター',
     temperatureShort: 'Temperature',
+    boundToolsLabel: 'バインド済み機能',
+    boundToolsEmpty: 'デフォルトスキル未設定',
+    unboundWarning: 'プロンプトに未バインドのスキルがあります：{{names}}',
+    bindNow: '設定する',
     search: {
       find: '検索',
       findPlaceholder: '指示内を検索',

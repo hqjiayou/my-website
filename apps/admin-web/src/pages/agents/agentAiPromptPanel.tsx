@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Maximize2, Search, Settings2 } from 'lucide-react'
+import { AlertTriangle, Maximize2, Plug, Search, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -62,10 +62,12 @@ export function AgentAiPromptPanel({
   agentId,
   hideDebugLink = false,
   variant = 'default',
+  onOpenCapability,
 }: {
   agentId: number
   hideDebugLink?: boolean
   variant?: 'default' | 'studio'
+  onOpenCapability?: (cap: 'tools' | 'knowledge' | 'memory' | 'models') => void
 }) {
   const { t } = useTranslation('aiAdmin')
   const { t: tSites } = useTranslation('sites')
@@ -78,8 +80,12 @@ export function AgentAiPromptPanel({
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        if (open) next.set('prompt', 'editor')
-        else next.delete('prompt')
+        if (open) {
+          next.delete('cap')
+          next.set('prompt', 'editor')
+        } else {
+          next.delete('prompt')
+        }
         return next
       },
       { replace: !open },
@@ -104,6 +110,25 @@ export function AgentAiPromptPanel({
     queryKey: configQueryKey,
     queryFn: () => aiApi.getAgentPromptConfig(agentId),
   })
+  const skillCatalogQuery = useQuery({
+    queryKey: ['ai', 'skill-catalog'],
+    queryFn: () => aiApi.getSkillCatalog(),
+    enabled: studio,
+    retry: false,
+  })
+  const previewSkillsQuery = useQuery({
+    queryKey: ['sites', agentId, 'ai', 'preview', 'skills'],
+    queryFn: () => aiApi.listPreviewSkills(agentId),
+    enabled: studio,
+    retry: false,
+  })
+  const mcpSelectionQuery = useQuery({
+    queryKey: ['sites', agentId, 'ai', 'mcp-selection'],
+    queryFn: () => aiApi.getMcpSelection(agentId),
+    enabled: studio,
+    retry: false,
+  })
+
   const templatesQuery = useQuery({
     queryKey: ['ai', 'prompt-templates'],
     queryFn: () => aiApi.listPromptTemplates(),
@@ -306,6 +331,118 @@ export function AgentAiPromptPanel({
     </div>
   )
 
+  const openToolsDrawer = () => {
+    if (onOpenCapability) {
+      onOpenCapability('tools')
+      return
+    }
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('prompt')
+        next.set('cap', 'tools')
+        return next
+      },
+      { replace: false },
+    )
+  }
+
+  const boundSkillIds = server.defaultSkillIds ?? []
+  const boundSkillSet = new Set(boundSkillIds.map((id) => id.toLowerCase()))
+  const catalogSkillIds =
+    (skillCatalogQuery.data?.skills ?? []).length > 0
+      ? (skillCatalogQuery.data?.skills ?? []).map((s) => s.id)
+      : (previewSkillsQuery.data ?? []).map((s) => s.id)
+  const promptLower = current.systemPrompt.toLowerCase()
+  const unboundSet = new Set<string>()
+  if (studio && current.systemPrompt.trim() !== '') {
+    for (const id of catalogSkillIds) {
+      if (id.length < 3 || boundSkillSet.has(id.toLowerCase())) continue
+      const escaped = id.replace(/[.*+?^$()|[\]\\]/g, '\\  const advancedFields = (')
+      if (new RegExp(`(^|[^a-z0-9_-])${escaped}($|[^a-z0-9_-])`, 'i').test(promptLower)) {
+        unboundSet.add(id)
+      }
+    }
+    for (const match of current.systemPrompt.matchAll(/(?:^|[\s(])(?:@|tool:)([a-z][a-z0-9_-]{2,})/gi)) {
+      const name = match[1]
+      if (!boundSkillSet.has(name.toLowerCase())) {
+        unboundSet.add(name)
+      }
+    }
+  }
+  const unboundSkills = Array.from(unboundSet)
+  const mcpData = mcpSelectionQuery.data
+  const mcpChipLabel =
+    mcpData?.mode === 'CUSTOM'
+      ? mcpData.serverNames.map((n) => `mcp:${n}`).join(', ')
+      : mcpData?.mode === 'OFF'
+        ? tSites('studio.build.capabilities.toolsTrailMcpOff')
+        : mcpData?.mode === 'INHERIT'
+          ? tSites('studio.build.capabilities.toolsTrailMcpInherit')
+          : null
+
+  const studioToolsStrip = (
+    <div
+      className="flex flex-col gap-1.5 border-t border-admin-subtle bg-admin-surface px-2.5 py-2"
+      data-testid="studio-prompt-tools-strip"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex items-center gap-1 text-v5-sm font-medium text-admin-muted">
+          <Plug className="h-3.5 w-3.5" aria-hidden />
+          {t('prompts.boundToolsLabel')}
+        </span>
+        {boundSkillIds.length > 0 ? (
+          boundSkillIds.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={openToolsDrawer}
+              className="admin-focus-ring inline-flex items-center rounded-v5-sm border border-admin bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-label text-admin transition hover:bg-admin-surface"
+            >
+              {id}
+            </button>
+          ))
+        ) : (
+          <button
+            type="button"
+            onClick={openToolsDrawer}
+            className="admin-focus-ring text-v5-sm text-admin-muted underline-offset-2 hover:text-admin hover:underline"
+          >
+            {t('prompts.boundToolsEmpty')}
+          </button>
+        )}
+        {mcpChipLabel ? (
+          <button
+            type="button"
+            onClick={openToolsDrawer}
+            className="admin-focus-ring inline-flex items-center rounded-v5-sm border border-admin-subtle px-1.5 py-0.5 text-v5-label text-admin-muted transition hover:border-admin hover:text-admin"
+          >
+            {mcpChipLabel}
+          </button>
+        ) : null}
+      </div>
+      {unboundSkills.length > 0 ? (
+        <div
+          role="status"
+          data-testid="studio-prompt-unbound-warning"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-v5-sm border border-warning/40 bg-warning-muted px-2.5 py-1.5 text-v5-sm text-warning-emphasis"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t('prompts.unboundWarning', { names: unboundSkills.join(', ') })}
+          </span>
+          <button
+            type="button"
+            className={v5SecondaryButtonClass}
+            onClick={openToolsDrawer}
+          >
+            {t('prompts.bindNow')}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+
   const advancedFields = (
     <div className={cn('space-y-5', studio ? 'pt-2' : '')}>
       {studio ? null : (
@@ -346,16 +483,19 @@ export function AgentAiPromptPanel({
       </div>
       )}
 
-      <div className="grid gap-1.5">
-        <label className="text-v5-base font-semibold text-admin">{t('prompts.sourceLabel')}</label>
-        <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
-        <p className="text-v5-sm text-admin-muted">{t('prompts.sourceCopyHint')}</p>
+      <div className={cn('grid gap-1.5', studio && 'sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start sm:gap-4')}>
+        <label className="text-v5-base font-semibold text-admin sm:pt-1">{t('prompts.sourceLabel')}</label>
+        <div className="grid gap-1">
+          <div className={cn(adminFieldClass, 'flex items-center')}>{sourceName}</div>
+          <p className="text-v5-sm text-admin-muted">{t('prompts.sourceCopyHint')}</p>
+        </div>
       </div>
 
-      <div className="grid gap-1.5">
-        <label className="text-v5-base font-semibold text-admin" htmlFor={`prompt-tpl-${agentId}`}>
+      <div className={cn('grid gap-1.5', studio && 'sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start sm:gap-4')}>
+        <label className="text-v5-base font-semibold text-admin sm:pt-1" htmlFor={`prompt-tpl-${agentId}`}>
           {t('prompts.templateLabel')}
         </label>
+        <div className="grid gap-2">
         <Select
           id={`prompt-tpl-${agentId}`}
           className={adminFieldClass}
@@ -416,6 +556,7 @@ export function AgentAiPromptPanel({
           <Settings2 className="h-4 w-4" aria-hidden />
           {t('prompts.manageTemplates')}
         </Link>
+        </div>
       </div>
 
       {studio ? null : (
@@ -563,6 +704,7 @@ export function AgentAiPromptPanel({
               {t('prompts.charCount', { count: charCount, max: PROMPT_MAX_LENGTH })}
             </span>
           </div>
+          {studio ? studioToolsStrip : null}
           {studio ? studioTemperatureRow : null}
           {studio ? (
             // 收进指令卡底边：不再漂在卡外被底边裁切；展开只加高本卡。
@@ -659,6 +801,7 @@ export function AgentAiPromptPanel({
                 showLineNumbers={false}
               />
             </div>
+            <div className="overflow-hidden rounded-v5-md border border-admin-subtle">{studioToolsStrip}</div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-v5-sm text-admin-muted" role="status">{statusLabel}</span>
               <span className="text-v5-sm tabular-nums text-admin-muted">

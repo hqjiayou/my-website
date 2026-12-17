@@ -37,7 +37,9 @@ type StudioCapability = 'tools' | 'knowledge' | 'models' | 'memory'
 /** 原型 .caps：共享边框 + 行间分割，避免每行一张独立卡。 */
 const capsShellClass = 'overflow-hidden rounded-v5-md border border-admin bg-admin-surface'
 const capRowClass =
-  'flex w-full items-center gap-2 border-b border-admin-subtle px-3 py-2.5 text-left last:border-b-0'
+  'flex w-full flex-col gap-1.5 border-b border-admin-subtle px-3 py-2.5 text-left last:border-b-0'
+const capChipClass =
+  'inline-flex max-w-[11rem] items-center truncate rounded-v5-sm border border-admin bg-admin-surface-muted px-1.5 py-0.5 font-mono text-v5-label text-admin'
 
 function parseStudioCapability(value: string | null): StudioCapability | null {
   if (value === 'tools' || value === 'knowledge' || value === 'models' || value === 'memory') return value
@@ -63,6 +65,36 @@ function ModeChip({ mode, label, detail }: { mode: AiChainMode; label: string; d
       <span className="shrink-0 text-v5-label font-semibold uppercase tracking-[0.04em] text-admin-muted">{mode}</span>
       <span className="min-w-0 truncate text-v5-base font-medium text-admin">{label}</span>
       {detail ? <span className="hidden min-w-0 truncate text-v5-sm text-admin-muted sm:inline">{detail}</span> : null}
+    </span>
+  )
+}
+
+const MAX_VISIBLE_CHIPS = 4
+
+function CapabilityChipStrip({
+  items,
+  moreLabel,
+  testId,
+}: {
+  items: string[]
+  moreLabel: (count: number) => string
+  testId: string
+}) {
+  if (items.length === 0) return null
+  const shown = items.slice(0, MAX_VISIBLE_CHIPS)
+  const overflow = items.length - shown.length
+  return (
+    <span className="flex flex-wrap items-center gap-1 pl-6" data-testid={testId}>
+      {shown.map((name) => (
+        <span key={name} className={capChipClass} title={name}>
+          {name}
+        </span>
+      ))}
+      {overflow > 0 ? (
+        <span className="inline-flex items-center rounded-v5-sm border border-admin-subtle px-1.5 py-0.5 text-v5-label tabular-nums text-admin-muted">
+          {moreLabel(overflow)}
+        </span>
+      ) : null}
     </span>
   )
 }
@@ -121,14 +153,15 @@ export function AgentStudioBuildPane() {
     enabled: canKnowledge,
   })
 
-  const openCapability = (next: StudioCapability) => {
+  const openCapability = (next: StudioCapability, replace = false) => {
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
+        params.delete('prompt')
         params.set(STUDIO_CAP_PARAM, next)
         return params
       },
-      { replace: false },
+      { replace },
     )
   }
 
@@ -189,6 +222,33 @@ export function AgentStudioBuildPane() {
       knowledgeTrail = t('studio.build.capabilities.knowledgeTrail', { count: linkedCount })
     }
   }
+
+  const toolChips: string[] = []
+  if (canPrompt && !promptConfigQuery.isError && promptConfigQuery.data) {
+    toolChips.push(...promptConfigQuery.data.defaultSkillIds)
+  }
+  if (canPrompt && !mcpSelectionQuery.isError && mcpSelectionQuery.data) {
+    if (mcpSelectionQuery.data.mode === 'CUSTOM') {
+      toolChips.push(...mcpSelectionQuery.data.serverNames.map((n) => `mcp:${n}`))
+    } else if (mcpSelectionQuery.data.mode === 'INHERIT') {
+      toolChips.push(t('studio.build.capabilities.toolsTrailMcpInherit'))
+    } else if (mcpSelectionQuery.data.mode === 'OFF') {
+      toolChips.push(t('studio.build.capabilities.toolsTrailMcpOff'))
+    }
+  }
+  const knowledgeChips: string[] =
+    canKnowledge && !knowledgeBasesQuery.isError && knowledgeBasesQuery.data
+      ? knowledgeBasesQuery.data
+          .filter((base) => base.agentId === site.id || base.linkedAgentIds.includes(site.id))
+          .map((base) => base.name)
+      : []
+
+  const drawerTabs: Array<{ id: StudioCapability; label: string }> = [
+    ...(canModel ? [{ id: 'models' as const, label: t('studio.build.model.title') }] : []),
+    ...(canPrompt ? [{ id: 'tools' as const, label: t('studio.build.capabilities.tools') }] : []),
+    ...(canKnowledge ? [{ id: 'knowledge' as const, label: t('studio.build.capabilities.knowledge') }] : []),
+    ...(canPrompt ? [{ id: 'memory' as const, label: t('studio.build.capabilities.memory') }] : []),
+  ]
 
   let modelNode: ReactNode
   if (!canChain) {
@@ -252,7 +312,7 @@ export function AgentStudioBuildPane() {
 
         <BuildSection title={t('studio.build.instructions.title')}>
           {canPrompt ? (
-            <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink variant="studio" />
+            <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink variant="studio" onOpenCapability={(cap) => openCapability(cap)} />
           ) : (
             <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
           )}
@@ -266,14 +326,21 @@ export function AgentStudioBuildPane() {
                 className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
                 onClick={() => openCapability('tools')}
               >
-                <Plug className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                  <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.tools')}</span>
-                  <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-tools-trail">
-                    {toolsTrail}
+                <span className="flex w-full items-center gap-2">
+                  <Plug className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                  <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                    <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.tools')}</span>
+                    <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-tools-trail">
+                      {toolsTrail}
+                    </span>
                   </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                <CapabilityChipStrip
+                  items={toolChips}
+                  moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
+                  testId="studio-cap-tools-chips"
+                />
               </button>
             ) : null}
             {canKnowledge ? (
@@ -282,16 +349,23 @@ export function AgentStudioBuildPane() {
                 className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
                 onClick={() => openCapability('knowledge')}
               >
-                <BookOpen className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                  <span className="shrink-0 text-v5-base font-medium text-admin">
-                    {t('studio.build.capabilities.knowledge')}
+                <span className="flex w-full items-center gap-2">
+                  <BookOpen className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                  <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                    <span className="shrink-0 text-v5-base font-medium text-admin">
+                      {t('studio.build.capabilities.knowledge')}
+                    </span>
+                    <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-knowledge-trail">
+                      {knowledgeTrail}
+                    </span>
                   </span>
-                  <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-knowledge-trail">
-                    {knowledgeTrail}
-                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                <CapabilityChipStrip
+                  items={knowledgeChips}
+                  moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
+                  testId="studio-cap-knowledge-chips"
+                />
               </button>
             ) : null}
             {canPrompt ? (
@@ -300,14 +374,16 @@ export function AgentStudioBuildPane() {
                 className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
                 onClick={() => openCapability('memory')}
               >
-                <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                  <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
-                  <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-memory-trail">
-                    {memoryTrail}
+                <span className="flex w-full items-center gap-2">
+                  <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                  <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                    <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
+                    <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-memory-trail">
+                      {memoryTrail}
+                    </span>
                   </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                 </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
               </button>
             ) : null}
           </div>
@@ -321,7 +397,36 @@ export function AgentStudioBuildPane() {
           onClose={closeCapability}
           placement="end"
         >
-          <div data-testid="studio-capability-panel" className="min-h-0">
+          <div data-testid="studio-capability-panel" className="flex min-h-0 flex-col gap-3">
+            {drawerTabs.length > 1 ? (
+              <div
+                role="tablist"
+                aria-label={t('studio.build.capabilities.switchView')}
+                data-testid="studio-cap-switcher"
+                className="flex flex-wrap items-center gap-1 border-b border-admin-subtle pb-2"
+              >
+                {drawerTabs.map((tab) => {
+                  const active = capability === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={cn(
+                        'admin-focus-ring inline-flex min-h-11 items-center rounded-v5-sm px-2.5 text-v5-sm font-medium transition sm:min-h-0 sm:h-v5-sm',
+                        active
+                          ? 'bg-admin-surface-muted text-admin'
+                          : 'text-admin-muted hover:bg-admin-surface-muted/60 hover:text-admin',
+                      )}
+                      onClick={() => openCapability(tab.id, true)}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
             <Suspense fallback={<RouteFallback />}>
               {capability === 'tools' ? (
                 <AgentConfigToolsPage variant="studio" />

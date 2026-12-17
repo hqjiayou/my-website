@@ -1,20 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, ChevronRight, Plus, RefreshCw, X } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { ResourcePickerDrawer, Spinner, StatusTag } from '@/components/admin'
+import { ErrorState, SettingsSaveBar } from '@/components/page'
 import {
   adminGhostButtonClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
+import { v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { useUnsavedDirtyKey } from '@/hooks/useUnsavedChangesGuard'
 import { useReportFormDialogDirty } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
-import { PermissionGate } from '@/router/permission'
+import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiMcpSelectionMode, AiPreviewSkill, AiRuntimeLimits } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -30,8 +32,35 @@ const LIMIT_KEYS: Array<keyof AiRuntimeLimits> = [
   'historyMaxChars',
 ]
 
+const KNOWN_RUNTIME_STATUSES = new Set([
+  'READY',
+  'LIVE',
+  'CONFIGURED',
+  'BLOCKED',
+  'DISABLED',
+  'UNKNOWN',
+  'EMPTY',
+  'ERROR',
+])
+
+function runtimeStatusLabel(t: (key: string) => string, status: string | null): string {
+  const code = (status ?? 'UNKNOWN').toUpperCase()
+  if (KNOWN_RUNTIME_STATUSES.has(code)) {
+    return t(`aiWorkspace.runtime.statusLabels.${code}`)
+  }
+  return status ?? t('aiWorkspace.runtime.statusUnknown')
+}
+
+type StudioSectionHandle = {
+  dirty: boolean
+  canSave: boolean
+  saving: boolean
+  save: () => void
+  discard: () => void
+}
+
 function runtimeStatusTone(status: string | null): 'active' | 'disabled' | 'warning' | 'neutral' {
-  if (status === 'LIVE' || status === 'CONFIGURED') return 'active'
+  if (status === 'READY' || status === 'LIVE' || status === 'CONFIGURED') return 'active'
   if (status === 'DISABLED') return 'disabled'
   if (status == null || status === '') return 'neutral'
   return 'warning'
@@ -51,7 +80,7 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-admin px-2.5 py-1.5 text-v5-sm font-medium text-admin transition hover:bg-admin-surface-muted"
+          className={cn(v5SecondaryButtonClass, 'shrink-0 gap-1.5')}
           disabled={probeQuery.isFetching}
           onClick={() => void probeQuery.refetch()}
         >
@@ -96,7 +125,15 @@ function McpReadyProbe({ agentId }: { agentId: number }) {
  * Agent 自有默认技能集：与 Prompt 副本同存 agent 行、同一个保存接口。
  * 这里只改 defaultSkillIds，systemPrompt / temperature 原样回传服务端值。
  */
-function DefaultSkillsSection({ agentId }: { agentId: number }) {
+function DefaultSkillsSection({
+  agentId,
+  studio = false,
+  onStudioState,
+}: {
+  agentId: number
+  studio?: boolean
+  onStudioState?: (handle: StudioSectionHandle) => void
+}) {
   const { t } = useTranslation('aiAdmin')
   const { t: tSites } = useTranslation('sites')
   const queryClient = useQueryClient()
@@ -121,7 +158,7 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
   const serverIds = server?.defaultSkillIds ?? []
   const current = draft ?? serverIds
   const dirty = draft != null && draft.join(',') !== serverIds.join(',')
-  useUnsavedDirtyKey(`agent-skills-${agentId}`, dirty)
+  useUnsavedDirtyKey(`agent-skills-${agentId}`, !studio && dirty)
   // 在 Studio 能力抽屉里时，向抽屉上报未保存草稿，Esc / 关闭前先确认
   useReportFormDialogDirty(dirty)
 
@@ -150,13 +187,31 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
     onError: (saveError: Error) => toast.error(saveError.message),
   })
 
+  const saveRef = useRef(() => saveMutation.mutate(current))
+  const discardRef = useRef(() => setDraft(null))
+  useEffect(() => {
+    saveRef.current = () => saveMutation.mutate(current)
+    discardRef.current = () => setDraft(null)
+  })
+
+  useEffect(() => {
+    if (!studio || !onStudioState) return
+    onStudioState({
+      dirty,
+      canSave: true,
+      saving: saveMutation.isPending,
+      save: () => saveRef.current(),
+      discard: () => discardRef.current(),
+    })
+  }, [studio, onStudioState, dirty, saveMutation.isPending])
+
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-v5-base font-semibold text-admin">{t('prompts.defaultSkills')}</h3>
         <span className="text-v5-sm text-admin-muted">{t('prompts.defaultSkillsHint')}</span>
         <div className="ml-auto flex items-center gap-2">
-          {dirty ? (
+          {!studio && dirty ? (
             <>
               <span className="text-v5-sm font-medium text-warning-emphasis" role="status">
                 {tSites('aiWorkspace.chainPreset.dirty')}
@@ -172,24 +227,28 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
             </>
           ) : null}
           <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-            <button
-              type="button"
-              className={adminSecondaryButtonClass}
-              disabled={!server}
-              onClick={() => setPickerOpen(true)}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              {t('prompts.pickSkills')}
-            </button>
-            <button
-              type="button"
-              className={adminPrimaryButtonClass}
-              disabled={!dirty || saveMutation.isPending}
-              onClick={() => saveMutation.mutate(current)}
-            >
-              {saveMutation.isPending ? <Spinner /> : null}
-              {t('prompts.save')}
-            </button>
+            {current.length > 0 ? (
+              <button
+                type="button"
+                className={cn(v5SecondaryButtonClass, 'min-h-11 sm:min-h-0')}
+                disabled={!server}
+                onClick={() => setPickerOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                {t('prompts.pickSkills')}
+              </button>
+            ) : null}
+            {studio ? null : (
+              <button
+                type="button"
+                className={adminPrimaryButtonClass}
+                disabled={!dirty || saveMutation.isPending}
+                onClick={() => saveMutation.mutate(current)}
+              >
+                {saveMutation.isPending ? <Spinner /> : null}
+                {t('prompts.save')}
+              </button>
+            )}
           </PermissionGate>
         </div>
       </div>
@@ -197,14 +256,30 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
       {configQuery.isPending ? (
         <p className="text-v5-sm text-admin-muted">{tSites('aiWorkspace.loading')}</p>
       ) : configQuery.isError ? (
-        <div className="text-v5-sm text-danger-emphasis" role="alert">
-          <p>{configQuery.error instanceof Error ? configQuery.error.message : tSites('aiWorkspace.error')}</p>
-          <button type="button" className="mt-1 underline" onClick={() => void configQuery.refetch()}>
-            {tSites('aiWorkspace.retry')}
-          </button>
-        </div>
+        <ErrorState
+          title={tSites('aiWorkspace.runtime.skillsLoadError')}
+          detail={configQuery.error instanceof Error ? configQuery.error.message : null}
+          onRetry={() => void configQuery.refetch()}
+        />
       ) : current.length === 0 ? (
-        <p className="text-v5-sm text-admin-muted">{t('prompts.noSkills')}</p>
+        <div
+          className="flex flex-col items-start gap-2 rounded-v5-md border border-dashed border-admin bg-admin-surface-muted/40 p-3"
+          data-testid="studio-skills-empty"
+        >
+          <p className="text-v5-base font-medium text-admin">{tSites('aiWorkspace.runtime.skillsEmptyTitle')}</p>
+          <p className="text-v5-sm text-admin-muted">{tSites('aiWorkspace.runtime.skillsEmptyHint')}</p>
+          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+            <button
+              type="button"
+              className={cn(v5SecondaryButtonClass, 'min-h-11 sm:min-h-0')}
+              disabled={!server}
+              onClick={() => setPickerOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              {t('prompts.pickSkills')}
+            </button>
+          </PermissionGate>
+        </div>
       ) : (
         <ul className="flex flex-wrap gap-1.5">
           {current.map((skillId) => {
@@ -290,9 +365,13 @@ function DefaultSkillsSection({ agentId }: { agentId: number }) {
 function McpSelectionSection({
   agentId,
   fallbackServers,
+  studio = false,
+  onStudioState,
 }: {
   agentId: number
   fallbackServers: Array<{ name: string; enabled: boolean }>
+  studio?: boolean
+  onStudioState?: (handle: StudioSectionHandle) => void
 }) {
   const { t } = useTranslation('sites')
   const queryClient = useQueryClient()
@@ -339,7 +418,7 @@ function McpSelectionSection({
       (mode === 'CUSTOM' &&
         (selected.length !== saved.serverNames.length ||
           selected.some((name) => !saved.serverNames.includes(name)))))
-  useUnsavedDirtyKey(`agent-mcp-${agentId}`, serverDirty)
+  useUnsavedDirtyKey(`agent-mcp-${agentId}`, !studio && serverDirty)
   useReportFormDialogDirty(serverDirty)
 
   const saveMutation = useMutation({
@@ -358,6 +437,24 @@ function McpSelectionSection({
     },
     onError: (saveError: Error) => toast.error(saveError.message),
   })
+
+  const saveRef = useRef(() => saveMutation.mutate())
+  const discardRef = useRef(() => setDraft(null))
+  useEffect(() => {
+    saveRef.current = () => saveMutation.mutate()
+    discardRef.current = () => setDraft(null)
+  })
+
+  useEffect(() => {
+    if (!studio || !onStudioState) return
+    onStudioState({
+      dirty: serverDirty,
+      canSave: !customEmpty,
+      saving: saveMutation.isPending,
+      save: () => saveRef.current(),
+      discard: () => discardRef.current(),
+    })
+  }, [studio, onStudioState, serverDirty, customEmpty, saveMutation.isPending])
 
   const modes: Array<{ value: AiMcpSelectionMode; label: string; hint: string }> = [
     {
@@ -382,7 +479,7 @@ function McpSelectionSection({
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-v5-base font-semibold text-admin">{t('aiWorkspace.runtime.mcpSelection.title')}</h3>
         <div className="ml-auto flex items-center gap-2">
-          {serverDirty ? (
+          {!studio && serverDirty ? (
             <>
               <span className="text-v5-sm font-medium text-warning-emphasis" role="status">
                 {t('aiWorkspace.chainPreset.dirty')}
@@ -397,31 +494,32 @@ function McpSelectionSection({
               </button>
             </>
           ) : null}
-          <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
-            <button
-              type="button"
-              className={adminPrimaryButtonClass}
-              disabled={saveMutation.isPending || customEmpty || !serverDirty}
-              onClick={() => saveMutation.mutate()}
-            >
-              {saveMutation.isPending ? <Spinner /> : null}
-              {saveMutation.isPending
-                ? t('aiWorkspace.runtime.mcpSelection.saving')
-                : t('aiWorkspace.runtime.mcpSelection.save')}
-            </button>
-          </PermissionGate>
+          {studio ? null : (
+            <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
+              <button
+                type="button"
+                className={adminPrimaryButtonClass}
+                disabled={saveMutation.isPending || customEmpty || !serverDirty}
+                onClick={() => saveMutation.mutate()}
+              >
+                {saveMutation.isPending ? <Spinner /> : null}
+                {saveMutation.isPending
+                  ? t('aiWorkspace.runtime.mcpSelection.saving')
+                  : t('aiWorkspace.runtime.mcpSelection.save')}
+              </button>
+            </PermissionGate>
+          )}
         </div>
       </div>
 
       {selectionQuery.isPending ? (
         <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.loading')}</p>
       ) : selectionQuery.isError ? (
-        <div className="text-v5-sm text-danger-emphasis">
-          <p>{t('aiWorkspace.runtime.mcpSelection.loadError')}</p>
-          <button type="button" className="mt-1 underline" onClick={() => void selectionQuery.refetch()}>
-            {t('aiWorkspace.retry')}
-          </button>
-        </div>
+        <ErrorState
+          title={t('aiWorkspace.runtime.mcpSelection.loadError')}
+          detail={selectionQuery.error instanceof Error ? selectionQuery.error.message : null}
+          onRetry={() => void selectionQuery.refetch()}
+        />
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -429,7 +527,7 @@ function McpSelectionSection({
               <label
                 key={item.value}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-v5-sm',
+                  'flex min-h-11 cursor-pointer items-center gap-2 rounded-v5-sm border px-3 py-2 text-v5-sm sm:min-h-0',
                   mode === item.value
                     ? 'border-primary/50 bg-primary/10 font-medium text-admin'
                     : 'border-admin bg-admin-surface text-admin-muted',
@@ -619,19 +717,18 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
       {runtimeQuery.isPending ? (
         <p className="text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
       ) : runtimeQuery.isError ? (
-        <div className="text-v5-base text-danger-emphasis" role="alert">
-          <p>{t('aiWorkspace.runtime.loadError')}</p>
-          <button type="button" className="mt-1 underline" onClick={() => void runtimeQuery.refetch()}>
-            {t('aiWorkspace.retry')}
-          </button>
-        </div>
+        <ErrorState
+          title={t('aiWorkspace.runtime.loadError')}
+          detail={runtimeQuery.error instanceof Error ? runtimeQuery.error.message : null}
+          onRetry={() => void runtimeQuery.refetch()}
+        />
       ) : !status ? (
         <p className="rounded-lg border border-warning/30 bg-warning-muted px-3 py-2 text-v5-base text-warning-emphasis" role="alert">
           {t('aiWorkspace.runtime.unreachable', { code: runtime?.errorCode ?? 'SYSTEM_ERROR' })}
         </p>
       ) : (
         <>
-          <div className="grid divide-y divide-border rounded-lg border border-admin sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="grid divide-y divide-border rounded-v5-md border border-admin sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <StatusCell label={t('aiWorkspace.runtime.provider')}>
               <div className="flex items-center gap-2">
                 <span className="truncate font-mono text-v5-base text-admin">
@@ -640,6 +737,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
                 <StatusTag
                   className="ml-auto"
                   status={status.providerStatus ?? 'UNKNOWN'}
+                  label={runtimeStatusLabel(t, status.providerStatus)}
                   tone={runtimeStatusTone(status.providerStatus)}
                 />
               </div>
@@ -654,6 +752,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
             <StatusCell label={t('aiWorkspace.runtime.retrieval')}>
               <StatusTag
                 status={status.retrievalStatus ?? 'UNKNOWN'}
+                label={runtimeStatusLabel(t, status.retrievalStatus)}
                 tone={runtimeStatusTone(status.retrievalStatus)}
               />
               {status.retrievalStatus === 'BLOCKED' && status.retrievalBlockedReason ? (
@@ -664,6 +763,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusTag
                   status={status.mcpStatus ?? 'UNKNOWN'}
+                  label={runtimeStatusLabel(t, status.mcpStatus)}
                   tone={runtimeStatusTone(status.mcpStatus)}
                 />
                 {status.mcpServers.length > 0 ? (
@@ -676,7 +776,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
             </StatusCell>
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-v5-sm sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-v5-sm sm:grid-cols-2">
             {LIMIT_KEYS.map((key) => (
               <div key={key} className="flex items-baseline justify-between gap-2">
                 <dt className="text-admin-muted">{t(`aiWorkspace.runtime.limits.${key}`)}</dt>
@@ -688,7 +788,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
           </dl>
 
           <details className="group">
-            <summary className="admin-focus-ring cursor-pointer list-none text-v5-sm font-medium text-admin-muted hover:text-admin">
+            <summary className="admin-focus-ring flex min-h-11 cursor-pointer list-none items-center text-v5-sm font-medium text-admin-muted hover:text-admin sm:min-h-0">
               <span className="inline-flex items-center gap-1">
                 <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" aria-hidden />
                 {t('aiWorkspace.runtime.loadedSkills', { count: skillsQuery.data?.length ?? 0 })}
@@ -705,7 +805,7 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
             ) : (
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                 {skillsQuery.data.map((skill) => (
-                  <li key={skill.id} className="rounded-lg border border-admin px-3 py-2">
+                  <li key={skill.id} className="rounded-v5-md border border-admin px-3 py-2">
                     <SkillCatalogItem id={skill.id} version={skill.version} description={skill.description} />
                   </li>
                 ))}
@@ -722,18 +822,67 @@ function RuntimeStatusSection({ agentId }: { agentId: number }) {
  * Agent「技能 / MCP」：上半是本 Agent 可编辑的默认技能与 MCP 选择，下半是只读运行态。
  * MCP 选择存在 Java 侧，agent-services 不可达时也照常可编辑。
  */
-export function AgentAiRuntimePanel({ agentId }: { agentId: number }) {
+const EMPTY_HANDLE: StudioSectionHandle = {
+  dirty: false,
+  canSave: true,
+  saving: false,
+  save: () => {},
+  discard: () => {},
+}
+
+export function AgentAiRuntimePanel({
+  agentId,
+  variant = 'default',
+}: {
+  agentId: number
+  variant?: 'default' | 'studio'
+}) {
+  const studio = variant === 'studio'
+  const canUpdate = useHasPermission(PERMISSION_CODES.aiPromptUpdate)
   const runtimeQuery = useQuery({
     queryKey: ['sites', agentId, 'ai', 'runtime'],
     queryFn: () => aiApi.getRuntime(agentId),
   })
   const fallbackServers = runtimeQuery.data?.status?.mcpServers ?? []
 
+  const [skillsHandle, setSkillsHandle] = useState<StudioSectionHandle>(EMPTY_HANDLE)
+  const [mcpHandle, setMcpHandle] = useState<StudioSectionHandle>(EMPTY_HANDLE)
+  const onSkillsState = useCallback((h: StudioSectionHandle) => setSkillsHandle(h), [])
+  const onMcpState = useCallback((h: StudioSectionHandle) => setMcpHandle(h), [])
+
+  const anyDirty = skillsHandle.dirty || mcpHandle.dirty
+  const anySaving = skillsHandle.saving || mcpHandle.saving
+  const canSubmit =
+    canUpdate &&
+    (!skillsHandle.dirty || skillsHandle.canSave) &&
+    (!mcpHandle.dirty || mcpHandle.canSave)
+
   return (
     <div className="space-y-4">
-      <DefaultSkillsSection agentId={agentId} />
-      <McpSelectionSection agentId={agentId} fallbackServers={fallbackServers} />
+      <DefaultSkillsSection agentId={agentId} studio={studio} onStudioState={onSkillsState} />
+      <McpSelectionSection
+        agentId={agentId}
+        fallbackServers={fallbackServers}
+        studio={studio}
+        onStudioState={onMcpState}
+      />
       <RuntimeStatusSection agentId={agentId} />
+      {studio ? (
+        <SettingsSaveBar
+          id={`agent-tools-bar-${agentId}`}
+          dirty={anyDirty}
+          saving={anySaving}
+          canSave={canSubmit}
+          onSave={() => {
+            if (skillsHandle.dirty) skillsHandle.save()
+            if (mcpHandle.dirty) mcpHandle.save()
+          }}
+          onDiscard={() => {
+            skillsHandle.discard()
+            mcpHandle.discard()
+          }}
+        />
+      ) : null}
     </div>
   )
 }

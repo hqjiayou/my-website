@@ -23,7 +23,7 @@ export function AgentConfigToolsPage({ variant = 'default' }: { variant?: 'defau
       title={t('workspace.configNav.tools')}
       description={t('workspace.configTools.hint')}
     >
-      <AgentAiRuntimePanel key={site.id} agentId={site.id} />
+      <AgentAiRuntimePanel key={site.id} agentId={site.id} variant={variant} />
     </AgentConfigSectionShell>
   )
 }
