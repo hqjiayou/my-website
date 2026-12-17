@@ -111,7 +111,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
         onFocus={compactMode ? showTooltip : undefined}
         onBlur={compactMode ? hideTooltip : undefined}
         className={cn(
-          'admin-nav-item admin-focus-ring flex items-center px-[9px] py-[7px] text-v5-base',
+          'admin-nav-item admin-focus-ring flex h-[var(--admin-nav-item-height)] items-center px-[9px] text-v5-base',
           compactMode ? 'justify-center px-0' : 'gap-2.5',
         )}
       >

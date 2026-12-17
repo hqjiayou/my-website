@@ -794,7 +794,7 @@ function McpServersCard() {
                           </span>
                         </button>
                         {canUpdate ? (
-                          <div className="flex shrink-0 flex-col gap-0.5 pt-1">
+                          <div className="flex shrink-0 flex-row gap-0.5 sm:flex-col sm:pt-1">
                             <button
                               type="button"
                               className={cn(v5GhostButtonClass, 'size-v5-md px-0')}

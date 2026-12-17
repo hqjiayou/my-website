@@ -1,8 +1,125 @@
-import type { ReactNode } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { cn } from '@/lib/cn'
+
+import { registerModalLayer } from './modalLayer'
+import { v5GhostButtonClass } from './v5Controls'
+
+const NARROW_QUERY = '(max-width: 639.98px)'
+
+function useIsNarrow() {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(NARROW_QUERY).matches
+      : false,
+  )
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mql = window.matchMedia(NARROW_QUERY)
+    const onChange = () => setNarrow(mql.matches)
+    onChange()
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
+  }, [])
+  return narrow
+}
+
+/** 把 action（可能是 Fragment）摊平成独立的操作节点。 */
+function flattenActions(action: ReactNode): ReactNode[] {
+  const out: ReactNode[] = []
+  Children.forEach(action, (child) => {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
+      out.push(...flattenActions(child.props.children))
+    } else if (child != null && child !== false) {
+      out.push(child)
+    }
+  })
+  return out
+}
+
+/**
+ * V5 §10：<640 页头只留主操作（最后一个），其余收进「⋯」。
+ * 面板挂在页头内（不 portal），Esc 经弹层栈关闭并把焦点还给「⋯」；点外部或点任一操作后收起。
+ */
+function PageHeaderActions({ action, testId }: { action: ReactNode; testId: string }) {
+  const { t } = useTranslation('common')
+  const narrow = useIsNarrow()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  const items = flattenActions(action)
+  const folded = narrow && items.length > 1
+  // 变宽后不再折叠：面板随之视为关闭（不在 effect 里 setState）。
+  const isOpen = open && folded
+
+  useEffect(() => {
+    if (!isOpen) return
+    const release = registerModalLayer({
+      panel: panelRef.current,
+      lockScroll: false,
+      onEscape: () => {
+        setOpen(false)
+        triggerRef.current?.focus()
+      },
+    })
+    const first = panelRef.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]')
+    first?.focus()
+    function onPointerDown(event: MouseEvent) {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      release()
+      document.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [isOpen])
+
+  if (!folded) {
+    return (
+      <div className="flex shrink-0 items-center gap-2" data-testid={testId}>
+        {action}
+      </div>
+    )
+  }
+
+  const primary = items[items.length - 1]
+  const rest = items.slice(0, -1)
+  return (
+    <div ref={rootRef} className="relative flex shrink-0 items-center gap-2" data-testid={testId}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={cn(v5GhostButtonClass, 'size-v5-sm px-0')}
+        aria-label={t('moreActions')}
+        aria-haspopup="true"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? panelId : undefined}
+        data-testid="page-header-more"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <MoreHorizontal className="size-4" aria-hidden />
+      </button>
+      {primary}
+      {isOpen ? (
+        <div
+          id={panelId}
+          ref={panelRef}
+          data-testid="page-header-more-panel"
+          className="absolute top-full right-0 z-30 mt-1 flex min-w-44 flex-col gap-1 rounded-v5-md border border-v5-border bg-v5-elevated p-1 shadow-v5-pop [&>*]:w-full [&>*]:justify-start"
+          onClick={() => setOpen(false)}
+        >
+          {rest}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 export interface AdminBreadcrumbItem {
   label: string
@@ -59,11 +176,7 @@ export function AdminPageHeader({
           <h1 className="text-v5-title text-v5-text">{title}</h1>
           {description ? <div className="mt-1 max-w-3xl text-v5-sm text-v5-secondary">{description}</div> : null}
         </div>
-        {action ? (
-          <div className="flex shrink-0 items-center gap-2" data-testid={actionTestId}>
-            {action}
-          </div>
-        ) : null}
+        {action ? <PageHeaderActions action={action} testId={actionTestId} /> : null}
       </div>
 
       {hint ? <div className="mt-2 max-w-3xl text-v5-sm text-v5-tertiary">{hint}</div> : null}

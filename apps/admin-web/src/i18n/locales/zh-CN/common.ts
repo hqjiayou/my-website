@@ -1,5 +1,6 @@
 export default {
   appName: 'Agent Studio',
+  moreActions: '更多操作',
   table: {
     loading: '加载中…',
     empty: '暂无数据',

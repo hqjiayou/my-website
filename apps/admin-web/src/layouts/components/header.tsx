@@ -48,10 +48,10 @@ export function Header() {
 
   return (
     <header
-      className="sticky top-0 z-20 shrink-0 border-b border-v5-border"
+      className="admin-header sticky top-0 z-20 shrink-0 border-b border-v5-border"
       style={{ background: 'var(--header-background)' }}
     >
-      <div className="flex h-[var(--admin-header-height)] items-center gap-3 px-[22px]">
+      <div className="flex h-[var(--admin-header-height)] items-center gap-3 px-4 sm:px-[22px]">
         <button
           type="button"
           onClick={toggleSidebar}

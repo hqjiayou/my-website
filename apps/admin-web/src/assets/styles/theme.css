@@ -1607,3 +1607,34 @@ input.admin-v4-radio:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* V5 §10（<640）：内容内边距 16、主要可点区域 ≥ 44（不论密度偏好）；页头操作收「⋯」见 AdminPageHeader，面包屑「工作区 /」见 header */
+@media (max-width: 639.98px) {
+  html[data-density] {
+    --admin-page-padding: 1rem;
+    --admin-nav-item-height: var(--spacing-v5-touch);
+  }
+  .admin-nav-group-title {
+    min-height: var(--spacing-v5-touch);
+  }
+  /* 字段（输入框、原生 select、自定义 Select 触发器）直接 44 高，便于点按输入 */
+  .admin-main :is(select, [role='combobox'][data-select]),
+  .admin-main input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+    min-height: var(--spacing-v5-touch);
+  }
+  /*
+   * 按钮 / 页签：视觉高度不变（与 FE-4a 顶栏、Studio 按钮同一做法），用透明 ::before 把可点区扩到 44×44。
+   * 已自带 before: 扩展或绝对定位的元素不动。
+   */
+  :is(.admin-main, .admin-header)
+    :is(button, [role='button'], [role='tab']):not([role='combobox']):not([class*='before:']):not(.absolute):not(.fixed):not(.sticky) {
+    position: relative;
+  }
+  :is(.admin-main, .admin-header)
+    :is(button, [role='button'], [role='tab']):not([role='combobox']):not([class*='before:']):not(.absolute):not(.fixed):not(.sticky)::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--spacing-v5-touch)) / 2));
+    inset-inline: min(0px, calc((100% - var(--spacing-v5-touch)) / 2));
+  }
+}
