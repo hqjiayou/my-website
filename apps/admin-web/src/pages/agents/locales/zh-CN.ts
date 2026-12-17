@@ -666,6 +666,8 @@ export default {
       emptyDescription: '用户端或后台试聊产生对话后，会出现在这里。',
       detailTitle: '会话 #{{id}}',
       stepHint: '按 J / K 切换上一条 / 下一条，Esc 关闭',
+      traceMode: 'Trace 视图',
+      tracePreview: '预览',
     },
     runMeta: {
       usage: '{{requests}} 次模型请求 · {{toolCalls}} 次工具 · tokens 输入 {{inputTokens}} / 输出 {{outputTokens}}',

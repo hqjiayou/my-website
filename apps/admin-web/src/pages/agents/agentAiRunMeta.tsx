@@ -37,9 +37,12 @@ const SPAN_STATUS_CLASS: Record<AiAgentSpan['status'], string> = {
 export function AiTraceSpanTree({
   trace,
   className,
+  waterfall = false,
 }: {
   trace: AiAgentTrace
   className?: string
+  /** 阶段 2.3（Langfuse 式）：每个节点右侧加耗时瀑布条（相对本轮起点的偏移 + 时长），只用真实时钟，缺就不画。 */
+  waterfall?: boolean
 }) {
   const { t } = useTranslation('sites')
   const spans = displayableTraceSpans(trace)
@@ -71,6 +74,37 @@ export function AiTraceSpanTree({
 
   const orphanTools = spans.filter((span) => span.kind === 'TOOL' && !attached.has(span.spanId))
 
+  const traceStart = Date.parse(trace.startedAt)
+  const spanDurations = spans.map((span) => (typeof span.durationMs === 'number' ? span.durationMs : 0))
+  const totalMs = Math.max(typeof trace.durationMs === 'number' ? trace.durationMs : 0, ...spanDurations, 1)
+
+  function renderBar(span: AiAgentSpan) {
+    const isRoot = span.spanId === trace.rootSpanId
+    const duration = typeof span.durationMs === 'number' ? span.durationMs : isRoot ? trace.durationMs ?? null : null
+    const started = span.startedAt ? Date.parse(span.startedAt) : Number.NaN
+    const offset = Number.isFinite(started) && Number.isFinite(traceStart) ? Math.max(0, started - traceStart) : 0
+    const left = Math.min(100, (offset / totalMs) * 100)
+    const width = duration == null ? 0 : Math.max(1, Math.min(100 - left, (duration / totalMs) * 100))
+    return (
+      <span className="flex w-40 shrink-0 items-center gap-2 max-sm:w-24" data-testid="trace-span-bar">
+        <span className="relative h-1.5 min-w-0 flex-1 rounded-v5-xs bg-v5-hover" aria-hidden>
+          {duration == null ? null : (
+            <span
+              className={cn(
+                'absolute inset-y-0 rounded-v5-xs',
+                span.status === 'error' ? 'bg-v5-danger' : span.kind === 'MODEL' ? 'bg-v5-accent' : 'bg-v5-tertiary',
+              )}
+              style={{ left: `${left}%`, width: `${width}%` }}
+            />
+          )}
+        </span>
+        <span className="w-12 shrink-0 text-right text-v5-label tabular-nums text-v5-tertiary" data-testid="trace-span-duration">
+          {duration == null ? '—' : `${duration} ms`}
+        </span>
+      </span>
+    )
+  }
+
   function renderSpan(span: AiAgentSpan, depth: number, isLast: boolean) {
     const kids = childrenOf(span.spanId)
     return (
@@ -95,12 +129,15 @@ export function AiTraceSpanTree({
             </span>
             {span.kind === 'MODEL' ? <ModelSpanFacts span={span} /> : null}
           </span>
-          <span className={cn('shrink-0', SPAN_STATUS_CLASS[span.status])}>
-            {t(
-              `aiWorkspace.preview.run.toolState.${
-                span.status === 'error' ? 'failed' : span.status === 'ok' ? 'ok' : 'running'
-              }`,
-            )}
+          <span className="flex shrink-0 items-center gap-3">
+            {waterfall ? renderBar(span) : null}
+            <span className={cn('shrink-0', SPAN_STATUS_CLASS[span.status])}>
+              {t(
+                `aiWorkspace.preview.run.toolState.${
+                  span.status === 'error' ? 'failed' : span.status === 'ok' ? 'ok' : 'running'
+                }`,
+              )}
+            </span>
           </span>
         </div>
         <AiTraceSpanIo span={span} indent={depth > 0 ? depth * 12 + 12 : 0} />

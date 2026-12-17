@@ -671,6 +671,8 @@ export default {
       emptyDescription: 'ポータルや管理画面のプレビューで会話が行われると、ここに表示されます。',
       detailTitle: '会話 #{{id}}',
       stepHint: 'J / K で次 / 前へ、Esc で閉じる',
+      traceMode: 'Trace 表示',
+      tracePreview: 'プレビュー',
     },
     runMeta: {
       usage: 'モデル要求 {{requests}} 回 · ツール {{toolCalls}} 回 · tokens 入力 {{inputTokens}} / 出力 {{outputTokens}}',

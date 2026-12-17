@@ -88,4 +88,25 @@ test.describe("workbench: conversations", () => {
     expect(Math.round((await peek.boundingBox())?.width ?? 0)).toBe(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
+
+  test("trace tab: waterfall bars use real durations only; Preview / JSON toggle syncs to URL", async ({ page }) => {
+    await loginWithMocks(page);
+    await page.goto("/ai/conversations?id=102&view=trace");
+    const turn = page.getByTestId("runs-trace-turn");
+    await expect(turn).toHaveCount(1);
+    await expect(turn.getByTestId("trace-span-bar")).toHaveCount(2);
+    // 根节点用 trace.durationMs（700），工具节点自带 40；没有时钟就显示「—」而不是编一个
+    await expect(turn.getByTestId("trace-span-duration")).toHaveText(["700 ms", "40 ms"]);
+    await page.getByTestId("runs-trace-mode-json").click();
+    await expect(page).toHaveURL(/[?&]trace=json\b/);
+    await expect(page.getByTestId("runs-trace-json")).toContainText('"traceId": "019a0000-0000-7000-8000-0000000000f1"');
+    await expect(turn.getByTestId("trace-span-bar")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("runs-trace-mode-json")).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("runs-trace-mode-preview").click();
+    await expect(page).not.toHaveURL(/[?&]trace=/);
+
+    await page.goto("/ai/conversations?id=101&view=trace");
+    await expect(page.getByTestId("runs-trace-turn").getByTestId("trace-span-duration")).toHaveText(["900 ms", "—", "—"]);
+  });
 });

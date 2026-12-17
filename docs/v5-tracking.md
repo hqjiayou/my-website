@@ -37,7 +37,7 @@ source_of_truth: code（dev）
 ## 阶段 2 工作台（Langfuse，4–6 天）
 - [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图——进行中：平台对话记录已改为 V5 DataTable（行 36，<640 卡片），Agent / 页码 / 选中会话 / 详情视图进 URL（`?agent=&page=&id=&view=`）；面包屑末级由「工作台」改为「对话记录」。**阻塞（后端）：分面筛选 `source` / `user` 与时间范围 `timeRange` 需要 `listConversations` 支持参数，目前只收 pageNum / pageSize；不在前端按当前页假筛选。预设视图依赖筛选参数，暂不做。** Studio 运行记录仍是卡片 + 右栏（04 / 08 有密度断言），未迁移
 - [ ] 2.2 SidePeek 详情 + J/K 翻条——平台对话记录已完成：行点击 / Enter 打开右侧 560 SidePeek（复用 FormDialog placement=end，390 下占满宽），Esc 关闭，焦点回到最后查看的那一行；打开时 J / K 翻条（当前页内、首尾不循环、输入框内不响应）。Studio 运行记录未迁移
-- [ ] 2.3 Trace 树（耗时条）+ Preview/JSON
+- [x] 2.3 Trace 树（耗时条）+ Preview/JSON —— 对话记录 SidePeek 的 Trace 页：`AiTraceSpanTree waterfall` 按 startedAt 偏移、durationMs/总时长 画耗时条，无时钟的 span 显示「—」不编造；预览 / JSON 切换同步到 `?trace=json`。证据：e2e 19「trace tab」用例；截图 `/workspace/scratch/v5/compare/p2-trace-{1440,390}-{light,dark}-after.png`（before 无：809cc4ef 时详情不支持 URL 直达 Trace 页）。限制：mock 的 span 多无 startedAt，条从 0 起；Studio Runs 右栏同样受益但未单独截图
 - [ ] 2.4 AI 用量 / 数据分析仪表盘
 - [ ] 2.5 Harness Lab 实验对比表
 

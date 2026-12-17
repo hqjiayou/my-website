@@ -52,6 +52,19 @@ function ConversationTraceList({
 }) {
   const { t } = useTranslation('sites')
   const { t: tCommon } = useTranslation('common')
+  // 阶段 2.3：Preview（树 + 瀑布条 + 摘录）/ JSON（原始 trace）切换，进 URL ?trace=json
+  const [params, setParams] = useSearchParams()
+  const traceMode: 'preview' | 'json' = params.get('trace') === 'json' ? 'json' : 'preview'
+  const setTraceMode = (mode: 'preview' | 'json') =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (mode === 'json') next.set('trace', 'json')
+        else next.delete('trace')
+        return next
+      },
+      { replace: true },
+    )
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['sites', agentId, 'ai', 'conversations', conversationId, 'traces'],
     queryFn: () => aiApi.listConversationTraces(agentId, conversationId),
@@ -82,6 +95,26 @@ function ConversationTraceList({
     )
   }
   return (
+    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex shrink-0 items-center justify-end px-3 pt-3">
+      <div className="inline-flex rounded-v5-sm border border-v5-border p-0.5" role="group" aria-label={t('aiWorkspace.conversations.traceMode')}>
+        {(['preview', 'json'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={traceMode === mode}
+            data-testid={`runs-trace-mode-${mode}`}
+            onClick={() => setTraceMode(mode)}
+            className={cn(
+              'admin-focus-ring h-6 rounded-v5-xs px-2 text-v5-sm font-medium transition',
+              traceMode === mode ? 'bg-v5-selected text-v5-text' : 'text-v5-secondary hover:text-v5-text',
+            )}
+          >
+            {mode === 'preview' ? t('aiWorkspace.conversations.tracePreview') : 'JSON'}
+          </button>
+        ))}
+      </div>
+    </div>
     <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" data-testid="runs-trace-list">
       {source === 'PORTAL' ? (
         // V4 BE-1b / FE-3d：Portal 只落结构与时钟，明示无 I/O，避免误以为"漏了"。
@@ -101,10 +134,20 @@ function ConversationTraceList({
             {turn.trace.durationMs != null ? <span className="tabular-nums">{turn.trace.durationMs} ms</span> : null}
             <span className="tabular-nums">{formatMessageTime(turn.createdAt)}</span>
           </p>
-          <AiTraceSpanTree trace={turn.trace} />
+          {traceMode === 'json' ? (
+            <pre
+              className="max-h-80 overflow-auto rounded-v5-sm bg-v5-hover px-3 py-2 font-mono text-v5-label leading-5 text-v5-text"
+              data-testid="runs-trace-json"
+            >
+              {JSON.stringify(turn.trace, null, 2)}
+            </pre>
+          ) : (
+            <AiTraceSpanTree trace={turn.trace} waterfall />
+          )}
         </li>
       ))}
     </ol>
+    </div>
   )
 }
 

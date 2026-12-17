@@ -672,6 +672,8 @@ export default {
       emptyDescription: 'Conversations from the portal or admin previews appear here.',
       detailTitle: 'Conversation #{{id}}',
       stepHint: 'J / K for next / previous, Esc to close',
+      traceMode: 'Trace view',
+      tracePreview: 'Preview',
     },
     runMeta: {
       usage: '{{requests}} model requests · {{toolCalls}} tool calls · tokens in {{inputTokens}} / out {{outputTokens}}',
