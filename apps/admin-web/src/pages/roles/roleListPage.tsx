@@ -192,6 +192,21 @@ export function RoleListPage() {
         emptyKind={list.hasFilters ? 'filtered' : 'empty'}
         emptyMessage={list.hasFilters ? undefined : t('list.empty')}
         onClearFilters={list.hasFilters ? list.reset : undefined}
+        emptyAction={
+          list.hasFilters ? undefined : (
+            <PermissionGate code={PERMISSION_CODES.roleCreate}>
+              <button
+                type="button"
+                data-testid="empty-create"
+                onClick={() => setDialog({ kind: 'create' })}
+                className={v5PrimaryButtonClass}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                {t('list.create')}
+              </button>
+            </PermissionGate>
+          )
+        }
         onRetry={() => void refetch()}
         onRowClick={
           canUpdate

@@ -47,3 +47,21 @@ test("prompt templates: missing updated time shows —, never Invalid Date", asy
   await expect(page.getByText("Invalid Date")).toHaveCount(0);
   await expect(page.locator("main").getByText("—").first()).toBeVisible();
 });
+for (const [name, path] of [
+  ["users", "/admin/users", /user/i],
+  ["roles", "/admin/roles", /role/i],
+] as const) {
+  test(`${name}: empty state offers the create action`, async ({ page }) => {
+    await loginWithMocks(page);
+    await page.route((url) => url.pathname.endsWith(path), (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: 0, data: [] }) });
+    });
+    await page.goto(name === "users" ? "/system/users" : "/system/roles");
+    const create = page.getByTestId("empty-create");
+    await expect(create).toBeVisible();
+    await create.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+}
+

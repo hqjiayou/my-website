@@ -17,6 +17,7 @@ import {
   adminSecondaryButtonSmClass,
 } from '@/components/admin/controls'
 import { useDraftDirty } from '@/hooks/useDraftDirty'
+import { formatDateTimeOrDash } from '@/lib/formatDateTime'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import type { AiPromptTemplate } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
@@ -55,7 +56,7 @@ function parseTemperature(raw: string): number | null | undefined {
  * skill 集——默认技能是 agent 自有数据，在智能体侧维护（自配置预设拆分）。
  */
 export function AiPromptTemplatesPage() {
-  const { t } = useTranslation('aiAdmin')
+  const { t, i18n } = useTranslation('aiAdmin')
   const queryClient = useQueryClient()
   const canUpdate = useHasPermission(PERMISSION_CODES.aiPromptUpdate)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -185,7 +186,7 @@ export function AiPromptTemplatesPage() {
                   value: template.temperature == null ? '—' : String(template.temperature),
                 })}
                 <span aria-hidden> · </span>
-                {new Date(template.updatedAt).toLocaleString()}
+                {formatDateTimeOrDash(template.updatedAt, i18n.language)}
               </span>
               <span className="flex gap-1">
                 <button
