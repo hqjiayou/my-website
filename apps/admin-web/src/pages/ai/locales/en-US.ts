@@ -655,6 +655,7 @@ export default {
     temperaturePlaceholder: 'Default',
     temperatureInvalid: 'temperature must be a number between 0 and 2, or empty',
     defaultSkills: 'Default skills',
+    toolModes: { run: 'Run', approval: 'Approval', off: 'Off', hint: 'Off = not registered; Approval without an approval channel never silently runs' },
     defaultSkillsHint: 'Mounted for chat by default; empty uses the platform default set',
     noSkills: 'None selected',
     removeSkill: 'Remove',

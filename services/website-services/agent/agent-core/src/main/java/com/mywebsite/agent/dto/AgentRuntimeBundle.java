@@ -2,6 +2,7 @@ package com.mywebsite.agent.dto;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Studio Runtime Bundle 闭集快照（Publish 冻结内容，schema v1）。
@@ -18,7 +19,8 @@ public record AgentRuntimeBundle(
         List<Long> chainCliEntryIds,
         AgentMcpSelection mcp,
         List<Long> knowledgeBaseIds,
-        String memoryMode) {
+        String memoryMode,
+        Map<String, String> toolPermissionModes) {
 
     /**
      * 仍为 1：{@code memoryMode} 是向后兼容的可选键——默认 ON 不写入规范 JSON，存量快照与 hash 逐字不变，
@@ -37,11 +39,27 @@ public record AgentRuntimeBundle(
             AgentMcpSelection mcp,
             List<Long> knowledgeBaseIds) {
         this(systemPrompt, temperature, promptTemplateId, defaultSkillIds, chainKeyEntryIds, chainCliEntryIds,
-                mcp, knowledgeBaseIds, AgentMemoryModes.ON);
+                mcp, knowledgeBaseIds, AgentMemoryModes.ON, Map.of());
+    }
+
+    /** V83 之前的 9 字段形态：工具三态取默认全 RUN。 */
+    public AgentRuntimeBundle(
+            String systemPrompt,
+            BigDecimal temperature,
+            Long promptTemplateId,
+            List<String> defaultSkillIds,
+            List<Long> chainKeyEntryIds,
+            List<Long> chainCliEntryIds,
+            AgentMcpSelection mcp,
+            List<Long> knowledgeBaseIds,
+            String memoryMode) {
+        this(systemPrompt, temperature, promptTemplateId, defaultSkillIds, chainKeyEntryIds, chainCliEntryIds,
+                mcp, knowledgeBaseIds, memoryMode, Map.of());
     }
 
     public AgentRuntimeBundle {
         memoryMode = AgentMemoryModes.normalize(memoryMode);
+        toolPermissionModes = AgentToolPermissionModes.normalize(toolPermissionModes);
         temperature = normalizeTemperature(temperature);
         defaultSkillIds = defaultSkillIds == null ? List.of() : List.copyOf(defaultSkillIds);
         chainKeyEntryIds = chainKeyEntryIds == null ? List.of() : List.copyOf(chainKeyEntryIds);

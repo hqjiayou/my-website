@@ -118,7 +118,9 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                     history,
                     toPromptProfile(bundle),
                     readTodos(conversation),
-                    ownSkillIds(bundle.defaultSkillIds()),
+                    // #296：OFF 关闭、APPROVAL 无批准通道不注册（不静默放行）
+                    ownSkillIds(com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
+                            bundle.defaultSkillIds(), bundle.toolPermissionModes())),
                     live.get().toRunBundle());
         }
         AgentEntity agent = agentMapper.selectById(agentId);
@@ -630,6 +632,8 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
             // 直写 DB 的重复 id 不原样重复下发执行层。
             List<String> skills =
                     new ArrayList<>(new LinkedHashSet<>(parsed.stream().filter(Objects::nonNull).toList()));
+            skills = com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
+                    skills, readToolPermissionModes(agent));
             return skills.isEmpty() ? null : List.copyOf(skills);
         } catch (JsonProcessingException ex) {
             log.warn(
@@ -637,6 +641,21 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                     agent.getId(),
                     ex);
             return null;
+        }
+    }
+
+    private java.util.Map<String, String> readToolPermissionModes(AgentEntity agent) {
+        String raw = agent.getToolPermissionModes();
+        if (!StringUtils.hasText(raw)) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, String> parsed = objectMapper.readValue(
+                    raw, new TypeReference<java.util.Map<String, String>>() {});
+            return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
+        } catch (JsonProcessingException ex) {
+            log.warn("agent {} has malformed tool_permission_modes, treated as all RUN", agent.getId());
+            return java.util.Map.of();
         }
     }
 

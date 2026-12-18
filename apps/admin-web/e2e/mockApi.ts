@@ -438,6 +438,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     promptTemplateId: null as number | null,
     promptTemplateName: null as string | null,
     defaultSkillIds: [] as string[],
+    toolPermissionModes: {} as Record<string, string>,
   })
   const promptByAgent = new Map<number, ReturnType<typeof emptyPrompt>>([
     [42, emptyPrompt(42)],
@@ -815,6 +816,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
         systemPrompt?: string | null
         temperature?: number | null
         defaultSkillIds?: string[]
+        toolPermissionModes?: Record<string, string>
       }
       const next = {
         ...current,
@@ -822,6 +824,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
         systemPrompt: body.systemPrompt ?? current.systemPrompt,
         temperature: body.temperature ?? current.temperature,
         defaultSkillIds: body.defaultSkillIds ?? current.defaultSkillIds,
+        toolPermissionModes: body.toolPermissionModes ?? current.toolPermissionModes,
       }
       promptByAgent.set(agentId, next)
       await json(route, ok(next))

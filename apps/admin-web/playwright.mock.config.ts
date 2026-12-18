@@ -32,6 +32,7 @@ export default defineConfig({
     '**/25-v6-intent.mock.spec.ts',
     '**/26-v6-probe.mock.spec.ts',
     '**/27-v6-facets.mock.spec.ts',
+    '**/28-v6-tool-modes.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

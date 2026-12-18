@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS agent (
     live_revision_id    BIGINT,
     live_revision_no    INTEGER,
     memory_mode         VARCHAR(16) NOT NULL DEFAULT 'ON',
+    tool_permission_modes TEXT,
     created_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     created_by          BIGINT,
     updated_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),

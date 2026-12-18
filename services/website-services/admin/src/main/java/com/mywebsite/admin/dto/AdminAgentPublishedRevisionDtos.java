@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 public final class AdminAgentPublishedRevisionDtos {
 
@@ -68,7 +69,9 @@ public final class AdminAgentPublishedRevisionDtos {
             AdminAgentMcpSnapshotDto mcp,
             List<Long> knowledgeBaseIds,
             // V4 BE-2c：记忆策略 OFF / READ_ONLY / ON（旧快照读出为 ON）
-            String memoryMode) {}
+            String memoryMode,
+            // #296：工具三态（只含非 RUN 条目；旧快照读出为空）
+            Map<String, String> toolPermissionModes) {}
 
     public record AdminAgentMcpSnapshotDto(String mode, List<String> serverNames) {}
 

@@ -138,6 +138,7 @@ function DefaultSkillsSection({
   const { t: tSites } = useTranslation('sites')
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string[] | null>(null)
+  const [modesDraft, setModesDraft] = useState<Record<string, string> | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const configQueryKey = ['sites', agentId, 'ai', 'prompt'] as const
@@ -157,7 +158,11 @@ function DefaultSkillsSection({
   const server = configQuery.data
   const serverIds = server?.defaultSkillIds ?? []
   const current = draft ?? serverIds
-  const dirty = draft != null && draft.join(',') !== serverIds.join(',')
+  const serverModes = server?.toolPermissionModes ?? {}
+  const currentModes = modesDraft ?? serverModes
+  const modesDirty =
+    modesDraft != null && JSON.stringify(modesDraft) !== JSON.stringify(serverModes)
+  const dirty = (draft != null && draft.join(',') !== serverIds.join(',')) || modesDirty
   useUnsavedDirtyKey(`agent-skills-${agentId}`, !studio && dirty)
   // 在 Studio 能力抽屉里时，向抽屉上报未保存草稿，Esc / 关闭前先确认
   useReportFormDialogDirty(dirty)
@@ -177,10 +182,12 @@ function DefaultSkillsSection({
         systemPrompt: server?.systemPrompt ?? null,
         temperature: server?.temperature ?? null,
         defaultSkillIds: ids,
+        toolPermissionModes: currentModes,
       }),
     onSuccess: (config) => {
       queryClient.setQueryData(configQueryKey, config)
       setDraft(null)
+      setModesDraft(null)
       void queryClient.invalidateQueries({ queryKey: ['sites'] })
       toast.success(t('prompts.skillsSaved'))
     },
@@ -188,10 +195,10 @@ function DefaultSkillsSection({
   })
 
   const saveRef = useRef(() => saveMutation.mutate(current))
-  const discardRef = useRef(() => setDraft(null))
+  const discardRef = useRef(() => { setDraft(null); setModesDraft(null) })
   useEffect(() => {
     saveRef.current = () => saveMutation.mutate(current)
-    discardRef.current = () => setDraft(null)
+    discardRef.current = () => { setDraft(null); setModesDraft(null) }
   })
 
   useEffect(() => {
@@ -295,6 +302,37 @@ function DefaultSkillsSection({
               >
                 {skillId}
                 {meta?.version ? <span className="text-admin-muted">v{meta.version}</span> : null}
+                <span className="ml-1 inline-flex gap-0.5" role="group" aria-label={skillId} data-tool-mode={skillId}>
+                  {(['RUN', 'APPROVAL', 'OFF'] as const).map((mode) => {
+                    const active = (currentModes[skillId] ?? 'RUN') === mode
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={active}
+                        data-mode={mode}
+                        className={cn(
+                          'rounded-full px-1.5 py-0.5 text-v5-label',
+                          active
+                            ? mode === 'OFF'
+                              ? 'bg-v5-danger-muted font-medium text-v5-danger'
+                              : mode === 'APPROVAL'
+                                ? 'bg-v5-warning-muted font-medium text-v5-warning'
+                                : 'bg-v5-selected font-medium text-v5-text'
+                            : 'text-v5-tertiary hover:bg-v5-hover',
+                        )}
+                        onClick={() => {
+                          const next = { ...currentModes }
+                          if (mode === 'RUN') delete next[skillId]
+                          else next[skillId] = mode
+                          setModesDraft(next)
+                        }}
+                      >
+                        {t(`prompts.toolModes.${mode.toLowerCase()}`)}
+                      </button>
+                    )
+                  })}
+                </span>
                 <PermissionGate code={PERMISSION_CODES.aiPromptUpdate}>
                   <button
                     type="button"
@@ -311,6 +349,9 @@ function DefaultSkillsSection({
         </ul>
       )}
 
+      {current.length > 0 ? (
+        <p className="text-v5-sm text-v5-tertiary">{t('prompts.toolModes.hint')}</p>
+      ) : null}
       <ResourcePickerDrawer
         open={pickerOpen}
         title={t('prompts.skillPickerTitle')}

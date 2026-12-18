@@ -59,6 +59,9 @@ public class AdminAgentEntity extends AbstractAuditableEntity {
     /** V81：记忆策略 OFF / READ_ONLY / ON（V4 BE-2a，默认 ON）。 */
     private String memoryMode;
 
+    /** V83：工具三态权限 JSON map（#296，只存非 RUN 条目；空=全 RUN）。 */
+    private String toolPermissionModes;
+
     public String getAgentCode() {
         return agentCode;
     }
@@ -193,5 +196,13 @@ public class AdminAgentEntity extends AbstractAuditableEntity {
 
     public void setMemoryMode(String memoryMode) {
         this.memoryMode = memoryMode;
+    }
+
+    public String getToolPermissionModes() {
+        return toolPermissionModes;
+    }
+
+    public void setToolPermissionModes(String toolPermissionModes) {
+        this.toolPermissionModes = toolPermissionModes;
     }
 }

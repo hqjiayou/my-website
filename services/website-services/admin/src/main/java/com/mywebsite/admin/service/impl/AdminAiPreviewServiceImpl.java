@@ -493,21 +493,45 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
      * 对话同口径——自有集为空/脏 JSON 时返回 null，Python env 兜底不变。
      */
     private List<String> resolveSkills(long agentId, List<String> requestedSkills) {
-        if (requestedSkills != null) {
-            return normalizeSkills(requestedSkills);
-        }
         AdminAgentEntity agent = adminAgentMapper.selectById(agentId);
+        java.util.Map<String, String> modes = readToolPermissionModes(agent);
+        if (requestedSkills != null) {
+            List<String> skills = normalizeSkills(requestedSkills);
+            // #296：显式选中 OFF/APPROVAL 技能明确报错，不静默放行也不静默剔除
+            for (String skill : skills) {
+                if (!com.mywebsite.agent.dto.AgentToolPermissionModes.RUN.equals(
+                        com.mywebsite.agent.dto.AgentToolPermissionModes.modeOf(modes, skill))) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST);
+                }
+            }
+            return skills;
+        }
         if (agent == null || !StringUtils.hasText(agent.getDefaultSkillIds())) {
             return null;
         }
         try {
             List<String> parsed =
                     objectMapper.readValue(agent.getDefaultSkillIds(), new TypeReference<List<String>>() {});
-            List<String> skills = normalizeSkills(parsed);
-            return skills == null || skills.isEmpty() ? null : skills;
+            List<String> skills = com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
+                    normalizeSkills(parsed), modes);
+            return skills.isEmpty() ? null : skills;
         } catch (JsonProcessingException ex) {
             log.warn("agent {} has malformed default_skill_ids, preview treated as no default skills", agentId, ex);
             return null;
+        }
+    }
+
+    private java.util.Map<String, String> readToolPermissionModes(AdminAgentEntity agent) {
+        if (agent == null || !StringUtils.hasText(agent.getToolPermissionModes())) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, String> parsed = objectMapper.readValue(
+                    agent.getToolPermissionModes(),
+                    new TypeReference<java.util.Map<String, String>>() {});
+            return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
+        } catch (JsonProcessingException ex) {
+            return java.util.Map.of();
         }
     }
 

@@ -640,6 +640,7 @@ export default {
     temperaturePlaceholder: '默认',
     temperatureInvalid: '温度必须是 0 到 2 之间的数字，或留空',
     defaultSkills: '默认技能',
+    toolModes: { run: '运行', approval: '需批准', off: '关闭', hint: '三态：关闭不注册；需批准在无批准通道时不放行（正式对话不注册、预览显式选中报错）' },
     defaultSkillsHint: '对话默认挂载；为空时用平台默认集',
     noSkills: '未选择',
     removeSkill: '移除',

@@ -184,6 +184,10 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
         agent.setChainKeyEntryIds(writeJsonOrNull(snapshot.chainKeyEntryIds()));
         agent.setChainCliEntryIds(writeJsonOrNull(snapshot.chainCliEntryIds()));
         agent.setMemoryMode(snapshot.memoryMode());
+        agent.setToolPermissionModes(
+                snapshot.toolPermissionModes().isEmpty()
+                        ? null
+                        : writeJsonMapOrNull(snapshot.toolPermissionModes()));
         if (agentMapper.updateById(agent) == 0) {
             throw new BusinessException(ErrorCode.CONFLICT);
         }
@@ -276,7 +280,8 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                 parseEntryIds(agent.getChainCliEntryIds()),
                 mcp,
                 subscribedBaseIds(agent.getId()),
-                agent.getMemoryMode());
+                agent.getMemoryMode(),
+                parseToolPermissionModes(agent.getToolPermissionModes()));
     }
 
     private List<Long> subscribedBaseIds(long agentId) {
@@ -308,6 +313,31 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
         } catch (JsonProcessingException ex) {
             log.warn("malformed default_skill_ids when publishing; treating as empty", ex);
             return List.of();
+        }
+    }
+
+    private java.util.Map<String, String> parseToolPermissionModes(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, String> parsed =
+                    objectMapper.readValue(raw, new TypeReference<java.util.Map<String, String>>() {});
+            return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
+        } catch (JsonProcessingException ex) {
+            log.warn("tool_permission_modes JSON 损坏，按全 RUN 处理: {}", ex.getMessage());
+            return java.util.Map.of();
+        }
+    }
+
+    private String writeJsonMapOrNull(java.util.Map<String, String> values) {
+        if (values.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(values);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
         }
     }
 
@@ -415,7 +445,8 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                 bundle.chainCliEntryIds(),
                 new AdminAgentMcpSnapshotDto(bundle.mcp().mode(), bundle.mcp().serverNames()),
                 bundle.knowledgeBaseIds(),
-                bundle.memoryMode());
+                bundle.memoryMode(),
+                bundle.toolPermissionModes());
     }
 
     private static String normalizeNote(String note) {

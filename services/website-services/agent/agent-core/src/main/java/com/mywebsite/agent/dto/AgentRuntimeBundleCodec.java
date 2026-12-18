@@ -39,6 +39,9 @@ public final class AgentRuntimeBundleCodec {
     /** 可选根键（V4 BE-2c）：仅非默认值时出现；缺省＝ON。 */
     private static final String MEMORY_MODE_KEY = "memoryMode";
 
+    /** 可选根键（#296）：仅非空（有非 RUN 条目）时出现；缺省＝全 RUN。 */
+    private static final String TOOL_PERMISSION_MODES_KEY = "toolPermissionModes";
+
     private static final java.util.Set<String> MCP_KEYS = java.util.Set.of("mode", "serverNames");
 
     private AgentRuntimeBundleCodec() {}
@@ -78,7 +81,8 @@ public final class AgentRuntimeBundleCodec {
                     longList(root.get("chainCliEntryIds")),
                     new AgentMcpSelection(mode.trim().toUpperCase(java.util.Locale.ROOT), stringList(mcpNode.get("serverNames"))),
                     longList(root.get("knowledgeBaseIds")),
-                    memoryModeOrDefault(root.get(MEMORY_MODE_KEY)));
+                    memoryModeOrDefault(root.get(MEMORY_MODE_KEY)),
+                    toolPermissionModesOrEmpty(root.get(TOOL_PERMISSION_MODES_KEY)));
         } catch (JsonProcessingException | IllegalArgumentException ex) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR);
         }
@@ -114,6 +118,11 @@ public final class AgentRuntimeBundleCodec {
         if (!AgentMemoryModes.ON.equals(bundle.memoryMode())) {
             root.put(MEMORY_MODE_KEY, bundle.memoryMode());
         }
+        if (!bundle.toolPermissionModes().isEmpty()) {
+            ObjectNode modes = CANONICAL.createObjectNode();
+            bundle.toolPermissionModes().forEach(modes::put);
+            root.set(TOOL_PERMISSION_MODES_KEY, modes);
+        }
         return root;
     }
 
@@ -141,13 +150,35 @@ public final class AgentRuntimeBundleCodec {
     }
 
     private static void requireRootKeys(JsonNode root) {
+        java.util.Set<String> expected = new java.util.HashSet<>(ROOT_KEYS);
         if (root.has(MEMORY_MODE_KEY)) {
-            java.util.Set<String> withMemory = new java.util.HashSet<>(ROOT_KEYS);
-            withMemory.add(MEMORY_MODE_KEY);
-            requireExactKeys(root, withMemory, "snapshot");
-        } else {
-            requireExactKeys(root, ROOT_KEYS, "snapshot");
+            expected.add(MEMORY_MODE_KEY);
         }
+        if (root.has(TOOL_PERMISSION_MODES_KEY)) {
+            expected.add(TOOL_PERMISSION_MODES_KEY);
+        }
+        requireExactKeys(root, expected, "snapshot");
+    }
+
+    /** 显式写入的模式必须是闭集成员，否则视为损坏快照。 */
+    private static Map<String, String> toolPermissionModesOrEmpty(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return Map.of();
+        }
+        if (!node.isObject()) {
+            throw new IllegalArgumentException("toolPermissionModes must be object");
+        }
+        Map<String, String> modes = new java.util.LinkedHashMap<>();
+        Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> field = fields.next();
+            String raw = field.getValue().asText();
+            if (!AgentToolPermissionModes.ALL.contains(raw)) {
+                throw new IllegalArgumentException("unknown tool permission mode " + raw);
+            }
+            modes.put(field.getKey(), raw);
+        }
+        return AgentToolPermissionModes.normalize(modes);
     }
 
     /** 显式写入的值必须是闭集成员（含 ON），否则视为损坏快照。 */

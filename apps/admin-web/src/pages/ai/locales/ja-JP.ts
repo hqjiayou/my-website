@@ -655,6 +655,7 @@ export default {
     temperaturePlaceholder: '既定',
     temperatureInvalid: 'temperature は 0 から 2 の数値か、空欄にしてください',
     defaultSkills: '既定スキル',
+    toolModes: { run: '実行', approval: '承認要', off: 'オフ', hint: 'オフは未登録；承認要は承認経路がない間は実行されません' },
     defaultSkillsHint: '対話に既定で付与。空ならプラットフォーム既定セット',
     noSkills: '未選択',
     removeSkill: '削除',

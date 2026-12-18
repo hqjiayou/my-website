@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 public final class AdminAiPromptTemplateDtos {
 
@@ -45,13 +46,23 @@ public final class AdminAiPromptTemplateDtos {
             BigDecimal temperature,
             Long promptTemplateId,
             String promptTemplateName,
-            List<String> defaultSkillIds) {}
+            List<String> defaultSkillIds,
+            // #296 工具三态（只含非 RUN 条目）
+            Map<String, String> toolPermissionModes) {}
 
     /** 本地副本＋自有技能集整表保存：空白 prompt 落 NULL、空技能集落 NULL；不改来源留痕。 */
     public record AdminAgentPromptConfigUpdateRequest(
             @Size(max = 8000) String systemPrompt,
             @DecimalMin("0.0") @DecimalMax("2.0") BigDecimal temperature,
-            List<@Size(max = 128) String> defaultSkillIds) {}
+            List<@Size(max = 128) String> defaultSkillIds,
+            // #296：null=不改三态；空 map=清空（全 RUN）；非法模式值拒绝
+            Map<@Size(max = 128) String, @Size(max = 16) String> toolPermissionModes) {
+
+        public AdminAgentPromptConfigUpdateRequest(
+                String systemPrompt, BigDecimal temperature, List<String> defaultSkillIds) {
+            this(systemPrompt, temperature, defaultSkillIds, null);
+        }
+    }
 
     /** 从模板套用：只拷 prompt 部分并刷新留痕，自有技能集不动。 */
     public record AdminAgentPromptLoadTemplateRequest(@NotNull Long templateId) {}

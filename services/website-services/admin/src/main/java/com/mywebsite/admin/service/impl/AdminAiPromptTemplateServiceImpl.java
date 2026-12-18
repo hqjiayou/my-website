@@ -120,6 +120,9 @@ public class AdminAiPromptTemplateServiceImpl implements AdminAiPromptTemplateSe
         agent.setPromptSystemPrompt(blankToNull(request.systemPrompt()));
         agent.setPromptTemperature(request.temperature());
         agent.setDefaultSkillIds(writeSkillIds(request.defaultSkillIds()));
+        if (request.toolPermissionModes() != null) {
+            agent.setToolPermissionModes(writeToolPermissionModes(request.toolPermissionModes()));
+        }
         int updated = agentMapper.updateById(agent);
         if (updated == 0) {
             throw new BusinessException(ErrorCode.CONFLICT);
@@ -202,7 +205,42 @@ public class AdminAiPromptTemplateServiceImpl implements AdminAiPromptTemplateSe
                 agent.getPromptTemperature(),
                 agent.getPromptTemplateId(),
                 templateName,
-                readSkillIds(agent));
+                readSkillIds(agent),
+                readToolPermissionModes(agent));
+    }
+
+    private java.util.Map<String, String> readToolPermissionModes(AdminAgentEntity agent) {
+        String raw = agent.getToolPermissionModes();
+        if (raw == null || raw.isBlank()) {
+            return java.util.Map.of();
+        }
+        try {
+            java.util.Map<String, String> parsed = objectMapper.readValue(
+                    raw, new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, String>>() {});
+            return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
+        } catch (JsonProcessingException ex) {
+            return java.util.Map.of();
+        }
+    }
+
+    private String writeToolPermissionModes(java.util.Map<String, String> modes) {
+        for (String mode : modes.values()) {
+            if (mode == null
+                    || !com.mywebsite.agent.dto.AgentToolPermissionModes.ALL.contains(
+                            mode.trim().toUpperCase(java.util.Locale.ROOT))) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST);
+            }
+        }
+        java.util.Map<String, String> normalized =
+                com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(modes);
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(normalized);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
+        }
     }
 
     /** 自有集落库形态：JSON 数组文本（原序）；null/空集存 NULL，表示无自有集。 */

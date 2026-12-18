@@ -600,12 +600,14 @@ export interface AiAgentPromptConfig {
   promptTemplateId: number | null
   promptTemplateName: string | null
   defaultSkillIds: string[]
+  toolPermissionModes?: Record<string, string>
 }
 
 export interface AiAgentPromptConfigUpdateInput {
   systemPrompt?: string | null
   temperature?: number | null
   defaultSkillIds?: string[]
+  toolPermissionModes?: Record<string, string>
 }
 
 /** Publish 请求体：仅可选 note；不收配置包（防用 Publish 当 Save）。 */
