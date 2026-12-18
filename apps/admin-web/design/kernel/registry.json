@@ -104,6 +104,12 @@
     },
     "/system/users": {
       "archetype": "list"
+    },
+    "/ai/prompts": {
+      "archetype": "list",
+      "escape": true,
+      "reason": "per-agent prompt panel duplicate of studio config; merge pending test migration",
+      "reviewBy": "2027-03"
     }
   }
 }
