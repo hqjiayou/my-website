@@ -26,7 +26,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * V6 探针台后端化（G10）：探针集整表替换 + 上轮结果落库。
- * 单人规模整表 PUT 足够；权限沿用会话列表读码，不新造权限码。
+ *
+ * <p>#298 UoW-1（§9-4）：读沿用会话列表读码，写改既有 {@code admin:agent:update}
+ * （不新造码）；整表替换带 {@code baseSyncToken} 前置校验，过期返回 409，
+ * 不静默后写覆盖先写。syncToken = 该 Agent 探针行（含逻辑删除行）的最大 id：
+ * 每次替换都会逻辑删除旧行并插入新行，token 必然前进；从未初始化 token=0、
+ * initialized=false，已清空则 initialized=true 且 probes 为空——空集可跨端传播，
+ * 不靠新 Flyway 字段区分。
  */
 @RestController
 @RequestMapping("/api/admin/agents/{agentId}/probes")
@@ -43,7 +49,10 @@ public class AdminAgentProbeController {
             String lastAnswer,
             OffsetDateTime lastRunAt) {}
 
-    public record ProbeReplaceRequest(List<ProbeDto> probes) {}
+    /** probes + 是否曾初始化（区分从未设置与已清空）+ 并发前置 token。 */
+    public record ProbeSetDto(List<ProbeDto> probes, boolean initialized, long syncToken) {}
+
+    public record ProbeReplaceRequest(List<ProbeDto> probes, Long baseSyncToken) {}
 
     private final AdminAgentProbeMapper probeMapper;
 
@@ -54,32 +63,17 @@ public class AdminAgentProbeController {
     @GetMapping
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
     @Operation(summary = "探针集 + 上轮结果")
-    public ResponseEntity<HttpMessageBody<List<ProbeDto>>> list(@PathVariable long agentId) {
-        List<ProbeDto> probes = probeMapper
-                .selectList(new LambdaQueryWrapper<AdminAgentProbeEntity>()
-                        .eq(AdminAgentProbeEntity::getAgentId, agentId)
-                        .orderByAsc(AdminAgentProbeEntity::getSortOrder)
-                        .orderByAsc(AdminAgentProbeEntity::getId))
-                .stream()
-                .map(e -> new ProbeDto(
-                        e.getId(),
-                        e.getQuestion(),
-                        e.getKind(),
-                        e.getExpectContains(),
-                        e.getLastStatus(),
-                        e.getLastAnswer(),
-                        e.getLastRunAt()))
-                .toList();
-        return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, probes));
+    public ResponseEntity<HttpMessageBody<ProbeSetDto>> list(@PathVariable long agentId) {
+        return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, currentSet(agentId)));
     }
 
     @PutMapping
     @Transactional
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
-    @Operation(summary = "整表替换探针集（含上轮结果）")
-    public ResponseEntity<HttpMessageBody<List<ProbeDto>>> replace(
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
+    @Operation(summary = "整表替换探针集（含上轮结果，带 baseSyncToken 前置校验）")
+    public ResponseEntity<HttpMessageBody<ProbeSetDto>> replace(
             @PathVariable long agentId, @RequestBody ProbeReplaceRequest request) {
-        if (request == null || request.probes() == null) {
+        if (request == null || request.probes() == null || request.baseSyncToken() == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST);
         }
         for (ProbeDto probe : request.probes()) {
@@ -87,6 +81,14 @@ public class AdminAgentProbeController {
                     || !("functional".equals(probe.kind()) || "refusal".equals(probe.kind()))) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST);
             }
+        }
+        // 锁 Agent 行串行化同 Agent 的整表替换，token 校验与写入在同一临界区内。
+        if (probeMapper.lockAgentRow(agentId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        long currentToken = probeMapper.maxProbeRowId(agentId);
+        if (request.baseSyncToken() != currentToken) {
+            throw new BusinessException(ErrorCode.CONFLICT);
         }
         probeMapper.delete(new LambdaQueryWrapper<AdminAgentProbeEntity>()
                 .eq(AdminAgentProbeEntity::getAgentId, agentId));
@@ -103,6 +105,30 @@ public class AdminAgentProbeController {
             row.setLastRunAt(probe.lastRunAt() != null ? probe.lastRunAt() : OffsetDateTime.now(ZoneOffset.UTC));
             probeMapper.insert(row);
         }
-        return list(agentId);
+        if (request.probes().isEmpty()) {
+            // 空集也须让 token 前进，否则并发方拿旧 token 能覆盖这次清空。
+            probeMapper.insertTombstone(agentId);
+        }
+        return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, currentSet(agentId)));
+    }
+
+    private ProbeSetDto currentSet(long agentId) {
+        List<ProbeDto> probes = probeMapper
+                .selectList(new LambdaQueryWrapper<AdminAgentProbeEntity>()
+                        .eq(AdminAgentProbeEntity::getAgentId, agentId)
+                        .orderByAsc(AdminAgentProbeEntity::getSortOrder)
+                        .orderByAsc(AdminAgentProbeEntity::getId))
+                .stream()
+                .map(e -> new ProbeDto(
+                        e.getId(),
+                        e.getQuestion(),
+                        e.getKind(),
+                        e.getExpectContains(),
+                        e.getLastStatus(),
+                        e.getLastAnswer(),
+                        e.getLastRunAt()))
+                .toList();
+        long token = probeMapper.maxProbeRowId(agentId);
+        return new ProbeSetDto(probes, token > 0, token);
     }
 }

@@ -111,4 +111,132 @@ test.describe('V6 duty desk inbox', () => {
     await expect(page.locator('[data-agent-pulse]').first()).toBeVisible()
     await expect(page.getByText(/new lesson\(s\) waiting/)).toBeVisible()
   })
+
+  test('dismissed failure event stays dismissed; new failure in same conversation re-enters queue', async ({ page }) => {
+    await loginWithMocks(page)
+    let messageId = 9001
+    await page.route('**/admin/inbox/attention', async (route) => {
+      const now = new Date().toISOString()
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            facts: [
+              { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 1, lastFailedAt: now, pendingLessons: 0 },
+            ],
+            failedRuns: [
+              { agentId: 42, agentName: 'Demo Agent', conversationId: 201, failedTurns: 1, lastFailedAt: now, lastFailedMessageId: messageId },
+            ],
+            fetchedAt: now,
+          },
+        }),
+      })
+    })
+    await page.goto('/inbox')
+    const card = page.locator('[data-attention-card="failed-run"]')
+    await expect(card).toBeVisible()
+    await card.click()
+    await page.keyboard.press('x')
+    await expect(card).toHaveCount(0)
+
+    // 同一事件重載仍被壓住
+    await page.reload()
+    await expect(page.locator('[data-attention-card="failed-run"]')).toHaveCount(0)
+
+    // 同會話新失敗（新消息 id）重新入隊
+    messageId = 9002
+    await page.reload()
+    await expect(page.locator('[data-attention-card="failed-run"]')).toBeVisible()
+  })
+
+  test('failed run card deep-links to conversation trace at failed message', async ({ page }) => {
+    await loginWithMocks(page)
+    const now = new Date().toISOString()
+    await page.route('**/admin/inbox/attention', async (route) => {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            facts: [
+              { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 1, lastFailedAt: now, pendingLessons: 0 },
+            ],
+            failedRuns: [
+              { agentId: 42, agentName: 'Demo Agent', conversationId: 201, failedTurns: 1, lastFailedAt: now, lastFailedMessageId: 9001 },
+            ],
+            fetchedAt: now,
+          },
+        }),
+      })
+    })
+    await page.goto('/inbox')
+    await page.getByRole('button', { name: 'View run' }).click()
+    await expect(page).toHaveURL(/\/agent\/42\/agent\/runs\?id=201&view=trace&messageId=9001$/)
+  })
+
+  test('disabled agent with 24h conversations reports disabled, pulse does not breathe', async ({ page }) => {
+    await loginWithMocks(page)
+    const now = new Date().toISOString()
+    await page.route('**/admin/inbox/attention', async (route) => {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            facts: [
+              { agentId: 42, agentName: 'Demo Agent', status: 'DISABLED', conversations24h: 5, failedTurns24h: 0, lastFailedAt: null, pendingLessons: 0, lastActiveAt: now, liveRevisionNo: 3 },
+            ],
+            failedRuns: [],
+            fetchedAt: now,
+          },
+        }),
+      })
+    })
+    await page.goto('/inbox')
+    const row = page.locator('[data-self-report="42"]')
+    await expect(row).toContainText('Disabled; last active')
+    await expect(row.locator('[data-agent-pulse]')).toHaveAttribute('data-agent-pulse', 'idle')
+    await expect(row.locator('[data-agent-spine]')).toHaveAttribute('data-agent-spine', 'disabled')
+  })
+
+  test('source failure shows unknown self-report, never idle or all-clear', async ({ page }) => {
+    await loginWithMocks(page)
+    // 后端聚合与经验源都失败 -> 降级扇出且 experience 未知
+    await page.route('**/admin/inbox/attention', async (route) => {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 500, message: 'boom', data: null }) })
+    })
+    await page.route('**/admin/ai/experience-lessons**', async (route) => {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 500, message: 'boom', data: null }) })
+    })
+    await page.goto('/inbox')
+    await expect(page.getByText(/Status unknown/).first()).toBeVisible()
+    await expect(page.getByText('No conversation activity in the last 24 hours.')).toHaveCount(0)
+  })
+
+  test('stale fetchedAt shows as-of time from server', async ({ page }) => {
+    await loginWithMocks(page)
+    const stale = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    await page.route('**/admin/inbox/attention', async (route) => {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            facts: [
+              { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 0, failedTurns24h: 0, lastFailedAt: null, pendingLessons: 0, lastActiveAt: null, liveRevisionNo: 3 },
+            ],
+            failedRuns: [],
+            fetchedAt: stale,
+          },
+        }),
+      })
+    })
+    await page.goto('/inbox')
+    await expect(page.locator('[data-self-report="42"]')).toContainText('Data as of')
+  })
 })

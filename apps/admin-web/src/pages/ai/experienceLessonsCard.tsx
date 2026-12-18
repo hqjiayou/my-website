@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ChevronDown, ChevronRight, Inbox, RefreshCw, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -49,6 +50,11 @@ export function ExperienceLessonsCard() {
   const canUpdate = useHasPermission(PERMISSION_CODES.aiRuntimeConfigUpdate)
   const [status, setStatus] = useState<AiExperienceLessonStatus>('PENDING')
   const [expandedId, setExpandedId] = useState<number | null>(null)
+  // 深鏈定位（#298 UoW-2）：Inbox 經驗卡帶 ?lesson=<id>，自動展開並捲到該條。
+  const [searchParams] = useSearchParams()
+  const lessonParam = Number(searchParams.get('lesson')) || null
+  const lessonRef = useRef<HTMLLIElement>(null)
+  const effectiveExpandedId = expandedId ?? lessonParam
 
   const listQuery = useQuery({
     queryKey: ['ai', 'experience-lessons', status],
@@ -121,10 +127,12 @@ export function ExperienceLessonsCard() {
           {items.map((item) => (
             <LessonRow
               key={item.id}
+              rowRef={item.id === lessonParam ? lessonRef : undefined}
+              highlighted={item.id === lessonParam}
               item={item}
-              expanded={expandedId === item.id}
+              expanded={effectiveExpandedId === item.id}
               canUpdate={canUpdate}
-              onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
+              onToggle={() => setExpandedId(effectiveExpandedId === item.id ? null : item.id)}
               onChanged={invalidateAll}
             />
           ))}
@@ -150,13 +158,20 @@ function LessonRow({
   canUpdate,
   onToggle,
   onChanged,
+  rowRef,
+  highlighted,
 }: {
   item: AiExperienceLessonListItem
   expanded: boolean
   canUpdate: boolean
   onToggle: () => void
   onChanged: () => void
+  rowRef?: React.RefObject<HTMLLIElement | null>
+  highlighted?: boolean
 }) {
+  useEffect(() => {
+    if (highlighted) rowRef?.current?.scrollIntoView({ block: 'center' })
+  }, [highlighted, rowRef])
   const { t } = useTranslation('aiAdmin')
   const statusLabel: Record<AiExperienceLessonStatus, string> = {
     PENDING: t('settings.experience.tab.PENDING'),
@@ -165,7 +180,12 @@ function LessonRow({
     DISABLED: t('settings.experience.tab.DISABLED'),
   }
   return (
-    <li className="rounded-lg border border-admin px-3 py-2.5">
+    <li
+      ref={rowRef}
+      data-lesson-id={item.id}
+      data-highlighted={highlighted || undefined}
+      className={`rounded-lg border px-3 py-2.5 ${highlighted ? 'border-v5-accent shadow-[0_0_0_1px_var(--v5-accent)]' : 'border-admin'}`}
+    >
       <div className="flex items-start gap-2">
         <button
           type="button"

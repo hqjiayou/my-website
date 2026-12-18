@@ -298,6 +298,11 @@ export default {
       publishRegressBody: 'These probes passed last run and fail now: {{list}}. Publishing goes live immediately.',
       answer: 'This run',
       prevAnswer: 'Last run',
+      syncFailed: 'Probe save failed (local copy is out of sync with the server): {{message}}',
+      syncConflict: 'Probes changed elsewhere; local edits are not synced. Retry overwrites the server with the local set.',
+      syncLoadFailed: 'Not yet aligned with the server; local edits are not synced.',
+      syncLoadFailedDetail: 'Failed to load probes; local and server copies may differ: {{message}}',
+      syncRetry: 'Retry sync',
     },
     playground: {
       title: 'Playground',

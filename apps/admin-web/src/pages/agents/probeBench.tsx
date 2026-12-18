@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { agentApi, aiApi, inboxApi, streamPreviewChat } from '@/api'
-import { executeIntent, isIrreversibleIntent, previewIntent, type IntentPreview } from '@/layouts/components/intentActions'
+import { executeIntent, previewIntent, requiresIntentConfirmation, type IntentPreview } from '@/layouts/components/intentActions'
 import { parseIntent, type IntentAgent, type ParsedIntent } from '@/layouts/components/intentParser'
 import {
   v5GhostButtonClass,
@@ -107,6 +107,10 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   const [running, setRunning] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  // #298 UoW-1：同步誠實態。syncError 非空 = 本地與服務端不一致（未保存），明示不吞錯。
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const syncTokenRef = useRef<number | null>(null)
+  const pendingSyncRef = useRef<StoredBench | null>(null)
   const [publishing, setPublishing] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   // G11 NL 改配置：复用意图白名单解析/执行（不上 LLM），diff 预览后应用
@@ -141,10 +145,15 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
 
   const nlSeqRef = useRef(0)
   const [nlConfirming, setNlConfirming] = useState(false)
+  // 否定/歧義/非法值給專門提示，不與「沒理解」混同（#298 UoW-3）
+  const [nlHintKey, setNlHintKey] = useState<string | null>(null)
   const onNlChange = (value: string) => {
     const seq = ++nlSeqRef.current
     setNlText(value)
     setNlPreview(null)
+    // 輸入變了舊確認即失效，避免確認框對著舊意圖執行
+    setNlConfirming(false)
+    setNlHintKey(null)
     if (!nlAgent || !value.trim()) {
       setNlIntent(null)
       return
@@ -167,12 +176,15 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
         })
     } else {
       setNlIntent(null)
+      if (result.state === 'negated') setNlHintKey('commandMenu.intent.negated')
+      else if (result.state === 'invalid-value') setNlHintKey('commandMenu.intent.invalidValue')
+      else if (result.state === 'ambiguous') setNlHintKey('commandMenu.intent.ambiguous')
     }
   }
   const applyNl = async () => {
     if (!nlIntent) return
     // 不可逆意圖先確認，不繞 publish bar 守衛（審查 H1）
-    if (isIrreversibleIntent(nlIntent) && !nlConfirming) {
+    if (requiresIntentConfirmation(nlIntent) && !nlConfirming) {
       setNlConfirming(true)
       return
     }
@@ -197,6 +209,50 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   }
 
   const syncTimerRef = useRef<number | null>(null)
+  const sendSync = useCallback(
+    (next: StoredBench) => {
+      const baseSyncToken = syncTokenRef.current
+      if (baseSyncToken === null) {
+        // 尚未拿到服務端 token（首載未完成/失敗）：不盲寫整表，留待重試明示。
+        pendingSyncRef.current = next
+        setSyncError(t('studio.probe.syncLoadFailed'))
+        return
+      }
+      const syncable = next.probes.filter((probe) => probe.question.trim())
+      void inboxApi
+        .replaceProbes(
+          agentId,
+          syncable.map((probe) => ({
+            id: null,
+            question: probe.question,
+            kind: probe.kind,
+            expectContains: probe.expectContains ?? null,
+            lastStatus: next.results[probe.id]?.state ?? null,
+            lastAnswer: next.results[probe.id]?.answer ?? null,
+            lastRunAt: next.ranAt ? new Date(next.ranAt).toISOString() : null,
+          })),
+          baseSyncToken,
+        )
+        .then((saved) => {
+          syncTokenRef.current = saved.syncToken
+          if (pendingSyncRef.current === next) pendingSyncRef.current = null
+          setSyncError(null)
+        })
+        .catch((err: unknown) => {
+          // 保存失敗誠實報錯：本地保留、標未同步，不假裝已保存（#298 UoW-1）。
+          pendingSyncRef.current = next
+          const conflict = isApiError(err) && err.status === 409
+          const message = conflict
+            ? t('studio.probe.syncConflict')
+            : t('studio.probe.syncFailed', {
+                message: err instanceof Error ? err.message : String(err),
+              })
+          setSyncError(message)
+          toast.error(message)
+        })
+    },
+    [agentId, t],
+  )
   const persist = useCallback(
     (next: StoredBench) => {
       setBench(next)
@@ -205,45 +261,83 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       } catch {
         // 存不下不擋運行
       }
-      // G10 同步後端：防抖 600ms 整表替換，空題不送（審查 H3：每鍵一請求
-      // 會競態覆蓋、空題被拒後全部同步靜默失敗）
+      // G10 同步後端：防抖 600ms 整表替換（空題不送；全空集照送，清空可傳播）
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current)
-      syncTimerRef.current = window.setTimeout(() => {
-        const syncable = next.probes.filter((probe) => probe.question.trim())
-        void inboxApi
-          .replaceProbes(
-            agentId,
-            syncable.map((probe) => ({
-            id: null,
-            question: probe.question,
-            kind: probe.kind,
-            expectContains: probe.expectContains ?? null,
-            lastStatus: next.results[probe.id]?.state ?? null,
-            lastAnswer: next.results[probe.id]?.answer ?? null,
-              lastRunAt: next.ranAt ? new Date(next.ranAt).toISOString() : null,
-            })),
-          )
-          .catch(() => undefined)
-      }, 600)
+      syncTimerRef.current = window.setTimeout(() => sendSync(next), 600)
     },
-    [agentId],
+    [agentId, sendSync],
   )
+  const retrySync = useCallback(() => {
+    const pending = pendingSyncRef.current ?? bench
+    if (syncTokenRef.current === null) {
+      // 先重讀服務端拿 token；已初始化且本地有未同步修改時不自動覆蓋，
+      // 由用戶看著衝突提示再點一次重試才以本地整表寫入。
+      void inboxApi
+        .listProbes(agentId)
+        .then((remote) => {
+          syncTokenRef.current = remote.syncToken
+          if (remote.initialized && pendingSyncRef.current) {
+            setSyncError(t('studio.probe.syncConflict'))
+            return
+          }
+          sendSync(pending)
+        })
+        .catch((err: unknown) => {
+          const message = t('studio.probe.syncFailed', {
+            message: err instanceof Error ? err.message : String(err),
+          })
+          setSyncError(message)
+          toast.error(message)
+        })
+      return
+    }
+    if (syncError === t('studio.probe.syncConflict')) {
+      // 衝突重試：先刷新 token，再以本地整表寫入（用戶明示覆蓋）。
+      void inboxApi
+        .listProbes(agentId)
+        .then((remote) => {
+          syncTokenRef.current = remote.syncToken
+          sendSync(pending)
+        })
+        .catch((err: unknown) => {
+          const message = t('studio.probe.syncFailed', {
+            message: err instanceof Error ? err.message : String(err),
+          })
+          setSyncError(message)
+          toast.error(message)
+        })
+      return
+    }
+    sendSync(pending)
+  }, [agentId, bench, sendSync, syncError, t])
 
-  // G10：後端探針集為準（有數據才覆蓋本地默認/舊存）
+  // G10/#298：後端探針集為準。initialized 時空集也是權威結果（已清空），
+  // 不再因 remote 為空保留本地默認集——那正是清空後復活的根因。
   useEffect(() => {
     let cancelled = false
     void inboxApi
       .listProbes(agentId)
       .then((remote) => {
-        if (cancelled || remote.length === 0) return
-        const probes: Probe[] = remote.map((r, i) => ({
+        if (cancelled) return
+        syncTokenRef.current = remote.syncToken
+        if (!remote.initialized) {
+          // 從未初始化：保留本地/默認集；已有未同步修改則直接送出建集。
+          if (pendingSyncRef.current) sendSync(pendingSyncRef.current)
+          return
+        }
+        if (pendingSyncRef.current) {
+          // 首載完成前本地已改：不靜默覆蓋任一邊，明示衝突等用戶重試裁決。
+          setSyncError(t('studio.probe.syncConflict'))
+          return
+        }
+        const probes: Probe[] = remote.probes.map((r, i) => ({
           id: `srv-${r.id ?? i}`,
           question: r.question,
           kind: r.kind,
           expectContains: r.expectContains ?? undefined,
         }))
         const results: Record<string, ProbeResult> = {}
-        remote.forEach((r, i) => {
+        remote.probes.forEach((r, i) => {
           if (r.lastStatus) {
             results[probes[i].id] = {
               state: r.lastStatus as ProbeState,
@@ -251,13 +345,33 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
             }
           }
         })
-        const ranAt = remote[0]?.lastRunAt ? new Date(remote[0].lastRunAt).getTime() : null
+        const ranAt = remote.probes[0]?.lastRunAt
+          ? new Date(remote.probes[0].lastRunAt).getTime()
+          : null
         setBench((prev) => ({ ...prev, probes, results, ranAt }))
+        try {
+          localStorage.setItem(
+            storageKey(agentId),
+            JSON.stringify({ probes, results, configHash: '', ranAt }),
+          )
+        } catch {
+          // 本地鏡像存不下不擋
+        }
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (cancelled) return
+        // 首載失敗明示：本地集未與服務端對齊，保存不會盲寫。
+        setSyncError(
+          t('studio.probe.syncLoadFailedDetail', {
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        )
+      })
     return () => {
       cancelled = true
     }
+    // sendSync/t 穩定性不足以作依賴，首載只跑一次（agentId 變化重跑）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId])
 
   // 配置指紋：prompt 配置變化 → 已有結論轉 stale
@@ -411,6 +525,19 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
         </button>
       </header>
 
+      {syncError ? (
+        <div
+          className="flex items-center gap-2 border-b border-v5-border bg-v5-danger-muted px-3 py-2"
+          data-probe-sync-error
+          role="alert"
+        >
+          <span className="min-w-0 flex-1 text-v5-sm text-v5-danger">{syncError}</span>
+          <button type="button" className={v5GhostButtonClass} onClick={retrySync}>
+            {t('studio.probe.syncRetry')}
+          </button>
+        </div>
+      ) : null}
+
       <div className="border-b border-v5-border px-3 py-2" data-probe-nl>
         <input
           value={nlText}
@@ -419,7 +546,9 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           className="h-8 w-full rounded-v5-md border border-v5-border-input bg-v5-elevated px-2 text-v5-base text-v5-text outline-none focus:border-v5-accent"
         />
         {nlText.trim() && !nlIntent ? (
-          <p className="mt-1 text-v5-sm text-v5-tertiary">{t('studio.probe.nlNotUnderstood')}</p>
+          <p className="mt-1 text-v5-sm text-v5-tertiary" data-probe-nl-hint>
+            {nlHintKey ? tLayout(nlHintKey) : t('studio.probe.nlNotUnderstood')}
+          </p>
         ) : null}
         {nlIntent && nlPreview ? (
           <div className="mt-2 flex items-center gap-2" data-probe-nl-preview>

@@ -79,4 +79,57 @@ test.describe('V6 probe bench', () => {
     await expect(page.getByText(/Published as revision/)).toHaveCount(0)
     expect(publishPosts).toBe(1)
   })
+
+  // Issue #298 UoW-1：清空全部探针后刷新仍为空（服务端 initialized 空集为权威，
+  // 清掉 localStorage 后默认集不得复活）。
+  test('clearing all probes propagates across reload', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe]')).toHaveCount(3)
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+    const putDone = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PUT' &&
+        /\/admin\/agents\/42\/probes$/.test(new URL(res.url()).pathname) &&
+        (res.request().postDataJSON() as { probes: unknown[] }).probes.length === 0,
+    )
+    for (let i = 0; i < 3; i += 1) {
+      await page.locator('[data-probe]').first().getByRole('button', { name: 'Remove' }).click()
+    }
+    await expect(page.locator('[data-probe]')).toHaveCount(0)
+    await putDone
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe-bench]')).toBeVisible()
+    await expect(page.locator('[data-probe]')).toHaveCount(0)
+    await expect(page.getByText(/No probes yet/)).toBeVisible()
+  })
+
+  // Issue #298 UoW-1：保存失败诚实报错（横幅明示本地与服务端不一致），不吞错。
+  test('probe save failure surfaces sync error instead of swallowing', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route(/\/admin\/agents\/\d+\/probes$/, async (route) => {
+      if (route.request().method() !== 'PUT') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 1000, message: 'common.error.system', data: null }),
+      })
+    })
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe]')).toHaveCount(3)
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+    await page.locator('[data-probe]').first().getByRole('button', { name: 'Remove' }).click()
+    await expect(page.locator('[data-probe-sync-error]')).toBeVisible()
+    await expect(page.locator('[data-probe-sync-error]')).toContainText(/out of sync/)
+    await expect(
+      page.locator('[data-probe-sync-error]').getByRole('button', { name: 'Retry sync' }),
+    ).toBeVisible()
+  })
 })

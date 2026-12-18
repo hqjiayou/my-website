@@ -15,6 +15,7 @@
     "test:route-permissions": "node --experimental-strip-types scripts/check-route-permissions.ts",
     "test:prompt-workspace": "node --experimental-strip-types scripts/check-prompt-workspace.ts",
     "test:chart-palette": "node --experimental-strip-types scripts/check-chart-palette.ts",
+    "test:self-report": "node --experimental-strip-types scripts/check-self-report.ts",
     "design:gen": "node design/codegen/gen-tokens.mjs",
     "design:check": "node design/codegen/gen-tokens.mjs --check",
     "test:design": "node scripts/check-design-tokens.mjs && node scripts/design.mjs check",

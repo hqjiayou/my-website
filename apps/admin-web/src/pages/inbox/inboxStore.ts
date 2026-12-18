@@ -9,6 +9,8 @@ interface DismissedEntry {
   id: string
   /** 到期时间戳；0 = 永久忽略。 */
   until: number
+  /** 已成功同步到后端；同步对账时后端已删的 synced 条目本地一并移除（#298 UoW-2）。 */
+  synced?: boolean
 }
 
 function load(): DismissedEntry[] {
@@ -42,6 +44,14 @@ export function dismissItem(id: string, snoozeDays = 0) {
   save(entries)
   void inboxApi
     .upsertDisposition(id, until > 0 ? new Date(until).toISOString() : null)
+    .then(() => {
+      const cur = load()
+      const entry = cur.find((e) => e.id === id && e.until === until)
+      if (entry) {
+        entry.synced = true
+        save(cur)
+      }
+    })
     .catch(() => undefined)
 }
 
@@ -55,10 +65,12 @@ export async function syncDispositionsFromBackend(): Promise<void> {
   try {
     const remote = await inboxApi.listDispositions()
     const now = Date.now()
-    const merged = new Map(load().map((e) => [e.id, e]))
+    // 只进不出修复（#298 UoW-2）：未同步的本地处置保留待同步；
+    // 已同步但后端已不存在（他端 undo）→ 本地移除，删除能传播。
+    const merged = new Map(load().filter((e) => !e.synced).map((e) => [e.id, e]))
     for (const d of remote) {
       const until = d.dismissedUntil ? new Date(d.dismissedUntil).getTime() : 0
-      if (until === 0 || until > now) merged.set(d.itemKey, { id: d.itemKey, until })
+      if (until === 0 || until > now) merged.set(d.itemKey, { id: d.itemKey, until, synced: true })
     }
     save([...merged.values()])
   } catch {

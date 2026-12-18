@@ -87,14 +87,24 @@ export function InboxPage() {
       if (disposingId) return
       if (item.kind === 'failed-run') {
         if (action === 'primary' && item.agentId != null) {
-          navigate(ROUTES.apps.agentRuns(item.agentId))
+          // 精確深鏈（#298 UoW-2）：直達會話 + 失敗輪次 Trace；返回靠歷史棧保留隊列狀態。
+          const qs = new URLSearchParams()
+          if (item.conversationId != null) qs.set('id', String(item.conversationId))
+          qs.set('view', 'trace')
+          if (item.failedMessageId != null) qs.set('messageId', String(item.failedMessageId))
+          navigate(`${ROUTES.apps.agentRuns(item.agentId)}?${qs.toString()}`)
         } else {
           localDismiss(item)
         }
         return
       }
       if (item.kind === 'eval-regression') {
-        if (action === 'primary') navigate(ROUTES.ai.harnessLab)
+        if (action === 'primary')
+          navigate(
+            item.reportName
+              ? `${ROUTES.ai.harnessLab}?report=${encodeURIComponent(item.reportName)}`
+              : ROUTES.ai.harnessLab,
+          )
         else localDismiss(item, 7)
         return
       }

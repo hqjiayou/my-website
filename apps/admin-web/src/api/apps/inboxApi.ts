@@ -14,6 +14,8 @@ export interface InboxAgentFacts {
   failedTurns24h: number
   lastFailedAt: string | null
   pendingLessons: number
+  lastActiveAt: string | null
+  liveRevisionNo: number | null
 }
 
 export interface InboxFailedRun {
@@ -22,6 +24,8 @@ export interface InboxFailedRun {
   conversationId: number
   failedTurns: number
   lastFailedAt: string
+  /** 最新失敗輪次消息 id：失敗事件標識 + 精確深鏈（#298 UoW-2）；舊後端缺省。 */
+  lastFailedMessageId?: number | null
 }
 
 export interface InboxAttention {
@@ -45,17 +49,29 @@ export interface AgentProbeDto {
   lastRunAt: string | null
 }
 
+export interface AgentProbeSet {
+  probes: AgentProbeDto[]
+  /** 是否曾初始化：false=从未设置（可用默认集），true 且 probes 空=已清空（不得复活默认集）。 */
+  initialized: boolean
+  /** 并发前置 token：整表替换须带 baseSyncToken，过期服务端 409。 */
+  syncToken: number
+}
+
 export const inboxApi = {
-  listProbes(agentId: number): Promise<AgentProbeDto[]> {
+  listProbes(agentId: number): Promise<AgentProbeSet> {
     return httpClient
-      .get<HttpMessageBody<AgentProbeDto[]>>(`/admin/agents/${agentId}/probes`)
+      .get<HttpMessageBody<AgentProbeSet>>(`/admin/agents/${agentId}/probes`)
       .then(unwrapData)
   },
-  replaceProbes(agentId: number, probes: AgentProbeDto[]): Promise<AgentProbeDto[]> {
+  replaceProbes(
+    agentId: number,
+    probes: AgentProbeDto[],
+    baseSyncToken: number,
+  ): Promise<AgentProbeSet> {
     return httpClient
-      .put<HttpMessageBody<AgentProbeDto[]>, { probes: AgentProbeDto[] }>(
+      .put<HttpMessageBody<AgentProbeSet>, { probes: AgentProbeDto[]; baseSyncToken: number }>(
         `/admin/agents/${agentId}/probes`,
-        { probes },
+        { probes, baseSyncToken },
       )
       .then(unwrapData)
   },

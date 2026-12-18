@@ -294,20 +294,27 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
               {[...inboxQuery.data.facts]
                 .sort((a, b) => {
                   const rank = (f: typeof a) =>
-                    f.failedTurns24h > 0 ? 0 : f.pendingLessons > 0 ? 1 : f.conversations24h > 0 ? 2 : 3
+                    f.status === 'DISABLED'
+                      ? 4
+                      : f.failedTurns24h > 0
+                        ? 0
+                        : f.pendingLessons > 0
+                          ? 1
+                          : f.conversations24h > 0
+                            ? 2
+                            : 3
                   return rank(a) - rank(b)
                 })
                 .slice(0, 8)
                 .map((facts) => {
                   const report = buildSelfReport(facts)
+                  // 无实时运行证据不呼吸（#298 UoW-4）。
                   const pulse =
                     report.tone === 'blocked'
                       ? 'blocked'
                       : report.tone === 'attention'
                         ? 'awaiting'
-                        : report.tone === 'ok'
-                          ? 'running'
-                          : 'idle'
+                        : 'idle'
                   return (
                     <NavLink
                       key={facts.agentId}
@@ -317,7 +324,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
                     >
                       <AgentSpine
                         agentId={facts.agentId}
-                        state={report.tone === 'blocked' ? 'blocked' : 'live'}
+                        state={report.tone === 'blocked' ? 'blocked' : report.tone === 'disabled' ? 'disabled' : report.key === 'report.unpublished' ? 'draft' : 'live'}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">

@@ -43,6 +43,12 @@ export type IntentParseResult =
   | { state: 'parsed'; intent: ParsedIntent }
   | { state: 'missing-agent'; verb: string; candidates: IntentAgent[] }
   | { state: 'missing-value'; verb: string; agent: IntentAgent }
+  /** 否定句（#298 UoW-3）：識別到否定+動作，一律不解析為該動作。 */
+  | { state: 'negated' }
+  /** 歧義（多同名 preset / 多條經驗命中）：列候選要求澄清，不取第一個。token 為澄清後綴（#id）。 */
+  | { state: 'ambiguous'; candidates: { label: string; token: string }[] }
+  /** 數值非法（負數/科學計數/超範圍/畸形）：報錯，不靜默修正。 */
+  | { state: 'invalid-value'; verb: string; agent: IntentAgent }
   | { state: 'not-understood' }
   | { state: 'none' }
 
@@ -56,6 +62,18 @@ const VERBS = {
   failedRuns: /(失败|失敗|failed).*(运行|運行|run)|(运行|運行|run).*(失败|失敗|failed)/i,
   reembed: /重新嵌入|重嵌入|re-?embed/i,
   chain: /模型链|模型鏈|链预设|鏈預設|chain/i,
+}
+
+/** 否定式（中英常見 + 日語）：命中且句中有白名單動作詞時整句拒絕（#298 UoW-3）。
+ *  「別」只在緊跟動作詞時算否定，避免「別名」誤傷；「拒絕+發布」是對發布的否定，
+ *  但單獨「拒絕經驗」是駁回動作本身，不在此列。 */
+const NEGATION =
+  /不要|请勿|請勿|勿|禁止|不许|不准|不得|不能|不可以|取消|撤销|撤銷|别(?=发布|發布|批准|通过|通過|驳回|駁回|拒绝|拒絕|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入|改|调|調|设|設|换|換|用)|別(?=发布|發布|批准|通过|通過|驳回|駁回|拒绝|拒絕|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入|改|调|調|设|設|换|換|用)|(?:拒绝|拒絕)(?=发布|發布|批准|通过|通過|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入)|しないで|やめて|キャンセル/i
+const NEGATION_EN =
+  /\b(?:do not|don't|dont|never|no longer|cancel|stop)\b[^.!?]{0,24}\b(?:publish|approve|reject|disable|pause|enable|resume|re-?embed|set|change|apply)\b|\bnot\s+(?:publish|approve|reject|disable|pause|enable|resume)\b/i
+
+function hasActionVerb(query: string): boolean {
+  return Object.values(VERBS).some((re) => re.test(query))
 }
 
 function matchAgents(query: string, agents: IntentAgent[]): IntentAgent[] {
@@ -85,6 +103,11 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
   const query = rawQuery.trim()
   if (!query) return { state: 'none' }
 
+  // 否定句先行（#298 UoW-3）：「不要發布」絕不解析成發布；提示改肯定句或手動操作。
+  if (hasActionVerb(query) && (NEGATION.test(query) || NEGATION_EN.test(query))) {
+    return { state: 'negated' }
+  }
+
   if (VERBS.reembed.test(query)) {
     return { state: 'parsed', intent: { kind: 'reembed' } }
   }
@@ -103,10 +126,24 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
     // 取溫度關鍵詞之後的數字，避免 Agent 名裡的數字誤命中（審查 M5）
     const kw = query.search(VERBS.temperature)
     const tail = kw >= 0 ? query.slice(kw) : query
-    const num = tail.match(/(\d+(?:\.\d+)?)/)
-    const value = num ? Number(num[1]) : NaN
-    if (!num || Number.isNaN(value) || value < 0 || value > 2) {
+    // 嚴格校驗（#298 UoW-3）：先抓第一個「數字樣」token 連同符號/指數，
+    // 負數、科學計數、畸形（0.3.5）、超範圍一律報錯，不吞負號、不截斷修正。
+    const token = tail.match(/[-\u2212\uFF0D+]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\.\d+/)
+    if (!token) {
       return { state: 'missing-value', verb: 'temperature', agent: found.agent }
+    }
+    const raw = token[0]
+    const rest = tail.slice((token.index ?? 0) + raw.length)
+    if (
+      /^[-\u2212\uFF0D]/.test(raw) ||
+      /[eE]/.test(raw) ||
+      /^\.\d/.test(rest)
+    ) {
+      return { state: 'invalid-value', verb: 'temperature', agent: found.agent }
+    }
+    const value = Number(raw)
+    if (Number.isNaN(value) || value < 0 || value > 2) {
+      return { state: 'invalid-value', verb: 'temperature', agent: found.agent }
     }
     return { state: 'parsed', intent: { kind: 'temperature', agent: found.agent, value } }
   }
@@ -118,10 +155,22 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
     }
     const action = VERBS.reject.test(query) ? 'reject' : 'approve'
     const q = query.toLowerCase()
+    // 澄清後綴 #id 精確指定（歧義候選點選後追加）
+    const idToken = query.match(/#(\d+)/)
+    const byId = idToken
+      ? ctx.pendingLessons.find((l) => l.id === Number(idToken[1]))
+      : undefined
+    if (byId) return { state: 'parsed', intent: { kind: 'lesson', lesson: byId, action } }
     const hits = ctx.pendingLessons.filter(
       (l) => q.includes(l.title.toLowerCase()) || titleKeywordHit(q, l.title),
     )
-    // 多條命中不猜第一條
+    // 多條命中不猜第一條：列候選要求澄清（#298 UoW-3）
+    if (hits.length > 1) {
+      return {
+        state: 'ambiguous',
+        candidates: hits.map((l) => ({ label: `${l.title} (#${l.id})`, token: `#${l.id}` })),
+      }
+    }
     const lesson = hits.length === 1 ? hits[0] : undefined
     if (lesson) return { state: 'parsed', intent: { kind: 'lesson', lesson, action } }
     if (/经验|經驗|lesson/i.test(query)) return { state: 'not-understood' }
@@ -131,8 +180,26 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
 
   if (VERBS.chain.test(query)) {
     const q = query.toLowerCase()
-    const preset = ctx.presets.find((p) => q.includes(p.name.toLowerCase()))
-    if (!preset) return { state: 'not-understood' }
+    // 澄清後綴 #id 精確指定；同名多個不取第一個（#298 UoW-3）。
+    // 名稱互為子串時取最長名命中（確定性），同長多個才算歧義。
+    const idToken = query.match(/#(\d+)/)
+    let preset = idToken ? ctx.presets.find((p) => p.id === Number(idToken[1])) : undefined
+    if (!preset) {
+      const hits = ctx.presets.filter((p) => q.includes(p.name.toLowerCase()))
+      if (hits.length === 0) return { state: 'not-understood' }
+      const longest = Math.max(...hits.map((p) => p.name.length))
+      const top = hits.filter((p) => p.name.length === longest)
+      if (top.length > 1) {
+        return {
+          state: 'ambiguous',
+          candidates: top.map((p) => ({
+            label: `${p.name} (#${p.id} · ${p.entryIds.length})`,
+            token: `#${p.id}`,
+          })),
+        }
+      }
+      preset = top[0]
+    }
     const found = needAgent('chain', query, ctx)
     if ('result' in found) return found.result
     const mode = /\bcli\b/i.test(query) ? 'CLI' : 'KEY'

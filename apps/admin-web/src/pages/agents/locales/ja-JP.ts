@@ -297,6 +297,11 @@ export default {
       publishRegressBody: '前回合格・今回不合格：{{list}}。公開は即時反映されます。',
       answer: '今回の回答',
       prevAnswer: '前回の回答',
+      syncFailed: 'プローブの保存に失敗しました（ローカルとサーバーが不一致・未同期）：{{message}}',
+      syncConflict: 'プローブが他所で変更されています。ローカルの変更は未同期です。再試行するとローカルで上書きします。',
+      syncLoadFailed: 'サーバーと未同期のため、ローカルの変更は保存されていません。',
+      syncLoadFailedDetail: 'プローブの読み込みに失敗しました。ローカルとサーバーが異なる可能性があります：{{message}}',
+      syncRetry: '同期を再試行',
     },
     playground: {
       title: 'プレイグラウンド',

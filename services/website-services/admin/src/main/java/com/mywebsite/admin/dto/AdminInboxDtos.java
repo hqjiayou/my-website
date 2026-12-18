@@ -15,10 +15,18 @@ public final class AdminInboxDtos {
             long conversations24h,
             long failedTurns24h,
             OffsetDateTime lastFailedAt,
-            long pendingLessons) {}
+            long pendingLessons,
+            OffsetDateTime lastActiveAt,
+            Integer liveRevisionNo) {}
 
+    /** lastFailedMessageId：最新失敗輪次的消息 id，作失敗事件標識與精確深鏈（#298 UoW-2）。 */
     public record FailedRunDto(
-            long agentId, String agentName, long conversationId, long failedTurns, OffsetDateTime lastFailedAt) {}
+            long agentId,
+            String agentName,
+            long conversationId,
+            long failedTurns,
+            OffsetDateTime lastFailedAt,
+            Long lastFailedMessageId) {}
 
     public record InboxAttentionDto(
             List<AgentFactsDto> facts, List<FailedRunDto> failedRuns, OffsetDateTime fetchedAt) {}

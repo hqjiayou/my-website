@@ -24,7 +24,7 @@ import { buildSidebarEntries } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
 
 import { COMMAND_MENU_OPEN_EVENT } from './commandMenuEvents'
-import { executeIntent, previewIntent, isIrreversibleIntent } from './intentActions'
+import { executeIntent, previewIntent, requiresIntentConfirmation } from './intentActions'
 import { parseIntent, type ParsedIntent } from './intentParser'
 
 interface CommandItem {
@@ -264,7 +264,10 @@ export function CommandMenu() {
 
   const requestExecute = () => {
     if (!intent) return
-    if (isIrreversibleIntent(intent) || previewQuery.data?.irreversible) {
+    // 預覽未回來/失敗時不執行（#298 UoW-3）：Enter 不得繞過 diff 預覽直執行，
+    // 執行按鈕同口徑禁用；不可逆/批准類 Enter 只開確認框，確認需顯式點擊。
+    if (!previewQuery.data) return
+    if (requiresIntentConfirmation(intent) || previewQuery.data.irreversible) {
       setConfirming(true)
       return
     }
@@ -342,7 +345,7 @@ export function CommandMenu() {
                 <button
                   type="button"
                   className={v5PrimaryButtonClass}
-                  disabled={executing || previewQuery.isPending}
+                  disabled={executing || !previewQuery.data}
                   onClick={requestExecute}
                 >
                   {t('commandMenu.intent.execute')}
@@ -376,6 +379,30 @@ export function CommandMenu() {
           <p className="border-b border-v5-border px-3 py-2.5 text-v5-sm text-v5-secondary" data-intent-missing>
             {t('commandMenu.intent.missingValue')}
           </p>
+        ) : parse.state === 'negated' ? (
+          <p className="border-b border-v5-border px-3 py-2.5 text-v5-sm text-v5-secondary" data-intent-negated>
+            {t('commandMenu.intent.negated')}
+          </p>
+        ) : parse.state === 'invalid-value' ? (
+          <p className="border-b border-v5-border px-3 py-2.5 text-v5-sm text-v5-secondary" data-intent-invalid>
+            {t('commandMenu.intent.invalidValue')}
+          </p>
+        ) : parse.state === 'ambiguous' ? (
+          <section className="border-b border-v5-border px-3 py-2.5" data-intent-ambiguous>
+            <p className="pb-1.5 text-v5-sm text-v5-secondary">{t('commandMenu.intent.ambiguous')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {parse.candidates.map((c) => (
+                <button
+                  key={c.token}
+                  type="button"
+                  className={v5GhostButtonClass}
+                  onClick={() => setQuery((q) => `${q.trim()} ${c.token}`)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </section>
         ) : parse.state === 'not-understood' ? (
           <p className="border-b border-v5-border px-3 py-2 text-v5-sm text-v5-tertiary" data-intent-not-understood>
             {t('commandMenu.intent.notUnderstood')}

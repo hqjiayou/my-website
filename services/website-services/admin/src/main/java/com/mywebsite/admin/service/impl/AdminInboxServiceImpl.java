@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -82,7 +83,14 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                 new LambdaQueryWrapper<AdminAiConversationEntity>()
                         .ge(AdminAiConversationEntity::getLastMessageAt, since));
         Map<Long, Long> conversationsByAgent = new HashMap<>();
-        conversations.forEach(c -> conversationsByAgent.merge(c.getAgentId(), 1L, Long::sum));
+        Map<Long, OffsetDateTime> lastActiveByAgent = new HashMap<>();
+        conversations.forEach(c -> {
+            conversationsByAgent.merge(c.getAgentId(), 1L, Long::sum);
+            if (c.getLastMessageAt() != null) {
+                lastActiveByAgent.merge(c.getAgentId(), c.getLastMessageAt(),
+                        (a, b) -> a.isAfter(b) ? a : b);
+            }
+        });
 
         // 24h 内空正文 ASSISTANT 消息，trace.status 判定失败
         List<AdminAiMessageEntity> candidates = messageMapper.selectList(
@@ -107,13 +115,18 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                             agentNames.get(message.getAgentId()),
                             message.getConversationId(),
                             1,
-                            message.getCreatedAt()),
-                    (a, b) -> new FailedRunDto(
-                            a.agentId(),
-                            a.agentName(),
-                            a.conversationId(),
-                            a.failedTurns() + 1,
-                            a.lastFailedAt().isAfter(b.lastFailedAt()) ? a.lastFailedAt() : b.lastFailedAt()));
+                            message.getCreatedAt(),
+                            message.getId()),
+                    (a, b) -> {
+                        boolean aLater = !a.lastFailedAt().isBefore(b.lastFailedAt());
+                        return new FailedRunDto(
+                                a.agentId(),
+                                a.agentName(),
+                                a.conversationId(),
+                                a.failedTurns() + 1,
+                                aLater ? a.lastFailedAt() : b.lastFailedAt(),
+                                aLater ? a.lastFailedMessageId() : b.lastFailedMessageId());
+                    });
         }
 
         Map<Long, Long> pendingByAgent = new HashMap<>();
@@ -132,7 +145,9 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                     conversationsByAgent.getOrDefault(agent.getId(), 0L),
                     failedByAgent.getOrDefault(agent.getId(), 0L),
                     lastFailedByAgent.get(agent.getId()),
-                    pendingByAgent.getOrDefault(agent.getId(), 0L)));
+                    pendingByAgent.getOrDefault(agent.getId(), 0L),
+                    lastActiveByAgent.get(agent.getId()),
+                    agent.getLiveRevisionNo()));
         }
         return new InboxAttentionDto(
                 facts,
@@ -204,7 +219,19 @@ public class AdminInboxServiceImpl implements AdminInboxService {
             AdminInboxDispositionEntity row = new AdminInboxDispositionEntity();
             row.setItemKey(request.itemKey());
             row.setDismissedUntil(request.dismissedUntil());
-            dispositionMapper.insert(row);
+            try {
+                dispositionMapper.insert(row);
+            } catch (DuplicateKeyException concurrent) {
+                // 並發 upsert 撞部分唯一索引（#298 UoW-2）：重讀勝出行改走更新，不 500。
+                AdminInboxDispositionEntity winner = dispositionMapper.selectOne(
+                        new LambdaQueryWrapper<AdminInboxDispositionEntity>()
+                                .eq(AdminInboxDispositionEntity::getItemKey, request.itemKey()));
+                if (winner == null) {
+                    throw concurrent;
+                }
+                winner.setDismissedUntil(request.dismissedUntil());
+                dispositionMapper.updateById(winner);
+            }
         } else {
             existing.setDismissedUntil(request.dismissedUntil());
             dispositionMapper.updateById(existing);

@@ -445,6 +445,9 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     [43, emptyPrompt(43)],
   ])
   let mcpSelection = { mode: 'INHERIT' as string, serverNames: [] as string[] }
+  // #298 UoW-1：探針集有狀態 mock（initialized/syncToken/baseSyncToken 409 口徑同後端）
+  const probeSets = new Map<number, { probes: unknown[]; initialized: boolean; syncToken: number }>()
+  let probeRowSeq = 0
   // V5 列表模板：角色管理（super_admin 不可选 / 不可编辑）
   // V6 值班台：经验待审种子（agent 42 一条 PENDING），approve/reject/disable 改状态
   let mockLessons = [
@@ -701,14 +704,36 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       return
     }
     if (/^\/admin\/agents\/\d+\/probes$/.test(path)) {
-      await json(route, ok([]))
+      const probeAgentId = Number(path.split('/')[3])
+      const current = probeSets.get(probeAgentId) ?? { probes: [], initialized: false, syncToken: 0 }
+      if (method === 'PUT') {
+        const body = route.request().postDataJSON() as {
+          probes: Record<string, unknown>[]
+          baseSyncToken: number
+        }
+        if (body.baseSyncToken !== current.syncToken) {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: 1005, message: 'common.error.conflict', data: null }),
+          })
+          return
+        }
+        const probes = body.probes.map((probe) => ({ ...probe, id: ++probeRowSeq }))
+        if (probes.length === 0) probeRowSeq += 1 // 空集墓碑行，token 前進
+        const saved = { probes, initialized: true, syncToken: probeRowSeq }
+        probeSets.set(probeAgentId, saved)
+        await json(route, ok(saved))
+        return
+      }
+      await json(route, ok(current))
       return
     }
     if (path === '/admin/inbox/attention' && method === 'GET') {
       await json(route, ok({
         facts: [
-          { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 0, lastFailedAt: null, pendingLessons: mockLessons.filter((l) => l.status === 'PENDING').length },
-          { agentId: 43, agentName: 'Other Agent', status: 'ACTIVE', conversations24h: 0, failedTurns24h: 0, lastFailedAt: null, pendingLessons: 0 },
+          { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 0, lastFailedAt: null, pendingLessons: mockLessons.filter((l) => l.status === 'PENDING').length, lastActiveAt: new Date().toISOString(), liveRevisionNo: 1 },
+          { agentId: 43, agentName: 'Other Agent', status: 'ACTIVE', conversations24h: 0, failedTurns24h: 0, lastFailedAt: null, pendingLessons: 0, lastActiveAt: null, liveRevisionNo: 1 },
         ],
         failedRuns: [],
         fetchedAt: new Date().toISOString(),

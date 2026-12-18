@@ -120,13 +120,12 @@ export function AgentsPage() {
                   <AgentPulse
                     agentId={row.id}
                     state={
+                      // 无实时运行证据不呼吸（#298 UoW-4）。
                       report?.tone === 'blocked'
                         ? 'error'
                         : report?.tone === 'attention'
                           ? 'awaiting'
-                          : report?.tone === 'ok'
-                            ? 'running'
-                            : 'idle'
+                          : 'idle'
                     }
                   />
                   <Link

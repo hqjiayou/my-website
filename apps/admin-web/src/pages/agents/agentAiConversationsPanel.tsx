@@ -67,11 +67,22 @@ function ConversationTraceList({
       },
       { replace: true },
     )
+  // 深鏈定位（#298 UoW-2）：?messageId= 高亮並捲到該失敗輪次。
+  const highlightMessageId = Number(params.get('messageId')) || null
+  const highlightRef = useRef<HTMLLIElement>(null)
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['sites', agentId, 'ai', 'conversations', conversationId, 'traces'],
     queryFn: () => aiApi.listConversationTraces(agentId, conversationId),
   })
 
+  const turns = (data ?? [])
+    .map((item) => ({ ...item, trace: toAgentTrace(item.trace) }))
+    .filter((item): item is { messageId: number; createdAt: string; trace: AiAgentTrace } => item.trace != null)
+  useEffect(() => {
+    if (highlightMessageId != null) {
+      highlightRef.current?.scrollIntoView({ block: 'center' })
+    }
+  }, [highlightMessageId, turns.length])
   if (isPending) return <p className="m-auto px-4 text-v5-base text-admin-muted">{t('aiWorkspace.loading')}</p>
   if (isError) {
     return (
@@ -85,9 +96,6 @@ function ConversationTraceList({
       </div>
     )
   }
-  const turns = (data ?? [])
-    .map((item) => ({ ...item, trace: toAgentTrace(item.trace) }))
-    .filter((item): item is { messageId: number; createdAt: string; trace: AiAgentTrace } => item.trace != null)
   if (turns.length === 0) {
     return (
       <div className="m-auto flex flex-col items-center gap-2 px-4 py-8 text-center" data-testid="runs-trace-empty">
@@ -127,8 +135,14 @@ function ConversationTraceList({
       {turns.map((turn, index) => (
         <li
           key={turn.messageId}
-          className="rounded-md border border-admin bg-admin-surface px-3 py-2"
+          ref={turn.messageId === highlightMessageId ? highlightRef : undefined}
+          className={cn(
+            'rounded-md border border-admin bg-admin-surface px-3 py-2',
+            turn.messageId === highlightMessageId && 'border-v5-danger shadow-[0_0_0_1px_var(--v5-danger)]',
+          )}
           data-testid="runs-trace-turn"
+          data-message-id={turn.messageId}
+          data-highlighted={turn.messageId === highlightMessageId || undefined}
         >
           <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-v5-sm text-admin-muted">
             <span className="font-medium text-admin">{t('aiWorkspace.conversations.turnLabel', { n: index + 1 })}</span>
@@ -209,16 +223,18 @@ export function AgentAiConversationsPanel({
       ),
     [setParams],
   )
-  const setSelectedId = (id: number | null) => patchParams({ id: id == null ? null : String(id) })
+  const setSelectedId = (id: number | null) =>
+    patchParams({ id: id == null ? null : String(id), messageId: null })
   const setDetailView = (view: DetailView) => patchParams({ view: view === 'trace' ? 'trace' : null })
-  const setPageNum = (page: number) => patchParams({ page: page > 1 ? String(page) : null, id: null })
+  const setPageNum = (page: number) =>
+    patchParams({ page: page > 1 ? String(page) : null, id: null, messageId: null })
 
   // 切换 Agent 时清掉选中会话与页码，避免带着上一个 Agent 的会话 id 去查消息。
   const scopeAgentRef = useRef(agentId)
   useEffect(() => {
     if (scopeAgentRef.current === agentId) return
     scopeAgentRef.current = agentId
-    patchParams({ page: null, id: null, view: null })
+    patchParams({ page: null, id: null, view: null, messageId: null })
   }, [agentId, patchParams])
 
   // 分面（#295）：source/range 进 URL，刷新保留；range 换算 startTime

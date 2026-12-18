@@ -18,6 +18,12 @@ export function isIrreversibleIntent(intent: ParsedIntent): boolean {
   )
 }
 
+/** 執行前必須經確認框的意圖（#298 UoW-3）：不可逆動作 + 經驗批准。
+ *  Enter 只開預覽/確認，確認需顯式點擊，不得 Enter 直執行。 */
+export function requiresIntentConfirmation(intent: ParsedIntent): boolean {
+  return isIrreversibleIntent(intent) || intent.kind === 'lesson'
+}
+
 export interface IntentPreview {
   /** diff 主行（mono） */
   line: string

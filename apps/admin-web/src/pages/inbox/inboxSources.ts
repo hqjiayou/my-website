@@ -31,6 +31,10 @@ export interface AttentionItem {
   lesson?: AiExperienceLessonListItem
   conversationId?: number
   failedTurns?: number
+  /** 最新失敗輪次消息 id：事件鍵與深鏈定位（#298 UoW-2）。 */
+  failedMessageId?: number | null
+  /** 評測退化對應的最新報告名（深鏈 ?report=）。 */
+  reportName?: string
   regression?: { model: string; metric: string; from: number; to: number }
 }
 
@@ -85,6 +89,7 @@ function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
           agentId: null,
           agentName: null,
           createdAt: latest.generatedAt,
+          reportName: latest.name,
           regression: { model, metric, from, to },
         })
       }
@@ -104,6 +109,7 @@ function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
         agentId: null,
         agentName: null,
         createdAt: latest.generatedAt,
+        reportName: latest.name,
         regression: { model, metric: 'refusal_correct', from: refusalFrom, to: refusalTo },
       })
     }
@@ -112,7 +118,8 @@ function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
 }
 
 export async function fetchInboxData(): Promise<InboxData> {
-  const fetchedAt = new Date().toISOString()
+  // 本地时间只是降级口径；后端聚合成功时用服务端 fetchedAt（#298 UoW-4）。
+  let fetchedAt = new Date().toISOString()
   const sourceErrors: string[] = []
   const items: AttentionItem[] = []
 
@@ -146,18 +153,33 @@ export async function fetchInboxData(): Promise<InboxData> {
     sourceErrors.push('harness')
   }
 
+  // 配置完整度来自 Agent 列表（Prompt + 至少一条链）；列表源失败则未知。
+  const configByAgent = new Map(
+    agents.map((a) => [a.id, a.promptConfigured && a.chainKeyCount + a.chainCliCount > 0]),
+  )
+  const lessonsUnknown = lessonsResult.status === 'rejected'
+
   // 失败运行 + Agent 事实：后端聚合优先（G1），失败降级前端扇出（partial failure）
   const facts: AgentFacts[] = []
   let backendOk: boolean
   try {
     const attention = await inboxApi.attention()
     backendOk = true
+    fetchedAt = attention.fetchedAt
     for (const f of attention.facts) {
-      facts.push({ ...f, fetchedAt })
+      facts.push({
+        ...f,
+        configComplete: configByAgent.get(f.agentId),
+        unknownSources: lessonsUnknown ? ['experience'] : [],
+        fetchedAt,
+        fetchedAtSource: 'server',
+      })
     }
     for (const run of attention.failedRuns) {
       items.push({
-        id: `failed-run:${run.conversationId}`,
+        // 事件級鍵（#298 UoW-2）：含最新失敗消息 id，忽略只壓舊事件，
+        // 同會話新失敗（新消息 id）重新入隊；舊後端無 id 時退回失敗時間。
+        id: `failed-run:${run.conversationId}:${run.lastFailedMessageId ?? run.lastFailedAt}`,
         kind: 'failed-run',
         severity: 'P0',
         agentId: run.agentId,
@@ -165,6 +187,7 @@ export async function fetchInboxData(): Promise<InboxData> {
         createdAt: run.lastFailedAt,
         conversationId: run.conversationId,
         failedTurns: run.failedTurns,
+        failedMessageId: run.lastFailedMessageId ?? null,
       })
     }
   } catch {
@@ -182,7 +205,11 @@ export async function fetchInboxData(): Promise<InboxData> {
         failedTurns24h: 0,
         lastFailedAt: null,
         pendingLessons: lessons.filter((l) => l.sourceAgentId === agent.id).length,
+        lastActiveAt: null,
+        configComplete: configByAgent.get(agent.id),
+        unknownSources: lessonsUnknown ? ['experience'] : [],
         fetchedAt,
+        fetchedAtSource: 'local',
       }
       try {
         const page = await aiAgentRuntimeApi.listConversations(agent.id, { pageNum: 1, pageSize: 20 })
@@ -190,15 +217,21 @@ export async function fetchInboxData(): Promise<InboxData> {
           (c) => c.lastMessageAt != null && new Date(c.lastMessageAt).getTime() >= since,
         )
         fact.conversations24h = recent.length
+        fact.lastActiveAt =
+          recent.reduce<string | null>(
+            (max, c) => (max == null || (c.lastMessageAt as string) > max ? c.lastMessageAt : max),
+            null,
+          )
         await mapLimit(recent, 4, async (conv) => {
           const messages = await aiAgentRuntimeApi.listConversationMessages(agent.id, conv.id)
           const failed = messages.filter(isFailedAssistantTurn)
           if (failed.length === 0) return
           fact.failedTurns24h += failed.length
-          const lastAt = failed[failed.length - 1].createdAt
+          const lastFailed = failed[failed.length - 1]
+          const lastAt = lastFailed.createdAt
           if (fact.lastFailedAt == null || lastAt > fact.lastFailedAt) fact.lastFailedAt = lastAt
           items.push({
-            id: `failed-run:${conv.id}`,
+            id: `failed-run:${conv.id}:${lastFailed.id}`,
             kind: 'failed-run',
             severity: 'P0',
             agentId: agent.id,
@@ -206,10 +239,14 @@ export async function fetchInboxData(): Promise<InboxData> {
             createdAt: lastAt,
             conversationId: conv.id,
             failedTurns: failed.length,
+            failedMessageId: lastFailed.id,
           })
         })
       } catch {
         runsFailed = true
+        // 该 Agent 的运行事实未知，不以 0 冒充无活动（#298 UoW-4）。
+        fact.unknownSources = [...(fact.unknownSources ?? []), 'runs']
+        fact.lastActiveAt = null
       }
       facts.push(fact)
     })

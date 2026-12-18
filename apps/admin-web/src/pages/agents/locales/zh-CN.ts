@@ -296,6 +296,11 @@ export default {
       publishRegressBody: '以下探针上轮通过、本轮未通过：{{list}}。发布后线上版立即生效。',
       answer: '本轮回答',
       prevAnswer: '上轮回答',
+      syncFailed: '探针保存失败（本地与服务端不一致，未同步）：{{message}}',
+      syncConflict: '探针集已在别处变更，本地修改未同步。点重试将以本地整表覆盖服务端。',
+      syncLoadFailed: '尚未与服务端对齐，本地修改未同步。',
+      syncLoadFailedDetail: '探针集加载失败，本地与服务端可能不一致：{{message}}',
+      syncRetry: '重试同步',
     },
     playground: {
       title: '试跑',

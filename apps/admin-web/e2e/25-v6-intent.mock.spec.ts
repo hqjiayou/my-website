@@ -111,4 +111,92 @@ test.describe('V6 intent bar', () => {
     await expect(page.getByText(/Executed.*publish/)).toHaveCount(0)
     expect(publishPosts).toBe(1)
   })
+
+  // Issue #298 UoW-3：否定句絕不解析為該動作（中英），不出現意圖卡。
+  test('negated commands are refused, never parsed as the action', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    for (const q of ['不要发布 Demo Agent', '别批准 Weather API 经验', 'do not publish Demo Agent', 'never approve lesson']) {
+      await input.fill(q)
+      await expect(page.locator('[data-intent-negated]')).toBeVisible()
+      await expect(page.locator('[data-intent-card]')).toHaveCount(0)
+    }
+    await input.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    await expect(page.getByText(/Executed/)).toHaveCount(0)
+  })
+
+  // Issue #298 UoW-3：temperature 嚴格校驗——負數不吞負號、科學計數/超範圍報錯不修正。
+  test('temperature rejects negative, scientific and out-of-range values', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    for (const q of [
+      'Demo Agent temperature -0.5',
+      'Demo Agent temperature 1e-1',
+      'Demo Agent temperature 2.5',
+      'Demo Agent temperature 0.3.5',
+    ]) {
+      await input.fill(q)
+      await expect(page.locator('[data-intent-invalid]')).toBeVisible()
+      await expect(page.locator('[data-intent-card="temperature"]')).toHaveCount(0)
+    }
+    // 合法值仍可解析
+    await input.fill('Demo Agent temperature 0.3')
+    await expect(page.locator('[data-intent-card="temperature"]')).toContainText('0.2 → 0.3')
+  })
+
+  // Issue #298 UoW-3：多同名 preset 列候選澄清，不取第一個；點候選以 #id 精確指定。
+  test('duplicate preset names ask to clarify instead of taking the first', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route(/\/admin\/ai\/chain-presets$/, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      const preset = (id: number, entryIds: number[]) => ({
+        id,
+        name: 'fast-chain',
+        purpose: 'CHAT',
+        entryIds,
+        version: 1,
+        createdAt: '2026-12-18T00:00:00Z',
+        updatedAt: '2026-12-18T00:00:00Z',
+      })
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 0, message: 'ok', data: [preset(11, [1]), preset(12, [2, 3])] }),
+      })
+    })
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('Demo Agent chain fast-chain')
+    await expect(page.locator('[data-intent-ambiguous]')).toBeVisible()
+    await expect(page.locator('[data-intent-card="chain-preset"]')).toHaveCount(0)
+    await page.getByTestId('command-menu').getByRole('button', { name: /#12/ }).click()
+    await expect(page.locator('[data-intent-card="chain-preset"]')).toContainText('fast-chain [2, 3]')
+  })
+
+  // Issue #298 UoW-3：批准類 Enter 只開確認框不直執行；確認框內再按 Enter 落在「取消」不執行。
+  test('approve intent: Enter opens confirm only, second Enter does not execute', async ({ page }) => {
+    let approvePosts = 0
+    await loginWithMocks(page)
+    await page.route(/\/experience-lessons\/\d+\/approve$/, async (route) => {
+      approvePosts += 1
+      await route.fallback()
+    })
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('approve Weather API rate limit lesson')
+    await expect(page.locator('[data-intent-card="lesson"]')).toBeVisible()
+    await input.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
+    expect(approvePosts).toBe(0)
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    expect(approvePosts).toBe(0)
+    await expect(page.getByText(/Executed/)).toHaveCount(0)
+  })
 })

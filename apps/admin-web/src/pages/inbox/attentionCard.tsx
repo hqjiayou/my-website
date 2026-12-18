@@ -132,7 +132,11 @@ export function AttentionCard({
               {item.lesson?.lessonSummary ?? t('evidence.noSummary')}
             </p>
             <Link
-              to={ROUTES.ai.settings}
+              to={
+                item.lesson?.id != null
+                  ? `${ROUTES.ai.settings}?lesson=${item.lesson.id}`
+                  : ROUTES.ai.settings
+              }
               className="mt-2 inline-block text-v5-sm text-v5-accent hover:underline"
             >
               {t('evidence.viewLesson')}
