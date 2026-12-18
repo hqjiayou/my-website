@@ -45,6 +45,8 @@ class AdminAgentProbeMvcTest extends AbstractAdminSpringBootTest {
 
     @BeforeEach
     void seedReadonlyUser() {
+        // @Sql 每方法重建 RBAC/agent 表，agent id 可能被重用；清探針行防跨測試串擾。
+        jdbcTemplate.update("DELETE FROM agent_probe");
         jdbcTemplate.update("DELETE FROM admin_user_role WHERE admin_user_id = ?", READONLY_USER_ID);
         jdbcTemplate.update("DELETE FROM admin_role_permission WHERE admin_role_id = 90");
         jdbcTemplate.update("DELETE FROM admin_role WHERE id = 90");
