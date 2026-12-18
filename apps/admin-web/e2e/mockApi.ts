@@ -698,6 +698,10 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(MODEL_ENTRIES))
       return
     }
+    if (/^\/admin\/agents\/\d+\/probes$/.test(path)) {
+      await json(route, ok([]))
+      return
+    }
     if (path === '/admin/inbox/attention' && method === 'GET') {
       await json(route, ok({
         facts: [

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { aiApi, streamPreviewChat } from '@/api'
+import { aiApi, inboxApi, streamPreviewChat } from '@/api'
 import {
   v5GhostButtonClass,
   v5PrimaryButtonClass,
@@ -109,9 +109,55 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       } catch {
         // 存不下不擋運行
       }
+      // G10：探針集+上輪結果同步後端（失敗不阻斷本地）
+      void inboxApi
+        .replaceProbes(
+          agentId,
+          next.probes.map((probe) => ({
+            id: null,
+            question: probe.question,
+            kind: probe.kind,
+            expectContains: probe.expectContains ?? null,
+            lastStatus: next.results[probe.id]?.state ?? null,
+            lastAnswer: next.results[probe.id]?.answer ?? null,
+            lastRunAt: next.ranAt ? new Date(next.ranAt).toISOString() : null,
+          })),
+        )
+        .catch(() => undefined)
     },
     [agentId],
   )
+
+  // G10：後端探針集為準（有數據才覆蓋本地默認/舊存）
+  useEffect(() => {
+    let cancelled = false
+    void inboxApi
+      .listProbes(agentId)
+      .then((remote) => {
+        if (cancelled || remote.length === 0) return
+        const probes: Probe[] = remote.map((r, i) => ({
+          id: `srv-${r.id ?? i}`,
+          question: r.question,
+          kind: r.kind,
+          expectContains: r.expectContains ?? undefined,
+        }))
+        const results: Record<string, ProbeResult> = {}
+        remote.forEach((r, i) => {
+          if (r.lastStatus) {
+            results[probes[i].id] = {
+              state: r.lastStatus as ProbeState,
+              answer: r.lastAnswer ?? undefined,
+            }
+          }
+        })
+        const ranAt = remote[0]?.lastRunAt ? new Date(remote[0].lastRunAt).getTime() : null
+        setBench((prev) => ({ ...prev, probes, results, ranAt }))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [agentId])
 
   // 配置指紋：prompt 配置變化 → 已有結論轉 stale
   useEffect(() => {

@@ -35,7 +35,30 @@ export interface InboxDisposition {
   dismissedUntil: string | null
 }
 
+export interface AgentProbeDto {
+  id: number | null
+  question: string
+  kind: 'functional' | 'refusal'
+  expectContains: string | null
+  lastStatus: string | null
+  lastAnswer: string | null
+  lastRunAt: string | null
+}
+
 export const inboxApi = {
+  listProbes(agentId: number): Promise<AgentProbeDto[]> {
+    return httpClient
+      .get<HttpMessageBody<AgentProbeDto[]>>(`/admin/agents/${agentId}/probes`)
+      .then(unwrapData)
+  },
+  replaceProbes(agentId: number, probes: AgentProbeDto[]): Promise<AgentProbeDto[]> {
+    return httpClient
+      .put<HttpMessageBody<AgentProbeDto[]>, { probes: AgentProbeDto[] }>(
+        `/admin/agents/${agentId}/probes`,
+        { probes },
+      )
+      .then(unwrapData)
+  },
   attention(): Promise<InboxAttention> {
     return httpClient.get<HttpMessageBody<InboxAttention>>('/admin/inbox/attention').then(unwrapData)
   },
