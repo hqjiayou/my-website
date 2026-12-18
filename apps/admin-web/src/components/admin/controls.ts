@@ -7,6 +7,9 @@ const adminFieldChrome =
 
 export const adminFieldClass = `w-full ${adminFieldChrome}`
 
+/** textarea 专用：不能套单行控件定高（h-[control-height] 会把多行压成一行，2026-12-18 实机问题）。 */
+export const adminTextareaClass = `w-full rounded-[var(--admin-radius-sm)] border border-admin bg-admin-surface px-2.5 py-2 text-v5-base leading-6 text-admin outline-none placeholder:text-admin-muted transition focus:border-primary disabled:cursor-not-allowed disabled:bg-admin-surface-muted disabled:text-admin-muted`
+
 /** 列表筛选：短宽、与按钮同高，避免工具栏视觉臃肿。 */
 export const adminFilterFieldClass = `w-36 ${adminFieldChrome}`
 

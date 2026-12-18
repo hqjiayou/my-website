@@ -9,6 +9,7 @@ import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { FormDialog, Spinner } from '@/components/admin'
 import {
   adminFieldClass,
+  adminTextareaClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
 } from '@/components/admin/controls'
@@ -145,7 +146,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
           <label className="block text-v5-base text-admin">
             <span className="font-medium">{t('create.fields.agentDescription')}</span>
             <textarea
-              className={`${adminFieldClass} mt-1.5`}
+              className={`${adminTextareaClass} mt-1.5`}
               rows={3}
               value={description}
               placeholder={t('create.placeholders.agentDescription')}

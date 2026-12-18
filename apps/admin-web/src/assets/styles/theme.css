@@ -622,7 +622,8 @@ html[data-density='compact'] {
 /* V5 设置模板：单列 720px（§11.7） */
 .admin-content-settings {
   width: 100%;
-  max-width: 720px;
+  /* 720 在寬屏下左半屏全空（2026-12-18 實機問題），放寬到 880 仍保持單列閱讀寬 */
+  max-width: 880px;
   margin-inline: auto;
 }
 

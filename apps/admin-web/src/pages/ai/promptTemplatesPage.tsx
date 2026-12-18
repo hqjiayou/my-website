@@ -10,6 +10,7 @@ import {
   adminDangerButtonMdClass,
   adminDangerGhostButtonSmClass,
   adminFieldClass,
+  adminTextareaClass,
   adminFormActionsClass,
   adminGhostButtonClass,
   adminPrimaryButtonClass,
@@ -181,14 +182,14 @@ export function AiPromptTemplatesPage() {
                     : t('promptTemplates.noPrompt')}
                 </div>
               </div>
-              <span className="text-v5-sm tabular-nums text-admin-muted">
+              <span className="shrink-0 whitespace-nowrap text-v5-sm tabular-nums text-admin-muted">
                 {t('promptTemplates.temperatureTag', {
                   value: template.temperature == null ? '—' : String(template.temperature),
                 })}
                 <span aria-hidden> · </span>
                 {formatDateTimeOrDash(template.updatedAt, i18n.language)}
               </span>
-              <span className="flex gap-1">
+              <span className="flex shrink-0 gap-1">
                 <button
                   type="button"
                   className={adminGhostButtonClass}
@@ -238,7 +239,7 @@ export function AiPromptTemplatesPage() {
                 {t('promptTemplates.systemPrompt')}
               </span>
               <textarea
-                className={adminFieldClass}
+                className={adminTextareaClass}
                 rows={8}
                 maxLength={8000}
                 value={draft.systemPrompt}

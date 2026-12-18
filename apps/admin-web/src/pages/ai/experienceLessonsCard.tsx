@@ -12,6 +12,7 @@ import {
   adminDangerGhostButtonMdClass,
   adminDangerGhostButtonSmClass,
   adminFieldClass,
+  adminTextareaClass,
   adminFormActionsClass,
   adminPrimaryButtonClass,
   adminSecondaryButtonClass,
@@ -447,7 +448,7 @@ function TextAreaField({
   return (
     <FormField label={label}>
       <textarea
-        className={`${adminFieldClass} min-h-20`}
+        className={`${adminTextareaClass} min-h-20`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
