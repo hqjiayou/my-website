@@ -94,7 +94,7 @@ test.describe('V4 visual baseline', () => {
     await prepare(page, 1440, 900)
     await loginWithMocks(page)
     await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible()
-    await expect(page.getByText('Demo Agent')).toBeVisible()
+    await expect(page.getByTestId('agents-list').getByText('Demo Agent')).toBeVisible()
     await settle(page)
     await expect(page).toHaveScreenshot('agents-1440.png')
   })
