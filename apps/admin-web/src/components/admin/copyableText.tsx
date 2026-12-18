@@ -7,16 +7,19 @@ import { cn } from '@/lib/cn'
 
 interface CopyableTextProps {
   value: string
+  /** 顯示值與複製值不同時（如顯示短 model id、複製完整 modelSpec 含協議前綴）。 */
+  copyValue?: string
   className?: string
 }
 
-export function CopyableText({ value, className }: CopyableTextProps) {
+export function CopyableText({ value, copyValue, className }: CopyableTextProps) {
+  const copiedValue = copyValue ?? value
   const { t } = useTranslation('common')
   const [copied, setCopied] = useState(false)
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(value)
+      await navigator.clipboard.writeText(copiedValue)
       setCopied(true)
       toast.success(t('actions.copied'))
       window.setTimeout(() => setCopied(false), 1500)
@@ -38,7 +41,7 @@ export function CopyableText({ value, className }: CopyableTextProps) {
         className,
       )}
       title={t('actions.copy')}
-      aria-label={`${t('actions.copy')} ${value}`}
+      aria-label={`${t('actions.copy')} ${copiedValue}`}
     >
       <span className="min-w-0 break-all font-medium">{value}</span>
       {copied ? (

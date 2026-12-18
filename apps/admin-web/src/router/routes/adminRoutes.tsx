@@ -107,8 +107,12 @@ const AiModelEntriesPage = lazyNamed(
   'AiModelEntriesPage',
 )
 const AiPromptTemplatesPage = lazyNamed(
-  () => import('@/pages/ai/promptTemplatesPage'),
-  'AiPromptTemplatesPage',
+  () => import('@/pages/ai/promptTemplatesEntryPage'),
+  'AiPromptTemplatesEntryPage',
+)
+const RetiredModulePage = lazyNamed(
+  () => import('@/pages/retired/retiredModulePage'),
+  'RetiredModulePage',
 )
 const AiMcpServersPage = lazyNamed(
   () => import('@/pages/ai/mcpServersPage'),
@@ -118,7 +122,6 @@ const AiSkillsPage = lazyNamed(
   () => import('@/pages/ai/skillsPage'),
   'AiSkillsPage',
 )
-const AiPromptsPage = lazyNamed(() => import('@/pages/ai/promptsPage'), 'AiPromptsPage')
 const AiHarnessLabPage = lazyNamed(
   () => import('@/pages/ai/harnessLabPage'),
   'AiHarnessLabPage',
@@ -184,7 +187,6 @@ export const adminRoutes = (
 
     <Route path={ROUTES.ai.settings} element={<AiSettingsPage />} />
     <Route path={ROUTES.ai.usage} element={<AiUsagePage />} />
-    <Route path={ROUTES.ai.prompts} element={<AiPromptsPage />} />
     <Route path={ROUTES.ai.knowledgeBases} element={<AiKnowledgeBasesPage />} />
     <Route path={ROUTES.ai.conversations} element={<AiConversationsPage />} />
     <Route path={ROUTES.ai.modelEntries} element={<AiModelEntriesPage />} />
@@ -192,6 +194,24 @@ export const adminRoutes = (
     <Route path={ROUTES.ai.mcpServers} element={<AiMcpServersPage />} />
     <Route path={ROUTES.ai.skills} element={<AiSkillsPage />} />
     <Route path={ROUTES.ai.harnessLab} element={<AiHarnessLabPage />} />
+
+    {/* 已下线占位页旧址：统一说明页（仅登录），不裸 404。 */}
+    <Route
+      path={ROUTES.legacy.configParams}
+      element={<RetiredModulePage namespace="paramsConfig" destination={ROUTES.ai.settings} />}
+    />
+    <Route
+      path={ROUTES.legacy.analytics}
+      element={<RetiredModulePage namespace="analytics" destination={ROUTES.ai.usage} />}
+    />
+    <Route
+      path={ROUTES.legacy.systemSettings}
+      element={<RetiredModulePage namespace="systemSettings" destination={ROUTES.system.users} />}
+    />
+    <Route
+      path={ROUTES.legacy.developer}
+      element={<RetiredModulePage namespace="developer" destination={ROUTES.apps.sites} />}
+    />
 
     {/* /team 为旧「人员管理」并行面，统一到系统用户管理 */}
     <Route path={ROUTES.governance.team} element={<Navigate to={ROUTES.system.users} replace />} />

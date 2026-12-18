@@ -21,10 +21,11 @@ function readSrc(relativePath: string) {
 
 test('ROUTE_PERMISSIONS registers /ai/usage and core business paths', () => {
   const source = readSrc('src/router/permission/constants.ts')
+  assert.match(source, /\[ROUTES\.inbox\]:\s*PERMISSION_CODES\.agentList/)
   assert.match(source, /\[ROUTES\.ai\.usage\]:\s*PERMISSION_CODES\.aiModelRead/)
   assert.match(source, /\[ROUTES\.ai\.knowledgeBases\]:\s*PERMISSION_CODES\.aiKbList/)
   assert.match(source, /\[ROUTES\.ai\.skills\]:\s*PERMISSION_CODES\.aiModelRead/)
-  assert.match(source, /LOGIN_ONLY_PLACEHOLDER_ROUTES/)
+  assert.match(source, /LOGIN_ONLY_RETIRED_ROUTES/)
 })
 
 test('resolveRoutePermissions encodes agent AI subroutes as agent + domain ACTION', () => {
@@ -53,7 +54,7 @@ test('PermissionGuard uses allOf via resolveRoutePermissions + hasAllPermissions
 
 test('permission index exports FE-10 symbols', () => {
   const source = readSrc('src/router/permission/index.ts')
-  assert.match(source, /LOGIN_ONLY_PLACEHOLDER_ROUTES/)
+  assert.match(source, /LOGIN_ONLY_RETIRED_ROUTES/)
   assert.match(source, /hasAllPermissions/)
   assert.match(source, /resolveRoutePermissions/)
 })

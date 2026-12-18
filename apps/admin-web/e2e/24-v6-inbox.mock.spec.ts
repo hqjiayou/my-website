@@ -239,4 +239,30 @@ test.describe('V6 duty desk inbox', () => {
     await page.goto('/inbox')
     await expect(page.locator('[data-self-report="42"]')).toContainText('Data as of')
   })
+
+  test('no agent:list: landing falls back, sidebar inbox hidden, /inbox forbidden (#299)', async ({ page }) => {
+    let attentionHits = 0
+    await page.route('**/admin/inbox/attention', async (route) => {
+      attentionHits += 1
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 0, message: 'ok', data: { facts: [], failedRuns: [], fetchedAt: new Date().toISOString() } }) })
+    })
+    await loginWithMocks(page, { permissions: ['admin:ai-model:read'] })
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/ai\/settings$/)
+    await expect(page.locator('[data-inbox-badge]')).toHaveCount(0)
+    await page.goto('/inbox')
+    await expect(page.getByText(/Access denied|无权限访问/)).toBeVisible()
+    expect(attentionHits).toBe(0)
+  })
+
+  test('read-only inbox: experience approve/reject hidden without ai-model:update (#299)', async ({ page }) => {
+    await loginWithMocks(page, {
+      permissions: ['admin:agent:list', 'admin:ai-conversation:list', 'admin:ai-model:read'],
+    })
+    await page.goto('/inbox')
+    const card = page.locator('[data-attention-card="experience"]')
+    await expect(card).toBeVisible()
+    await expect(card.getByRole('button', { name: /Approve|批准/ })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: /Reject|驳回|駁回/ })).toHaveCount(0)
+  })
 })

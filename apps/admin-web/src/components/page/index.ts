@@ -1,4 +1,3 @@
-export { EmptyModulePage, type EmptyModuleNamespace } from './emptyModulePage'
 export { RouteFallback } from './routeFallback'
 export { ErrorState, type ErrorStateProps } from './errorState'
 export { isRawErrorText } from './errorText'

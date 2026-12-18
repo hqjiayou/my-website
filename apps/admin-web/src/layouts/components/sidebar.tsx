@@ -19,7 +19,8 @@ import {
 import { createMenuLabelResolver } from '@/utils/menuLabel'
 import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
 import { buildSelfReport } from '@/lib/selfReport'
-import { badgeCount, fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
+import { useInboxAccess } from '@/pages/inbox/inboxAccess'
+import { badgeCount } from '@/pages/inbox/inboxSources'
 import { loadDismissedIds } from '@/pages/inbox/inboxStore'
 
 /** ≥lg 才应用桌面折叠宽；移动端抽屉始终展开宽（220），避免继承 64px 图标栏。 */
@@ -47,10 +48,13 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
   const menus = useAuthStore((state) => state.menus)
   const { t: tNav } = useTranslation('nav')
   const { t: tInbox } = useTranslation('inbox')
-  // V6 值班台：徽标与收件箱同源查询（60s 轮询）；加载失败隐藏徽标，不显示假 0
+  // V6 值班台：徽标与收件箱同源查询（60s 轮询）；加载失败隐藏徽标，不显示假 0。
+  // #299 批三 C：無 agent:list 不顯示固定區、不輪詢。
+  const inboxAccess = useInboxAccess()
   const inboxQuery = useQuery({
-    queryKey: INBOX_QUERY_KEY,
-    queryFn: fetchInboxData,
+    queryKey: inboxAccess.queryKey,
+    queryFn: inboxAccess.queryFn,
+    enabled: inboxAccess.canEnter,
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
@@ -265,6 +269,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
 
         <nav className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto py-2', compact ? 'px-2' : 'px-3')}>
           {/* V6 值班台固定区（非 RBAC 菜单树）：需要你 + 待处置徽标（P0+P1） */}
+          {inboxAccess.canEnter ? (
           <NavLink
             to={ROUTES.inbox}
             end
@@ -288,8 +293,9 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
               </span>
             ) : null}
           </NavLink>
+          ) : null}
           {/* V6 狀態感知導航：Agent 置頂區（阻塞優先，書脊+脈搏+自述截斷行） */}
-          {!compact && inboxQuery.data && inboxQuery.data.facts.length > 0 ? (
+          {inboxAccess.canEnter && !compact && inboxQuery.data && inboxQuery.data.facts.length > 0 ? (
             <div className="mb-1 grid gap-0.5" data-sidebar-agents>
               {[...inboxQuery.data.facts]
                 .sort((a, b) => {

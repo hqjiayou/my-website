@@ -25,7 +25,7 @@ import { AGENT_KIND_VALUES, SITE_STATUS_VALUES, SITE_TYPE_PRESETS, type AgentKin
 
 import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
 import { buildSelfReport } from '@/lib/selfReport'
-import { fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
+import { useInboxAccess } from '@/pages/inbox/inboxAccess'
 
 import { firstAgentConfigPath } from './agentConfigNav'
 import { AgentCreateDialog } from './agentCreateDialog'
@@ -85,9 +85,11 @@ export function AgentsPage() {
   const records = sitesQuery.data?.records ?? []
   // V6 身份样张：自述行与收件箱/侧栏共用同一查询缓存，不重复扇出
   const { t: tInbox } = useTranslation('inbox')
+  const inboxAccess = useInboxAccess()
   const inboxQuery = useQuery({
-    queryKey: INBOX_QUERY_KEY,
-    queryFn: fetchInboxData,
+    queryKey: inboxAccess.queryKey,
+    queryFn: inboxAccess.queryFn,
+    enabled: inboxAccess.canEnter,
     staleTime: 30_000,
   })
   const factsByAgent = useMemo(

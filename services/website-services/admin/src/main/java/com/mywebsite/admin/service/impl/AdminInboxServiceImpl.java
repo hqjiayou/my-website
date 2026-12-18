@@ -22,6 +22,7 @@ import com.mywebsite.admin.mapper.AdminAiMessageMapper;
 import com.mywebsite.admin.mapper.AdminInboxDispositionMapper;
 import com.mywebsite.admin.mapper.AdminIntentAuditMapper;
 import com.mywebsite.admin.service.AdminAiExperienceLessonService;
+import com.mywebsite.admin.security.AdminPermissionChecker;
 import com.mywebsite.admin.service.AdminInboxService;
 import com.mywebsite.common.enums.ErrorCode;
 import com.mywebsite.common.exception.BusinessException;
@@ -53,6 +54,7 @@ public class AdminInboxServiceImpl implements AdminInboxService {
     private final AdminIntentAuditMapper auditMapper;
     private final AdminAiExperienceLessonService lessonService;
     private final ObjectMapper objectMapper;
+    private final AdminPermissionChecker permissionChecker;
 
     public AdminInboxServiceImpl(
             AdminAgentMapper agentMapper,
@@ -61,7 +63,8 @@ public class AdminInboxServiceImpl implements AdminInboxService {
             AdminInboxDispositionMapper dispositionMapper,
             AdminIntentAuditMapper auditMapper,
             AdminAiExperienceLessonService lessonService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AdminPermissionChecker permissionChecker) {
         this.agentMapper = agentMapper;
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
@@ -69,19 +72,28 @@ public class AdminInboxServiceImpl implements AdminInboxService {
         this.auditMapper = auditMapper;
         this.lessonService = lessonService;
         this.objectMapper = objectMapper;
+        this.permissionChecker = permissionChecker;
     }
 
     @Override
     public InboxAttentionDto attention() {
+        // #299 批三 C：按調用者既有讀碼過濾，無權部分不查詢、不返回、不以 0 冒充。
+        boolean canAgents = permissionChecker.hasPermission("admin:agent:list");
+        boolean canConversations = permissionChecker.hasPermission("admin:ai-conversation:list");
+        boolean canLessons = permissionChecker.hasPermission("admin:ai-model:read");
         OffsetDateTime since = OffsetDateTime.now(ZoneOffset.UTC).minusHours(24);
-        List<AdminAgentEntity> agents = agentMapper.selectList(
-                new LambdaQueryWrapper<AdminAgentEntity>().orderByAsc(AdminAgentEntity::getId));
+        List<AdminAgentEntity> agents = canAgents || canConversations
+                ? agentMapper.selectList(
+                        new LambdaQueryWrapper<AdminAgentEntity>().orderByAsc(AdminAgentEntity::getId))
+                : List.of();
         Map<Long, String> agentNames = new HashMap<>();
         agents.forEach(a -> agentNames.put(a.getId(), a.getAgentName()));
 
-        List<AdminAiConversationEntity> conversations = conversationMapper.selectList(
-                new LambdaQueryWrapper<AdminAiConversationEntity>()
-                        .ge(AdminAiConversationEntity::getLastMessageAt, since));
+        List<AdminAiConversationEntity> conversations = canConversations
+                ? conversationMapper.selectList(
+                        new LambdaQueryWrapper<AdminAiConversationEntity>()
+                                .ge(AdminAiConversationEntity::getLastMessageAt, since))
+                : List.of();
         Map<Long, Long> conversationsByAgent = new HashMap<>();
         Map<Long, OffsetDateTime> lastActiveByAgent = new HashMap<>();
         conversations.forEach(c -> {
@@ -93,11 +105,13 @@ public class AdminInboxServiceImpl implements AdminInboxService {
         });
 
         // 24h 内空正文 ASSISTANT 消息，trace.status 判定失败
-        List<AdminAiMessageEntity> candidates = messageMapper.selectList(
-                new LambdaQueryWrapper<AdminAiMessageEntity>()
-                        .eq(AdminAiMessageEntity::getRole, "ASSISTANT")
-                        .ge(AdminAiMessageEntity::getCreatedAt, since)
-                        .orderByDesc(AdminAiMessageEntity::getCreatedAt));
+        List<AdminAiMessageEntity> candidates = canConversations
+                ? messageMapper.selectList(
+                        new LambdaQueryWrapper<AdminAiMessageEntity>()
+                                .eq(AdminAiMessageEntity::getRole, "ASSISTANT")
+                                .ge(AdminAiMessageEntity::getCreatedAt, since)
+                                .orderByDesc(AdminAiMessageEntity::getCreatedAt))
+                : List.of();
         Map<Long, Long> failedByAgent = new HashMap<>();
         Map<Long, OffsetDateTime> lastFailedByAgent = new HashMap<>();
         Map<Long, FailedRunDto> failedByConversation = new HashMap<>();
@@ -112,7 +126,7 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                     message.getConversationId(),
                     new FailedRunDto(
                             message.getAgentId(),
-                            agentNames.get(message.getAgentId()),
+                            canAgents ? agentNames.get(message.getAgentId()) : null,
                             message.getConversationId(),
                             1,
                             message.getCreatedAt(),
@@ -130,14 +144,14 @@ public class AdminInboxServiceImpl implements AdminInboxService {
         }
 
         Map<Long, Long> pendingByAgent = new HashMap<>();
-        lessonService.listByStatus("PENDING").forEach(lesson -> {
+        (canLessons ? lessonService.listByStatus("PENDING") : List.of()).forEach(lesson -> {
             if (lesson.sourceAgentId() != null) {
                 pendingByAgent.merge(lesson.sourceAgentId(), 1L, Long::sum);
             }
         });
 
         List<AgentFactsDto> facts = new ArrayList<>();
-        for (AdminAgentEntity agent : agents) {
+        for (AdminAgentEntity agent : canAgents ? agents : List.<AdminAgentEntity>of()) {
             facts.add(new AgentFactsDto(
                     agent.getId(),
                     agent.getAgentName(),

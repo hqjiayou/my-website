@@ -1,10 +1,10 @@
 export default {
-  title: 'System',
-  description:
-    'Not implemented (Deferred). Platform options (logs, notifications, security) are not wired; placeholder only.',
+  title: 'System settings',
+  description: 'This entry has been retired: platform options such as logs, notifications, and security were never wired up. Current system administration covers users, roles, and menus; AI runtime configuration lives under Runtime settings.',
   hints: [
-    'Status: Deferred — no fake settings or universal config panels.',
-    'Separate from Parameters; both remain unimplemented for now.',
-    'Land after backend contracts are defined.',
+    'Status: retired. No fake settings or universal config panels are provided.',
+    'Manage accounts and permissions under system users and roles.',
   ],
+  destinationLabel: 'Go to user management',
+  returnLabel: 'Back to Needs you',
 } as const

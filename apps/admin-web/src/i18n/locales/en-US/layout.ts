@@ -20,9 +20,6 @@ export default {
     'ja-JP': '日本語',
   },
   fallbackPageTitle: 'Workspace',
-  emptyModule: {
-    initLead: 'Suggested next steps to ship this module:',
-  },
   userMenu: {
     appearance: 'Appearance',
     logout: 'Sign out',
@@ -58,6 +55,11 @@ export default {
       collapsed: 'Collapse sidebar',
       expandAction: 'Expand sidebar',
       collapseAction: 'Collapse sidebar',
+    },
+    landing: {
+      label: 'Landing page',
+      inbox: 'Needs you',
+      agents: 'Agent list',
     },
     clearLocal: 'Reset local settings',
     clearHint: 'Clears UI preferences only. Sign-in and tokens are not affected.',

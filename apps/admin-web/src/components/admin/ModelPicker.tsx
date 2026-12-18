@@ -134,6 +134,7 @@ export function ModelPicker({
   manageHint,
   onSelect,
   onManage,
+  disabled = false,
 }: {
   entries: AiModelEntry[]
   activeEntryIds: number[]
@@ -144,6 +145,7 @@ export function ModelPicker({
   manageHint?: string
   onSelect?: (entry: AiModelEntry) => void
   onManage?: () => void
+  disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -201,9 +203,8 @@ export function ModelPicker({
     } else if (event.key === 'Enter' && safeIndex >= 0) {
       event.preventDefault()
       const chosen = filtered[safeIndex]
-      if (chosen) {
-        onSelect?.(chosen)
-        if (!onSelect) onManage?.()
+      if (chosen && onSelect && !disabled) {
+        onSelect(chosen)
         setOpen(false)
       }
     }
@@ -216,7 +217,8 @@ export function ModelPicker({
         data-testid="studio-model-picker-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="admin-focus-ring inline-flex min-h-11 items-center gap-1 rounded-v5-sm border border-admin bg-admin-surface px-2 text-v5-sm font-medium text-admin transition hover:bg-admin-surface-muted sm:min-h-0 sm:h-v5-sm"
+        disabled={disabled}
+        className="admin-focus-ring inline-flex min-h-11 items-center gap-1 rounded-v5-sm border border-admin bg-admin-surface px-2 text-v5-sm font-medium text-admin transition hover:bg-admin-surface-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:h-v5-sm"
         onClick={() => {
           setOpen((v) => !v)
           setQuery('')
@@ -274,9 +276,10 @@ export function ModelPicker({
                         isHighlighted ? 'bg-admin-surface-muted text-admin' : 'text-admin hover:bg-admin-surface-muted/70',
                       )}
                       onMouseEnter={() => setHighlightIndex(idx)}
+                      disabled={!onSelect || disabled}
                       onClick={() => {
-                        onSelect?.(entry)
-                        if (!onSelect) onManage?.()
+                        if (!onSelect || disabled) return
+                        onSelect(entry)
                         setOpen(false)
                       }}
                     >

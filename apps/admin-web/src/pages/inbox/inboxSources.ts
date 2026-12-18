@@ -16,6 +16,19 @@ import { isFailedAssistantTurn } from '../agents/failedTurn'
 
 export const INBOX_QUERY_KEY = ['inbox', 'attention'] as const
 
+/** #299 批三 C：按調用者權限決定拉哪些源，無權源不發請求（後端同口徑過濾）。 */
+export interface InboxAccess {
+  agents: boolean
+  conversations: boolean
+  lessons: boolean
+}
+
+export const FULL_INBOX_ACCESS: InboxAccess = { agents: true, conversations: true, lessons: true }
+
+export function inboxQueryKey(access: InboxAccess) {
+  return [...INBOX_QUERY_KEY, access.agents, access.conversations, access.lessons] as const
+}
+
 export type AttentionSeverity = 'P0' | 'P1' | 'P2'
 export type AttentionKind = 'failed-run' | 'experience' | 'eval-regression'
 
@@ -117,16 +130,24 @@ function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
   return items
 }
 
-export async function fetchInboxData(): Promise<InboxData> {
+export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): Promise<InboxData> {
   // 本地时间只是降级口径；后端聚合成功时用服务端 fetchedAt（#298 UoW-4）。
   let fetchedAt = new Date().toISOString()
   const sourceErrors: string[] = []
   const items: AttentionItem[] = []
 
+  const skipped = <T,>(value: T) => Promise.resolve(value)
   const [agentsResult, lessonsResult, reportsResult] = await Promise.allSettled([
-    agentApi.listSites({ pageNum: 1, pageSize: 100 }),
-    aiPlatformApi.listExperienceLessons('PENDING'),
-    aiPlatformApi.getHarnessLabReports(),
+    access.agents
+      ? agentApi.listSites({ pageNum: 1, pageSize: 100 })
+      : skipped({ records: [] } as unknown as Awaited<ReturnType<typeof agentApi.listSites>>),
+    access.lessons
+      ? aiPlatformApi.listExperienceLessons('PENDING')
+      : skipped([] as Awaited<ReturnType<typeof aiPlatformApi.listExperienceLessons>>),
+    // 評測報告與經驗同屬 ai-model:read 域
+    access.lessons
+      ? aiPlatformApi.getHarnessLabReports()
+      : skipped({ reports: [], truncated: false } as Awaited<ReturnType<typeof aiPlatformApi.getHarnessLabReports>>),
   ])
 
   const agents = agentsResult.status === 'fulfilled' ? agentsResult.value.records : []
@@ -157,12 +178,13 @@ export async function fetchInboxData(): Promise<InboxData> {
   const configByAgent = new Map(
     agents.map((a) => [a.id, a.promptConfigured && a.chainKeyCount + a.chainCliCount > 0]),
   )
-  const lessonsUnknown = lessonsResult.status === 'rejected'
+  const lessonsUnknown = !access.lessons || lessonsResult.status === 'rejected'
 
   // 失败运行 + Agent 事实：后端聚合优先（G1），失败降级前端扇出（partial failure）
   const facts: AgentFacts[] = []
   let backendOk: boolean
   try {
+    if (!access.agents && !access.conversations && !access.lessons) throw new Error('no inbox access')
     const attention = await inboxApi.attention()
     backendOk = true
     fetchedAt = attention.fetchedAt
@@ -193,7 +215,7 @@ export async function fetchInboxData(): Promise<InboxData> {
   } catch {
     backendOk = false
   }
-  if (!backendOk) {
+  if (!backendOk && access.agents && access.conversations) {
     const since = Date.now() - DAY_MS
     let runsFailed = false
     await mapLimit(agents, 4, async (agent) => {

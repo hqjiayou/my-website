@@ -27,6 +27,8 @@ interface AttentionCardProps {
   selected: boolean
   expanded: boolean
   disposing: boolean
+  /** 經驗批准/駁回需 ai-model:update（#299）；無權隱藏，後端仍是真相。 */
+  canReview?: boolean
   onSelect: () => void
   onToggleEvidence: () => void
   onPrimary: () => void
@@ -39,6 +41,7 @@ export function AttentionCard({
   selected,
   expanded,
   disposing,
+  canReview = true,
   onSelect,
   onToggleEvidence,
   onPrimary,
@@ -145,6 +148,8 @@ export function AttentionCard({
         )}
 
         <div className="mt-3 flex items-center gap-2">
+          {item.kind === 'experience' && !canReview ? null : (
+          <>
           <button
             type="button"
             className={v5PrimaryButtonClass}
@@ -167,6 +172,8 @@ export function AttentionCard({
           >
             {secondaryLabel}
           </button>
+          </>
+          )}
           {item.kind === 'experience' && (
             <button
               type="button"

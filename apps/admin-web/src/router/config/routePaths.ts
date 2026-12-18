@@ -52,7 +52,6 @@ export const ROUTES = {
   ai: {
     settings: '/ai/settings',
     usage: '/ai/usage',
-    prompts: '/ai/prompts',
     knowledgeBases: '/ai/knowledge-bases',
     conversations: '/ai/conversations',
     modelEntries: '/ai/model-entries',
@@ -77,5 +76,12 @@ export const ROUTES = {
     configPresets: '/ai/config-presets',
     ai: '/ai',
     settings: '/settings',
+    /** #299 批三 D：逐 Agent Prompt 已并入 prompt-templates 单入口（?tab=agent-prompt）。 */
+    aiPrompts: '/ai/prompts',
+    /** 已下线占位页旧址：统一说明页，不裸 404。 */
+    configParams: '/config/params',
+    analytics: '/analytics',
+    systemSettings: '/system',
+    developer: '/developer',
   },
 } as const

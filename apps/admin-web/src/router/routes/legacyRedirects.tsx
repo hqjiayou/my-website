@@ -2,6 +2,7 @@ import { Navigate, Route } from 'react-router-dom'
 
 import { ROUTES } from '../config/routePaths'
 
+import { RedirectAiPrompts } from './redirectAiPrompts'
 import { RedirectAppsSites } from './redirectAppsSites'
 
 export const legacyRedirects = (
@@ -15,5 +16,6 @@ export const legacyRedirects = (
     <Route path={ROUTES.legacy.configPresets} element={<Navigate to={ROUTES.ai.promptTemplates} replace />} />
     <Route path={ROUTES.legacy.ai} element={<Navigate to={ROUTES.ai.settings} replace />} />
     <Route path={ROUTES.legacy.settings} element={<Navigate to={ROUTES.ai.settings} replace />} />
+    <Route path={ROUTES.legacy.aiPrompts} element={<RedirectAiPrompts />} />
   </>
 )

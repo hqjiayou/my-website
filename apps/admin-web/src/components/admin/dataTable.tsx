@@ -121,6 +121,8 @@ export function DataTable<T>({
     return sortClientPageRows(data, columns, sort)
   }, [columns, data, sort])
 
+  const hasRows = displayRows.length > 0
+  const showErrorBanner = isError && hasRows
   const selectablePageKeys = selection
     ? displayRows
         .filter((row) => selection.isRowSelectable?.(row) ?? true)
@@ -132,6 +134,25 @@ export function DataTable<T>({
 
   return (
     <div className={cn('admin-table-shell', className)}>
+      {showErrorBanner ? (
+        <div
+          role="alert"
+          data-testid="data-table-error-banner"
+          className="flex flex-wrap items-center gap-3 border-b border-danger/35 bg-danger-muted px-4 py-3"
+        >
+          <p className="min-w-0 flex-1 text-v5-sm text-danger-emphasis">
+            {errorMessage && !isRawErrorText(errorMessage) ? errorMessage : t('table.error')}
+            {errorMessage && isRawErrorText(errorMessage) ? (
+              <span className="mt-0.5 block break-words text-admin-muted">{errorMessage}</span>
+            ) : null}
+          </p>
+          {onRetry ? (
+            <button type="button" className={pageButtonClass} onClick={onRetry}>
+              {t('table.retry')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {/* V5：≥640 不设横向滚动容器，表头才能相对内容区吸顶；<640 由 CSS 改卡片或横滚 */}
       <div className={density ? 'max-sm:overflow-x-auto' : 'overflow-x-auto'}>
         <table
@@ -223,7 +244,7 @@ export function DataTable<T>({
                   ))}
                 </tr>
               ))
-            ) : isError ? (
+            ) : isError && !hasRows ? (
               <tr>
                 <td colSpan={colSpan} className="py-10">
                   <ErrorState

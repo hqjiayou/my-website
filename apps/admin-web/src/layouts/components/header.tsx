@@ -14,13 +14,13 @@ import {
 } from '@/components/admin/controls'
 import { FormDialog } from '@/components/admin/formDialog'
 import { focusInitialInPanel, registerModalLayer } from '@/components/admin/modalLayer'
-import type { FontSize, PageDensity, ThemeMode } from '@/config/preferences'
+import type { FontSize, LandingPage, PageDensity, ThemeMode } from '@/config/preferences'
 import { useMenuKeyboard } from '@/hooks/useMenuKeyboard'
 import { usePageCrumbValue } from '@/hooks/pageCrumbStore'
 import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
 import { cn } from '@/lib/cn'
-import { fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
+import { useInboxAccess } from '@/pages/inbox/inboxAccess'
 import { loadDismissedIds } from '@/pages/inbox/inboxStore'
 import { resolveNavTitleKey } from '@/router/navigation'
 import { ROUTES } from '@/router/config/routePaths'
@@ -41,9 +41,11 @@ export function Header() {
   const { toggleSidebar } = useLayoutStore()
   const menus = useAuthStore((state) => state.menus)
   // V6：P0 未處置時意圖觸發框右側紅點（與收件箱/側欄同源查詢，不彈窗不閃爍）
+  const inboxAccess = useInboxAccess()
   const inboxQuery = useQuery({
-    queryKey: INBOX_QUERY_KEY,
-    queryFn: fetchInboxData,
+    queryKey: inboxAccess.queryKey,
+    queryFn: inboxAccess.queryFn,
+    enabled: inboxAccess.canEnter,
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
@@ -323,6 +325,7 @@ function AppearanceDrawer({
 }) {
   const { t } = useTranslation('layout')
   const preferences = useAdminPreferencesStore((state) => state.preferences)
+  const setPreferences = useAdminPreferencesStore((state) => state.setPreferences)
   const {
     setThemeMode,
     setFontSize,
@@ -450,6 +453,14 @@ function AppearanceDrawer({
               />
             </label>
           </div>
+
+          <PreferenceOptionGroup
+            label={t('preferences.landing.label')}
+            value={preferences.landing}
+            options={['inbox', 'agents'] as LandingPage[]}
+            onChange={(landing) => setPreferences({ landing })}
+            formatLabel={(landing) => t(`preferences.landing.${landing}`)}
+          />
 
           <div className="space-y-2">
             <p className="text-v5-base font-medium text-admin">{t('language.label')}</p>

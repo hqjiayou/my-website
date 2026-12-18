@@ -389,12 +389,15 @@ export function ProxyClientKeysPane({ createNonce = 0 }: { createNonce?: number 
   const usage = usageQuery.data
 
   // 页头 CTA 递增 createNonce 打开新建；render 对齐 props，避免 effect 内同步 setState。
-  const [seenCreateNonce, setSeenCreateNonce] = useState(0)
+  const [seenCreateNonce, setSeenCreateNonce] = useState(createNonce)
+  const [pendingCreate, setPendingCreate] = useState(false)
   if (createNonce > seenCreateNonce) {
     setSeenCreateNonce(createNonce)
-    if (canUpdate && canManage) {
-      setCreating(true)
-    }
+    if (canUpdate && canManage) setCreating(true)
+    else if (canUpdate) setPendingCreate(true)
+  } else if (pendingCreate && canUpdate && canManage) {
+    setPendingCreate(false)
+    setCreating(true)
   }
 
   const createMutation = useMutation({

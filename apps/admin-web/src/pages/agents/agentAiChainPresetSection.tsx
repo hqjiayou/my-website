@@ -51,6 +51,7 @@ interface ChainModeRowProps {
   entries: AiModelEntry[]
   entryById: Map<number, AiModelEntry>
   entriesPending: boolean
+  entriesError: boolean
   channels: AiModelChannel[]
   channelTypes: AiModelChannelType[]
   presets: AiChainPreset[]
@@ -69,6 +70,7 @@ function ChainModeRow({
   entries,
   entryById,
   entriesPending,
+  entriesError,
   channels,
   channelTypes,
   presets,
@@ -91,8 +93,18 @@ function ChainModeRow({
   useUnsavedDirtyKey(`agent-chain-${agentId}-${mode}`, dirty)
   useReportFormDialogDirty(dirty)
   const modeEntries = entries.filter((entry) => (entry.mode ?? 'KEY') === mode)
-  const missingCount = currentIds.filter((entryId) => !entryById.has(entryId)).length
+  // 缺失/異模式判定等目錄載入完成且成功後才跑，載入中不誤報失效（#299 §9-12）。
+  const catalogReady = !entriesPending && !entriesError
+  const missingCount = catalogReady
+    ? currentIds.filter((entryId) => !entryById.has(entryId)).length
+    : 0
   const hasMissing = missingCount > 0
+  const wrongModeMembers = catalogReady
+    ? currentIds
+        .map((entryId) => entryById.get(entryId))
+        .filter((entry): entry is AiModelEntry => entry != null && (entry.mode ?? 'KEY') !== mode)
+    : []
+  const hasWrongMode = wrongModeMembers.length > 0
 
   const moveMember = (index: number, delta: number) => {
     const target = index + delta
@@ -193,7 +205,10 @@ function ChainModeRow({
                   entry && !entry.enabled && 'opacity-55',
                 )}
                 onKeyDown={(event) => {
-                  if (!canUpdate) return
+                  // 只在行本身聚焦時排序：按鈕/連結/複製/輸入框冒泡上來的方向鍵不觸發，
+                  // IME 組字與修飾鍵組合也不攔（#299 §9-12）。
+                  if (!canUpdate || event.target !== event.currentTarget) return
+                  if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
                   if (event.key === 'ArrowUp') {
                     event.preventDefault()
                     moveMember(index, -1)
@@ -231,9 +246,9 @@ function ChainModeRow({
                         {t('aiWorkspace.chainPreset.followupMark')}
                       </span>
                     )}
-                    {!entry ? (
+                    {!entry && catalogReady ? (
                       <StatusTag status="warning" tone="warning" label={t('aiWorkspace.chainPreset.missingMark')} />
-                    ) : !entry.enabled ? (
+                    ) : !entry ? null : !entry.enabled ? (
                       <StatusTag status="DISABLED" tone="danger" label={t('aiWorkspace.chainPreset.disabledMark')} />
                     ) : (
                       <StatusTag status="ACTIVE" tone="active" label={t('status.ACTIVE')} />
@@ -241,15 +256,15 @@ function ChainModeRow({
                   </div>
                   {entry ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      {modelId ? (
-                        <CopyableText value={modelId} className="font-mono text-v5-sm text-admin-muted" />
-                      ) : (
-                        <CopyableText value={entry.modelSpec} className="font-mono text-v5-sm text-admin-muted" />
-                      )}
+                      <CopyableText
+                        value={modelId ?? entry.modelSpec}
+                        copyValue={entry.modelSpec}
+                        className="font-mono text-v5-sm text-admin-muted"
+                      />
                     </div>
-                  ) : (
+                  ) : catalogReady ? (
                     <div className="text-v5-sm text-warning-emphasis">{t('aiWorkspace.chainPreset.missingHint')}</div>
-                  )}
+                  ) : null}
                 </div>
                 <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
                   <div className="flex shrink-0 gap-0.5">
@@ -305,6 +320,16 @@ function ChainModeRow({
           {t('aiWorkspace.chainPreset.missingBlockSave', { count: missingCount })}
         </p>
       ) : null}
+      {hasWrongMode ? (
+        <p className="text-v5-sm text-warning-emphasis" role="alert">
+          {t('aiWorkspace.chainPreset.wrongModeBlockSave', {
+            mode,
+            names: wrongModeMembers
+              .map((entry) => `${entry.displayName || entry.modelSpec} (${entry.mode ?? 'KEY'})`)
+              .join(', '),
+          })}
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <PermissionGate code={PERMISSION_CODES.aiModelUpdate}>
@@ -339,7 +364,7 @@ function ChainModeRow({
             <button
               type="button"
               className={adminPrimaryButtonClass}
-              disabled={!dirty || saveMutation.isPending || hasMissing}
+              disabled={!dirty || saveMutation.isPending || hasMissing || hasWrongMode || !catalogReady}
               onClick={() => saveMutation.mutate()}
             >
               {saveMutation.isPending ? <Spinner /> : null}
@@ -480,6 +505,35 @@ function ChainModeRow({
               mode,
             })}
           </p>
+          {(() => {
+            const preset = presets.find((item) => item.id === Number(templateSelection))
+            const dropped = (preset?.entryIds ?? []).filter((entryId) => {
+              const entry = entryById.get(entryId)
+              return !entry || (entry.mode ?? 'KEY') !== mode
+            })
+            if (!catalogReady) {
+              return (
+                <p className="mt-3 text-v5-sm text-warning-emphasis" role="status">
+                  {t('aiWorkspace.chainPreset.loadCatalogPending')}
+                </p>
+              )
+            }
+            return dropped.length > 0 ? (
+              <p className="mt-3 text-v5-sm text-warning-emphasis" role="alert">
+                {t('aiWorkspace.chainPreset.loadDroppedMembers', {
+                  mode,
+                  names: dropped
+                    .map((entryId) => {
+                      const entry = entryById.get(entryId)
+                      return entry
+                        ? `${entry.displayName || entry.modelSpec} (${entry.mode ?? 'KEY'})`
+                        : `#${entryId}`
+                    })
+                    .join(', '),
+                })}
+              </p>
+            ) : null
+          })()}
           <div className={adminFormActionsClass}>
             <button
               type="button"
@@ -491,7 +545,7 @@ function ChainModeRow({
             <button
               type="button"
               className={adminDangerButtonMdClass}
-              disabled={loadMutation.isPending}
+              disabled={loadMutation.isPending || !catalogReady}
               onClick={() => loadMutation.mutate()}
             >
               {loadMutation.isPending ? <Spinner /> : null}
@@ -580,6 +634,7 @@ export function AgentAiChainPresetSection({ agentId }: { agentId: number }) {
                 entries={entries}
                 entryById={entryById}
                 entriesPending={entriesQuery.isPending}
+                entriesError={entriesQuery.isError}
                 channels={channels}
                 channelTypes={channelTypes}
                 presets={presets}

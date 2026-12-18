@@ -20,9 +20,6 @@ export default {
     'ja-JP': '日本語',
   },
   fallbackPageTitle: '工作台',
-  emptyModule: {
-    initLead: '建议先完成以下模块初始化：',
-  },
   userMenu: {
     appearance: '外观设置',
     logout: '退出登录',
@@ -58,6 +55,11 @@ export default {
       collapsed: '折叠侧边栏',
       expandAction: '展开侧边栏',
       collapseAction: '折叠侧边栏',
+    },
+    landing: {
+      label: '登录落点',
+      inbox: '需要你',
+      agents: 'Agent 列表',
     },
     clearLocal: '清除本地配置',
     clearHint: '仅清除 UI 偏好，不会退出登录或清除认证信息。',

@@ -19,7 +19,13 @@ import {
 } from '@/components/admin/v5Controls'
 import { ConfirmDialog } from '@/components/page/confirmDialog'
 import { cn } from '@/lib/cn'
+import {
+  buildProbeFingerprint,
+  isProbeResultStale,
+  probeFingerprintShortCode,
+} from '@/lib/probeFingerprint'
 import { judgeProbe, type Probe, type ProbeKind } from '@/lib/probeJudge'
+import { consumeProbeStream, ProbeStreamIncompleteError } from '@/lib/probeStream'
 import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
@@ -38,8 +44,11 @@ interface ProbeResult {
 interface StoredBench {
   probes: Probe[]
   results: Record<string, ProbeResult>
+  /** 運行前凍結的指紋規範串（#299）；舊 v1 串與新指紋永不相等 → stale */
   configHash: string
   ranAt: number | null
+  /** 指紋凍結時間（運行前），與 ranAt（跑完）分開 */
+  frozenAt?: number | null
 }
 
 const DEFAULT_PROBES: Probe[] = [
@@ -65,37 +74,8 @@ function loadBench(agentId: number): StoredBench {
 async function runOneProbe(agentId: number, question: string, signal: AbortSignal): Promise<string> {
   const response = await streamPreviewChat(agentId, { message: question }, signal)
   if (!response.ok || !response.body) throw new Error(`preview stream failed (${response.status})`)
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let text = ''
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop() ?? ''
-    for (const block of parts) {
-      let event = ''
-      const dataLines: string[] = []
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) event = line.slice(6).trim()
-        else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
-      }
-      if (!dataLines.length) continue
-      let payload: Record<string, unknown>
-      try {
-        payload = JSON.parse(dataLines.join('\n')) as Record<string, unknown>
-      } catch {
-        continue
-      }
-      if (event === 'TEXT_DELTA' && typeof payload.delta === 'string') text += payload.delta
-      if (event === 'ERROR') {
-        throw new Error(typeof payload.message === 'string' ? payload.message : 'probe run error')
-      }
-    }
-  }
-  return text
+  // 必須認 DONE 終態：截斷/無終態拋 ProbeStreamIncompleteError，不拿半截判定（#299）
+  return consumeProbeStream(response.body, signal)
 }
 
 export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean }) {
@@ -350,9 +330,10 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           : null
         setBench((prev) => ({ ...prev, probes, results, ranAt }))
         try {
+          // 指紋保留本地凍結值：服務端結果無指紋時 stale 判定靠它（#299）
           localStorage.setItem(
             storageKey(agentId),
-            JSON.stringify({ probes, results, configHash: '', ranAt }),
+            JSON.stringify({ probes, results, configHash: loadBench(agentId).configHash, ranAt }),
           )
         } catch {
           // 本地鏡像存不下不擋
@@ -374,27 +355,48 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId])
 
-  // 配置指紋：prompt 配置變化 → 已有結論轉 stale
+  // 配置指紋（#299）：工作副本快照全字段 + 題目集，任一變化 → 已有結論 stale。
+  // 題目編輯（probesKey 變化）同樣觸發；防抖避免逐字輸入連打快照 API。
+  const probesKey = JSON.stringify(
+    bench.probes.map((probe) => [probe.question, probe.kind, probe.expectContains ?? '']),
+  )
+  const benchRef = useRef(bench)
+  useEffect(() => {
+    benchRef.current = bench
+  }, [bench])
   useEffect(() => {
     let cancelled = false
-    void aiApi
-      .getAgentPromptConfig(agentId)
-      .then((cfg) => {
-        if (cancelled) return
-        const hash = JSON.stringify([cfg.systemPrompt, cfg.temperature, cfg.defaultSkillIds])
-        setBench((prev) => {
-          if (!prev.ranAt || prev.configHash === hash) return prev
+    const timer = window.setTimeout(() => {
+      void aiApi
+        .getWorkingCopySnapshot(agentId)
+        .then((snapshot) => {
+          if (cancelled) return
+          const prev = benchRef.current
+          if (!prev.ranAt) return
+          const current = buildProbeFingerprint(snapshot.snapshot, prev.probes)
+          if (!isProbeResultStale(prev.configHash, current)) return
           const results = Object.fromEntries(
-            Object.entries(prev.results).map(([id, r]) => [id, { ...r, state: 'stale' as ProbeState }]),
+            Object.entries(prev.results).map(([id, r]) =>
+              r.state === 'idle' || r.state === 'stale'
+                ? [id, r]
+                : [id, { ...r, state: 'stale' as ProbeState }],
+            ),
           )
-          return { ...prev, results }
+          const next = { ...prev, results }
+          setBench(next)
+          try {
+            localStorage.setItem(storageKey(agentId), JSON.stringify(next))
+          } catch {
+            // 本地鏡像存不下不擋；下次掛載仍會重判 stale
+          }
         })
-      })
-      .catch(() => undefined)
+        .catch(() => undefined)
+    }, 600)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
-  }, [agentId])
+  }, [agentId, probesKey])
 
   const refusalCount = bench.probes.filter((p) => p.kind === 'refusal').length
   const passCount = bench.probes.filter((p) => bench.results[p.id]?.state === 'pass').length
@@ -402,15 +404,34 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
 
   const runAll = async () => {
     if (running || bench.probes.length === 0) return
+    // 指紋運行前凍結（#299）：拿不到工作副本快照就不跑，不拿跑完後的配置冒充。
+    let fingerprint
+    try {
+      const snapshot = await aiApi.getWorkingCopySnapshot(agentId)
+      fingerprint = buildProbeFingerprint(snapshot.snapshot, bench.probes)
+    } catch (err) {
+      toast.error(
+        t('studio.probe.freezeFailed', {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      )
+      return
+    }
+    const frozenAt = Date.now()
     setRunning(true)
     const controller = new AbortController()
     abortRef.current = controller
     const prevResults = bench.results
     const results: Record<string, ProbeResult> = { ...prevResults }
+    let cancelledRun = false
     for (const probe of bench.probes) {
-      if (controller.signal.aborted) break
+      if (controller.signal.aborted) {
+        cancelledRun = true
+        break
+      }
       results[probe.id] = { ...results[probe.id], state: 'running' }
-      persist({ ...bench, results: { ...results } })
+      // running 只在內存展示，絕不 persist（取消/關頁不留假 running，#299）
+      setBench({ ...bench, results: { ...results } })
       const started = performance.now()
       try {
         const answer = await runOneProbe(agentId, probe.question, controller.signal)
@@ -424,24 +445,31 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           ms: Math.round(performance.now() - started),
         }
       } catch (err) {
-        if (controller.signal.aborted) break
+        if (controller.signal.aborted) {
+          cancelledRun = true
+          break
+        }
         results[probe.id] = {
           state: 'error',
           prevAnswer: prevResults[probe.id]?.answer,
           ms: Math.round(performance.now() - started),
-          error: err instanceof Error ? err.message : String(err),
+          error:
+            err instanceof ProbeStreamIncompleteError
+              ? t('studio.probe.incomplete')
+              : err instanceof Error
+                ? err.message
+                : String(err),
         }
       }
       persist({ ...bench, results: { ...results } })
     }
-    let configHash = bench.configHash
-    try {
-      const cfg = await aiApi.getAgentPromptConfig(agentId)
-      configHash = JSON.stringify([cfg.systemPrompt, cfg.temperature, cfg.defaultSkillIds])
-    } catch {
-      // 指紋拿不到不擋結論
+    if (cancelledRun || controller.signal.aborted) {
+      // 取消：整輪不保存，恢復上輪結論，不 persist running/半輪結果
+      persist({ ...bench, results: prevResults })
+      toast.message(t('studio.probe.cancelled'))
+    } else {
+      persist({ ...bench, results, configHash: fingerprint.canonical, frozenAt, ranAt: Date.now() })
     }
-    persist({ ...bench, results, configHash, ranAt: Date.now() })
     setRunning(false)
     abortRef.current = null
   }
@@ -729,7 +757,15 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           <p className={cn('text-v5-base font-medium', regressed.length ? 'text-v5-danger' : 'text-v5-text')}>
             {conclusion}
           </p>
-          <p className="text-v5-sm text-v5-tertiary">{t('studio.probe.note')}</p>
+          <p className="text-v5-sm text-v5-tertiary">
+            {t('studio.probe.note')}
+            {bench.ranAt && bench.configHash
+              ? ` · ${t('studio.probe.fingerprint', {
+                  code: probeFingerprintShortCode(bench.configHash),
+                  time: new Date(bench.frozenAt ?? bench.ranAt).toLocaleTimeString(),
+                })}`
+              : ''}
+          </p>
         </div>
         <div className="ml-auto flex shrink-0 gap-2">
           {running ? (

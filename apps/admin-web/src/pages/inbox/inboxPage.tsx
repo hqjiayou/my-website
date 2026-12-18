@@ -19,7 +19,8 @@ import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 
 import { AgentSelfReportSection } from './agentSelfReport'
 import { AttentionCard } from './attentionCard'
-import { fetchInboxData, INBOX_QUERY_KEY, type AttentionItem } from './inboxSources'
+import { useInboxAccess } from './inboxAccess'
+import { INBOX_QUERY_KEY, type AttentionItem } from './inboxSources'
 import { dismissItem, loadDismissedIds, syncDispositionsFromBackend, undismissItem } from './inboxStore'
 
 
@@ -30,9 +31,11 @@ export function InboxPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const showDismissed = searchParams.get('view') === 'dismissed'
 
+  const inboxAccess = useInboxAccess()
   const query = useQuery({
-    queryKey: INBOX_QUERY_KEY,
-    queryFn: fetchInboxData,
+    queryKey: inboxAccess.queryKey,
+    queryFn: inboxAccess.queryFn,
+    enabled: inboxAccess.canEnter,
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
@@ -157,8 +160,10 @@ export function InboxPage() {
       } else if (!selected) {
         return
       } else if (key === 'a') {
+        if (selected.kind === 'experience' && !inboxAccess.canReview) return
         void dispose(selected, 'primary')
       } else if (key === 'r') {
+        if (selected.kind === 'experience' && !inboxAccess.canReview) return
         void dispose(selected, 'secondary')
       } else if (key === 'x') {
         localDismiss(selected)
@@ -168,7 +173,7 @@ export function InboxPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [queue, selected, selectedIndex, dispose, localDismiss])
+  }, [queue, selected, selectedIndex, dispose, localDismiss, inboxAccess.canReview])
 
   useEffect(() => {
     listRef.current
@@ -253,6 +258,7 @@ export function InboxPage() {
               selected={selected?.id === item.id}
               expanded={expandedId === item.id}
               disposing={disposingId === item.id}
+              canReview={inboxAccess.canReview}
               onSelect={() => setSelectedId(item.id)}
               onToggleEvidence={() =>
                 setExpandedId((cur) => (cur === item.id ? null : item.id))

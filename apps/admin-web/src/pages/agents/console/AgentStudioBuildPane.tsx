@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Brain, ChevronRight, FileText, Plug, Wrench } from 'lucide-react'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import { aiApi } from '@/api/apps/aiApi'
 import { CapabilityChipGroup, FormDialog, ModelPicker, ModelPickerCapsule, type CapabilityChipItem } from '@/components/admin'
@@ -11,7 +12,7 @@ import { adminDangerButtonMdClass, adminFormActionsClass, adminSecondaryButtonCl
 import { useFormDialogIsDirty } from '@/hooks/useFormDialogDirty'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
-import type { AiChainMode, AiMcpSelectionMode } from '@/types/ai'
+import type { AiChainMode, AiMcpSelectionMode, AiModelEntry } from '@/types/ai'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { queryKeys } from '@/utils/http/queryKeys'
 import { modelIdFromSpec } from '@/utils/modelSpec'
@@ -163,7 +164,9 @@ export function AgentStudioBuildPane() {
   const canPrompt = useHasPermission(PERMISSION_CODES.aiPromptRead)
   const canKnowledge = useHasPermission(PERMISSION_CODES.aiKbList)
   const canModel = useHasPermission(PERMISSION_CODES.aiModelRead)
+  const canUpdateModel = useHasPermission(PERMISSION_CODES.aiModelUpdate)
   const canChain = canPrompt || canModel
+  const queryClient = useQueryClient()
 
   const chainQuery = useQuery({
     queryKey: queryKeys.sites.ai.chain(site.id),
@@ -194,6 +197,23 @@ export function AgentStudioBuildPane() {
     queryKey: queryKeys.sites.ai.knowledgeBases(site.id),
     queryFn: () => aiApi.listKnowledgeBases(site.id),
     enabled: canKnowledge,
+  })
+
+  // ModelPicker 真切換：選中條目升為其模式主用（保留其餘備援序），保存後以服務端
+  // 返回的整鏈讀回為準；不再點任何模型都只開抽屉丟選擇（#299 §9-11）。
+  const switchPrimaryMutation = useMutation({
+    mutationFn: (entry: AiModelEntry) => {
+      const mode: AiChainMode = entry.mode === 'CLI' ? 'CLI' : 'KEY'
+      const current = mode === 'KEY' ? (chainQuery.data?.keyEntryIds ?? []) : (chainQuery.data?.cliEntryIds ?? [])
+      const next = [entry.id, ...current.filter((id) => id !== entry.id)]
+      return aiApi.updateAgentChain(site.id, mode, next)
+    },
+    onSuccess: (saved, entry) => {
+      queryClient.setQueryData(queryKeys.sites.ai.chain(site.id), saved)
+      void queryClient.invalidateQueries({ queryKey: ['sites', site.id, 'ai'] })
+      toast.success(t('studio.build.model.switchedPrimary', { name: entry.displayName || entry.modelSpec }))
+    },
+    onError: (error: Error) => toast.error(error.message),
   })
 
   const openCapability = (next: StudioCapability, replace = false) => {
@@ -436,9 +456,11 @@ export function AgentStudioBuildPane() {
               <ModelPicker
                 entries={modelEntriesQuery.data}
                 activeEntryIds={[
-                  ...(chainQuery.data?.cliEntryIds ?? []),
-                  ...(chainQuery.data?.keyEntryIds ?? []),
+                  ...(chainQuery.data?.cliEntryIds.slice(0, 1) ?? []),
+                  ...(chainQuery.data?.keyEntryIds.slice(0, 1) ?? []),
                 ]}
+                disabled={!canUpdateModel || switchPrimaryMutation.isPending || chainQuery.isPending}
+                onSelect={(entry) => switchPrimaryMutation.mutate(entry)}
                 triggerLabel={t('studio.build.model.quickSwitch')}
                 searchPlaceholder={t('studio.build.model.searchPlaceholder')}
                 emptyLabel={t('studio.build.model.emptyEntries')}

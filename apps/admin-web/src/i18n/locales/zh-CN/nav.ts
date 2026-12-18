@@ -40,16 +40,12 @@ export default {
     aiHarnessLab: '实验与评测',
     aiPlatformSettings: '运行设置',
     aiUsage: 'AI 用量',
-    aiPrompts: '提示词配置',
     aiKnowledgeBases: '知识空间',
     aiConversations: '对话记录',
-    paramsConfig: '参数配置',
-    analytics: '数据分析',
     system: '系统设置',
     users: '用户',
     roles: '角色',
     menus: '菜单',
-    developer: '开发者选项',
   },
   /** 后端系统菜单（admin:menu:*）的译名，仅在库里仍是出厂默认名时使用，见 utils/menuLabel.ts。 */
   menuCodes: {

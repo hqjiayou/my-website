@@ -20,9 +20,6 @@ export default {
     'ja-JP': '日本語',
   },
   fallbackPageTitle: '作業台',
-  emptyModule: {
-    initLead: 'モジュールを完成させるための推奨ステップ：',
-  },
   userMenu: {
     appearance: '表示設定',
     logout: 'ログアウト',
@@ -58,6 +55,11 @@ export default {
       collapsed: 'サイドバーを折りたたむ',
       expandAction: 'サイドバーを展開',
       collapseAction: 'サイドバーを折りたたむ',
+    },
+    landing: {
+      label: 'ログイン後の画面',
+      inbox: '対応が必要',
+      agents: 'Agent 一覧',
     },
     clearLocal: 'ローカル設定をクリア',
     clearHint: 'UI 設定のみ削除します。ログイン状態やトークンは保持されます。',

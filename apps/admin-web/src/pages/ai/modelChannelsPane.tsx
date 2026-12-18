@@ -170,7 +170,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
   )
 
   // 页头主 CTA：nonce 递增打开添加通道；目录未就绪时排队，在 render 对齐避免 effect setState。
-  const [seenAddNonce, setSeenAddNonce] = useState(0)
+  const [seenAddNonce, setSeenAddNonce] = useState(addChannelNonce)
   const [pendingAddChannel, setPendingAddChannel] = useState(false)
   if (addChannelNonce > seenAddNonce) {
     setSeenAddNonce(addChannelNonce)

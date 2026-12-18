@@ -47,7 +47,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
   const [deleting, setDeleting] = useState<AiChainPreset | null>(null)
 
   // 页头 CTA 通过递增 createNonce 打开新建草稿；在 render 中对齐 props，避免 effect 内同步 setState。
-  const [seenCreateNonce, setSeenCreateNonce] = useState(0)
+  const [seenCreateNonce, setSeenCreateNonce] = useState(createNonce)
   if (createNonce > seenCreateNonce) {
     setSeenCreateNonce(createNonce)
     if (canUpdate) {
@@ -72,6 +72,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
   const channels = channelsQuery.data?.channels ?? []
   const types = channelsQuery.data?.types ?? []
 
+  const catalogReady = !entriesQuery.isPending && !entriesQuery.isError
   const catalogError = entriesQuery.isError || channelsQuery.isError
   const refetchCatalog = () => {
     void entriesQuery.refetch()
@@ -268,7 +269,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                         </span>
                         {group.entryIds.map((entryId, index) => {
                           const entry = entryById.get(entryId)
-                          const missing = entry == null
+                          const missing = catalogReady && entry == null
                           const primary = index === 0
                           const disabled = entry != null && !entry.enabled
                           return (
@@ -309,7 +310,7 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                                     />
                                   ) : null}
                                 </div>
-                                {missing ? (
+                                {missing || !entry ? (
                                   <div className="text-v5-sm text-warning-emphasis">
                                     {t('settings.chainPresets.missingHint')}
                                   </div>
@@ -420,6 +421,15 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
                 </ol>
               )}
             </div>
+            {catalogReady && draft.entryIds.some((entryId) => !entryById.has(entryId)) ? (
+              <p className="text-v5-sm text-warning-emphasis" role="alert">
+                {t('settings.chainPresets.missingHint')}{' '}
+                {draft.entryIds
+                  .filter((entryId) => !entryById.has(entryId))
+                  .map((entryId) => `#${entryId}`)
+                  .join(', ')}
+              </p>
+            ) : null}
             <div className={adminFormActionsClass}>
               <button
                 type="button"
@@ -431,7 +441,13 @@ export function ChainPresetsCard({ createNonce = 0 }: { createNonce?: number }) 
               <button
                 type="button"
                 className={adminPrimaryButtonClass}
-                disabled={!canUpdate || draft.name.trim() === '' || saveMutation.isPending}
+                disabled={
+                  !canUpdate ||
+                  draft.name.trim() === '' ||
+                  saveMutation.isPending ||
+                  !catalogReady ||
+                  draft.entryIds.some((entryId) => !entryById.has(entryId))
+                }
                 onClick={() => saveMutation.mutate(draft)}
               >
                 {saveMutation.isPending ? <Spinner /> : null}

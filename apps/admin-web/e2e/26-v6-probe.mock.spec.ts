@@ -132,4 +132,52 @@ test.describe('V6 probe bench', () => {
       page.locator('[data-probe-sync-error]').getByRole('button', { name: 'Retry sync' }),
     ).toBeVisible()
   })
+
+  // #299 批三 A：截斷流（有文本無 DONE）判未完成，拒答詞表命中也不判 pass。
+  test('truncated stream without DONE is not judged pass', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route(/\/preview\/chat\/stream$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+        body: 'event: TEXT_DELTA\ndata: {"delta":"無法確認"}\n\n',
+      })
+    })
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe="p2"] [data-probe-state="error"]')).toBeVisible()
+    await expect(page.locator('[data-probe-state="pass"]')).toHaveCount(0)
+    await expect(page.locator('[data-probe-bar]')).toContainText(/Fingerprint [0-9a-f]{8}/)
+  })
+
+  // #299 批三 A：改題後舊結果 stale，不充當新題目集證據。
+  test('editing a probe question marks previous results stale', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe="p2"] [data-probe-state="fail"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+    await page.locator('[data-probe="p1"] input').first().fill('改過的問題？')
+    await expect(page.locator('[data-probe="p2"] [data-probe-state="stale"]')).toBeVisible()
+  })
+
+  // #299 批三 A：取消整輪不保存，localStorage 不留 running 假狀態。
+  test('cancelling a run does not persist running state', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route(/\/preview\/chat\/stream$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+      await route.abort().catch(() => undefined)
+    })
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe-state="running"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: /Run probes/ })).toBeVisible()
+    await expect(page.locator('[data-probe-state="running"]')).toHaveCount(0)
+    const stored = await page.evaluate(() => localStorage.getItem('admin-web.probes.42.v1') ?? '')
+    expect(stored).not.toContain('"running"')
+  })
 })

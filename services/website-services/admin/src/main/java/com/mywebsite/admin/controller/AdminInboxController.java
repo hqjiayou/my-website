@@ -23,7 +23,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** V6 值班台收件箱后端（G1 聚合 / G3 处置 / G5 审计）。权限沿用会话列表读码，不新造权限码。 */
+/**
+ * V6 值班台收件箱后端（G1 聚合 / G3 处置 / G5 审计）。
+ * 權限（#299 批三 C，不新造碼）：聚合按調用者既有讀碼過濾（agent:list /
+ * ai-conversation:list / ai-model:read 任一可進、各自只見有權部分）；
+ * 處置/審計寫入用 admin:agent:update（與探針寫入同口徑，處置是全局狀態變更）。
+ */
 @RestController
 @RequestMapping("/api/admin/inbox")
 @Tag(name = "Admin · Inbox")
@@ -37,7 +42,8 @@ public class AdminInboxController {
     }
 
     @GetMapping("/attention")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @PreAuthorize("@adminPermissionChecker.hasAnyPermission({'admin:agent:list',"
+            + " 'admin:ai-conversation:list', 'admin:ai-model:read'})")
     @Operation(summary = "值班台聚合：Agent 事实 + 24h 失败运行")
     public ResponseEntity<HttpMessageBody<InboxAttentionDto>> attention() {
         return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, inboxService.attention()));
@@ -53,7 +59,7 @@ public class AdminInboxController {
     }
 
     @GetMapping("/dispositions")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
     @Operation(summary = "收件箱处置列表（忽略/静音）")
     public ResponseEntity<HttpMessageBody<List<DispositionDto>>> dispositions() {
         return ResponseEntity.ok(
@@ -61,7 +67,7 @@ public class AdminInboxController {
     }
 
     @PostMapping("/dispositions")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "写入收件箱处置（upsert）")
     public ResponseEntity<HttpMessageBody<DispositionDto>> upsertDisposition(
             @RequestBody DispositionRequest request) {
@@ -70,7 +76,7 @@ public class AdminInboxController {
     }
 
     @DeleteMapping("/dispositions")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "撤销收件箱处置（undo）")
     public ResponseEntity<HttpMessageBody<Void>> deleteDisposition(@RequestParam String itemKey) {
         inboxService.deleteDisposition(itemKey);
@@ -78,7 +84,7 @@ public class AdminInboxController {
     }
 
     @PostMapping("/audit")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
     @Operation(summary = "意图命令层审计落库")
     public ResponseEntity<HttpMessageBody<AuditDto>> recordAudit(@RequestBody AuditRequest request) {
         return ResponseEntity.ok(
@@ -86,7 +92,7 @@ public class AdminInboxController {
     }
 
     @GetMapping("/audit")
-    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:list')")
     @Operation(summary = "意图审计最近记录")
     public ResponseEntity<HttpMessageBody<List<AuditDto>>> listAudit(
             @RequestParam(defaultValue = "50") int limit) {

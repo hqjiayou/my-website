@@ -1,10 +1,10 @@
 export default {
   title: 'Analytics',
-  description:
-    'Not implemented (placeholder). Aggregated visits, bookings, and conversion metrics are not wired; no KPIs available.',
+  description: 'This entry has been retired: aggregated visits, bookings, and conversion analytics were never wired up. The current observability entries are AI usage and Experiments & evaluation.',
   hints: [
-    'Status: not implemented — no fake KPIs or mock summaries.',
-    'Backend Analytics APIs and data models are not available yet.',
-    'Keep this empty shell until a real implementation lands.',
+    'Status: retired. No fake KPIs or mock summaries are provided.',
+    'See AI usage for calls, tokens, and trends; see Experiments & evaluation for quality reports.',
   ],
+  destinationLabel: 'Go to AI usage',
+  returnLabel: 'Back to Needs you',
 } as const

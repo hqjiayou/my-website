@@ -1,10 +1,10 @@
 export default {
   title: 'Developer Options',
-  description:
-    'Not implemented (placeholder). Future code console / scaffolding may land here; nothing is available today.',
+  description: 'This entry has been retired: developer capabilities such as a code console or module scaffolding were never provided. Current development and debugging live in each agent’s Build / Playground; platform configuration lives under Runtime settings.',
   hints: [
-    'Status: Deferred / not implemented — do not treat as COMPLETE.',
-    'No mock KPIs, fake profiles, or actionable debug entry points.',
-    'This page remains a nav placeholder until real capabilities ship.',
+    'Status: retired. No mock KPIs, fake profiles, or actionable debug entry points are provided.',
+    'Probe verification lives inside agent Build; there is no separate developer route.',
   ],
+  destinationLabel: 'Go to agents',
+  returnLabel: 'Back to Needs you',
 } as const
