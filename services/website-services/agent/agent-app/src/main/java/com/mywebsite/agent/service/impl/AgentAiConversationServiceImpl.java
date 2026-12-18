@@ -641,8 +641,12 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                     new ArrayList<>(new LinkedHashSet<>(parsed.stream().filter(Objects::nonNull).toList()));
             List<String> runnable = com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
                     skills, readToolPermissionModes(agent));
-            // 原集非空但全被三态阻断：显式空集（审查 H1），不回落进程默认
-            return runnable.isEmpty() ? List.of() : List.copyOf(runnable);
+            // 原集非空但全被三态阻断：显式空集（审查 H1），不回落进程默认；
+            // 原集本就为空：null，进程默认照旧
+            if (runnable.isEmpty()) {
+                return skills.isEmpty() ? null : List.of();
+            }
+            return List.copyOf(runnable);
         } catch (JsonProcessingException ex) {
             log.warn(
                     "agent {} has malformed default_skill_ids, treated as no default skills",
@@ -653,6 +657,9 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
     }
 
     private java.util.Map<String, String> readToolPermissionModes(AgentEntity agent) {
+        if (agent == null) {
+            return java.util.Map.of();
+        }
         String raw = agent.getToolPermissionModes();
         if (!StringUtils.hasText(raw)) {
             return java.util.Map.of();
