@@ -17,6 +17,8 @@ import {
   type SidebarLink,
 } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
+import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
+import { buildSelfReport } from '@/lib/selfReport'
 import { badgeCount, fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
 import { loadDismissedIds } from '@/pages/inbox/inboxStore'
 
@@ -286,6 +288,51 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
               </span>
             ) : null}
           </NavLink>
+          {/* V6 狀態感知導航：Agent 置頂區（阻塞優先，書脊+脈搏+自述截斷行） */}
+          {!compact && inboxQuery.data && inboxQuery.data.facts.length > 0 ? (
+            <div className="mb-1 grid gap-0.5" data-sidebar-agents>
+              {[...inboxQuery.data.facts]
+                .sort((a, b) => {
+                  const rank = (f: typeof a) =>
+                    f.failedTurns24h > 0 ? 0 : f.pendingLessons > 0 ? 1 : f.conversations24h > 0 ? 2 : 3
+                  return rank(a) - rank(b)
+                })
+                .slice(0, 8)
+                .map((facts) => {
+                  const report = buildSelfReport(facts)
+                  const pulse =
+                    report.tone === 'blocked'
+                      ? 'blocked'
+                      : report.tone === 'attention'
+                        ? 'awaiting'
+                        : report.tone === 'ok'
+                          ? 'running'
+                          : 'idle'
+                  return (
+                    <NavLink
+                      key={facts.agentId}
+                      to={ROUTES.apps.agent(facts.agentId)}
+                      className="admin-nav-item admin-focus-ring flex items-stretch gap-2 rounded-v5-sm px-[9px] py-1.5"
+                      data-sidebar-agent={facts.agentId}
+                    >
+                      <AgentSpine
+                        agentId={facts.agentId}
+                        state={report.tone === 'blocked' ? 'blocked' : 'live'}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <AgentPulse agentId={facts.agentId} state={pulse} />
+                          <span className="truncate text-v5-base text-v5-text">{facts.agentName}</span>
+                        </span>
+                        <span className="block truncate text-v5-sm text-v5-tertiary">
+                          {tInbox(report.key, report.params)}
+                        </span>
+                      </span>
+                    </NavLink>
+                  )
+                })}
+            </div>
+          ) : null}
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-v5-base text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}
