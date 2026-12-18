@@ -124,16 +124,6 @@ const AiHarnessLabPage = lazyNamed(
   'AiHarnessLabPage',
 )
 
-const ParamsConfigPage = lazyNamed(
-  () => import('@/pages/config/paramsConfigPage'),
-  'ParamsConfigPage',
-)
-const AnalyticsPage = lazyNamed(() => import('@/pages/analytics/analyticsPage'), 'AnalyticsPage')
-const SystemSettingsPage = lazyNamed(
-  () => import('@/pages/system/systemSettingsPage'),
-  'SystemSettingsPage',
-)
-const DeveloperPage = lazyNamed(() => import('@/pages/developer/developerPage'), 'DeveloperPage')
 
 /** AdminLayout 下业务路由片段；须 `{adminRoutes}` 展开（RR v7 只接受 Route / Fragment 子节点）。 */
 export const adminRoutes = (
@@ -203,11 +193,7 @@ export const adminRoutes = (
     <Route path={ROUTES.ai.skills} element={<AiSkillsPage />} />
     <Route path={ROUTES.ai.harnessLab} element={<AiHarnessLabPage />} />
 
-    <Route path={ROUTES.config.params} element={<ParamsConfigPage />} />
-    <Route path={ROUTES.governance.analytics} element={<AnalyticsPage />} />
     {/* /team 为旧「人员管理」并行面，统一到系统用户管理 */}
     <Route path={ROUTES.governance.team} element={<Navigate to={ROUTES.system.users} replace />} />
-    <Route path={ROUTES.governance.system} element={<SystemSettingsPage />} />
-    <Route path={ROUTES.governance.developer} element={<DeveloperPage />} />
   </>
 )

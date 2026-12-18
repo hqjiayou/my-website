@@ -14,6 +14,6 @@ export const legacyRedirects = (
     <Route path={ROUTES.legacy.chainPresets} element={<Navigate to={`${ROUTES.ai.modelEntries}?tab=chains`} replace />} />
     <Route path={ROUTES.legacy.configPresets} element={<Navigate to={ROUTES.ai.promptTemplates} replace />} />
     <Route path={ROUTES.legacy.ai} element={<Navigate to={ROUTES.ai.settings} replace />} />
-    <Route path={ROUTES.legacy.settings} element={<Navigate to={ROUTES.governance.system} replace />} />
+    <Route path={ROUTES.legacy.settings} element={<Navigate to={ROUTES.ai.settings} replace />} />
   </>
 )

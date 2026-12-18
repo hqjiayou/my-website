@@ -90,24 +90,6 @@
       "reason": "图表+聚合表，墨线图改造待 S3",
       "reviewBy": "2027-03"
     },
-    "/analytics": {
-      "archetype": "workbench",
-      "escape": true,
-      "reason": "占位/合并用量页待 D2 裁决",
-      "reviewBy": "2027-01"
-    },
-    "/config/params": {
-      "archetype": "settings",
-      "escape": true,
-      "reason": "占位页，删除待 kou D2 裁决",
-      "reviewBy": "2027-01"
-    },
-    "/developer": {
-      "archetype": "settings",
-      "escape": true,
-      "reason": "占位页，删除待 kou D2 裁决",
-      "reviewBy": "2027-01"
-    },
     "/inbox": {
       "archetype": "workbench",
       "escape": true,
@@ -116,12 +98,6 @@
     },
     "/operation/files": {
       "archetype": "list"
-    },
-    "/system": {
-      "archetype": "settings",
-      "escape": true,
-      "reason": "占位页，删除待 kou D2 裁决",
-      "reviewBy": "2027-01"
     },
     "/system/menus": {
       "archetype": "list",

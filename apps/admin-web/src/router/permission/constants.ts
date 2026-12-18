@@ -29,13 +29,5 @@ export const ROUTE_PERMISSIONS: Record<string, string | readonly string[]> = {
   [ROUTES.ai.harnessLab]: PERMISSION_CODES.aiModelRead,
 }
 
-/**
- * 有意仅登录可进的占位路由（EmptyModulePage）：后端无对应 ACTION。
- * 直链可达，但不代表业务能力已上线；勿当作漏洞一律补 ACTION。
- */
-export const LOGIN_ONLY_PLACEHOLDER_ROUTES = [
-  ROUTES.config.params,
-  ROUTES.governance.analytics,
-  ROUTES.governance.system,
-  ROUTES.governance.developer,
-] as const
+/** V6 D2：占位页已下架，无仅登录占位路由。 */
+export const LOGIN_ONLY_PLACEHOLDER_ROUTES = [] as const

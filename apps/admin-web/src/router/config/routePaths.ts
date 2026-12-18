@@ -61,15 +61,9 @@ export const ROUTES = {
     skills: '/ai/skills',
     harnessLab: '/ai/harness-lab',
   },
-  config: {
-    params: '/config/params',
-  },
   governance: {
-    analytics: '/analytics',
     /** 旧「人员管理」并行面；adminRoutes 内 redirect → system.users */
     team: '/team',
-    system: '/system',
-    developer: '/developer',
   },
   legacy: {
     sites: '/sites',
