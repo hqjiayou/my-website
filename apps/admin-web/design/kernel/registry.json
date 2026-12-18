@@ -72,12 +72,6 @@
     "/ai/prompt-templates": {
       "archetype": "list"
     },
-    "/ai/prompts": {
-      "archetype": "list",
-      "escape": true,
-      "reason": "与 prompt-templates 合并待裁决（deep3）",
-      "reviewBy": "2027-01"
-    },
     "/ai/settings": {
       "archetype": "settings"
     },
