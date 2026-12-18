@@ -8,7 +8,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { aiApi, inboxApi, streamPreviewChat } from '@/api'
+import { agentApi, aiApi, inboxApi, streamPreviewChat } from '@/api'
+import { executeIntent, previewIntent, type IntentPreview } from '@/layouts/components/intentActions'
+import { parseIntent, type IntentAgent, type ParsedIntent } from '@/layouts/components/intentParser'
 import {
   v5GhostButtonClass,
   v5PrimaryButtonClass,
@@ -93,6 +95,7 @@ async function runOneProbe(agentId: number, question: string, signal: AbortSigna
 
 export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean }) {
   const { t } = useTranslation('sites')
+  const { t: tLayout } = useTranslation('layout')
   const [bench, setBench] = useState<StoredBench>(() => loadBench(agentId))
   const [managing, setManaging] = useState(false)
   const [running, setRunning] = useState(false)
@@ -100,6 +103,68 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   const [confirmPublish, setConfirmPublish] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
+  // G11 NL 改配置：复用意图白名单解析/执行（不上 LLM），diff 预览后应用
+  const [nlText, setNlText] = useState('')
+  const [nlIntent, setNlIntent] = useState<ParsedIntent | null>(null)
+  const [nlPreview, setNlPreview] = useState<IntentPreview | null>(null)
+  const [nlAgent, setNlAgent] = useState<IntentAgent | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void agentApi
+      .getSite(agentId)
+      .then((detail) => {
+        if (cancelled) return
+        setNlAgent({
+          id: detail.id,
+          agentName: detail.agentName,
+          agentCode: detail.agentCode,
+          status: detail.status,
+          version: detail.version,
+        })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [agentId])
+  const onNlChange = (value: string) => {
+    setNlText(value)
+    setNlPreview(null)
+    if (!nlAgent || !value.trim()) {
+      setNlIntent(null)
+      return
+    }
+    // 注入当前 Agent 名使槽位命中（探针台上下文即此 Agent）
+    const result = parseIntent(`${nlAgent.agentName} ${value}`, {
+      agents: [nlAgent],
+      presets: [],
+      pendingLessons: [],
+    })
+    if (result.state === 'parsed') {
+      setNlIntent(result.intent)
+      void previewIntent(result.intent, tLayout)
+        .then(setNlPreview)
+        .catch(() => setNlPreview(null))
+    } else {
+      setNlIntent(null)
+    }
+  }
+  const applyNl = async () => {
+    if (!nlIntent) return
+    try {
+      const outcome = await executeIntent(nlIntent, tLayout)
+      toast.success(outcome.summary, {
+        action: outcome.undo
+          ? { label: tLayout('commandMenu.intent.undo'), onClick: () => void outcome.undo?.() }
+          : undefined,
+      })
+      setNlText('')
+      setNlIntent(null)
+      setNlPreview(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
 
   const persist = useCallback(
     (next: StoredBench) => {
@@ -292,6 +357,28 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           {managing ? t('studio.probe.doneManage') : t('studio.probe.manage')}
         </button>
       </header>
+
+      <div className="border-b border-v5-border px-3 py-2" data-probe-nl>
+        <input
+          value={nlText}
+          onChange={(e) => onNlChange(e.target.value)}
+          placeholder={t('studio.probe.nlPlaceholder')}
+          className="h-8 w-full rounded-v5-md border border-v5-border-input bg-v5-elevated px-2 text-v5-base text-v5-text outline-none focus:border-v5-accent"
+        />
+        {nlText.trim() && !nlIntent ? (
+          <p className="mt-1 text-v5-sm text-v5-tertiary">{t('studio.probe.nlNotUnderstood')}</p>
+        ) : null}
+        {nlIntent && nlPreview ? (
+          <div className="mt-2 flex items-center gap-2" data-probe-nl-preview>
+            <span className="min-w-0 flex-1 truncate font-mono text-v5-sm text-v5-text">
+              {nlPreview.line}
+            </span>
+            <button type="button" className={v5PrimaryButtonClass} onClick={() => void applyNl()}>
+              {t('studio.probe.nlApply')}
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3">
         {bench.probes.length === 0 ? (
