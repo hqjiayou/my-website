@@ -38,8 +38,8 @@
 | `--v5-bg-hover` | rgba(0,0,0,.04) | rgba(255,255,255,.05) | 悬停 |
 | `--v5-bg-selected` | rgba(0,0,0,.06) | rgba(255,255,255,.08) | 选中行、导航当前项 |
 | `--v5-text` | #1C1D1F | #E6E6E7 | 主文字 |
-| `--v5-text-secondary` | #1C1D1F 60% | #E6E6E7 62% | 次文字 |
-| `--v5-text-tertiary` | #1C1D1F 45% | #E6E6E7 45% | 三级、占位符 |
+| `--v5-text-secondary` | #1C1D1F 70% | #E6E6E7 70% | 次文字（亮色白底 6.2:1；原 60% 仅 4.5:1 边缘、侧栏底 4.4:1 不达 AA，2026-12-18 收尾修正） |
+| `--v5-text-tertiary` | #1C1D1F 62% | #E6E6E7 58% | 三级、占位符（亮色白底 4.8:1 / 侧栏底 4.7:1；原 45% 仅 2.8:1，2026-12-18 收尾修正；暗色 58% 为阶段 4 对比度审计修正） |
 | `--v5-text-disabled` | #1C1D1F 30% | #E6E6E7 30% | 禁用 |
 | `--v5-border` | rgba(0,0,0,.08) | rgba(255,255,255,.08) | 发丝线（默认分隔） |
 | `--v5-border-strong` | rgba(0,0,0,.12) | rgba(255,255,255,.12) | 强调线、卡片 |
@@ -103,16 +103,15 @@
 - 弹窗遮罩：亮 rgba(0,0,0,.32)，暗 rgba(0,0,0,.56)。
 
 ## 6. 动效
-- 悬停、菜单展开：120ms ease-out。
-- 抽屉、SidePeek：200ms cubic-bezier(.2,.8,.2,1)。
-- 页面切换：100ms 淡入。
-- `prefers-reduced-motion: reduce` 时全部 0ms。
+见 §11.10（唯一正源；本节原重复定义，2026-12-18 收尾去重）。
 
 ## 7. 图标
 Lucide，默认 16（行内 14），stroke 1.75；不使用 18 及以上（空态插图除外）。
 
 ## 8. 组件清单
-AppShell/Sidebar、CommandMenu（Cmd-K）、PageHeader、Button（xs/sm/md/icon）、Input/Textarea、Select/Combobox、Checkbox/Radio/Switch、NumberInput、FilterBar（chip）、DataTable（行 36、悬停操作、分页、<640 卡片或横向滚动）、SidePeek、Tabs/Segmented、Dialog（sm/md）/ConfirmDialog、Drawer、Toast、EmptyState/ErrorState/Skeleton、StatusTag、TimeRangePicker、TraceTree、JsonViewer、ModelPicker、CapabilityChip + ResourcePicker、PermissionSegment（运行/需批准/关闭）、PromptEditor（含查找面板）。
+AppShell/Sidebar、CommandMenu（Cmd-K）、PageHeader、Button（xs/sm/md/icon）、Input/Textarea、Select/Combobox、Checkbox/Radio/Switch、NumberInput、FilterBar（chip）、DataTable（行 36、悬停操作、分页、<640 卡片或横向滚动）、SidePeek、Tabs/Segmented、Dialog（sm/md）/ConfirmDialog、Drawer、Toast、EmptyState/ErrorState/Skeleton、StatusTag、TraceTree、JsonViewer、ModelPicker、CapabilityChip + ResourcePicker、PromptEditor（含查找面板）。
+
+**未落地（后端阻塞，勿当已有）**：TimeRangePicker 与分面筛选（listConversations 缺 source/user/timeRange 参数，见 v5-tracking 2.1）；PermissionSegment（运行/需批准/关闭，缺后端字段与 Flyway，见 v5-tracking 3.4）。两项已登记 GitHub Issue（2026-12-18 收尾）。
 
 ## 9. 文案
 - zh-CN 下导航、页头、错误态、按钮不得出现英文（专有名词 Agent、MCP、Prompt、Trace 除外）。

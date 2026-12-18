@@ -105,8 +105,8 @@
   --v5-bg-hover: rgb(0 0 0 / 0.04);
   --v5-bg-selected: rgb(0 0 0 / 0.06);
   --v5-text: rgb(28 29 31);
-  --v5-text-secondary: rgb(28 29 31 / 0.6);
-  --v5-text-tertiary: rgb(28 29 31 / 0.45);
+  --v5-text-secondary: rgb(28 29 31 / 0.7); /* 白底 6.2:1（原 0.6 仅 4.5:1 边缘，侧栏底 4.4:1 不达 AA） */
+  --v5-text-tertiary: rgb(28 29 31 / 0.62); /* 白底 4.8:1 / 侧栏底 4.7:1，WCAG AA（原 0.45 仅 2.8:1） */
   --v5-text-disabled: rgb(28 29 31 / 0.3);
   --v5-border: rgb(0 0 0 / 0.08);
   --v5-border-strong: rgb(0 0 0 / 0.12);

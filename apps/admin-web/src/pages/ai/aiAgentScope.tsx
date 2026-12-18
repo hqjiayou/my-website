@@ -30,7 +30,7 @@ export function AiAgentScope({ children }: { children: (agentId: number) => Reac
     queryKey: queryKeys.sites.list({ scope: 'aggregation' }),
     queryFn: () => listAllSitesForAggregation(),
   })
-  const sites = sitesQuery.data ?? []
+  const sites = useMemo(() => sitesQuery.data ?? [], [sitesQuery.data])
   const activeAgentId = selectedAgentId || (sites[0] ? String(sites[0].id) : '')
   const numericAgentId = Number(activeAgentId)
   const selectedSite = useMemo(
