@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CornerDownLeft, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -153,6 +154,15 @@ export function CommandMenu() {
     setExecError(null)
   }, [])
 
+  // V6 燈下模式：意圖層打開時背景降飽和壓亮（取代純遮罩），關閉還原
+  useEffect(() => {
+    if (!open) return
+    document.documentElement.dataset.lamp = 'intent'
+    return () => {
+      delete document.documentElement.dataset.lamp
+    }
+  }, [open])
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -268,7 +278,8 @@ export function CommandMenu() {
   }
 
   let lastGroup = ''
-  return (
+  // 燈下模式 filter 加在 #root，面板 portal 到 body 才不被一起調暗
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]" data-testid="command-menu">
       <div className="absolute inset-0 bg-[var(--v5-overlay)]" aria-hidden onClick={close} />
       <div
@@ -415,6 +426,7 @@ export function CommandMenu() {
           onCancel={() => setConfirming(false)}
         />
       ) : null}
-    </div>
+    </div>,
+    document.body,
   )
 }

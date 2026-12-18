@@ -166,6 +166,28 @@ function cmdCheck(args) {
       }
     }
   }
+  // 谓词 5：身份色 12 色相 × 纸/墨底 ≥3:1（非文字图形标准）
+  return import('../design/codegen/lib/contrast.mjs').then(({ contrastRatio }) => {
+    for (const [mode, L, C, bg] of [
+      ['light', 0.6, 0.13, 'oklch(0.985 0.004 85)'],
+      ['dark', 0.74, 0.11, 'oklch(0.145 0.008 260)'],
+    ]) {
+      for (let k = 0; k < 12; k++) {
+        const hue = 15 + 30 * k
+        const ratio = contrastRatio(`oklch(${L} ${C} ${hue})`, bg)
+        if (ratio < 3) {
+          problems.push({
+            ruleId: 'contrast-min',
+            message: `identity hue ${hue} (${mode}) ${ratio.toFixed(2)}:1 < 3:1`,
+          })
+        }
+      }
+    }
+    finishCheck(args, problems, registry)
+  })
+}
+
+function finishCheck(args, problems, registry) {
   if (args.includes('--json')) {
     console.log(JSON.stringify({ ok: problems.length === 0, problems }, null, 2))
   } else if (problems.length === 0) {

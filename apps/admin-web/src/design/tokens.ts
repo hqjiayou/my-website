@@ -1,84 +1,84 @@
 /* GENERATED from design/kernel/tokens.json — DO NOT EDIT. Run: pnpm design:gen */
 export const v5ColorTokens = {
   "bg": {
-    "light": "rgb(255 255 255)",
-    "dark": "rgb(15 16 17)"
+    "light": "oklch(0.985 0.004 85)",
+    "dark": "oklch(0.145 0.008 260)"
   },
   "bg-sidebar": {
-    "light": "rgb(249 249 250)",
-    "dark": "rgb(20 21 22)"
+    "light": "oklch(0.965 0.005 85)",
+    "dark": "oklch(0.175 0.009 260)"
   },
   "bg-elevated": {
-    "light": "rgb(255 255 255)",
-    "dark": "rgb(26 27 30)"
+    "light": "oklch(1 0 0)",
+    "dark": "oklch(0.205 0.010 260)"
   },
   "bg-hover": {
-    "light": "rgb(0 0 0 / 0.04)",
-    "dark": "rgb(255 255 255 / 0.05)"
+    "light": "oklch(0.22 0.006 260 / 0.04)",
+    "dark": "oklch(0.92 0.004 260 / 0.05)"
   },
   "bg-selected": {
-    "light": "rgb(0 0 0 / 0.06)",
-    "dark": "rgb(255 255 255 / 0.08)"
+    "light": "oklch(0.22 0.006 260 / 0.06)",
+    "dark": "oklch(0.92 0.004 260 / 0.08)"
   },
   "text": {
-    "light": "rgb(28 29 31)",
-    "dark": "rgb(230 230 231)"
+    "light": "oklch(0.22 0.006 260)",
+    "dark": "oklch(0.92 0.004 260)"
   },
   "text-secondary": {
-    "light": "rgb(28 29 31 / 0.7)",
-    "dark": "rgb(230 230 231 / 0.70)"
+    "light": "oklch(0.22 0.006 260 / 0.7)",
+    "dark": "oklch(0.92 0.004 260 / 0.7)"
   },
   "text-tertiary": {
-    "light": "rgb(28 29 31 / 0.62)",
-    "dark": "rgb(230 230 231 / 0.58)"
+    "light": "oklch(0.22 0.006 260 / 0.62)",
+    "dark": "oklch(0.92 0.004 260 / 0.58)"
   },
   "text-disabled": {
-    "light": "rgb(28 29 31 / 0.3)",
-    "dark": "rgb(230 230 231 / 0.3)"
+    "light": "oklch(0.22 0.006 260 / 0.3)",
+    "dark": "oklch(0.92 0.004 260 / 0.3)"
   },
   "border": {
-    "light": "rgb(0 0 0 / 0.08)",
-    "dark": "rgb(255 255 255 / 0.08)"
+    "light": "oklch(0.22 0.006 260 / 0.08)",
+    "dark": "oklch(0.92 0.004 260 / 0.08)"
   },
   "border-strong": {
-    "light": "rgb(0 0 0 / 0.12)",
-    "dark": "rgb(255 255 255 / 0.12)"
+    "light": "oklch(0.22 0.006 260 / 0.12)",
+    "dark": "oklch(0.92 0.004 260 / 0.12)"
   },
   "border-input": {
-    "light": "rgb(0 0 0 / 0.14)",
-    "dark": "rgb(255 255 255 / 0.14)"
+    "light": "oklch(0.22 0.006 260 / 0.14)",
+    "dark": "oklch(0.92 0.004 260 / 0.14)"
   },
   "primary": {
-    "light": "rgb(28 29 31)",
-    "dark": "rgb(230 230 231)"
+    "light": "oklch(0.22 0.006 260)",
+    "dark": "oklch(0.92 0.004 260)"
   },
   "primary-fg": {
-    "light": "rgb(255 255 255)",
-    "dark": "rgb(15 16 17)"
+    "light": "oklch(1 0 0)",
+    "dark": "oklch(0.145 0.008 260)"
   },
   "accent": {
-    "light": "rgb(47 111 223)",
-    "dark": "rgb(107 155 255)"
+    "light": "oklch(0.55 0.16 255)",
+    "dark": "oklch(0.72 0.13 255)"
   },
   "ring": {
-    "light": "rgb(47 111 223)",
-    "dark": "rgb(107 155 255)"
+    "light": "oklch(0.55 0.16 255)",
+    "dark": "oklch(0.72 0.13 255)"
   },
   "danger": {
-    "light": "rgb(194 54 47)",
-    "dark": "rgb(240 113 106)"
+    "light": "oklch(0.55 0.16 25)",
+    "dark": "oklch(0.70 0.14 25)"
   },
   "success": {
-    "light": "rgb(40 116 78)",
-    "dark": "rgb(76 195 138)"
+    "light": "oklch(0.52 0.11 155)",
+    "dark": "oklch(0.72 0.11 155)"
   },
   "warning": {
-    "light": "rgb(180 97 14)",
-    "dark": "rgb(232 162 59)"
+    "light": "oklch(0.62 0.14 75)",
+    "dark": "oklch(0.76 0.12 75)"
   },
   "info": {
-    "light": "rgb(3 105 161)",
-    "dark": "rgb(90 176 230)"
+    "light": "oklch(0.55 0.13 235)",
+    "dark": "oklch(0.72 0.11 235)"
   }
 } as const
 

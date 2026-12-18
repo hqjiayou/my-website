@@ -100,26 +100,26 @@
 :root {
   --v5-font-sans: 'Inter Variable', Inter, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   --v5-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --v5-bg: rgb(255 255 255);
-  --v5-bg-sidebar: rgb(249 249 250);
-  --v5-bg-elevated: rgb(255 255 255);
-  --v5-bg-hover: rgb(0 0 0 / 0.04);
-  --v5-bg-selected: rgb(0 0 0 / 0.06);
-  --v5-text: rgb(28 29 31);
-  --v5-text-secondary: rgb(28 29 31 / 0.7);
-  --v5-text-tertiary: rgb(28 29 31 / 0.62);
-  --v5-text-disabled: rgb(28 29 31 / 0.3);
-  --v5-border: rgb(0 0 0 / 0.08);
-  --v5-border-strong: rgb(0 0 0 / 0.12);
-  --v5-border-input: rgb(0 0 0 / 0.14);
-  --v5-primary: rgb(28 29 31);
-  --v5-primary-fg: rgb(255 255 255);
-  --v5-accent: rgb(47 111 223);
-  --v5-ring: rgb(47 111 223);
-  --v5-danger: rgb(194 54 47);
-  --v5-success: rgb(40 116 78);
-  --v5-warning: rgb(180 97 14);
-  --v5-info: rgb(3 105 161);
+  --v5-bg: oklch(0.985 0.004 85);
+  --v5-bg-sidebar: oklch(0.965 0.005 85);
+  --v5-bg-elevated: oklch(1 0 0);
+  --v5-bg-hover: oklch(0.22 0.006 260 / 0.04);
+  --v5-bg-selected: oklch(0.22 0.006 260 / 0.06);
+  --v5-text: oklch(0.22 0.006 260);
+  --v5-text-secondary: oklch(0.22 0.006 260 / 0.7);
+  --v5-text-tertiary: oklch(0.22 0.006 260 / 0.62);
+  --v5-text-disabled: oklch(0.22 0.006 260 / 0.3);
+  --v5-border: oklch(0.22 0.006 260 / 0.08);
+  --v5-border-strong: oklch(0.22 0.006 260 / 0.12);
+  --v5-border-input: oklch(0.22 0.006 260 / 0.14);
+  --v5-primary: oklch(0.22 0.006 260);
+  --v5-primary-fg: oklch(1 0 0);
+  --v5-accent: oklch(0.55 0.16 255);
+  --v5-ring: oklch(0.55 0.16 255);
+  --v5-danger: oklch(0.55 0.16 25);
+  --v5-success: oklch(0.52 0.11 155);
+  --v5-warning: oklch(0.62 0.14 75);
+  --v5-info: oklch(0.55 0.13 235);
   --v5-shadow-pop: 0 4px 16px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.08);
   --v5-overlay: rgb(0 0 0 / 0.32);
   --v5-duration-fast: 120ms;
@@ -206,26 +206,26 @@
   --shadow-overlay: 0 16px 48px rgb(0 0 0 / 0.56), 0 0 0 1px rgb(255 255 255 / 0.08);
 
   /* GENERATED:tokens-dark:start */
-  --v5-bg: rgb(15 16 17);
-  --v5-bg-sidebar: rgb(20 21 22);
-  --v5-bg-elevated: rgb(26 27 30);
-  --v5-bg-hover: rgb(255 255 255 / 0.05);
-  --v5-bg-selected: rgb(255 255 255 / 0.08);
-  --v5-text: rgb(230 230 231);
-  --v5-text-secondary: rgb(230 230 231 / 0.70);
-  --v5-text-tertiary: rgb(230 230 231 / 0.58);
-  --v5-text-disabled: rgb(230 230 231 / 0.3);
-  --v5-border: rgb(255 255 255 / 0.08);
-  --v5-border-strong: rgb(255 255 255 / 0.12);
-  --v5-border-input: rgb(255 255 255 / 0.14);
-  --v5-primary: rgb(230 230 231);
-  --v5-primary-fg: rgb(15 16 17);
-  --v5-accent: rgb(107 155 255);
-  --v5-ring: rgb(107 155 255);
-  --v5-danger: rgb(240 113 106);
-  --v5-success: rgb(76 195 138);
-  --v5-warning: rgb(232 162 59);
-  --v5-info: rgb(90 176 230);
+  --v5-bg: oklch(0.145 0.008 260);
+  --v5-bg-sidebar: oklch(0.175 0.009 260);
+  --v5-bg-elevated: oklch(0.205 0.010 260);
+  --v5-bg-hover: oklch(0.92 0.004 260 / 0.05);
+  --v5-bg-selected: oklch(0.92 0.004 260 / 0.08);
+  --v5-text: oklch(0.92 0.004 260);
+  --v5-text-secondary: oklch(0.92 0.004 260 / 0.7);
+  --v5-text-tertiary: oklch(0.92 0.004 260 / 0.58);
+  --v5-text-disabled: oklch(0.92 0.004 260 / 0.3);
+  --v5-border: oklch(0.92 0.004 260 / 0.08);
+  --v5-border-strong: oklch(0.92 0.004 260 / 0.12);
+  --v5-border-input: oklch(0.92 0.004 260 / 0.14);
+  --v5-primary: oklch(0.92 0.004 260);
+  --v5-primary-fg: oklch(0.145 0.008 260);
+  --v5-accent: oklch(0.72 0.13 255);
+  --v5-ring: oklch(0.72 0.13 255);
+  --v5-danger: oklch(0.70 0.14 25);
+  --v5-success: oklch(0.72 0.11 155);
+  --v5-warning: oklch(0.76 0.12 75);
+  --v5-info: oklch(0.72 0.11 235);
   --v5-shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.08);
   --v5-overlay: rgb(0 0 0 / 0.56);
   /* GENERATED:tokens-dark:end */
@@ -1770,4 +1770,19 @@ input.admin-v4-radio:disabled {
 .agent-pulse-ring-fast { animation: agent-pulse-ring-fast 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .agent-pulse-ring, .agent-pulse-ring-fast { animation: none; opacity: 0.35; }
+}
+
+/* V6 燈下模式（deep3 §2.5）：焦點浮層外降飽和壓亮；reduced-motion 不過渡 */
+[data-lamp] body > #root {
+  filter: saturate(0.55) brightness(0.92);
+  transition: filter 240ms ease;
+}
+.dark [data-lamp] body > #root,
+html.dark[data-lamp] body > #root {
+  filter: saturate(0.55) brightness(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-lamp] body > #root {
+    transition: none;
+  }
 }
