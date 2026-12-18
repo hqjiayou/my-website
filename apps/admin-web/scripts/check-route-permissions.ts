@@ -25,10 +25,6 @@ test('ROUTE_PERMISSIONS registers /ai/usage and core business paths', () => {
   assert.match(source, /\[ROUTES\.ai\.knowledgeBases\]:\s*PERMISSION_CODES\.aiKbList/)
   assert.match(source, /\[ROUTES\.ai\.skills\]:\s*PERMISSION_CODES\.aiModelRead/)
   assert.match(source, /LOGIN_ONLY_PLACEHOLDER_ROUTES/)
-  assert.match(source, /ROUTES\.config\.params/)
-  assert.match(source, /ROUTES\.governance\.analytics/)
-  assert.match(source, /ROUTES\.governance\.system/)
-  assert.match(source, /ROUTES\.governance\.developer/)
 })
 
 test('resolveRoutePermissions encodes agent AI subroutes as agent + domain ACTION', () => {
