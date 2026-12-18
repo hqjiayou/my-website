@@ -15,6 +15,7 @@ import { AdminPageHeader } from '@/components/admin/adminPageHeader'
 import { v5GhostButtonClass, v5SecondaryButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
+import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 
 import { AgentSelfReportSection } from './agentSelfReport'
 import { AttentionCard } from './attentionCard'
@@ -36,6 +37,8 @@ export function InboxPage() {
     staleTime: 30_000,
   })
 
+  const landing = useAdminPreferencesStore((st) => st.preferences.landing)
+  const setPreferences = useAdminPreferencesStore((st) => st.setPreferences)
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadDismissedIds())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -172,6 +175,16 @@ export function InboxPage() {
         }
         action={
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={v5SecondaryButtonClass}
+              title={t('landing.label')}
+              onClick={() =>
+                setPreferences({ landing: landing === 'inbox' ? 'agents' : 'inbox' })
+              }
+            >
+              {t('landing.label')}：{landing === 'inbox' ? t('landing.inbox') : t('landing.agents')}
+            </button>
             <button
               type="button"
               className={v5SecondaryButtonClass}
