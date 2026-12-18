@@ -1753,3 +1753,21 @@ input.admin-v4-radio:disabled {
     background-color: rgb(var(--primary));
   }
 }
+
+/* V6 墨与脉搏：脉搏呼吸环。running 2.4s 呼吸、awaiting 1.2s 双闪；blocked/error 静止（组件不渲染环）。
+   全屏同时动画配额与离屏暂停待身份样张实测后补；reduced-motion 下静止，信息由形状前缀承担。 */
+@keyframes agent-pulse-ring {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes agent-pulse-ring-fast {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  25% { transform: scale(1.5); opacity: 0.2; }
+  50% { transform: scale(1); opacity: 0.9; }
+  75% { transform: scale(1.5); opacity: 0.2; }
+}
+.agent-pulse-ring { animation: agent-pulse-ring 2.4s ease-out infinite; }
+.agent-pulse-ring-fast { animation: agent-pulse-ring-fast 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .agent-pulse-ring, .agent-pulse-ring-fast { animation: none; opacity: 0.35; }
+}

@@ -18,6 +18,8 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 export type FontSize = 'small' | 'medium' | 'large'
 export type PageDensity = 'comfortable' | 'default' | 'compact'
 export type PrimaryColor = 'blue' | 'purple' | 'green' | 'orange'
+/** V6 值班台：登录落点。inbox＝需要你（处置队列），agents＝Agent 列表（旧落点）。 */
+export type LandingPage = 'inbox' | 'agents'
 
 export interface AdminPreferences {
   themeMode: ThemeMode
@@ -26,6 +28,7 @@ export interface AdminPreferences {
   primaryColor: PrimaryColor
   sidebarCollapsed: boolean
   locale: SupportedLocale
+  landing: LandingPage
 }
 
 export const DEFAULT_ADMIN_PREFERENCES: AdminPreferences = {
@@ -35,12 +38,14 @@ export const DEFAULT_ADMIN_PREFERENCES: AdminPreferences = {
   primaryColor: 'purple',
   sidebarCollapsed: false,
   locale: DEFAULT_LOCALE,
+  landing: 'inbox',
 }
 
 const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 const FONT_SIZES: FontSize[] = ['small', 'medium', 'large']
 const PAGE_DENSITIES: PageDensity[] = ['comfortable', 'default', 'compact']
 const PRIMARY_COLORS: PrimaryColor[] = ['blue', 'purple', 'green', 'orange']
+const LANDING_PAGES: LandingPage[] = ['inbox', 'agents']
 
 function isLocale(value: unknown): value is SupportedLocale {
   return typeof value === 'string' && isSupportedLocale(value)
@@ -79,6 +84,7 @@ export function loadAdminPreferences(): AdminPreferences {
           ? parsed.sidebarCollapsed
           : DEFAULT_ADMIN_PREFERENCES.sidebarCollapsed,
       locale: isLocale(parsed.locale) ? parsed.locale : (readLegacyLocale() ?? DEFAULT_ADMIN_PREFERENCES.locale),
+      landing: pickEnum(parsed.landing, LANDING_PAGES, DEFAULT_ADMIN_PREFERENCES.landing),
     }
   } catch {
     return { ...DEFAULT_ADMIN_PREFERENCES }

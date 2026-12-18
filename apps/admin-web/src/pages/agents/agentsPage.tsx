@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -22,6 +22,10 @@ import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { AGENT_KIND_VALUES, SITE_STATUS_VALUES, SITE_TYPE_PRESETS, type AgentKind, type AgentListItem } from '@/types/site'
+
+import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
+import { buildSelfReport } from '@/lib/selfReport'
+import { fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
 
 import { firstAgentConfigPath } from './agentConfigNav'
 import { AgentCreateDialog } from './agentCreateDialog'
@@ -79,6 +83,17 @@ export function AgentsPage() {
   })
 
   const records = sitesQuery.data?.records ?? []
+  // V6 身份样张：自述行与收件箱/侧栏共用同一查询缓存，不重复扇出
+  const { t: tInbox } = useTranslation('inbox')
+  const inboxQuery = useQuery({
+    queryKey: INBOX_QUERY_KEY,
+    queryFn: fetchInboxData,
+    staleTime: 30_000,
+  })
+  const factsByAgent = useMemo(
+    () => new Map((inboxQuery.data?.facts ?? []).map((f) => [f.agentId, f])),
+    [inboxQuery.data],
+  )
   const total = sitesQuery.data?.total ?? 0
   const filteredEmpty =
     !sitesQuery.isPending && !sitesQuery.isError && records.length === 0 && list.hasFilters
@@ -91,23 +106,46 @@ export function AgentsPage() {
         hideable: false,
         className: 'w-[30%] min-w-0',
         headerClassName: 'w-[30%]',
-        cell: (row) => (
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-v5-xs border border-v5-border text-v5-secondary"
-              aria-hidden
-            >
-              <Bot className="h-3 w-3" strokeWidth={2} />
-            </span>
-            <Link
-              to={ROUTES.apps.agent(row.id)}
-              className="admin-focus-ring min-w-0 truncate font-medium text-v5-text hover:underline"
-            >
-              {row.agentName}
-            </Link>
-            <span className="min-w-0 truncate font-mono text-v5-sm text-v5-tertiary">{row.agentCode}</span>
-          </div>
-        ),
+        cell: (row) => {
+          const fact = factsByAgent.get(row.id)
+          const report = fact ? buildSelfReport(fact) : null
+          return (
+            <div className="flex min-w-0 items-stretch gap-2.5">
+              <AgentSpine
+                agentId={row.id}
+                state={report?.tone === 'blocked' ? 'error' : row.status === 'ACTIVE' ? 'live' : 'disabled'}
+              />
+              <div className="min-w-0 flex-1 py-0.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <AgentPulse
+                    agentId={row.id}
+                    state={
+                      report?.tone === 'blocked'
+                        ? 'error'
+                        : report?.tone === 'attention'
+                          ? 'awaiting'
+                          : report?.tone === 'ok'
+                            ? 'running'
+                            : 'idle'
+                    }
+                  />
+                  <Link
+                    to={ROUTES.apps.agent(row.id)}
+                    className="admin-focus-ring min-w-0 truncate font-medium text-v5-text hover:underline"
+                  >
+                    {row.agentName}
+                  </Link>
+                  <span className="min-w-0 truncate font-mono text-v5-sm text-v5-tertiary">{row.agentCode}</span>
+                </div>
+                {report ? (
+                  <p className="mt-0.5 truncate text-v5-sm text-v5-secondary">
+                    {tInbox(report.key, report.params)}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          )
+        },
       },
       {
         id: 'status',
@@ -268,7 +306,7 @@ export function AgentsPage() {
         },
       },
     ],
-    [canConfig, canKnowledge, canModel, canPrompt, canUpdate, kindMutation, navigate, t],
+    [canConfig, canKnowledge, canModel, canPrompt, canUpdate, factsByAgent, kindMutation, navigate, t, tInbox],
   )
 
   const columnVisibility = useColumnVisibility(allColumns, {

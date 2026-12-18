@@ -1,0 +1,208 @@
+/**
+ * V6 值班台 · 收件箱数据源聚合（v0 前端扇出）。
+ *
+ * 三种卡片：失败运行 P0（per-agent 扇出 conversations+messages 前端判定）、
+ * 经验待审 P1（现成 API）、评测退化 P2（headline 差值前端推断）。
+ * 待批准卡依赖 #296 + 批准队列，v0 不做。
+ * 正解是后端聚合端点（缺口 G1/G2/G4）；单人规模（Agent <30）扇出可接受，并发限流 4。
+ * 任一数据源失败只降级该源（partial failure），不拖垮整页。
+ */
+import { agentApi, aiAgentRuntimeApi, aiPlatformApi } from '@/api'
+import type { AgentFacts } from '@/lib/selfReport'
+import type { AiExperienceLessonListItem, AiHarnessLabReportItem } from '@/types/ai'
+import type { AgentListItem } from '@/types/site'
+
+import { isFailedAssistantTurn } from '../agents/failedTurn'
+
+export const INBOX_QUERY_KEY = ['inbox', 'attention'] as const
+
+export type AttentionSeverity = 'P0' | 'P1' | 'P2'
+export type AttentionKind = 'failed-run' | 'experience' | 'eval-regression'
+
+export interface AttentionItem {
+  /** 去重键 type:entityId。 */
+  id: string
+  kind: AttentionKind
+  severity: AttentionSeverity
+  agentId: number | null
+  agentName: string | null
+  createdAt: string
+  /** experience：条目；failed-run：会话 id；eval-regression：指标差值。 */
+  lesson?: AiExperienceLessonListItem
+  conversationId?: number
+  failedTurns?: number
+  regression?: { model: string; metric: string; from: number; to: number }
+}
+
+export interface InboxData {
+  items: AttentionItem[]
+  facts: AgentFacts[]
+  agents: AgentListItem[]
+  /** 失败的数据源名（experience / harness / agents / runs），页面出内联警告。 */
+  sourceErrors: string[]
+  fetchedAt: string
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  async function worker() {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return out
+}
+
+const REGRESSION_METRICS = ['passed', 'retrieval_hit', 'citation_precision', 'keyword_coverage'] as const
+
+function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
+  const evals = reports
+    .filter((r) => r.kind === 'eval' && r.model)
+    .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt))
+  const byModel = new Map<string, AiHarnessLabReportItem[]>()
+  for (const r of evals) {
+    const list = byModel.get(r.model as string) ?? []
+    list.push(r)
+    byModel.set(r.model as string, list)
+  }
+  const items: AttentionItem[] = []
+  for (const [model, list] of byModel) {
+    if (list.length < 2) continue
+    const [latest, prev] = list
+    for (const metric of REGRESSION_METRICS) {
+      const to = latest.headline[metric]
+      const from = prev.headline[metric]
+      if (typeof to === 'number' && typeof from === 'number' && from - to >= 0.1) {
+        items.push({
+          id: `eval-regression:${latest.name}:${metric}`,
+          kind: 'eval-regression',
+          severity: 'P2',
+          agentId: null,
+          agentName: null,
+          createdAt: latest.generatedAt,
+          regression: { model, metric, from, to },
+        })
+      }
+    }
+    const refusalTo = latest.headline.refusal_correct
+    const refusalFrom = prev.headline.refusal_correct
+    if (
+      typeof refusalTo === 'number' &&
+      typeof refusalFrom === 'number' &&
+      refusalFrom >= 0.999 &&
+      refusalTo < 0.999
+    ) {
+      items.push({
+        id: `eval-regression:${latest.name}:refusal_correct`,
+        kind: 'eval-regression',
+        severity: 'P2',
+        agentId: null,
+        agentName: null,
+        createdAt: latest.generatedAt,
+        regression: { model, metric: 'refusal_correct', from: refusalFrom, to: refusalTo },
+      })
+    }
+  }
+  return items
+}
+
+export async function fetchInboxData(): Promise<InboxData> {
+  const fetchedAt = new Date().toISOString()
+  const sourceErrors: string[] = []
+  const items: AttentionItem[] = []
+
+  const [agentsResult, lessonsResult, reportsResult] = await Promise.allSettled([
+    agentApi.listSites({ pageNum: 1, pageSize: 100 }),
+    aiPlatformApi.listExperienceLessons('PENDING'),
+    aiPlatformApi.getHarnessLabReports(),
+  ])
+
+  const agents = agentsResult.status === 'fulfilled' ? agentsResult.value.records : []
+  if (agentsResult.status === 'rejected') sourceErrors.push('agents')
+  const agentName = new Map(agents.map((a) => [a.id, a.agentName]))
+
+  const lessons = lessonsResult.status === 'fulfilled' ? lessonsResult.value : []
+  if (lessonsResult.status === 'rejected') sourceErrors.push('experience')
+  for (const lesson of lessons) {
+    items.push({
+      id: `experience:${lesson.id}`,
+      kind: 'experience',
+      severity: 'P1',
+      agentId: lesson.sourceAgentId,
+      agentName: lesson.sourceAgentId != null ? (agentName.get(lesson.sourceAgentId) ?? null) : null,
+      createdAt: lesson.createdAt,
+      lesson,
+    })
+  }
+
+  if (reportsResult.status === 'fulfilled') {
+    items.push(...detectRegressions(reportsResult.value.reports))
+  } else {
+    sourceErrors.push('harness')
+  }
+
+  // 失败运行扇出 + Agent 事实（同一趟查询，收件箱与自述共用，避免双扇出）
+  const since = Date.now() - DAY_MS
+  const facts: AgentFacts[] = []
+  let runsFailed = false
+  await mapLimit(agents, 4, async (agent) => {
+    const fact: AgentFacts = {
+      agentId: agent.id,
+      agentName: agent.agentName,
+      status: agent.status,
+      conversations24h: 0,
+      failedTurns24h: 0,
+      lastFailedAt: null,
+      pendingLessons: lessons.filter((l) => l.sourceAgentId === agent.id).length,
+      fetchedAt,
+    }
+    try {
+      const page = await aiAgentRuntimeApi.listConversations(agent.id, { pageNum: 1, pageSize: 20 })
+      const recent = page.records.filter(
+        (c) => c.lastMessageAt != null && new Date(c.lastMessageAt).getTime() >= since,
+      )
+      fact.conversations24h = recent.length
+      await mapLimit(recent, 4, async (conv) => {
+        const messages = await aiAgentRuntimeApi.listConversationMessages(agent.id, conv.id)
+        const failed = messages.filter(isFailedAssistantTurn)
+        if (failed.length === 0) return
+        fact.failedTurns24h += failed.length
+        const lastAt = failed[failed.length - 1].createdAt
+        if (fact.lastFailedAt == null || lastAt > fact.lastFailedAt) fact.lastFailedAt = lastAt
+        items.push({
+          id: `failed-run:${conv.id}`,
+          kind: 'failed-run',
+          severity: 'P0',
+          agentId: agent.id,
+          agentName: agent.agentName,
+          createdAt: lastAt,
+          conversationId: conv.id,
+          failedTurns: failed.length,
+        })
+      })
+    } catch {
+      runsFailed = true
+    }
+    facts.push(fact)
+  })
+  if (runsFailed) sourceErrors.push('runs')
+
+  const severityRank: Record<AttentionSeverity, number> = { P0: 0, P1: 1, P2: 2 }
+  items.sort(
+    (a, b) =>
+      severityRank[a.severity] - severityRank[b.severity] || b.createdAt.localeCompare(a.createdAt),
+  )
+  facts.sort((a, b) => a.agentId - b.agentId)
+
+  return { items, facts, agents, sourceErrors, fetchedAt }
+}
+
+/** 侧栏徽标数：P0+P1（P2 只进队列不计徽标，防通知疲劳）。 */
+export function badgeCount(items: AttentionItem[]): number {
+  return items.filter((i) => i.severity !== 'P2').length
+}

@@ -445,6 +445,19 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
   ])
   let mcpSelection = { mode: 'INHERIT' as string, serverNames: [] as string[] }
   // V5 列表模板：角色管理（super_admin 不可选 / 不可编辑）
+  // V6 值班台：经验待审种子（agent 42 一条 PENDING），approve/reject/disable 改状态
+  let mockLessons = [
+    {
+      id: 7,
+      title: 'Weather API rate limit: retry with backoff',
+      lessonSummary: 'On 429 from weather.query, wait and retry once instead of failing the turn.',
+      sourceAgentId: 42,
+      status: 'PENDING',
+      lessonNo: null,
+      createdAt: '2026-11-09T07:00:00Z',
+      reviewedAt: null,
+    },
+  ]
   let mockRoles = [
     { id: 1, roleCode: 'super_admin', roleName: 'Super admin', status: 'ACTIVE', description: 'Built-in' },
     { id: 2, roleCode: 'ops', roleName: 'Operations', status: 'ACTIVE', description: 'Runs agents' },
@@ -682,6 +695,19 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
     }
     if (path === '/admin/ai/model-entries' || /\/model-entries(\/|$)/.test(path)) {
       await json(route, ok(MODEL_ENTRIES))
+      return
+    }
+    if (path === '/admin/ai/experience-lessons' && method === 'GET') {
+      const status = url.searchParams.get('status')
+      await json(route, ok(status ? mockLessons.filter((l) => l.status === status) : mockLessons))
+      return
+    }
+    if (/^\/admin\/ai\/experience-lessons\/\d+\/(approve|reject|disable)$/.test(path) && method === 'POST') {
+      const id = Number(path.split('/')[4])
+      const action = path.split('/')[5]
+      const next = action === 'approve' ? 'APPROVED' : action === 'reject' ? 'REJECTED' : 'DISABLED'
+      mockLessons = mockLessons.map((l) => (l.id === id ? { ...l, status: next } : l))
+      await json(route, ok(mockLessons.find((l) => l.id === id)))
       return
     }
     if (path === '/admin/ai/harness-lab/reports' && method === 'GET') {

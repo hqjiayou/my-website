@@ -4,6 +4,7 @@ export const ROUTES = {
   login: '/login',
   forbidden: '/403',
   dashboard: '/dashboard',
+  inbox: '/inbox',
   system: {
     users: '/system/users',
     userCreate: '/system/users/new',

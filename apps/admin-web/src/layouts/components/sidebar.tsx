@@ -1,4 +1,5 @@
-import { Bot, ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Bot, ChevronDown, Inbox, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation } from 'react-router-dom'
@@ -16,6 +17,8 @@ import {
   type SidebarLink,
 } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
+import { badgeCount, fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
+import { loadDismissedIds } from '@/pages/inbox/inboxStore'
 
 /** ≥lg 才应用桌面折叠宽；移动端抽屉始终展开宽（220），避免继承 64px 图标栏。 */
 function useDesktopSidebar() {
@@ -41,6 +44,17 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
   const setSidebarCollapsed = useAdminPreferencesStore((state) => state.setSidebarCollapsed)
   const menus = useAuthStore((state) => state.menus)
   const { t: tNav } = useTranslation('nav')
+  const { t: tInbox } = useTranslation('inbox')
+  // V6 值班台：徽标与收件箱同源查询（60s 轮询）；加载失败隐藏徽标，不显示假 0
+  const inboxQuery = useQuery({
+    queryKey: INBOX_QUERY_KEY,
+    queryFn: fetchInboxData,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
+  const inboxBadge = inboxQuery.data
+    ? badgeCount(inboxQuery.data.items.filter((i) => !loadDismissedIds().has(i.id)))
+    : 0
   const sidebarEntries = useMemo(
     () => buildSidebarEntries(menus, createMenuLabelResolver(tNav)),
     [menus, tNav],
@@ -248,6 +262,30 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
         </div>
 
         <nav className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto py-2', compact ? 'px-2' : 'px-3')}>
+          {/* V6 值班台固定区（非 RBAC 菜单树）：需要你 + 待处置徽标（P0+P1） */}
+          <NavLink
+            to={ROUTES.inbox}
+            end
+            aria-label={compact ? tInbox('title') : undefined}
+            className={cn(
+              'admin-nav-item admin-focus-ring relative flex h-[var(--admin-nav-item-height)] items-center px-[9px] text-v5-base',
+              compact ? 'justify-center px-0' : 'gap-2.5',
+            )}
+          >
+            <Inbox className="h-4 w-4 shrink-0 opacity-80" strokeWidth={2} aria-hidden />
+            {!compact ? <span className="truncate">{tInbox('title')}</span> : null}
+            {inboxBadge > 0 ? (
+              <span
+                data-inbox-badge
+                className={cn(
+                  'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-v5-danger px-1 text-v5-label font-medium text-white',
+                  compact ? 'absolute top-0.5 right-0.5' : 'ml-auto',
+                )}
+              >
+                {inboxBadge}
+              </span>
+            ) : null}
+          </NavLink>
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-v5-base text-admin-muted', compact ? 'text-center' : 'px-3')}>
               {compact ? '—' : tLayout('sidebar.emptyMenus')}

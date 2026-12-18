@@ -220,7 +220,13 @@ test.describe('V5 list template (agents)', () => {
 
     const row = table.locator('tbody tr', { hasText: 'Other Agent' })
     await expect(row).toBeVisible()
-    await expect.poll(async () => Math.round((await row.boundingBox())?.height ?? 0)).toBe(36)
+    // V6 身份样张：名称列带自述第二行，行高由 36 升至约 48（deep3 D4 暂定，待 kou 样张裁决）
+    await expect
+      .poll(async () => {
+        const h = Math.round((await row.boundingBox())?.height ?? 0)
+        return h >= 40 && h <= 52
+      })
+      .toBe(true)
     await row.focus()
     await page.keyboard.press('Enter')
     await page.waitForURL('**/agent/43/agent')

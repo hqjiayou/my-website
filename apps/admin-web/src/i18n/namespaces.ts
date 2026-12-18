@@ -1,4 +1,5 @@
 import { AI_ADMIN_LOCALES } from '@/pages/ai/locales'
+import { INBOX_LOCALES } from '@/pages/inbox/locales'
 import { ANALYTICS_LOCALES } from '@/pages/analytics/locales'
 import { SITES_LOCALES } from '@/pages/agents/locales'
 import { PARAMS_CONFIG_LOCALES } from '@/pages/config/locales'
@@ -29,6 +30,7 @@ export const PAGE_I18N_NAMESPACES = [
   'users',
   'roles',
   'menus',
+  'inbox',
 ] as const
 
 export function pageNamespacesFor(locale: SupportedLocale) {
@@ -46,5 +48,6 @@ export function pageNamespacesFor(locale: SupportedLocale) {
     users: USERS_LOCALES[locale],
     roles: ROLES_LOCALES[locale],
     menus: MENUS_LOCALES[locale],
+    inbox: INBOX_LOCALES[locale],
   }
 }
