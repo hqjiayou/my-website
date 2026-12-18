@@ -675,7 +675,12 @@ function McpServersCard() {
     ) : null
 
   return (
-    <SettingsPage title={t('settings.mcp.title')} actions={headerActions} className="admin-content-settings-wide">
+    <SettingsPage
+      title={t('settings.mcp.title')}
+      description={t('settings.mcp.description')}
+      actions={headerActions}
+      className="admin-content-settings-wide"
+    >
     <div className="space-y-4">
       {isPending ? (
         <div className="space-y-3" aria-hidden>
@@ -721,7 +726,7 @@ function McpServersCard() {
                 </span>
               ) : null}
               {data.lastPushMessage ? (
-                <span className="basis-full text-v5-sm text-v5-secondary">{data.lastPushMessage}</span>
+                <span className="min-w-0 basis-full text-v5-sm break-words text-v5-secondary">{data.lastPushMessage}</span>
               ) : null}
               {(pushStatus === 'BLOCKED' || pushStatus === 'FAILED') && canUpdate ? (
                 <button
@@ -759,7 +764,7 @@ function McpServersCard() {
             </div>
           ) : (
             <div className="flex flex-wrap items-start gap-4">
-              <aside className="w-full rounded-v5-md border border-v5-border bg-v5-bg p-2 sm:w-48 sm:shrink-0">
+              <aside className="w-full min-w-0 rounded-v5-md border border-v5-border bg-v5-bg p-2 sm:w-56 sm:shrink-0">
                 <nav className="space-y-1" aria-label={t('settings.mcp.title')}>
                   {drafts.map((draft, index) => {
                     const active = selected?.localId === draft.localId
@@ -774,7 +779,7 @@ function McpServersCard() {
                         <button
                           type="button"
                           className={cn(
-                            'admin-focus-ring min-w-0 flex-1 rounded-v5-sm px-2 py-2 text-left',
+                            'admin-focus-ring min-h-11 min-w-0 flex-1 rounded-v5-sm px-2 py-1.5 text-left',
                             active ? 'text-primary' : 'text-v5-text',
                           )}
                           onClick={() => setSelectedLocalId(draft.localId)}
@@ -821,11 +826,11 @@ function McpServersCard() {
                 </nav>
               </aside>
 
-              <div className="min-w-0 flex-1 basis-80 rounded-v5-md border border-v5-border bg-v5-bg p-4" data-form-stacked>
+              <div className="min-w-0 flex-1 basis-80 overflow-hidden rounded-v5-md border border-v5-border bg-v5-bg p-4" data-form-stacked>
                 {selected ? (
                   <>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="truncate text-v5-base font-semibold text-v5-text">
+                      <h2 className="min-w-0 truncate text-v5-base font-semibold text-v5-text">
                         {selected.name.trim() || t('settings.mcp.unnamed')}
                       </h2>
                       {canUpdate ? (

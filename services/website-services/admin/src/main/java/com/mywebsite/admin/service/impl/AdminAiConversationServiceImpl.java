@@ -8,6 +8,7 @@ import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiConversationListQu
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiMessageDto;
 import com.mywebsite.admin.dto.AdminAiConversationDtos.AdminAiTurnTraceDto;
 import com.mywebsite.admin.entity.AdminAiConversationEntity;
+import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.entity.AdminAiMessageEntity;
 import com.mywebsite.admin.mapper.AdminAiConversationMapper;
 import com.mywebsite.admin.mapper.AdminAiMessageMapper;
@@ -23,7 +24,10 @@ import com.mywebsite.agent.dto.AgentRunMeta;
 import com.mywebsite.agent.dto.AgentTraceIoLimiter;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -68,7 +72,7 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
     @Override
     public PageResult<AdminAiConversationListItemDto> listConversations(
             long agentId, AdminAiConversationListQuery query) {
-        requireSite(agentId);
+        AdminAgentEntity agent = requireSite(agentId);
         int pageNum = query != null && query.pageNum() != null ? query.pageNum() : DEFAULT_PAGE_NUM;
         int pageSize = query != null && query.pageSize() != null
                 ? Math.min(query.pageSize(), MAX_PAGE_SIZE)
@@ -99,8 +103,11 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
                         .orderByDesc(AdminAiConversationEntity::getId);
         Page<AdminAiConversationEntity> page =
                 conversationMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        Map<Long, AgentRunMeta> lastRunByConversation = lastRunMetaByConversation(agentId, page.getRecords());
         return new PageResult<>(
-                page.getRecords().stream().map(AdminAiConversationServiceImpl::toListItem).toList(),
+                page.getRecords().stream()
+                        .map(entity -> toListItem(entity, agent.getAgentName(), lastRunByConversation.get(entity.getId())))
+                        .toList(),
                 page.getTotal(),
                 (int) page.getCurrent(),
                 (int) page.getSize());
@@ -262,21 +269,56 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
         return trimmed.length() <= PREVIEW_TITLE_MAX_LENGTH ? trimmed : trimmed.substring(0, PREVIEW_TITLE_MAX_LENGTH);
     }
 
-    private void requireSite(long agentId) {
-        if (adminAgentMapper.selectById(agentId) == null) {
+    private AdminAgentEntity requireSite(long agentId) {
+        AdminAgentEntity agent = adminAgentMapper.selectById(agentId);
+        if (agent == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND.getCode(), AdminAgentMessageKeys.AGENT_NOT_FOUND);
         }
+        return agent;
     }
 
-    private static AdminAiConversationListItemDto toListItem(AdminAiConversationEntity entity) {
+    /** 本頁會話最近一輪 ASSISTANT 的 agentMeta（一次批量查，id 降序取首見）；無元數據不入表。 */
+    private Map<Long, AgentRunMeta> lastRunMetaByConversation(
+            long agentId, List<AdminAiConversationEntity> conversations) {
+        if (conversations.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> conversationIds = conversations.stream().map(AdminAiConversationEntity::getId).toList();
+        List<AdminAiMessageEntity> messages = messageMapper.selectList(
+                new LambdaQueryWrapper<AdminAiMessageEntity>()
+                        .eq(AdminAiMessageEntity::getAgentId, agentId)
+                        .in(AdminAiMessageEntity::getConversationId, conversationIds)
+                        .eq(AdminAiMessageEntity::getRole, AdminAiMessageEntity.ROLE_ASSISTANT)
+                        .orderByDesc(AdminAiMessageEntity::getId));
+        Map<Long, AgentRunMeta> result = new HashMap<>();
+        java.util.Set<Long> seen = new HashSet<>();
+        for (AdminAiMessageEntity message : messages) {
+            // 只認最近一輪：最新助手消息無 meta 時狀態/耗時/模型為未知，不回退更早輪次冒充。
+            if (!seen.add(message.getConversationId())) {
+                continue;
+            }
+            AgentRunMeta meta = readAgentMeta(message);
+            if (meta != null) {
+                result.put(message.getConversationId(), meta);
+            }
+        }
+        return result;
+    }
+
+    private static AdminAiConversationListItemDto toListItem(
+            AdminAiConversationEntity entity, String agentName, AgentRunMeta lastRun) {
         return new AdminAiConversationListItemDto(
                 entity.getId(),
                 entity.getAgentId(),
+                agentName,
                 entity.getAgentUserId(),
                 entity.getSource(),
                 entity.getTitle(),
                 entity.getLastMessageAt(),
-                entity.getCreatedAt());
+                entity.getCreatedAt(),
+                lastRun != null && lastRun.trace() != null ? lastRun.trace().status() : null,
+                lastRun != null && lastRun.trace() != null ? lastRun.trace().durationMs() : null,
+                lastRun != null ? lastRun.model() : null);
     }
 
     private AdminAiMessageDto toMessage(AdminAiMessageEntity entity) {

@@ -38,6 +38,8 @@ export default defineConfig({
     '**/30-ia-legacy-routes.mock.spec.ts',
     '**/31-hq-agents-build-versions.mock.spec.ts',
     '**/32-hq-shell.mock.spec.ts',
+    '**/33-hq-platform-pages.mock.spec.ts',
+    '**/34-hq-g4-pages.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

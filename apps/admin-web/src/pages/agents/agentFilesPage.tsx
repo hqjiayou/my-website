@@ -327,6 +327,7 @@ export function AgentFilesPage() {
       </div>
 
       <DataTable
+        density="comfortable"
         columns={columns}
         data={records}
         rowKey={(item) => item.id}

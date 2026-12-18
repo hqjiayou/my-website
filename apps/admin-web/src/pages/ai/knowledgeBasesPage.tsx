@@ -340,7 +340,7 @@ export function AiKnowledgeBasesPage() {
   }
 
   return (
-    <section className="admin-content-data @container/knowledge">
+    <section className="admin-content-data @container/knowledge min-w-0" data-testid="platform-knowledge">
       <AdminPageHeader
         className="mb-3"
         title={t('knowledgeBases.title')}
@@ -411,9 +411,9 @@ export function AiKnowledgeBasesPage() {
       ) : null}
 
       {stats ? (
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mb-4 grid grid-cols-2 overflow-hidden rounded-v5-md border border-v5-border-strong sm:grid-cols-3 lg:grid-cols-5">
           {stats.map((stat) => (
-            <div key={stat.key} className="rounded-v5-md border border-v5-border-strong px-4 py-3" data-testid="kb-stat">
+            <div key={stat.key} className="min-w-0 border-v5-border px-4 py-2.5 not-last:border-r" data-testid="kb-stat">
               <div className={cn('text-v5-title leading-none font-semibold text-v5-text tabular-nums', stat.valueClassName)}>
                 {stat.value ?? '—'}
               </div>
@@ -422,9 +422,9 @@ export function AiKnowledgeBasesPage() {
           ))}
         </div>
       ) : overviewQuery.isPending ? (
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-hidden>
+        <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-v5-md border border-v5-border-strong sm:grid-cols-3 lg:grid-cols-5" aria-hidden>
           {[1, 2, 3, 4, 5].map((n) => (
-            <div key={n} className="admin-skeleton h-16 w-full rounded-v5-md" />
+            <div key={n} className="admin-skeleton h-14 w-full" />
           ))}
         </div>
       ) : null}
@@ -475,7 +475,7 @@ export function AiKnowledgeBasesPage() {
                       </div>
                     ) : null}
                   </div>
-                  <span className="shrink-0 rounded-full bg-v5-hover px-2 py-0.5 text-v5-sm text-admin-muted">
+                  <span className="max-w-[40%] shrink-0 truncate rounded-full bg-v5-hover px-2 py-0.5 text-v5-sm text-admin-muted">
                     {failure.agentName ?? `#${failure.agentId}`}
                   </span>
                 </div>
@@ -512,7 +512,7 @@ export function AiKnowledgeBasesPage() {
       ) : null}
 
       <div className="grid items-start gap-4 @[56rem]:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="rounded-v5-md border border-v5-border-strong bg-v5-bg p-2">
+        <aside className="min-w-0 overflow-hidden rounded-v5-md border border-v5-border-strong bg-v5-bg p-2">
           <div className="space-y-2 p-2">
             <label className="relative block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-v5-tertiary" />
@@ -551,7 +551,7 @@ export function AiKnowledgeBasesPage() {
               {bases.length === 0 ? t('knowledgeBases.empty') : t('knowledgeBases.searchEmpty')}
             </p>
           ) : (
-            <nav className="space-y-1" aria-label={t('knowledgeBases.navLabel')}>
+            <nav className="flex gap-1 overflow-x-auto pb-1 @[56rem]:block @[56rem]:space-y-1 @[56rem]:overflow-visible @[56rem]:pb-0" aria-label={t('knowledgeBases.navLabel')}>
               {filteredBases.map((base) => {
                 const selected = resolvedBase?.id === base.id
                 return (
@@ -560,7 +560,7 @@ export function AiKnowledgeBasesPage() {
                     type="button"
                     onClick={() => selectBase(base.id, panel)}
                     className={cn(
-                      'admin-focus-ring flex w-full items-start gap-2 rounded-v5-md px-3 py-2.5 text-left transition',
+                      'admin-focus-ring flex min-h-11 w-56 shrink-0 items-start gap-2 rounded-v5-md px-3 py-2 text-left transition @[56rem]:w-full',
                       selected
                         ? 'bg-primary/[0.12] text-primary'
                         : 'text-admin hover:bg-v5-hover',

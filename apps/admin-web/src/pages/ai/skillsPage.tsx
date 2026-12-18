@@ -41,10 +41,11 @@ export function AiSkillsPage() {
   }, [query, skills, tSites])
 
   return (
-    <section className="admin-content-data">
+    <section className="admin-content-data min-w-0" data-testid="platform-skills">
       <AdminPageHeader
         className="mb-3"
         title={t('skillsShelf.title')}
+        description={t('skillsShelf.description')}
         action={
           catalogQuery.isPending ? null : catalogQuery.isError ? (
             <StatusTag status="LOAD_FAILED" tone="danger" label={t('skillsShelf.loadFailed')} />
@@ -62,7 +63,7 @@ export function AiSkillsPage() {
       />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="relative block min-w-56 flex-1">
+        <label className="relative block min-w-0 flex-1 basis-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-v5-tertiary" />
           <input
             className="admin-field-chrome h-[var(--admin-control-height)] w-full rounded-v5-sm border border-v5-border-input bg-transparent pr-3 pl-8 text-v5-base text-v5-text outline-none placeholder:text-v5-tertiary"
@@ -81,7 +82,7 @@ export function AiSkillsPage() {
         ) : null}
       </div>
 
-      <article className="rounded-xl border border-admin bg-admin-surface">
+      <article className="min-w-0 overflow-hidden rounded-xl border border-admin bg-admin-surface">
         {catalogQuery.isPending ? (
           <div className="space-y-2 p-4" aria-hidden>
             {[1, 2, 3, 4].map((n) => (
@@ -89,7 +90,7 @@ export function AiSkillsPage() {
             ))}
           </div>
         ) : catalogQuery.isError ? (
-          <div className="flex items-center gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3">
             <AlertCircle className="h-[18px] w-[18px] shrink-0 text-danger-emphasis" aria-hidden />
             <p className="min-w-0 flex-1 text-v5-base text-danger-emphasis">{t('skillsShelf.loadFailed')}</p>
             <button
@@ -117,9 +118,9 @@ export function AiSkillsPage() {
               return (
                 <li
                   key={skill.id}
-                  className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition hover:bg-admin-surface-muted"
+                  className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 transition hover:bg-admin-surface-muted"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-admin-md bg-[rgb(var(--chart-2)/.12)] text-chart-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-admin-md bg-[rgb(var(--chart-2)/.12)] text-chart-2">
                     <Sparkles className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -133,7 +134,7 @@ export function AiSkillsPage() {
                       {description || t('skillsShelf.noDescription')}
                     </span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 [&>*]:max-w-full [&>*]:truncate">
                     {skill.version ? (
                       <StatusTag
                         status="VERSION"

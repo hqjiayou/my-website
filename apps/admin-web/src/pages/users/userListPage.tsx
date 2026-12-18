@@ -148,7 +148,7 @@ export function UserListPage() {
       }
     >
       <DataTable
-        density="default"
+        density="comfortable"
         columns={[
           {
             id: 'username',

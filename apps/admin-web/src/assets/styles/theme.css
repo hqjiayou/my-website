@@ -904,7 +904,7 @@ html[data-density='compact'] {
   background-color: rgb(var(--card-muted) / 0.55);
 }
 
-/* V5 列表模板表格（DESIGN_SYSTEM v5 §4 / §11.7）：行 36（dense 32）、表头 32 吸顶、13px、发丝线、悬停 --v5-bg-hover、键盘焦点环。 */
+/* V5 列表模板表格（DESIGN_SYSTEM v5 §4 / §11.7）：行 44（comfortable，G4-B）/ 36（default）/ 32（dense）、表头 32 吸顶、13px、发丝线、悬停 --v5-bg-hover、键盘焦点环。 */
 .admin-data-table-v5 {
   font-size: 13px;
 }
@@ -932,6 +932,10 @@ html[data-density='compact'] {
 
 .admin-data-table-v5.admin-data-table-dense tbody td {
   height: 32px;
+}
+
+.admin-data-table-v5.admin-data-table-comfortable tbody td {
+  height: 44px;
 }
 
 .admin-data-table-v5 thead th:first-child,
@@ -1081,10 +1085,15 @@ html[data-density='compact'] {
   }
 }
 
-/* V5 P0-5：<640 时表格保持最小宽度 40rem，由外层 overflow-x-auto 横向滚动，不再把列挤成一字一行。 */
+/* V5 P0-5：<640 时非卡片表格保持最小宽度 40rem，由外层 overflow-x-auto 横向滚动，不再把列挤成一字一行。
+   G4-B：v5 卡片表不吃 40rem（否則 390 卡片被撐到 640 橫滾），整頁不橫向溢出。 */
 @media (max-width: 639.98px) {
   .admin-data-table {
     min-width: 40rem;
+  }
+
+  .admin-data-table.admin-data-table-v5 {
+    min-width: 0;
   }
 
   .admin-data-table thead th:first-child,

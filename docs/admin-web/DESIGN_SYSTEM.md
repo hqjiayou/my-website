@@ -1,6 +1,8 @@
 # admin-web 设计规范
 
 > **V5（2026-12-16）**：现行视觉权威改为 [`design/v5/DESIGN_SYSTEM.md`](./design/v5/DESIGN_SYSTEM.md)（Linear 视觉 / Langfuse 工作台 / LobeHub Agent 配置，亮暗双主题，Inter）。下文为 V3/V4 现状数值，逐页迁移完成前作对照用；新增或改页按 V5。
+>
+> **HQ G3/G4 共用殼（2026-12-19，#299，覆盖下文冲突数值）**：单全局导航——侧栏 **220**（`--admin-sidebar-width`，折叠 52），不再并存第二 Agent 列表栏；Agent 切换走顶栏可搜索切换器（名称/code 搜索、状态与 Live 版本、切换保留子页与 query，无 `admin:agent:list` 不渲染）。顶栏 **48**（`--admin-header-height`），主 padding 24，控件主档 **32**（`--admin-control-height` / `h-v5-md`；密度 compact 28 / default 32 / comfortable 36），侧栏项 32。列表行高：DataTable `comfortable` **44**（G4-B 推广页：会话/Runs、文件、用户、角色、菜单）、`default` 36、`dense` 32；表头 32 吸顶；<640 卡片化（首列标题、其余标签:值、操作右上），整页不横向溢出，非卡片表才走横向滚动容器。Inbox 为 master-detail（左队列行 60 + 右证据面板、筛选段真过滤、J/K/Enter/A/R/X 键盘流、390 上下堆叠）。Agent 工作区单主工作面：页签 Build / Playground / Runs / Versions / Settings；Playground 为宽面页签（`?view=playground`，阅读宽约 720 + Inspector 340 可收起，<1440 overlay），探针为其内子页签（`?panel=probe`，容器上限 880），不另设路由；Build 文档流上限 880；Runs 全宽保留 Agent / 最近一轮状态 / 耗时 / 模型 / 来源 / 用户 / 时间列（状态/耗时/模型取最近一轮落库 agentMeta，缺失显示未知）。390 抽屉导航、触控 ≥44×44。
 
 
 > 状态：**现行视觉权威＝V4（Agent Studio，2026-12-14 用户决策）；V3 降为历史/参考**。V4 见 [`design/v4/README.md`](./design/v4/README.md)（原型 `prototype.html`，实施记录 `IMPLEMENTATION.md`）；V3 见 [`design/v3/README.md`](./design/v3/README.md)（`reference.html` 保留不删）。切换前本文写「V3（2026-03-09）现行视觉权威」。  

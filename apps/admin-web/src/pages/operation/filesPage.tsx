@@ -54,7 +54,11 @@ export function OperationFilesPage() {
       {
         id: 'filename',
         header: t('files.columns.filename'),
-        cell: (item) => item.originalFilename,
+        cell: (item) => (
+          <span className="block max-w-64 truncate" title={item.originalFilename}>
+            {item.originalFilename}
+          </span>
+        ),
       },
       {
         id: 'contentType',
@@ -83,7 +87,9 @@ export function OperationFilesPage() {
       {
         id: 'createdAt',
         header: t('files.columns.createdAt'),
-        cell: (item) => new Date(item.createdAt).toLocaleString(),
+        cell: (item) => (
+          <span className="whitespace-nowrap tabular-nums">{new Date(item.createdAt).toLocaleString()}</span>
+        ),
       },
       {
         id: 'actions',
@@ -91,7 +97,7 @@ export function OperationFilesPage() {
         cell: (item) => (
           <Link
             to={ROUTES.apps.agentFiles(item.agentId)}
-            className="text-v5-sm font-medium text-foreground underline-offset-2 hover:underline"
+            className="inline-flex min-h-8 items-center text-v5-sm font-medium text-foreground underline-offset-2 hover:underline max-sm:min-h-11"
           >
             {t('files.actions.manage')}
           </Link>
@@ -102,12 +108,13 @@ export function OperationFilesPage() {
   )
 
   return (
-    <section className="admin-content-data">
+    <section className="admin-content-data min-w-0">
       <AdminPageHeader title={t('files.title')} description={t('files.description')} />
 
       <p className="mb-3 text-v5-sm text-muted-foreground">{t('files.aggregateNotice')}</p>
 
       <DataTable
+        density="comfortable"
         columns={columns}
         data={records}
         rowKey={(item) => `${item.agentId}-${item.id}`}

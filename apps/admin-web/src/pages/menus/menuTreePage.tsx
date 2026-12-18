@@ -381,7 +381,7 @@ export function MenuTreePage() {
       ) : null}
 
       <DataTable
-        density="default"
+        density="comfortable"
         columns={[
           {
             id: 'name',

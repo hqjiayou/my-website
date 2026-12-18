@@ -142,7 +142,7 @@ export function RoleListPage() {
       }
     >
       <DataTable
-        density="default"
+        density="comfortable"
         columns={[
           {
             id: 'roleCode',

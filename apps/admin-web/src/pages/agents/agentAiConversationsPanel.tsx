@@ -183,6 +183,36 @@ function SourceBadge({ source }: { source: AiConversationListItem['source'] }) {
   )
 }
 
+/** 最近一輪狀態徽章：trace.status 原值映射；缺失顯示未知，不合成成功。 */
+function LastRunStatusBadge({ status }: { status: string | null | undefined }) {
+  const { t } = useTranslation('sites')
+  if (!status) {
+    return <span className="text-v5-sm text-v5-tertiary">{t('aiWorkspace.conversations.unknownValue')}</span>
+  }
+  const known = ['completed', 'error', 'cancelled', 'interrupted', 'running'].includes(status)
+  return (
+    <span
+      data-run-status={status}
+      className={cn(
+        'inline-flex shrink-0 rounded-md px-1.5 py-0.5 text-v5-sm font-medium',
+        status === 'completed' && 'bg-success-muted text-success-emphasis',
+        status === 'error' && 'bg-danger-muted text-danger-emphasis',
+        (status === 'cancelled' || status === 'interrupted') && 'bg-warning-muted text-warning-emphasis',
+        status === 'running' && 'bg-info-muted text-info-emphasis',
+        !known && 'bg-admin-surface-muted text-admin-muted',
+      )}
+    >
+      {known ? t(`aiWorkspace.preview.run.status.${status}`) : status}
+    </span>
+  )
+}
+
+function formatDurationMs(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return null
+  if (value < 1000) return `${value} ms`
+  return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`
+}
+
 /**
  * Runs / 会话面板：真实数据源是 Conversations；详情可切到「Trace」逐轮看落库的 span 树（V4 FE-3c）。
  * 阶段 2.1 / 2.2：平台对话记录与 Studio Runs 共用 V5 DataTable + 560 SidePeek；studio 只多「打开试跑」与表下说明。
@@ -445,7 +475,7 @@ export function AgentAiConversationsPanel({
     </>
   )
 
-  // 阶段 2.1 / 2.2（平台对话记录 + Studio Runs，Langfuse 式）：V5 DataTable（行 36，<640 卡片）+ 右侧 560 SidePeek。
+  // 阶段 2.1 / 2.2（平台对话记录 + Studio Runs，Langfuse 式）：V5 DataTable（G4-B 行 44，<640 卡片）+ 右侧 560 SidePeek。
   // 关闭时焦点回到最后查看的那一行（J / K 翻过之后不再和 FormDialog 默认还原竞争）。
   const lastViewedIdRef = useRef<number | null>(selectedId)
   useEffect(() => {
@@ -465,6 +495,42 @@ export function AgentAiConversationsPanel({
               {item.title?.trim() || t('aiWorkspace.conversations.untitled')}
             </span>
             <span className="shrink-0 font-mono text-v5-sm text-v5-tertiary">#{item.id}</span>
+          </span>
+        ),
+      },
+      {
+        id: 'agent',
+        header: t('aiWorkspace.conversations.columns.agent'),
+        headerClassName: 'w-36',
+        cell: (item) => (
+          <span className="block max-w-36 truncate text-v5-sm text-v5-secondary" title={item.agentName ?? undefined}>
+            {item.agentName?.trim() || t('aiWorkspace.conversations.unknownValue')}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('aiWorkspace.conversations.columns.status'),
+        headerClassName: 'w-28',
+        cell: (item) => <LastRunStatusBadge status={item.lastRunStatus} />,
+      },
+      {
+        id: 'duration',
+        header: t('aiWorkspace.conversations.columns.duration'),
+        headerClassName: 'w-24',
+        cell: (item) => (
+          <span className="whitespace-nowrap text-v5-sm tabular-nums text-v5-secondary">
+            {formatDurationMs(item.lastDurationMs) ?? t('aiWorkspace.conversations.unknownValue')}
+          </span>
+        ),
+      },
+      {
+        id: 'model',
+        header: t('aiWorkspace.conversations.columns.model'),
+        headerClassName: 'w-44',
+        cell: (item) => (
+          <span className="block max-w-44 truncate font-mono text-v5-sm text-v5-secondary" title={item.lastModel ?? undefined}>
+            {item.lastModel?.trim() || t('aiWorkspace.conversations.unknownValue')}
           </span>
         ),
       },
@@ -507,8 +573,9 @@ export function AgentAiConversationsPanel({
         ),
       },
     ]
-    // Studio 中栏窄（Playground 常驻右侧）：只留标题 / 来源 / 最近消息，用户与创建时间进 SidePeek 头。
-    const columns = studio ? allColumns.filter((column) => column.id !== 'user' && column.id !== 'createdAt') : allColumns
+    // G3 新殼全寬（拆雙左欄+常駐右欄）後 Studio 不再窄：關鍵列 Agent/狀態/耗時/模型與用戶/創建時間全保留，
+    // 窄屏由 DataTable 卡片化承載，不靠砍列。
+    const columns = allColumns
     return (
       <div ref={tableRef} data-testid={studio ? 'studio-runs-workbench' : 'conversations-workbench'}>
         {/* V6 契約同源：分面 chip 由 contract 生成；pending 時 disabled 不假篩選 */}
@@ -557,7 +624,7 @@ export function AgentAiConversationsPanel({
           })}
         </div>
         <DataTable
-          density="default"
+          density="comfortable"
           columns={columns}
           data={records}
           rowKey={(item) => item.id}

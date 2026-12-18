@@ -86,14 +86,14 @@ export function AiModelEntriesPage() {
   )
 
   return (
-    <section className="admin-page-fill admin-content-data">
+    <section className="admin-page-fill admin-content-data min-w-0" data-testid="platform-models">
       <AdminPageHeader
         className="mb-0 shrink-0 pb-4"
         title={t('modelManagement.title')}
         description={t('modelManagement.description')}
         action={headerAction}
       />
-      <div className="-mb-px flex shrink-0">
+      <div className="-mb-px flex min-w-0 shrink-0 [&>*]:min-w-0 [&>*]:max-w-full">
         <FilterTabs
           tabs={[
             { key: 'channels', label: t('modelChannels.tabs.channels') },

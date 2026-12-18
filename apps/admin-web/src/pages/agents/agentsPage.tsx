@@ -114,8 +114,7 @@ export function AgentsPage() {
   })
   const chainByAgent = useMemo(
     () => new Map(chainedRecords.map((row, index) => [row.id, chainQueries[index]])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chainQueries 引用每渲染新，靠其 dataUpdatedAt 集合判變
-    [chainedRecords.map((row) => row.id).join(','), chainQueries.map((q) => q.dataUpdatedAt).join(',')],
+    [chainedRecords, chainQueries],
   )
   const modelEntriesQuery = useQuery({
     queryKey: queryKeys.ai.modelEntries,

@@ -8,15 +8,24 @@ public final class AdminAiConversationDtos {
 
     private AdminAiConversationDtos() {}
 
-    /** {@code source}：PORTAL | ADMIN_PREVIEW；预览会话的 {@code agentUserId} 为 null。 */
+    /**
+     * {@code source}：PORTAL | ADMIN_PREVIEW；预览会话的 {@code agentUserId} 为 null。
+     * G4-B Runs 全寬補列：{@code agentName} 為所屬 Agent 名；{@code lastRunStatus} /
+     * {@code lastDurationMs} / {@code lastModel} 取最近一輪 ASSISTANT 的 agentMeta
+     * （trace.status / trace.durationMs / model），無落庫元數據時為 null（未知，不合成）。
+     */
     public record AdminAiConversationListItemDto(
             Long id,
             Long agentId,
+            String agentName,
             Long agentUserId,
             String source,
             String title,
             OffsetDateTime lastMessageAt,
-            OffsetDateTime createdAt) {}
+            OffsetDateTime createdAt,
+            String lastRunStatus,
+            Integer lastDurationMs,
+            String lastModel) {}
 
     /**
      * {@code agentMeta}：ASSISTANT 运行元数据（用量/工具轨迹/skills，以及 Preview 落库的 {@code trace}）；

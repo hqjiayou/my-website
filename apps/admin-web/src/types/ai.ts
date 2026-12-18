@@ -980,6 +980,12 @@ export type AiConversationSource = 'PORTAL' | 'ADMIN_PREVIEW'
 export interface AiConversationListItem {
   id: number
   agentId: number
+  /** G4-B：所屬 Agent 名（後端補欄；舊 mock/響應缺失時 undefined，顯示未知不合成）。 */
+  agentName?: string | null
+  /** 最近一輪 ASSISTANT 的 trace.status / durationMs / 實際模型；無落庫元數據為 null。 */
+  lastRunStatus?: string | null
+  lastDurationMs?: number | null
+  lastModel?: string | null
   /** 预览会话为 null。 */
   agentUserId: number | null
   source: AiConversationSource

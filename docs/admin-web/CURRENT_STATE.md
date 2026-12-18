@@ -3,12 +3,14 @@
 ```yaml
 artifact_type: SPEC
 status: CURRENT
-last_verified: 2026-12-18
+last_verified: 2026-12-19
 source_of_truth: apps/admin-web/src
 ```
 
 ## 总览
 
+> **2026-12-19 更新（HQ G3/G4，#299，覆盖下文冲突口径）**：共用殼已落地——单全局导航（侧栏 220，无第二 Agent 列表栏）+ 顶栏可搜索 Agent 切换器（保留子页/query）；顶栏 48、控件 32。Inbox 为 master-detail（队列 60 行高 + 证据面板、筛选/键盘流、URL `kind`/`item` 可恢复）。Agent 工作区单主工作面：Build（文档流 880、Capabilities 摘要进首屏）/ Playground 宽面（`?view=playground`，探针子页签 `?panel=probe`，Inspector ≥1440 分栏、<1440 overlay）/ Runs（全宽列：Agent、最近一轮状态、耗时、模型、来源、用户、时间；失败深链 `messageId` 高亮保留）/ Versions（并排 Diff 占满主区）/ Settings。G4-B 推广页（会话、文件、用户、角色、菜单）DataTable `comfortable` 行高 44、<640 卡片化、390 整页不横向溢出。`studio.rail.*` 无引用 locale 键已清理。下文三栏 Studio / 常驻右栏 / 顶栏 44 等为历史记录。
+>
 > **2026-12-18 更新（覆盖下文过时口径）**：V5 设计改版已收官（`design/v5/` 为视觉权威，
 > `docs/v5-tracking.md`）；V6（值班台 × 墨与脉搏 × 设计内核）在 `v6` 分支推进中，
 > 跟踪见 `docs/v6-tracking.md`。已落地：tokens 设计内核单源生成

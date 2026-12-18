@@ -269,8 +269,11 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
 
   return (
     <div className="@container/model-channels flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 items-stretch gap-0 @[56rem]:grid-cols-[var(--admin-model-channels-width)_minmax(0,1fr)]">
-        <aside className="admin-pane-scroll border-b border-admin-subtle px-2 py-3 @[56rem]:border-r @[56rem]:border-b-0">
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] items-stretch gap-0 @[56rem]:grid-rows-none @[56rem]:grid-cols-[var(--admin-model-channels-width)_minmax(0,1fr)]">
+        <aside
+          data-testid="model-catalog"
+          className="admin-pane-scroll min-w-0 overflow-x-auto overflow-y-hidden border-b border-admin-subtle px-2 py-2 @[56rem]:overflow-x-hidden @[56rem]:overflow-y-auto @[56rem]:border-r @[56rem]:border-b-0 @[56rem]:py-3"
+        >
           {catalogQuery.isPending ? (
             <div className="space-y-2 p-2" aria-hidden>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -280,10 +283,10 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
           ) : groups.length === 0 ? (
             <p className="px-3 py-6 text-center text-v5-base text-admin-muted">{t('modelChannels.emptyTypes')}</p>
           ) : (
-            <nav className="space-y-3" aria-label={t('modelChannels.navLabel')}>
+            <nav className="flex items-center gap-4 @[56rem]:block @[56rem]:space-y-3" aria-label={t('modelChannels.navLabel')}>
               {groups.map((group) => (
-                <div key={group.brand} className="space-y-0.5">
-                  <div className="flex items-center gap-2 px-2.5 pb-1 pt-1.5">
+                <div key={group.brand} className="flex shrink-0 items-center gap-1 @[56rem]:block @[56rem]:space-y-0.5">
+                  <div className="flex shrink-0 items-center gap-2 px-2.5 @[56rem]:pb-1 @[56rem]:pt-1.5">
                     <span
                       className={cn(
                         'flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
@@ -348,7 +351,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
                 </div>
               ))}
               {unassignedCount > 0 ? (
-                <div className="border-t border-admin-subtle pt-2">
+                <div className="shrink-0 @[56rem]:border-t @[56rem]:border-admin-subtle @[56rem]:pt-2">
                   <ChannelNavItem
                     label={t('modelChannels.unassigned')}
                     meta={<span className="text-v5-sm tabular-nums text-admin-muted">{unassignedCount}</span>}
@@ -361,7 +364,7 @@ export function ModelChannelsPane({ addChannelNonce = 0 }: { addChannelNonce?: n
           )}
         </aside>
 
-        <div className="admin-pane-scroll min-w-0">
+        <div className="admin-pane-scroll min-w-0" data-testid="model-detail">
           {catalogQuery.isPending ? (
             <div className="space-y-3 px-6 py-5" aria-hidden>
               <div className="admin-skeleton h-16 w-full" />
@@ -443,7 +446,7 @@ function ChannelNavItem({
       type="button"
       aria-current={selected ? 'page' : undefined}
       onClick={onSelect}
-      className="admin-nav-item admin-focus-ring flex h-v5-sm w-full items-center gap-2 px-2.5 text-left"
+      className="admin-nav-item admin-focus-ring flex h-11 w-auto max-w-60 shrink-0 items-center gap-2 px-2.5 text-left whitespace-nowrap @[56rem]:h-8 @[56rem]:w-full @[56rem]:max-w-none @[56rem]:whitespace-normal"
       title={sublabel ? `${label} · ${sublabel}` : undefined}
     >
       <span
@@ -454,7 +457,11 @@ function ChannelNavItem({
       >
         {label}
       </span>
-      {sublabel ? <span className="min-w-0 flex-1 truncate text-v5-sm text-admin-muted">{sublabel}</span> : <span className="flex-1" />}
+      {sublabel ? (
+        <span className="hidden min-w-0 flex-1 truncate text-v5-sm text-admin-muted @[56rem]:block">{sublabel}</span>
+      ) : (
+        <span className="hidden flex-1 @[56rem]:block" />
+      )}
       {meta}
     </button>
   )

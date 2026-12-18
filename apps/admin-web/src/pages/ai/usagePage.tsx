@@ -260,10 +260,10 @@ export function AiUsagePage() {
   }
 
   return (
-    <section className="admin-content-data space-y-4" data-testid="usage-dashboard">
-      <AdminPageHeader className="mb-3" title={t('usage.title')} />
+    <section className="admin-content-data min-w-0 space-y-4" data-testid="usage-dashboard">
+      <AdminPageHeader className="mb-3" title={t('usage.title')} description={t('usage.description')} />
 
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+      <div className="flex min-w-0 flex-wrap items-end gap-x-8 gap-y-3 [&>*]:min-w-0 [&>*]:max-w-full">
         <div className="space-y-1.5">
           <p className="text-v5-sm font-medium text-admin-muted">{t('usage.filterSource')}</p>
           <FilterTabs
@@ -305,7 +305,7 @@ export function AiUsagePage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="usage-kpis">
+          <div className="grid grid-cols-2 overflow-hidden rounded-v5-lg border border-admin bg-admin-surface lg:grid-cols-4" data-testid="usage-kpis">
             <StatCard
               label={t('usage.totalCalls')}
               value={dash(formatCount(totals.calls))}
@@ -363,7 +363,7 @@ export function AiUsagePage() {
                 <p className="text-v5-sm text-admin-muted">{t('usage.emptyHint')}</p>
               </div>
             ) : (
-              <div className="h-60" data-testid="usage-chart" role="img" aria-label={t('usage.chartLabel', { days })}>
+              <div className="h-60 min-w-0 overflow-hidden" data-testid="usage-chart" role="img" aria-label={t('usage.chartLabel', { days })}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartRows} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="24%">
                     <CartesianGrid vertical={false} stroke={colors.grid} strokeDasharray="3 3" />
@@ -434,17 +434,20 @@ export function AiUsagePage() {
 
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <article className="min-w-0 rounded-v5-lg border border-admin bg-admin-surface px-4 py-3" data-testid="usage-kpi">
-      <p className="truncate text-v5-sm text-admin-muted">{label}</p>
-      <p className="mt-1 truncate text-v5-title font-semibold tabular-nums text-admin">{value}</p>
-      <p className="mt-0.5 min-h-4 truncate text-v5-sm text-admin-muted">{hint ?? ''}</p>
+    <article
+      className="min-w-0 border-admin-subtle px-4 py-2.5 odd:border-r lg:border-r lg:last:border-r-0 [&:nth-child(-n+2)]:border-b lg:[&:nth-child(-n+2)]:border-b-0"
+      data-testid="usage-kpi"
+    >
+      <p className="truncate text-v5-sm text-admin-muted" title={label}>{label}</p>
+      <p className="truncate text-v5-title font-semibold tabular-nums text-admin">{value}</p>
+      <p className="min-h-4 truncate text-v5-sm text-admin-muted" title={hint}>{hint ?? ''}</p>
     </article>
   )
 }
 
 function Panel({ title, hint, actions, testId, children }: { title: string; hint?: string; actions?: ReactNode; testId: string; children: ReactNode }) {
   return (
-    <section className="rounded-v5-lg border border-admin bg-admin-surface p-4" data-testid={testId}>
+    <section className="min-w-0 overflow-hidden rounded-v5-lg border border-admin bg-admin-surface p-4" data-testid={testId}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-v5-section font-semibold text-admin">{title}</h2>
@@ -469,7 +472,7 @@ function Segmented<K extends string>({
   testIdPrefix: string
 }) {
   return (
-    <div className="flex items-center gap-0.5 rounded-v5-sm border border-admin p-0.5">
+    <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-v5-sm border border-admin p-0.5">
       {options.map((option) => (
         <button
           key={option.key}
@@ -478,7 +481,7 @@ function Segmented<K extends string>({
           data-testid={testIdPrefix + '-' + option.key}
           onClick={() => onChange(option.key)}
           className={cn(
-            'admin-focus-ring h-6 rounded-v5-xs px-2 text-v5-sm font-medium transition',
+            'admin-focus-ring h-8 shrink-0 rounded-v5-xs px-2.5 text-v5-sm font-medium whitespace-nowrap transition',
             value === option.key ? 'bg-v5-selected text-v5-text' : 'text-v5-secondary hover:text-v5-text',
           )}
         >

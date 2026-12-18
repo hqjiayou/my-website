@@ -1218,19 +1218,29 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
           ? [
               {
                 id: 101,
+                agentId: 42,
+                agentName: 'Demo Agent',
                 title: 'Preview debug session',
                 source: 'ADMIN_PREVIEW',
                 agentUserId: null,
                 lastMessageAt: '2026-11-09T01:00:01Z',
                 createdAt: '2026-11-09T01:00:00Z',
+                lastRunStatus: 'completed',
+                lastDurationMs: 1200,
+                lastModel: 'gpt-test-cli',
               },
               {
                 id: 102,
+                agentId: 42,
+                agentName: 'Demo Agent',
                 title: 'Portal user chat',
                 source: 'PORTAL',
                 agentUserId: 7,
                 lastMessageAt: '2026-11-08T12:00:00Z',
                 createdAt: '2026-11-08T11:00:00Z',
+                lastRunStatus: 'error',
+                lastDurationMs: 700,
+                lastModel: 'mock-model',
               },
             ]
           : []

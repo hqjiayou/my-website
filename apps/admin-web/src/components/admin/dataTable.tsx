@@ -66,12 +66,12 @@ export interface DataTableProps<T> {
    * 来自控件/链接/文本选择的事件会被忽略。主导航应提供真实 Link。
    */
   onRowClick?: (row: T) => void
-  /** V5 列表模板：default 行高 36、dense 32，表头 32 且吸顶（DESIGN_SYSTEM v5 §4）。不传则保持旧样式。 */
-  density?: 'default' | 'dense'
+  /** V5 列表模板：comfortable 行高 44（G4-B 新殼推廣頁）、default 36、dense 32，表头 32 且吸顶。不传则保持旧样式。 */
+  density?: 'comfortable' | 'default' | 'dense'
 }
 
 const pageButtonClass =
-  'inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-v5-sm font-medium text-admin transition hover:bg-primary/7 disabled:opacity-50'
+  'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-v5-sm font-medium text-admin transition hover:bg-primary/7 disabled:opacity-50 max-sm:min-h-11 max-sm:min-w-11'
 
 /**
  * 能力底座表体：旧调用（仅 columns/data/pagination/loading/error/empty）保持行为不变。
@@ -154,12 +154,13 @@ export function DataTable<T>({
         </div>
       ) : null}
       {/* V5：≥640 不设横向滚动容器，表头才能相对内容区吸顶；<640 由 CSS 改卡片或横滚 */}
-      <div className={density ? 'max-sm:overflow-x-auto' : 'overflow-x-auto'}>
+      <div className={density ? 'min-w-0 max-w-full max-sm:overflow-x-auto' : 'min-w-0 max-w-full overflow-x-auto'}>
         <table
           className={cn(
             'admin-data-table',
             density && 'admin-data-table-v5',
             density === 'dense' && 'admin-data-table-dense',
+            density === 'comfortable' && 'admin-data-table-comfortable',
             tableClassName,
           )}
         >
@@ -384,7 +385,7 @@ export function DataTable<T>({
                   {t('table.prev')}
                 </button>
                 <span
-                  className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-admin-primary px-2 text-v5-sm font-medium text-admin-on-primary tabular-nums"
+                  className="inline-flex h-8 min-w-8 items-center justify-center rounded-md bg-admin-primary px-2 text-v5-sm font-medium text-admin-on-primary tabular-nums max-sm:min-h-11 max-sm:min-w-11"
                   aria-current="page"
                 >
                   {pagination.page}
