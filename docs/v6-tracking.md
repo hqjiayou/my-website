@@ -27,7 +27,8 @@
 | S3 工作台深水 | 回放 scrubber+快照（摘录版）；durationMs 分布统计决定介入做不做；墨线图用量页+异常卡 | ⏳ |
 | S4 全站对齐 | Design API CLI（tokens/archetype/scaffold/check 四命令，check 并入 test:design CI 硬门）+ registry 30 路由登记（逃生口 15 带 reason）+ rules.json | ✅ 本批 |
 | S4 全站对齐 | 保留微调 14 页逐页对齐；页面 schema+渲染器首批；灯下其余三触发点 | ⏳ |
-| S5 收官 | 占位页下架（待 kou D2 裁决）；证据矩阵生成；双端 tokens；旧别名删除 | ⏳ |
+| S5 收官 | 占位页下架 D2（analytics/params/system/developer，菜单 V76 已退役）+ /ai/prompts 合并重定向 | ✅ 31a15dcc |
+| S5 收官 | 证据矩阵生成；双端 tokens（portal 去留未定）；旧别名删除 | ⏳ |
 
 ## 后端缺口（deep1 G1–G14 摘要）
 
