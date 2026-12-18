@@ -14,7 +14,7 @@
 | S0 内核地基 | tokens 内核化：`design/kernel/tokens.json` 单源生成 theme.css 三标记区 / tokens.ts / DESIGN_SYSTEM 色板表 / 合法名清单；对比度断言（24 格）；漂移检查并入 test:design（CI 无 workflow 变更） | ✅ 6642897e |
 | S1 身份样张+外壳 | AgentSpine/AgentPulse（12 环 OKLCH 身份色、状态覆写、reduced-motion）；Agent 列表书脊+脉搏+自述行；侧栏「需要你」入口+徽标（P0+P1） | ✅ 本批 |
 | S2 值班台核心 | 收件箱 v0（失败运行 P0 扇出 / 经验待审 P1 / 评测退化 P2，键盘流 J/K/A/R/X/Enter、undo、部分失败、60s 轮询）；自述 v0（模板引擎+证据链）；落点偏好 landing（默认 inbox，可切回 agents） | ✅ 本批 |
-| S2 | 意图命令层 v1（8 白名单动作+diff 预览+审计 localStorage） | ⏳ |
+| S2 | 意图命令层 v1（白名单：改 temperature/暂停恢复/发布/批准驳回经验/查失败运行/重新嵌入/切链预设+跳转；diff 预览+undo+不可逆确认+审计 localStorage+顶栏 P0 红点） | ✅ 本批 |
 | S2 | 探针台 v0（构建页右栏页签+拒答判定+publish bar） | ⏳ |
 | S2/S3 | 状态感知导航完整版（Agent 置顶区+自述截断）；分面契约 #295；信任梯度 #296 | ⏳ 后端 |
 | S3 工作台深水 | 回放 scrubber+快照（摘录版）；durationMs 分布统计决定介入做不做；墨线图用量页+异常卡 | ⏳ |

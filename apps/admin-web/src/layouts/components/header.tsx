@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, LogOut, Menu, Search, Settings2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
@@ -19,6 +20,7 @@ import { usePageCrumbValue } from '@/hooks/pageCrumbStore'
 import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedDirtyStore'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
 import { cn } from '@/lib/cn'
+import { fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
 import { resolveNavTitleKey } from '@/router/navigation'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
@@ -37,6 +39,14 @@ export function Header() {
   const { t: tLayout } = useTranslation('layout')
   const { toggleSidebar } = useLayoutStore()
   const menus = useAuthStore((state) => state.menus)
+  // V6：P0 未處置時意圖觸發框右側紅點（與收件箱/側欄同源查詢，不彈窗不閃爍）
+  const inboxQuery = useQuery({
+    queryKey: INBOX_QUERY_KEY,
+    queryFn: fetchInboxData,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
+  const hasP0 = (inboxQuery.data?.items ?? []).some((i) => i.severity === 'P0')
 
   // 静态 nav（工作区子页等）优先；其余能从后端菜单派生的标题不再双维护
   const titleKey = resolveNavTitleKey(location.pathname)
@@ -101,6 +111,9 @@ export function Header() {
           <Search className="h-3.5 w-3.5" aria-hidden />
           <span>{tLayout('commandMenu.trigger')}</span>
           <kbd className="rounded-v5-xs border border-v5-border px-1 text-v5-label">⌘K</kbd>
+          {hasP0 ? (
+            <span className="size-2 rounded-full bg-v5-danger" data-p0-dot aria-hidden />
+          ) : null}
         </button>
         <UserMenu />
       </div>
