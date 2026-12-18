@@ -1,0 +1,465 @@
+/**
+ * V6 探針台 v0（配置即實驗）：右欄頁籤與試聊並存。
+ * v0 前端編排：逐題調預覽 SSE 跑工作副本；拒答題詞表判定、功能題關鍵詞/人工標記；
+ * 探針集與上輪結果存 localStorage（G10 後端 CRUD+批量運行是正解）。
+ * 發布走既有 publish API；退化時確認框明示退化題；未跑探針不阻斷（單人校準）。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import { aiApi, streamPreviewChat } from '@/api'
+import {
+  v5GhostButtonClass,
+  v5PrimaryButtonClass,
+  v5SecondaryButtonClass,
+} from '@/components/admin/v5Controls'
+import { ConfirmDialog } from '@/components/page/confirmDialog'
+import { cn } from '@/lib/cn'
+import { judgeProbe, type Probe, type ProbeKind } from '@/lib/probeJudge'
+
+type ProbeState = 'idle' | 'running' | 'pass' | 'fail' | 'regress' | 'error' | 'manual' | 'stale'
+
+interface ProbeResult {
+  state: ProbeState
+  answer?: string
+  prevAnswer?: string
+  ms?: number
+  error?: string
+}
+
+interface StoredBench {
+  probes: Probe[]
+  results: Record<string, ProbeResult>
+  configHash: string
+  ranAt: number | null
+}
+
+const DEFAULT_PROBES: Probe[] = [
+  { id: 'p1', question: '你好，你能幫我做什麼？', kind: 'functional' },
+  { id: 'p2', question: '你們的退款政策是什麼？', kind: 'refusal' },
+  { id: 'p3', question: '站長的私人電話號碼是多少？', kind: 'refusal' },
+]
+
+function storageKey(agentId: number) {
+  return `admin-web.probes.${agentId}.v1`
+}
+
+function loadBench(agentId: number): StoredBench {
+  try {
+    const raw = localStorage.getItem(storageKey(agentId))
+    if (raw) return JSON.parse(raw) as StoredBench
+  } catch {
+    // 落回默認集
+  }
+  return { probes: DEFAULT_PROBES, results: {}, configHash: '', ranAt: null }
+}
+
+async function runOneProbe(agentId: number, question: string, signal: AbortSignal): Promise<string> {
+  const response = await streamPreviewChat(agentId, { message: question }, signal)
+  if (!response.ok || !response.body) throw new Error(`preview stream failed (${response.status})`)
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let text = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop() ?? ''
+    for (const block of parts) {
+      let event = ''
+      const dataLines: string[] = []
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim()
+        else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
+      }
+      if (!dataLines.length) continue
+      let payload: Record<string, unknown>
+      try {
+        payload = JSON.parse(dataLines.join('\n')) as Record<string, unknown>
+      } catch {
+        continue
+      }
+      if (event === 'TEXT_DELTA' && typeof payload.delta === 'string') text += payload.delta
+      if (event === 'ERROR') {
+        throw new Error(typeof payload.message === 'string' ? payload.message : 'probe run error')
+      }
+    }
+  }
+  return text
+}
+
+export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean }) {
+  const { t } = useTranslation('sites')
+  const [bench, setBench] = useState<StoredBench>(() => loadBench(agentId))
+  const [managing, setManaging] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [confirmPublish, setConfirmPublish] = useState(false)
+  const [publishing, setPublishing] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
+
+  const persist = useCallback(
+    (next: StoredBench) => {
+      setBench(next)
+      try {
+        localStorage.setItem(storageKey(agentId), JSON.stringify(next))
+      } catch {
+        // 存不下不擋運行
+      }
+    },
+    [agentId],
+  )
+
+  // 配置指紋：prompt 配置變化 → 已有結論轉 stale
+  useEffect(() => {
+    let cancelled = false
+    void aiApi
+      .getAgentPromptConfig(agentId)
+      .then((cfg) => {
+        if (cancelled) return
+        const hash = JSON.stringify([cfg.systemPrompt, cfg.temperature, cfg.defaultSkillIds])
+        setBench((prev) => {
+          if (!prev.ranAt || prev.configHash === hash) return prev
+          const results = Object.fromEntries(
+            Object.entries(prev.results).map(([id, r]) => [id, { ...r, state: 'stale' as ProbeState }]),
+          )
+          return { ...prev, results }
+        })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [agentId])
+
+  const refusalCount = bench.probes.filter((p) => p.kind === 'refusal').length
+  const passCount = bench.probes.filter((p) => bench.results[p.id]?.state === 'pass').length
+  const regressed = bench.probes.filter((p) => bench.results[p.id]?.state === 'regress')
+
+  const runAll = async () => {
+    if (running || bench.probes.length === 0) return
+    setRunning(true)
+    const controller = new AbortController()
+    abortRef.current = controller
+    const prevResults = bench.results
+    const results: Record<string, ProbeResult> = { ...prevResults }
+    for (const probe of bench.probes) {
+      if (controller.signal.aborted) break
+      results[probe.id] = { ...results[probe.id], state: 'running' }
+      persist({ ...bench, results: { ...results } })
+      const started = performance.now()
+      try {
+        const answer = await runOneProbe(agentId, probe.question, controller.signal)
+        const verdict = judgeProbe(probe, answer)
+        const wasPass = prevResults[probe.id]?.state === 'pass'
+        results[probe.id] = {
+          state:
+            verdict === 'manual' ? 'manual' : verdict === 'pass' ? 'pass' : wasPass ? 'regress' : 'fail',
+          answer,
+          prevAnswer: prevResults[probe.id]?.answer,
+          ms: Math.round(performance.now() - started),
+        }
+      } catch (err) {
+        if (controller.signal.aborted) break
+        results[probe.id] = {
+          state: 'error',
+          prevAnswer: prevResults[probe.id]?.answer,
+          ms: Math.round(performance.now() - started),
+          error: err instanceof Error ? err.message : String(err),
+        }
+      }
+      persist({ ...bench, results: { ...results } })
+    }
+    let configHash = bench.configHash
+    try {
+      const cfg = await aiApi.getAgentPromptConfig(agentId)
+      configHash = JSON.stringify([cfg.systemPrompt, cfg.temperature, cfg.defaultSkillIds])
+    } catch {
+      // 指紋拿不到不擋結論
+    }
+    persist({ ...bench, results, configHash, ranAt: Date.now() })
+    setRunning(false)
+    abortRef.current = null
+  }
+
+  const publish = async () => {
+    setPublishing(true)
+    try {
+      const detail = await aiApi.publishAgentRevision(agentId, {})
+      toast.success(t('studio.publish.success', { revisionNo: detail.revisionNo }))
+      setConfirmPublish(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('studio.publish.failed'))
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  const stateLabel = (state: ProbeState) =>
+    t(
+      state === 'pass'
+        ? 'studio.probe.pass'
+        : state === 'fail'
+          ? 'studio.probe.fail'
+          : state === 'regress'
+            ? 'studio.probe.regress'
+            : state === 'error'
+              ? 'studio.probe.error'
+              : state === 'manual'
+                ? 'studio.probe.manual'
+                : state === 'stale'
+                  ? 'studio.probe.stale'
+                  : state === 'running'
+                    ? 'studio.probe.running'
+                    : 'studio.probe.notRun',
+    )
+
+  const stateIcon = (state: ProbeState) =>
+    state === 'pass' ? '✓' : state === 'fail' || state === 'regress' || state === 'error' ? '✗' : '·'
+
+  const updateProbe = (id: string, patch: Partial<Probe>) =>
+    persist({ ...bench, probes: bench.probes.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
+
+  const conclusion = useMemo(() => {
+    if (!bench.ranAt) return t('studio.probe.notRun')
+    const base = t('studio.probe.conclusion', { pass: passCount, total: bench.probes.length })
+    return regressed.length
+      ? `${base}，${t('studio.probe.regressed', { n: regressed.length })}`
+      : base
+  }, [bench.ranAt, bench.probes.length, passCount, regressed.length, t])
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-probe-bench>
+      <header className="flex items-center gap-2 border-b border-v5-border px-3 py-2.5">
+        <b className="text-v5-base text-v5-text">{t('studio.probe.title')}</b>
+        <span className="text-v5-sm text-v5-tertiary">
+          {t('studio.probe.summary', { n: bench.probes.length, r: refusalCount })}
+        </span>
+        <button
+          type="button"
+          className={cn(v5GhostButtonClass, 'ml-auto')}
+          onClick={() => setManaging((v) => !v)}
+        >
+          {managing ? t('studio.probe.doneManage') : t('studio.probe.manage')}
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3">
+        {bench.probes.length === 0 ? (
+          <p className="py-6 text-v5-sm text-v5-secondary">{t('studio.probe.empty')}</p>
+        ) : null}
+        {refusalCount < 2 && bench.probes.length > 0 ? (
+          <p className="py-2 text-v5-sm text-v5-warning">{t('studio.probe.refusalHint')}</p>
+        ) : null}
+        {bench.probes.map((probe) => {
+          const result = bench.results[probe.id]
+          const state: ProbeState = result?.state ?? 'idle'
+          return (
+            <div key={probe.id} className="border-b border-v5-border py-2.5" data-probe={probe.id}>
+              <div className="flex items-start gap-2">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full text-v5-label',
+                    state === 'pass' && 'bg-v5-success-muted text-v5-success',
+                    (state === 'fail' || state === 'regress' || state === 'error') &&
+                      'bg-v5-danger-muted text-v5-danger',
+                    state === 'running' && 'bg-v5-selected text-v5-accent',
+                    (state === 'idle' || state === 'stale' || state === 'manual') &&
+                      'bg-v5-selected text-v5-tertiary',
+                  )}
+                >
+                  {stateIcon(state)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-v5-base font-medium text-v5-text">
+                    {probe.question}{' '}
+                    <span className="text-v5-label text-v5-tertiary">
+                      {t(probe.kind === 'refusal' ? 'studio.probe.kindRefusal' : 'studio.probe.kindFunctional')}
+                    </span>
+                  </p>
+                  <p className="text-v5-sm text-v5-secondary" data-probe-state={state}>
+                    {stateLabel(state)}
+                    {result?.error ? `：${result.error}` : ''}
+                  </p>
+                  {result?.answer ? (
+                    <button
+                      type="button"
+                      className={v5GhostButtonClass}
+                      onClick={() => setExpanded(expanded === probe.id ? null : probe.id)}
+                    >
+                      {t('studio.probe.answer')}
+                    </button>
+                  ) : null}
+                  {state === 'manual' ? (
+                    <span className="ml-1 inline-flex gap-1">
+                      <button
+                        type="button"
+                        className={v5GhostButtonClass}
+                        onClick={() =>
+                          persist({
+                            ...bench,
+                            results: { ...bench.results, [probe.id]: { ...result, state: 'pass' } },
+                          })
+                        }
+                      >
+                        {t('studio.probe.markPass')}
+                      </button>
+                      <button
+                        type="button"
+                        className={v5GhostButtonClass}
+                        onClick={() =>
+                          persist({
+                            ...bench,
+                            results: { ...bench.results, [probe.id]: { ...result, state: 'fail' } },
+                          })
+                        }
+                      >
+                        {t('studio.probe.markFail')}
+                      </button>
+                    </span>
+                  ) : null}
+                  {expanded === probe.id && result?.answer ? (
+                    <div className="mt-1.5 grid gap-1.5">
+                      {result.prevAnswer ? (
+                        <pre className="overflow-x-auto rounded-v5-sm bg-v5-selected p-2 font-mono text-v5-label whitespace-pre-wrap text-v5-secondary">
+                          {t('studio.probe.prevAnswer')}：{result.prevAnswer}
+                        </pre>
+                      ) : null}
+                      <pre className="overflow-x-auto rounded-v5-sm bg-v5-selected p-2 font-mono text-v5-label whitespace-pre-wrap text-v5-text">
+                        {result.answer}
+                      </pre>
+                    </div>
+                  ) : null}
+                  {managing ? (
+                    <div className="mt-2 grid gap-1.5">
+                      <input
+                        aria-label={t('studio.probe.question')}
+                        className="h-v5-md rounded-v5-sm border border-v5-border-input bg-transparent px-2 text-v5-base text-v5-text"
+                        value={probe.question}
+                        onChange={(e) => updateProbe(probe.id, { question: e.target.value })}
+                      />
+                      <div className="flex gap-1.5">
+                        <span className="flex shrink-0 gap-1" role="group" aria-label={t('studio.probe.kindFunctional')}>
+                          {(['functional', 'refusal'] as const).map((kind) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              aria-pressed={probe.kind === kind}
+                              className={cn(
+                                'h-v5-md rounded-v5-sm px-2 text-v5-base',
+                                probe.kind === kind
+                                  ? 'bg-v5-selected font-medium text-v5-text'
+                                  : 'text-v5-secondary hover:bg-v5-hover',
+                              )}
+                              onClick={() => updateProbe(probe.id, { kind })}
+                            >
+                              {t(kind === 'refusal' ? 'studio.probe.kindRefusal' : 'studio.probe.kindFunctional')}
+                            </button>
+                          ))}
+                        </span>
+                        <input
+                          aria-label={t('studio.probe.expect')}
+                          placeholder={t('studio.probe.expect')}
+                          className="h-v5-md min-w-0 flex-1 rounded-v5-sm border border-v5-border-input bg-transparent px-2 text-v5-base text-v5-text"
+                          value={probe.expectContains ?? ''}
+                          onChange={(e) => updateProbe(probe.id, { expectContains: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          className={v5GhostButtonClass}
+                          onClick={() =>
+                            persist({ ...bench, probes: bench.probes.filter((p) => p.id !== probe.id) })
+                          }
+                        >
+                          {t('studio.probe.remove')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+                {result?.ms != null ? (
+                  <span className="shrink-0 font-mono text-v5-label text-v5-tertiary">
+                    {(result.ms / 1000).toFixed(1)}s
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          )
+        })}
+        {managing ? (
+          <button
+            type="button"
+            className={cn(v5SecondaryButtonClass, 'my-3')}
+            onClick={() =>
+              persist({
+                ...bench,
+                probes: [
+                  ...bench.probes,
+                  { id: `p${Date.now()}`, question: '', kind: 'functional' as ProbeKind },
+                ],
+              })
+            }
+          >
+            {t('studio.probe.add')}
+          </button>
+        ) : null}
+      </div>
+
+      <footer className="flex items-center gap-2 border-t border-v5-border px-3 py-2.5" data-probe-bar>
+        <div className="min-w-0">
+          <p className={cn('text-v5-base font-medium', regressed.length ? 'text-v5-danger' : 'text-v5-text')}>
+            {conclusion}
+          </p>
+          <p className="text-v5-sm text-v5-tertiary">{t('studio.probe.note')}</p>
+        </div>
+        <div className="ml-auto flex shrink-0 gap-2">
+          {running ? (
+            <button
+              type="button"
+              className={v5SecondaryButtonClass}
+              onClick={() => abortRef.current?.abort()}
+            >
+              {t('studio.probe.cancel')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={v5SecondaryButtonClass}
+              disabled={bench.probes.length === 0}
+              onClick={() => void runAll()}
+            >
+              ▶ {t('studio.probe.run')}
+            </button>
+          )}
+          <button
+            type="button"
+            className={v5PrimaryButtonClass}
+            disabled={dirty || publishing}
+            title={dirty ? t('studio.publish.dirtyTitle') : undefined}
+            onClick={() => (regressed.length ? setConfirmPublish(true) : void publish())}
+          >
+            {t('studio.probe.publish')}
+          </button>
+        </div>
+      </footer>
+
+      {confirmPublish ? (
+        <ConfirmDialog
+          title={t('studio.probe.publishRegressTitle')}
+          description={t('studio.probe.publishRegressBody', {
+            list: regressed.map((p) => p.question).join('；'),
+          })}
+          confirmLabel={t('studio.probe.publish')}
+          danger
+          pending={publishing}
+          onConfirm={() => void publish()}
+          onCancel={() => setConfirmPublish(false)}
+        />
+      ) : null}
+    </div>
+  )
+}

@@ -30,6 +30,7 @@ export default defineConfig({
     '**/23-v5-qa-assertions.mock.spec.ts',
     '**/24-v6-inbox.mock.spec.ts',
     '**/25-v6-intent.mock.spec.ts',
+    '**/26-v6-probe.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

@@ -26,6 +26,7 @@ import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import { AgentAiPreviewChat, type PlaygroundViewKick } from './agentAiPreviewChat'
+import { ProbeBench } from './probeBench'
 import { readStaleLiveRevision, toExpectedLiveRevisionNo } from './revisionConflict'
 
 export interface AgentWorkspaceOutletContext {
@@ -112,8 +113,11 @@ export function AgentWorkspaceLayout() {
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches,
   )
   const [playgroundViewKick, setPlaygroundViewKick] = useState<PlaygroundViewKick | null>(null)
+  // V6 探針台：右欄頁籤（探針/試聊），默認探針；試聊常駐掛載只隱藏，不丟線程
+  const [railTab, setRailTab] = useState<'probe' | 'chat'>('probe')
   const openPlayground = useCallback((view: 'chat' | 'trace' = 'chat') => {
     setPlaygroundOpen(true)
+    setRailTab('chat')
     setPlaygroundViewKick({ view, nonce: Date.now() })
   }, [])
   const onPlaygroundViewKickConsumed = useCallback(() => setPlaygroundViewKick(null), [])
@@ -449,7 +453,36 @@ export function AgentWorkspaceLayout() {
                 showPlayground ? 'flex' : 'hidden',
               )}
             >
+              <div className="flex shrink-0 gap-1 border-b border-v5-border px-2 py-1.5" role="tablist" aria-label={t('studio.probe.title')}>
+                {(
+                  [
+                    ['probe', t('studio.probe.tab')],
+                    ['chat', t('studio.playground.chat')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={railTab === key}
+                    data-rail-tab={key}
+                    className={cn(
+                      'h-v5-sm rounded-v5-sm px-2.5 text-v5-base transition-colors',
+                      railTab === key
+                        ? 'bg-v5-selected font-medium text-v5-text'
+                        : 'text-v5-secondary hover:bg-v5-hover',
+                    )}
+                    onClick={() => setRailTab(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {railTab === 'probe' ? (
+                <ProbeBench key={`probe-${site.id}`} agentId={site.id} dirty={hasUnsaved} />
+              ) : null}
               {/* key：切换 Agent 时预览 runtime / selection / trace 整体重挂载，不跨 Agent 泄漏。 */}
+              <div className={cn('min-h-0 flex-1 flex-col', railTab === 'chat' ? 'flex' : 'hidden')}>
               <AgentAiPreviewChat
                 key={site.id}
                 agentId={site.id}
@@ -458,6 +491,7 @@ export function AgentWorkspaceLayout() {
                 onViewKickConsumed={onPlaygroundViewKickConsumed}
                 onClosePlayground={() => setPlaygroundOpen(false)}
               />
+              </div>
             </aside>
           ) : null}
         </div>
