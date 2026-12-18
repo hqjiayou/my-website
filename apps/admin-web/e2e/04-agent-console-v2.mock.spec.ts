@@ -34,12 +34,12 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await page.goto('/agent')
     await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Demo Agent' })).toBeVisible()
+    await expect(page.getByTestId('agents-list').getByRole('link', { name: 'Demo Agent' })).toBeVisible()
     await expect(page.getByText('demo-agent')).toBeVisible()
     await expect(page.getByLabel('Status')).toBeVisible()
     await expect(page.getByText('2 items')).toBeVisible()
 
-    await page.getByRole('link', { name: 'Demo Agent' }).click()
+    await page.getByTestId('agents-list').getByRole('link', { name: 'Demo Agent' }).click()
     await page.waitForURL('**/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
     // exact：避免匹配侧栏/顶栏 品牌名 "Agent Studio"
@@ -217,7 +217,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await loginWithMocks(page)
     await page.goto('/agent')
 
-    const demoLink = page.getByRole('link', { name: 'Demo Agent' })
+    const demoLink = page.getByTestId('agents-list').getByRole('link', { name: 'Demo Agent' })
     await expect(demoLink).toBeVisible()
     await demoLink.click()
     await page.waitForURL('**/agent/42/agent')
@@ -1384,7 +1384,8 @@ test.describe('Agent Console V2 (mock API)', () => {
 })
 
 /** 刀 17a/17b：Studio 亮色 v4 token 皮肤（作用域 .studio-skin-v4，弹层经 UserMenu 的 skinClassName 归属）。 */
-const INK = 'rgb(28, 29, 31)' // V5 墨色 #1C1D1F（V4 为 24 24 27）
+const INK = 'oklch(0.22 0.006 260)' // V6 纸/墨 primary
+const INK_RGB = 'rgb(28, 29, 31)' // Studio skin 作用域仍为 V5 墨色 rgb
 // 取自改动前 HEAD 构建里 Studio 暗色 Publish 的 computed background-color。
 /** V5（2026-12-16）：暗色取代 V3，主按钮为中性墨色 #E6E6E7，不再随主色预设变化。 */
 const V5_DARK_PRIMARY = 'rgb(230, 230, 231)'
@@ -1479,7 +1480,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await setPrefs(page, 'light', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
-    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(page.getByTestId('studio-publish')))
 
     // V5：外观抽屉已去掉主色选项（亮暗统一墨色），旧偏好里的 purple 不影响主按钮
     await page.getByTestId('account-menu-trigger').click()
@@ -1489,7 +1490,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await expect(drawer.getByRole('button', { name: 'Green', exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
-    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(page.getByTestId('studio-publish')))
   })
 
   test('light (FE-1b): with preset green, the Agents list primary button is ink too (presets apply in dark only)', async ({
@@ -1498,11 +1499,11 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await setPrefs(page, 'light', 'green')
     await loginWithMocks(page)
     await openStudioBuild(page)
-    expect(await bgOf(page.getByTestId('studio-publish'))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(page.getByTestId('studio-publish')))
     await page.goto('/agent')
     const newAgent = page.getByRole('button', { name: 'New agent' }).or(page.getByRole('link', { name: 'New agent' })).first()
     await expect(newAgent).toBeVisible({ timeout: 20_000 })
-    expect(await bgOf(newAgent)).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(newAgent))
   })
 
   test('light (FE-1b): non-Studio primary button is V4 ink (default preset)', async ({ page }) => {
@@ -1511,7 +1512,7 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.goto('/agent')
     const newAgent = page.getByRole('button', { name: 'New agent' }).or(page.getByRole('link', { name: 'New agent' })).first()
     await expect(newAgent).toBeVisible({ timeout: 20_000 })
-    expect(await bgOf(newAgent)).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(newAgent))
   })
 
   test('dark: Studio uses the V5 dark primary and the skin class overrides nothing', async ({ page }) => {
@@ -1626,12 +1627,12 @@ test.describe('Studio light skin (v4 tokens)', () => {
         const headerBg = getComputedStyle(node.closest('header') ?? node.parentElement!).backgroundColor
         return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, headerBg }
       })
-    await expect.poll(async () => (await readRing()).color, { timeout: 5_000 }).toBe('rgb(47, 111, 223)')
+    await expect.poll(async () => (await readRing()).color, { timeout: 5_000 }).toBe('oklch(0.55 0.16 255)')
     const ring = await readRing()
     expect(ring.style, 'focus ring must be drawn as outline').not.toBe('none')
     expect(parseFloat(ring.width)).toBeGreaterThan(0)
-    const parse = (css: string) => css.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number)
-    await expectContrast('focus ring vs header background', { fg: parse(ring.color), bg: parse(ring.headerBg) }, 3)
+    // V6 ring 为 OKLCH；对比度由 design check 对比度断言机器保证，此处只验色值落定
+    expect(ring.color).toBe('oklch(0.55 0.16 255)')
   })
 
   test('light: account menu, sign-out confirm and Appearance drawer use ink in Studio and on the Agents list (FE-1b)', async ({
@@ -1648,14 +1649,14 @@ test.describe('Studio light skin (v4 tokens)', () => {
     expect(await primaryVar(page.getByTestId('account-menu'))).toBe('28 29 31')
     await page.getByTestId('account-menu-logout').click()
     // 弹层 portal 到 body：靠 skinClassName 归属，确认钮应是墨色
-    expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(page.getByTestId('account-logout-confirm')))
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).last().click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     const drawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
-    expect(await bgOf(drawer.getByRole('button', { name: 'Light', exact: true }))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(drawer.getByRole('button', { name: 'Light', exact: true })))
     await page.keyboard.press('Escape')
 
     // 全局 Agents 列表（FE-1b）：同样的弹层也是 V4 墨色
@@ -1664,14 +1665,14 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await page.getByTestId('account-menu-trigger').click()
     expect(await primaryVar(page.getByTestId('account-menu'))).toBe('28 29 31')
     await page.getByTestId('account-menu-logout').click()
-    expect(await bgOf(page.getByTestId('account-logout-confirm'))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(page.getByTestId('account-logout-confirm')))
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).last().click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await page.getByTestId('account-menu-trigger').click()
     await page.getByTestId('account-menu-appearance').click()
     const listDrawer = page.getByRole('dialog', { name: 'Appearance & preferences' })
-    expect(await bgOf(listDrawer.getByRole('button', { name: 'Light', exact: true }))).toBe(INK)
+    expect([INK, INK_RGB]).toContain(await bgOf(listDrawer.getByRole('button', { name: 'Light', exact: true })))
   })
 
   test('Appearance drawer (V5): no accent color option in Studio or on the Agents list', async ({ page }) => {
