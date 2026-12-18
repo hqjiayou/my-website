@@ -3,6 +3,7 @@ package com.mywebsite.admin.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mywebsite.admin.dto.AdminAiExperienceLessonDtos.AdminAiExperienceLessonListItemDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.AgentFactsDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.AuditDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.AuditRequest;
@@ -144,7 +145,7 @@ public class AdminInboxServiceImpl implements AdminInboxService {
         }
 
         Map<Long, Long> pendingByAgent = new HashMap<>();
-        (canLessons ? lessonService.listByStatus("PENDING") : List.of()).forEach(lesson -> {
+        (canLessons ? lessonService.listByStatus("PENDING") : List.<AdminAiExperienceLessonListItemDto>of()).forEach(lesson -> {
             if (lesson.sourceAgentId() != null) {
                 pendingByAgent.merge(lesson.sourceAgentId(), 1L, Long::sum);
             }

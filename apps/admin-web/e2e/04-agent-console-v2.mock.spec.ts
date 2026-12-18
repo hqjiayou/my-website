@@ -1724,7 +1724,7 @@ test.describe('Global header sign-out guard (non-Studio)', () => {
     await guard.getByRole('button', { name: 'Keep editing' }).click()
 
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page).toHaveURL(/\/ai\/prompts$/)
+    await expect(page).toHaveURL(/\/ai\/prompt-templates\?tab=agent-prompt$/)
     await expect(page.getByTestId('account-menu-trigger')).toBeVisible()
     await expect(promptBox).toContainText('Draft outside Studio')
   })
