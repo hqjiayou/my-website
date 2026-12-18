@@ -17,13 +17,14 @@
     "test:chart-palette": "node --experimental-strip-types scripts/check-chart-palette.ts",
     "design:gen": "node design/codegen/gen-tokens.mjs",
     "design:check": "node design/codegen/gen-tokens.mjs --check",
-    "test:design": "node scripts/check-design-tokens.mjs && node design/codegen/gen-tokens.mjs --check",
+    "test:design": "node scripts/check-design-tokens.mjs && node scripts/design.mjs check",
     "test:qa": "node scripts/check-v5-qa.mjs",
     "test:e2e": "playwright test",
     "test:e2e:mock": "playwright test -c playwright.mock.config.ts",
     "test:e2e:gate2-shots": "playwright test -c playwright.gate2-shots.config.ts",
     "test:e2e:studio-v4-shots": "playwright test -c playwright.studio-v4-shots.config.ts",
-    "test:e2e:visual": "playwright test -c playwright.visual.config.ts"
+    "test:e2e:visual": "playwright test -c playwright.visual.config.ts",
+    "design": "node scripts/design.mjs"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.17",

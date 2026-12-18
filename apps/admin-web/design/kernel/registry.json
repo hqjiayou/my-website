@@ -1,0 +1,139 @@
+{
+  "pages": {
+    "/agent": {
+      "archetype": "list"
+    },
+    "/agent/:agentId/agent": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "Studio 构建：文档流+探针台/试聊+能力抽屉",
+      "reviewBy": "2027-03"
+    },
+    "/agent/:agentId/agent/config/knowledge": {
+      "archetype": "settings"
+    },
+    "/agent/:agentId/agent/config/models": {
+      "archetype": "settings",
+      "escape": true,
+      "reason": "链编辑器有序名单+模式分段",
+      "reviewBy": "2027-03"
+    },
+    "/agent/:agentId/agent/config/prompt": {
+      "archetype": "settings",
+      "escape": true,
+      "reason": "CodeMirror 文档编辑器",
+      "reviewBy": "2027-03"
+    },
+    "/agent/:agentId/agent/config/tools": {
+      "archetype": "settings"
+    },
+    "/agent/:agentId/agent/runs": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "会话列表+Trace 树双栏",
+      "reviewBy": "2027-03"
+    },
+    "/agent/:agentId/agent/settings": {
+      "archetype": "settings"
+    },
+    "/agent/:agentId/agent/versions": {
+      "archetype": "list"
+    },
+    "/agent/:agentId/files": {
+      "archetype": "list"
+    },
+    "/agent/create": {
+      "archetype": "settings"
+    },
+    "/ai/conversations": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "跨 Agent 会话+分面筛选待 #295",
+      "reviewBy": "2027-03"
+    },
+    "/ai/harness-lab": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "评测报告+三臂实验双页签，指标对比表",
+      "reviewBy": "2027-03"
+    },
+    "/ai/knowledge-bases": {
+      "archetype": "list"
+    },
+    "/ai/mcp-servers": {
+      "archetype": "list"
+    },
+    "/ai/model-entries": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "三层导航（品牌→通道→条目）+四表，待产品确认形态",
+      "reviewBy": "2027-03"
+    },
+    "/ai/prompt-templates": {
+      "archetype": "list"
+    },
+    "/ai/prompts": {
+      "archetype": "list",
+      "escape": true,
+      "reason": "与 prompt-templates 合并待裁决（deep3）",
+      "reviewBy": "2027-01"
+    },
+    "/ai/settings": {
+      "archetype": "settings"
+    },
+    "/ai/skills": {
+      "archetype": "list"
+    },
+    "/ai/usage": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "图表+聚合表，墨线图改造待 S3",
+      "reviewBy": "2027-03"
+    },
+    "/analytics": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "占位/合并用量页待 D2 裁决",
+      "reviewBy": "2027-01"
+    },
+    "/config/params": {
+      "archetype": "settings",
+      "escape": true,
+      "reason": "占位页，删除待 kou D2 裁决",
+      "reviewBy": "2027-01"
+    },
+    "/developer": {
+      "archetype": "settings",
+      "escape": true,
+      "reason": "占位页，删除待 kou D2 裁决",
+      "reviewBy": "2027-01"
+    },
+    "/inbox": {
+      "archetype": "workbench",
+      "escape": true,
+      "reason": "值班台处置队列：卡片流+键盘处置，非列表/设置形状",
+      "reviewBy": "2027-03"
+    },
+    "/operation/files": {
+      "archetype": "list"
+    },
+    "/system": {
+      "archetype": "settings",
+      "escape": true,
+      "reason": "占位页，删除待 kou D2 裁决",
+      "reviewBy": "2027-01"
+    },
+    "/system/menus": {
+      "archetype": "list",
+      "escape": true,
+      "reason": "菜单树编辑，树形结构非平表",
+      "reviewBy": "2027-03"
+    },
+    "/system/roles": {
+      "archetype": "list"
+    },
+    "/system/users": {
+      "archetype": "list"
+    }
+  }
+}
