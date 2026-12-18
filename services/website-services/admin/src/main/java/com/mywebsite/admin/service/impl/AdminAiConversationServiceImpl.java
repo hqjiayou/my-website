@@ -74,9 +74,27 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
                 ? Math.min(query.pageSize(), MAX_PAGE_SIZE)
                 : DEFAULT_PAGE_SIZE;
 
+        String source = query != null ? query.source() : null;
+        if (StringUtils.hasText(source)
+                && !AdminAiConversationEntity.SOURCE_PORTAL.equals(source)
+                && !AdminAiConversationEntity.SOURCE_ADMIN_PREVIEW.equals(source)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
+        OffsetDateTime startTime = query != null ? query.startTime() : null;
+        OffsetDateTime endTime = query != null ? query.endTime() : null;
+        if (startTime != null && endTime != null && startTime.isAfter(endTime)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
         LambdaQueryWrapper<AdminAiConversationEntity> wrapper =
                 new LambdaQueryWrapper<AdminAiConversationEntity>()
                         .eq(AdminAiConversationEntity::getAgentId, agentId)
+                        .eq(StringUtils.hasText(source), AdminAiConversationEntity::getSource, source)
+                        .eq(
+                                query != null && query.userId() != null,
+                                AdminAiConversationEntity::getAgentUserId,
+                                query != null ? query.userId() : null)
+                        .ge(startTime != null, AdminAiConversationEntity::getLastMessageAt, startTime)
+                        .le(endTime != null, AdminAiConversationEntity::getLastMessageAt, endTime)
                         .orderByDesc(AdminAiConversationEntity::getLastMessageAt)
                         .orderByDesc(AdminAiConversationEntity::getId);
         Page<AdminAiConversationEntity> page =

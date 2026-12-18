@@ -987,6 +987,11 @@ export interface AiConversationListItem {
 export interface AiConversationListQuery {
   pageNum?: number
   pageSize?: number
+  /** 分面（#295）：PORTAL | ADMIN_PREVIEW */
+  source?: string
+  userId?: number
+  startTime?: string
+  endTime?: string
 }
 
 /**

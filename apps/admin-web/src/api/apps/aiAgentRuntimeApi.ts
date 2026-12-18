@@ -220,6 +220,10 @@ export const aiAgentRuntimeApi = {
     const qs = toQueryString({
       pageNum: query.pageNum ?? 1,
       pageSize: query.pageSize ?? 20,
+      source: query.source,
+      userId: query.userId,
+      startTime: query.startTime,
+      endTime: query.endTime,
     })
     return httpClient
       .get<HttpMessageBody<PageResult<AiConversationListItem>>>(`${aiBase(agentId)}/conversations${qs}`)

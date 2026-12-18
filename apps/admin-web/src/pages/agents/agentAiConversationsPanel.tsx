@@ -221,9 +221,25 @@ export function AgentAiConversationsPanel({
     patchParams({ page: null, id: null, view: null })
   }, [agentId, patchParams])
 
+  // 分面（#295）：source/range 进 URL，刷新保留；range 换算 startTime
+  const facetSource = params.get('source')
+  const facetRange = params.get('range')
+  const facetUserId = Number(params.get('userId')) || undefined
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['sites', agentId, 'ai', 'conversations', pageNum],
-    queryFn: () => aiApi.listConversations(agentId, { pageNum, pageSize: PAGE_SIZE }),
+    queryKey: ['sites', agentId, 'ai', 'conversations', pageNum, facetSource, facetRange, facetUserId],
+    queryFn: () =>
+      aiApi.listConversations(agentId, {
+        pageNum,
+        pageSize: PAGE_SIZE,
+        source: facetSource ?? undefined,
+        userId: facetUserId,
+        startTime:
+          facetRange === 'today'
+            ? new Date(new Date().setHours(0, 0, 0, 0)).toISOString()
+            : facetRange === '7d'
+              ? new Date(Date.now() - 7 * 24 * 3600_000).toISOString()
+              : undefined,
+      }),
   })
 
   const {
@@ -479,25 +495,50 @@ export function AgentAiConversationsPanel({
     const columns = studio ? allColumns.filter((column) => column.id !== 'user' && column.id !== 'createdAt') : allColumns
     return (
       <div ref={tableRef} data-testid={studio ? 'studio-runs-workbench' : 'conversations-workbench'}>
-        {/* V6 契約同源：分面 chip 由 contract 生成；backend=pending 時 disabled 不假篩選（#295 落地改狀態即啟用） */}
+        {/* V6 契約同源：分面 chip 由 contract 生成；pending 時 disabled 不假篩選 */}
         <div className="mb-2 flex flex-wrap gap-1.5" data-conversation-facets>
-          {conversationContract.facets.map((facet) => (
-            <button
-              key={facet.param}
-              type="button"
-              disabled={facet.backend === 'pending'}
-              title={
-                facet.backend === 'pending'
-                  ? t('aiWorkspace.conversations.facets.pending', { issue: facet.issue })
-                  : undefined
+          {conversationContract.facets.map((facet) => {
+            const active =
+              facet.param === 'source'
+                ? facetSource
+                : facet.param === 'timeRange'
+                  ? facetRange
+                  : facetUserId
+                    ? String(facetUserId)
+                    : null
+            const cycle = () => {
+              if (facet.param === 'source') {
+                const next =
+                  facetSource === 'PORTAL' ? 'ADMIN_PREVIEW' : facetSource === 'ADMIN_PREVIEW' ? null : 'PORTAL'
+                patchParams({ source: next, page: null, id: null })
+              } else if (facet.param === 'timeRange') {
+                const next = facetRange === 'today' ? '7d' : facetRange === '7d' ? null : 'today'
+                patchParams({ range: next, page: null, id: null })
+              } else if (facetUserId) {
+                patchParams({ userId: null, page: null, id: null })
               }
-              className="h-v5-sm rounded-full border border-v5-border px-2.5 text-v5-sm text-v5-secondary disabled:cursor-not-allowed disabled:text-v5-disabled"
-              data-facet={facet.param}
-              data-facet-backend={facet.backend}
-            >
-              {t(facet.labelKey)}
-            </button>
-          ))}
+            }
+            return (
+              <button
+                key={facet.param}
+                type="button"
+                disabled={facet.backend === 'pending'}
+                aria-pressed={active != null}
+                onClick={cycle}
+                className={
+                  active
+                    ? 'h-v5-sm rounded-full border border-v5-accent px-2.5 text-v5-sm font-medium text-v5-accent'
+                    : 'h-v5-sm rounded-full border border-v5-border px-2.5 text-v5-sm text-v5-secondary hover:bg-v5-hover disabled:cursor-not-allowed disabled:text-v5-disabled'
+                }
+                data-facet={facet.param}
+                data-facet-backend={facet.backend}
+                data-facet-active={active ?? ''}
+              >
+                {t(facet.labelKey)}
+                {active ? `：${active}` : ''}
+              </button>
+            )
+          })}
         </div>
         <DataTable
           density="default"

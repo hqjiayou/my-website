@@ -25,7 +25,22 @@ public final class AdminAiConversationDtos {
     public record AdminAiMessageDto(
             Long id, String role, String content, OffsetDateTime createdAt, AgentRunMeta agentMeta) {}
 
-    public record AdminAiConversationListQuery(Integer pageNum, Integer pageSize) {}
+    /**
+     * 分面筛选（#295）：全部可选，缺省与旧行为一致。source ∈ PORTAL|ADMIN_PREVIEW；
+     * startTime/endTime 按 lastMessageAt 过滤，ISO-8601 带时区。
+     */
+    public record AdminAiConversationListQuery(
+            Integer pageNum,
+            Integer pageSize,
+            String source,
+            Long userId,
+            OffsetDateTime startTime,
+            OffsetDateTime endTime) {
+
+        public AdminAiConversationListQuery(Integer pageNum, Integer pageSize) {
+            this(pageNum, pageSize, null, null, null, null);
+        }
+    }
 
     /**
      * 跨轮 Trace 读模型（V4 BE-1c）：一条有 {@code agent_meta.trace} 的 ASSISTANT 消息对应一项，按消息 id 升序。

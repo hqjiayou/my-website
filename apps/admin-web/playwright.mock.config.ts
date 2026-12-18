@@ -31,6 +31,7 @@ export default defineConfig({
     '**/24-v6-inbox.mock.spec.ts',
     '**/25-v6-intent.mock.spec.ts',
     '**/26-v6-probe.mock.spec.ts',
+    '**/27-v6-facets.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },
