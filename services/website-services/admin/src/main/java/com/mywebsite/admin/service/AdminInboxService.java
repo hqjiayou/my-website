@@ -4,6 +4,7 @@ import com.mywebsite.admin.dto.AdminInboxDtos.AuditDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.AuditRequest;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionRequest;
+import com.mywebsite.admin.dto.AdminInboxDtos.DurationStatsDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.InboxAttentionDto;
 import java.util.List;
 
@@ -21,4 +22,6 @@ public interface AdminInboxService {
     AuditDto recordAudit(AuditRequest request);
 
     List<AuditDto> listAudit(int limit);
+
+    DurationStatsDto durationStats(int days);
 }

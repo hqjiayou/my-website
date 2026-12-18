@@ -30,4 +30,8 @@ public final class AdminInboxDtos {
     public record AuditRequest(String action, String detail) {}
 
     public record AuditDto(long id, String action, String detail, OffsetDateTime createdAt) {}
+
+    /** 活 Trace 介入門檻統計（deep1 G8 前置）：P90 <10s 只做回放不做介入。 */
+    public record DurationStatsDto(
+            long sampleCount, Long p50Ms, Long p90Ms, Long maxMs, boolean interventionWorthwhile) {}
 }

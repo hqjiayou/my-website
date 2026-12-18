@@ -4,6 +4,7 @@ import com.mywebsite.admin.dto.AdminInboxDtos.AuditDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.AuditRequest;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionRequest;
+import com.mywebsite.admin.dto.AdminInboxDtos.DurationStatsDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.InboxAttentionDto;
 import com.mywebsite.admin.service.AdminInboxService;
 import com.mywebsite.common.api.HttpMessageBody;
@@ -40,6 +41,15 @@ public class AdminInboxController {
     @Operation(summary = "值班台聚合：Agent 事实 + 24h 失败运行")
     public ResponseEntity<HttpMessageBody<InboxAttentionDto>> attention() {
         return ResponseEntity.ok(new HttpMessageBody<>(ResponseMessages.SUCCESS, inboxService.attention()));
+    }
+
+    @GetMapping("/duration-stats")
+    @PreAuthorize("@adminPermissionChecker.hasPermission('admin:ai-conversation:list')")
+    @Operation(summary = "運行時長分布（活 Trace 介入門檻 P90）")
+    public ResponseEntity<HttpMessageBody<DurationStatsDto>> durationStats(
+            @RequestParam(defaultValue = "7") int days) {
+        return ResponseEntity.ok(
+                new HttpMessageBody<>(ResponseMessages.SUCCESS, inboxService.durationStats(days)));
     }
 
     @GetMapping("/dispositions")

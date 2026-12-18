@@ -8,6 +8,7 @@ import com.mywebsite.admin.dto.AdminInboxDtos.AuditDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.AuditRequest;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionRequest;
+import com.mywebsite.admin.dto.AdminInboxDtos.DurationStatsDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.FailedRunDto;
 import com.mywebsite.admin.dto.AdminInboxDtos.InboxAttentionDto;
 import com.mywebsite.admin.entity.AdminAgentEntity;
@@ -137,6 +138,35 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                 facts,
                 new ArrayList<>(failedByConversation.values()),
                 OffsetDateTime.now(ZoneOffset.UTC));
+    }
+
+    @Override
+    public DurationStatsDto durationStats(int days) {
+        OffsetDateTime since = OffsetDateTime.now(ZoneOffset.UTC).minusDays(Math.max(1, Math.min(days, 90)));
+        List<AdminAiMessageEntity> messages = messageMapper.selectList(
+                new LambdaQueryWrapper<AdminAiMessageEntity>()
+                        .eq(AdminAiMessageEntity::getRole, "ASSISTANT")
+                        .ge(AdminAiMessageEntity::getCreatedAt, since)
+                        .isNotNull(AdminAiMessageEntity::getAgentMeta));
+        List<Long> durations = new ArrayList<>();
+        for (AdminAiMessageEntity message : messages) {
+            try {
+                JsonNode node = objectMapper.readTree(message.getAgentMeta()).path("trace").path("durationMs");
+                if (node.isNumber() && node.asLong() > 0) {
+                    durations.add(node.asLong());
+                }
+            } catch (Exception ignored) {
+                // 壞 meta 跳過，不合成數據
+            }
+        }
+        if (durations.isEmpty()) {
+            return new DurationStatsDto(0, null, null, null, false);
+        }
+        durations.sort(Long::compareTo);
+        long p50 = durations.get((int) Math.ceil(0.50 * durations.size()) - 1);
+        long p90 = durations.get((int) Math.ceil(0.90 * durations.size()) - 1);
+        long max = durations.get(durations.size() - 1);
+        return new DurationStatsDto(durations.size(), p50, p90, max, p90 >= 10_000);
     }
 
     private boolean isFailedTurn(AdminAiMessageEntity message) {
