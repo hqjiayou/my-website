@@ -96,6 +96,7 @@
  * V5 token（docs/admin-web/design/v5/DESIGN_SYSTEM.md）。--v5-* 为完整颜色值；Tailwind 映射见 @theme inline 的 v5 段。
  * 亮色：语义三元组（--background 等）沿用 FE-1b 的墨色皮肤，只新增 --v5-*；暗色：语义三元组整体换成 V5 值（见 .dark）。
  */
+/* GENERATED:tokens-root:start */
 :root {
   --v5-font-sans: 'Inter Variable', Inter, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   --v5-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -105,8 +106,8 @@
   --v5-bg-hover: rgb(0 0 0 / 0.04);
   --v5-bg-selected: rgb(0 0 0 / 0.06);
   --v5-text: rgb(28 29 31);
-  --v5-text-secondary: rgb(28 29 31 / 0.7); /* 白底 6.2:1（原 0.6 仅 4.5:1 边缘，侧栏底 4.4:1 不达 AA） */
-  --v5-text-tertiary: rgb(28 29 31 / 0.62); /* 白底 4.8:1 / 侧栏底 4.7:1，WCAG AA（原 0.45 仅 2.8:1） */
+  --v5-text-secondary: rgb(28 29 31 / 0.7);
+  --v5-text-tertiary: rgb(28 29 31 / 0.62);
   --v5-text-disabled: rgb(28 29 31 / 0.3);
   --v5-border: rgb(0 0 0 / 0.08);
   --v5-border-strong: rgb(0 0 0 / 0.12);
@@ -114,7 +115,7 @@
   --v5-primary: rgb(28 29 31);
   --v5-primary-fg: rgb(255 255 255);
   --v5-accent: rgb(47 111 223);
-  --v5-ring: rgb(47 111 223); /* 焦点环实色：白底约 4.7:1（≥3:1，WCAG 1.4.11）。原 45% 透明仅约 1.9:1 */
+  --v5-ring: rgb(47 111 223);
   --v5-danger: rgb(194 54 47);
   --v5-success: rgb(40 116 78);
   --v5-warning: rgb(180 97 14);
@@ -148,6 +149,7 @@
     --v5-duration-page: 0ms;
   }
 }
+/* GENERATED:tokens-root:end */
 
 .dark {
   /* V5 暗色（取代 V3 暗色值）：#0F1011 底、#141516 侧栏、#1A1B1E 浮层、#E6E6E7 字、白色发丝线 8/12/14%。 */
@@ -203,6 +205,7 @@
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.08);
   --shadow-overlay: 0 16px 48px rgb(0 0 0 / 0.56), 0 0 0 1px rgb(255 255 255 / 0.08);
 
+  /* GENERATED:tokens-dark:start */
   --v5-bg: rgb(15 16 17);
   --v5-bg-sidebar: rgb(20 21 22);
   --v5-bg-elevated: rgb(26 27 30);
@@ -210,7 +213,7 @@
   --v5-bg-selected: rgb(255 255 255 / 0.08);
   --v5-text: rgb(230 230 231);
   --v5-text-secondary: rgb(230 230 231 / 0.70);
-  --v5-text-tertiary: rgb(230 230 231 / 0.58); /* WCAG AA ≥4.5:1 on #0F1011 / #1A1B1E / #2C2D30 */
+  --v5-text-tertiary: rgb(230 230 231 / 0.58);
   --v5-text-disabled: rgb(230 230 231 / 0.3);
   --v5-border: rgb(255 255 255 / 0.08);
   --v5-border-strong: rgb(255 255 255 / 0.12);
@@ -218,13 +221,14 @@
   --v5-primary: rgb(230 230 231);
   --v5-primary-fg: rgb(15 16 17);
   --v5-accent: rgb(107 155 255);
-  --v5-ring: rgb(107 155 255); /* 焦点环实色：深底约 7:1。原 50% 透明不足 3:1 */
+  --v5-ring: rgb(107 155 255);
   --v5-danger: rgb(240 113 106);
   --v5-success: rgb(76 195 138);
   --v5-warning: rgb(232 162 59);
   --v5-info: rgb(90 176 230);
   --v5-shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.08);
   --v5-overlay: rgb(0 0 0 / 0.56);
+  /* GENERATED:tokens-dark:end */
 }
 
 /* V5：去掉主色预设（亮暗统一中性墨色 primary，蓝色只用于焦点与链接）；偏好里残留的 primaryColor 不再生效。 */
@@ -388,6 +392,7 @@ html[data-density='compact'] {
    * V5 映射（DESIGN_SYSTEM v5 §1–§6）：bg-v5-* / text-v5-* / border-v5-*；字阶 text-v5-label/sm/base/section/title/display；
    * 圆角 rounded-v5-xs/sm/md/lg（4/6/8/12）；控件高 h-v5-xs/sm/md（24/28/32）；行高 h-v5-row / h-v5-row-dense（36/32）。
    */
+  /* GENERATED:tokens-theme:start */
   --font-sans: var(--v5-font-sans);
   --font-mono: var(--v5-font-mono);
   --color-v5-bg: var(--v5-bg);
@@ -437,6 +442,7 @@ html[data-density='compact'] {
   --spacing-v5-row-dense: 32px;
   --shadow-v5-pop: var(--v5-shadow-pop);
   --ease-v5: var(--v5-ease);
+  /* GENERATED:tokens-theme:end */
 }
 
 /* layout 壳层语义类（全局复用，非单页样式）

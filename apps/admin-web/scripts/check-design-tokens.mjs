@@ -19,6 +19,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'src')
 const BASELINE_PATH = join(ROOT, 'scripts', 'design-token-baseline.json')
 
+// V6 设计内核：合法 token 名清單由 design/kernel/tokens.json 生成（scripts/design-token-names.json），
+// 不再在此硬编码第四份副本。改 token 跑 pnpm design:gen。
+const TOKEN_NAMES = JSON.parse(readFileSync(join(ROOT, 'scripts', 'design-token-names.json'), 'utf8'))
+const alt = (names) => names.map((n) => n.replace(/-/g, '\\-')).join('|')
+
 export const RULES = [
   ['hex', /['"\x60(\[:,\s]#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g],
   ['off-scale-px', /\btext-\[[0-9.]+(?:px|rem|em)\]/g],
@@ -26,9 +31,9 @@ export const RULES = [
   ['tw-default-text', /(?<![\w-])text-(?:xs|sm|base|lg|xl|[2-9]xl)(?![\w-])/g],
   ['v4-text', /(?<![\w-])text-v4-[\w-]+/g],
   // V5（DESIGN_SYSTEM v5）：只允许 V5 档位的 token 名；任意值圆角 rounded-[Npx] 计入棘轮
-  ['v5-off-scale-text', /\btext-v5-(?!(?:label|sm|base|section|title|display|bg|sidebar|elevated|text|secondary|tertiary|disabled|primary|primary-fg|accent|danger|success|warning|info)\b)[\w-]+/g],
-  ['v5-off-scale-radius', /\brounded(?:-[trblse]{1,2})?-v5-(?!(?:xs|sm|md|lg)\b)[\w-]+/g],
-  ['v5-off-scale-size', /\b(?:h|min-h|max-h|w|size)-v5-(?!(?:xs|sm|md|touch|row|row-dense)\b)[\w-]+/g],
+  ['v5-off-scale-text', new RegExp(`\\btext-v5-(?!(?:${alt(TOKEN_NAMES.text)})\\b)[\\w-]+`, 'g')],
+  ['v5-off-scale-radius', new RegExp(`\\brounded(?:-[trblse]{1,2})?-v5-(?!(?:${alt(TOKEN_NAMES.radius)})\\b)[\\w-]+`, 'g')],
+  ['v5-off-scale-size', new RegExp(`\\b(?:h|min-h|max-h|w|size)-v5-(?!(?:${alt(TOKEN_NAMES.size)})\\b)[\\w-]+`, 'g')],
   ['off-scale-radius', /\brounded(?:-[trblse]{1,2})?-\[[0-9.]+px\]/g],
 ]
 

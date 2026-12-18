@@ -1,0 +1,43 @@
+{
+  "text": [
+    "label",
+    "sm",
+    "base",
+    "section",
+    "title",
+    "display",
+    "bg",
+    "sidebar",
+    "elevated",
+    "hover",
+    "selected",
+    "text",
+    "secondary",
+    "tertiary",
+    "disabled",
+    "border",
+    "border-strong",
+    "border-input",
+    "primary",
+    "primary-fg",
+    "accent",
+    "danger",
+    "success",
+    "warning",
+    "info"
+  ],
+  "radius": [
+    "xs",
+    "sm",
+    "md",
+    "lg"
+  ],
+  "size": [
+    "xs",
+    "sm",
+    "md",
+    "touch",
+    "row",
+    "row-dense"
+  ]
+}
