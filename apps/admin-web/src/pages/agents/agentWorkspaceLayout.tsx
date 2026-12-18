@@ -114,7 +114,7 @@ export function AgentWorkspaceLayout() {
   )
   const [playgroundViewKick, setPlaygroundViewKick] = useState<PlaygroundViewKick | null>(null)
   // V6 探針台：右欄頁籤（探針/試聊），默認探針；試聊常駐掛載只隱藏，不丟線程
-  const [railTab, setRailTab] = useState<'probe' | 'chat'>('probe')
+  const [railTab, setRailTab] = useState<'probe' | 'chat'>('chat')
   const openPlayground = useCallback((view: 'chat' | 'trace' = 'chat') => {
     setPlaygroundOpen(true)
     setRailTab('chat')

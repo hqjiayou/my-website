@@ -10,6 +10,7 @@ test.describe('V6 probe bench', () => {
   test('run probes, judge refusal, manual mark, switch to chat tab', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe-bench]')).toBeVisible()
     await expect(page.locator('[data-probe]')).toHaveCount(3)
 
