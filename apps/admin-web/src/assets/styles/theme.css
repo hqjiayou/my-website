@@ -100,6 +100,7 @@
 :root {
   --v5-font-sans: 'Inter Variable', Inter, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   --v5-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --v5-font-serif: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
   --v5-bg: oklch(0.985 0.004 85);
   --v5-bg-sidebar: oklch(0.965 0.005 85);
   --v5-bg-elevated: oklch(1 0 0);
@@ -395,6 +396,7 @@ html[data-density='compact'] {
   /* GENERATED:tokens-theme:start */
   --font-sans: var(--v5-font-sans);
   --font-mono: var(--v5-font-mono);
+  --font-serif: var(--v5-font-serif);
   --color-v5-bg: var(--v5-bg);
   --color-v5-sidebar: var(--v5-bg-sidebar);
   --color-v5-elevated: var(--v5-bg-elevated);

@@ -56,7 +56,7 @@ export function AgentSelfReportSection({ facts }: { facts: AgentFacts[] }) {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-v5-sm text-v5-secondary">
+                <p className="mt-1 font-serif text-v5-sm text-v5-secondary">
                   {t(report.key, report.params)}{' '}
                   <Link to={report.evidencePath} className="text-v5-accent hover:underline">
                     （{t('report.evidence')}）

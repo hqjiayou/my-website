@@ -55,6 +55,7 @@ function rootRegion() {
   return `:root {
   --v5-font-sans: ${tokens.font.sans};
   --v5-font-mono: ${tokens.font.mono};
+  --v5-font-serif: ${tokens.font.serif};
 ${colorLines('light', '  ')}
   --v5-shadow-pop: ${tokens.shadow.pop.light};
   --v5-overlay: ${tokens.overlay.light};
@@ -93,6 +94,7 @@ function themeRegion() {
   const lines = [
     `  --font-sans: var(--v5-font-sans);`,
     `  --font-mono: var(--v5-font-mono);`,
+    `  --font-serif: var(--v5-font-serif);`,
     ...tokens.color
       .filter((c) => c.tw)
       .map((c) => `  --color-v5-${c.tw}: var(--v5-${c.name});`),

@@ -166,6 +166,28 @@ function cmdCheck(args) {
       }
     }
   }
+  // 谓词 6：颜色主权——chrome（layouts + components/admin）色度为 0，
+  // 彩色只属 Agent 身份/状态语义 token；裸 Tailwind 彩色类即违规（墨与脉搏法则）
+  const chromeDirs = ['src/layouts', 'src/components/admin']
+  const chromatic = /\b(?:text|bg|border|ring|fill|stroke)-(?:red|amber|green|blue|emerald|rose|orange|yellow|cyan|purple|pink|indigo|violet|teal|lime|sky|fuchsia)-\d/
+  const walk = (dir) => {
+    if (!existsSync(dir)) return
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (/\.tsx?$/.test(entry.name)) {
+        const text = readFileSync(full, 'utf8')
+        const hit = text.match(chromatic)
+        if (hit) {
+          problems.push({
+            ruleId: 'color-sovereignty',
+            message: `${full.replace(root + '/', '')}: chrome chromatic class ${hit[0]}（彩色只属身份/状态 token）`,
+          })
+        }
+      }
+    }
+  }
+  chromeDirs.forEach((d) => walk(join(root, d)))
   // 谓词 5：身份色 12 色相 × 纸/墨底 ≥3:1（非文字图形标准）
   return import('../design/codegen/lib/contrast.mjs').then(({ contrastRatio }) => {
     for (const [mode, L, C, bg] of [
