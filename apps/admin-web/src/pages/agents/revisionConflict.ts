@@ -24,7 +24,7 @@ export function readStaleWorkingCopy(error: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-/** 把「live 修订号（null＝从未发布）」转成前置条件取值；未加载到时返回 undefined（不带前置条件，行为同旧客户端）。 */
+/** 把「live 修订号（null＝从未发布）」转成前置条件取值；未加载到时返回 undefined——调用方必须据此禁用/拒绝发布，不得省略前置条件盲发（后端已有 live 时 null 同样 409）。 */
 export function toExpectedLiveRevisionNo(liveRevisionNo: number | null | undefined, loaded: boolean): number | undefined {
   if (!loaded) return undefined
   return liveRevisionNo ?? 0

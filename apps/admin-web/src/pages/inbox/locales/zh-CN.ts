@@ -9,6 +9,7 @@ export default {
   backToQueue: '回到队列',
   refresh: '刷新',
   sourceError: '部分数据源读取失败（{{sources}}）：以下队列不完整，不能据此判断全部正常；已加载事项仍可处置。',
+  unknownSource: '部分数据源因权限未知（{{sources}}）：以下队列不完整，不能据此判断全部正常。',
   retry: '重试',
   loading: '正在加载待处置队列',
   queueLabel: '待处置队列',
@@ -36,6 +37,7 @@ export default {
     failedRun: '{{n}} 次失败轮次无正常回复',
     experience: '批准后进入经验库',
     evalRegression: '指标下降 {{delta}} 个百分点',
+    evalIncomparable: '不可比，需人工确认',
   },
   severity: { P0: '▲ 待处置', P1: '● 待审', P2: '◆ 关注' },
   kind: {
@@ -46,6 +48,8 @@ export default {
     experienceDescNoAgent: '经验沉淀候选，批准后进入经验库。',
     evalRegression: '评测退化：{{model}} {{metric}} {{from}} → {{to}}',
     evalRegressionDesc: '最新评测较上一份同模型报告退化，查看差值确认。',
+    evalIncomparable: '评测变化不可比：{{model}} {{metric}}',
+    evalIncomparableDesc: '两份报告无相同的数据集/规则指纹，差值不能证明退化，请人工确认。',
   },
   action: {
     approve: '批准入库',
@@ -57,6 +61,9 @@ export default {
     evidence: '证据',
     dismiss: '忽略',
     restore: '恢复',
+    dismissLocal: '仅本地忽略',
+    restoreLocal: '仅本地恢复',
+    localOnlyNote: '你无权写入全局处置；这里的忽略/恢复只影响本浏览器。',
   },
   evidence: {
     title: '证据',
@@ -78,6 +85,8 @@ export default {
     detailLoading: '正在加载经验原文…',
     detailFailed: '经验原文加载失败，以下仅显示列表摘要；批准前建议打开全文确认。',
     evalCaveat: '这是同模型相邻报告的指标差值；数据集或评测规则若已变化，不能只凭差值断定模型退化。',
+    evalIncomparableCaveat: '两份报告无相同的数据集/规则指纹，不可比；数值仅供人工确认，不得把差值当退化。',
+    previousReport: '上一份报告',
   },
   toast: {
     approved: '已批准入库',
@@ -86,6 +95,10 @@ export default {
     restored: '已恢复到队列',
     undo: '撤销',
     failed: '处置失败，请重试',
+    dismissedLocal: '已仅在本地忽略（未保存到服务端）',
+    restoredLocal: '已仅在本地恢复（未保存到服务端）',
+    dismissedUnsaved: '已在本地忽略，但保存到服务端失败，未落库',
+    restoredUnsaved: '已在本地恢复，但保存到服务端失败，未落库',
   },
   report: {
     title: 'Agent 自述',

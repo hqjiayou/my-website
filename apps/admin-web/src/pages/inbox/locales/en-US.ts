@@ -9,6 +9,7 @@ export default {
   backToQueue: 'Back to queue',
   refresh: 'Refresh',
   sourceError: 'Some sources failed to load ({{sources}}): the queue below is incomplete and cannot prove all clear; loaded items can still be handled.',
+  unknownSource: 'Some sources are unknown for your permissions ({{sources}}): the queue is incomplete and cannot prove all clear.',
   retry: 'Retry',
   loading: 'Loading the attention queue',
   queueLabel: 'Attention queue',
@@ -36,6 +37,7 @@ export default {
     failedRun: '{{n}} failed turn(s) without a normal reply',
     experience: 'Approval adds it to the lesson library',
     evalRegression: 'Metric down {{delta}} percentage points',
+    evalIncomparable: 'Not comparable — manual review needed',
   },
   severity: { P0: '▲ Action', P1: '● Review', P2: '◆ Watch' },
   kind: {
@@ -46,6 +48,8 @@ export default {
     experienceDescNoAgent: 'Experience lesson candidate; approving adds it to the library.',
     evalRegression: 'Eval regression: {{model}} {{metric}} {{from}} → {{to}}',
     evalRegressionDesc: 'Latest eval regressed vs the previous report for this model.',
+    evalIncomparable: 'Eval change not comparable: {{model}} {{metric}}',
+    evalIncomparableDesc: 'The reports have no matching dataset/rule fingerprint, so the delta cannot prove regression. Review manually.',
   },
   action: {
     approve: 'Approve',
@@ -57,6 +61,9 @@ export default {
     evidence: 'Evidence',
     dismiss: 'Dismiss',
     restore: 'Restore',
+    dismissLocal: 'Dismiss locally',
+    restoreLocal: 'Restore locally',
+    localOnlyNote: 'You cannot write global dispositions; dismiss/restore here only affects this browser.',
   },
   evidence: {
     title: 'Evidence',
@@ -78,6 +85,8 @@ export default {
     detailLoading: 'Loading the full lesson…',
     detailFailed: 'The full lesson failed to load; only the list summary is shown below. Open the full text before approving.',
     evalCaveat: 'This is the metric delta between adjacent reports for the same model. If the dataset or eval rules changed, the delta alone does not prove model regression.',
+    evalIncomparableCaveat: 'These reports have no matching dataset/rule fingerprint and are not comparable. The values are shown for manual review only; do not treat the delta as regression.',
+    previousReport: 'Previous report',
   },
   toast: {
     approved: 'Approved',
@@ -86,6 +95,10 @@ export default {
     restored: 'Restored to the queue',
     undo: 'Undo',
     failed: 'Action failed, please retry',
+    dismissedLocal: 'Dismissed locally only (not saved to the server)',
+    restoredLocal: 'Restored locally only (not saved to the server)',
+    dismissedUnsaved: 'Dismissed locally, but saving to the server failed — not persisted',
+    restoredUnsaved: 'Restored locally, but saving to the server failed — not persisted',
   },
   report: {
     title: 'Agent self-reports',

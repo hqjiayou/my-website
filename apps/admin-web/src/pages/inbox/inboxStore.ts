@@ -1,6 +1,7 @@
 /**
  * V6 值班台 · 处置持久化：localStorage 即时生效 + 后端表同步（G3，跨设备一致）。
- * 后端失败不阻断本地处置（下次拉取对账）。
+ * 同步結果以 Promise<boolean> 回報：false=未落庫，UI 不得 toast 全局成功。
+ * 無 agent:update 時 caller 傳 sync:false，只做本地處置、不發必 403 的請求。
  */
 import { inboxApi } from '@/api'
 const KEY = 'admin-web.inbox.dismissed.v1'
@@ -37,12 +38,17 @@ export function loadDismissedIds(): Set<string> {
   return new Set(load().map((e) => e.id))
 }
 
-export function dismissItem(id: string, snoozeDays = 0) {
+export function dismissItem(
+  id: string,
+  snoozeDays = 0,
+  options: { sync?: boolean } = {},
+): Promise<boolean> {
   const until = snoozeDays > 0 ? Date.now() + snoozeDays * 86400000 : 0
   const entries = load().filter((e) => e.id !== id)
   entries.push({ id, until })
   save(entries)
-  void inboxApi
+  if (options.sync === false) return Promise.resolve(false)
+  return inboxApi
     .upsertDisposition(id, until > 0 ? new Date(until).toISOString() : null)
     .then(() => {
       const cur = load()
@@ -51,13 +57,21 @@ export function dismissItem(id: string, snoozeDays = 0) {
         entry.synced = true
         save(cur)
       }
+      return true
     })
-    .catch(() => undefined)
+    .catch(() => false)
 }
 
-export function undismissItem(id: string) {
+export function undismissItem(
+  id: string,
+  options: { sync?: boolean } = {},
+): Promise<boolean> {
   save(load().filter((e) => e.id !== id))
-  void inboxApi.deleteDisposition(id).catch(() => undefined)
+  if (options.sync === false) return Promise.resolve(false)
+  return inboxApi
+    .deleteDisposition(id)
+    .then(() => true)
+    .catch(() => false)
 }
 
 /** 拉后端处置并合并进本地（后端为准，本地独有保留待同步）。 */

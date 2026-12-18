@@ -42,12 +42,17 @@ function useAttentionCopy(item: AttentionItem) {
       ? t('kind.failedRun', { agent: item.agentName ?? t('meta.unknownAgent'), n: item.failedTurns ?? 1 })
       : item.kind === 'experience'
         ? t('kind.experience', { title: item.lesson?.title ?? '' })
-        : t('kind.evalRegression', {
-            model: item.regression?.model ?? '',
-            metric: item.regression?.metric ?? '',
-            from: item.regression ? `${Math.round(item.regression.from * 100)}%` : '',
-            to: item.regression ? `${Math.round(item.regression.to * 100)}%` : '',
-          })
+        : item.regression?.comparable
+          ? t('kind.evalRegression', {
+              model: item.regression.model,
+              metric: item.regression.metric,
+              from: `${Math.round(item.regression.from * 100)}%`,
+              to: `${Math.round(item.regression.to * 100)}%`,
+            })
+          : t('kind.evalIncomparable', {
+              model: item.regression?.model ?? '',
+              metric: item.regression?.metric ?? '',
+            })
 
   const desc =
     item.kind === 'failed-run'
@@ -56,18 +61,20 @@ function useAttentionCopy(item: AttentionItem) {
         ? item.agentName
           ? t('kind.experienceDesc', { agent: item.agentName })
           : t('kind.experienceDescNoAgent')
-        : t('kind.evalRegressionDesc')
+        : item.regression?.comparable
+          ? t('kind.evalRegressionDesc')
+          : t('kind.evalIncomparableDesc')
 
   const impact =
     item.kind === 'failed-run'
       ? t('impact.failedRun', { n: item.failedTurns ?? 1 })
       : item.kind === 'experience'
         ? t('impact.experience')
-        : t('impact.evalRegression', {
-            delta: item.regression
-              ? Math.round((item.regression.from - item.regression.to) * 100)
-              : 0,
-          })
+        : item.regression?.comparable
+          ? t('impact.evalRegression', {
+              delta: Math.round((item.regression.from - item.regression.to) * 100),
+            })
+          : t('impact.evalIncomparable')
 
   const agentLabel =
     item.agentName ?? (item.kind === 'eval-regression' ? t('meta.platform') : t('meta.unknownAgent'))
@@ -139,6 +146,8 @@ interface AttentionEvidencePanelProps {
   disposing: boolean
   /** 經驗批准/駁回需 ai-model:update（#299）；無權隱藏，後端仍是真相。 */
   canReview?: boolean
+  /** 全局處置寫入需 agent:update；無權時忽略/恢復明示僅本地。 */
+  canDispose?: boolean
   dismissed?: boolean
   onPrimary: () => void
   onSecondary: () => void
@@ -150,6 +159,7 @@ export function AttentionEvidencePanel({
   item,
   disposing,
   canReview = true,
+  canDispose = true,
   dismissed = false,
   onPrimary,
   onSecondary,
@@ -168,7 +178,9 @@ export function AttentionEvidencePanel({
     item.kind === 'experience'
       ? t('action.reject')
       : item.kind === 'failed-run'
-        ? t('action.markRead')
+        ? canDispose
+          ? t('action.markRead')
+          : t('action.dismissLocal')
         : t('action.snooze')
 
   const showReviewActions = item.kind !== 'experience' || canReview
@@ -247,6 +259,10 @@ export function AttentionEvidencePanel({
                   <dd className="min-w-0 break-words text-v5-text">
                     {item.reportName ?? t('meta.unknown')}
                   </dd>
+                  <dt className="text-v5-tertiary">{t('evidence.previousReport')}</dt>
+                  <dd className="min-w-0 break-words text-v5-text">
+                    {item.regression.previousReportName ?? t('meta.unknown')}
+                  </dd>
                 </dl>
                 <div className="mt-3 space-y-2 text-v5-sm">
                   {[
@@ -267,11 +283,20 @@ export function AttentionEvidencePanel({
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-v5-sm text-v5-secondary">{t('evidence.evalCaveat')}</p>
+                <p className="mt-3 text-v5-sm text-v5-secondary">
+                  {item.regression.comparable
+                    ? t('evidence.evalCaveat')
+                    : t('evidence.evalIncomparableCaveat')}
+                </p>
               </div>
             )}
           </div>
 
+          {!canDispose && (
+            <p className="mt-4 text-v5-sm text-v5-warning" data-inbox-local-only>
+              {t('action.localOnlyNote')}
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-v5-border pt-4">
             {showReviewActions && (
               <>
@@ -300,7 +325,7 @@ export function AttentionEvidencePanel({
                 disabled={disposing}
                 onClick={onRestore}
               >
-                {t('action.restore')}
+                {canDispose ? t('action.restore') : t('action.restoreLocal')}
               </button>
             ) : (
               <button
@@ -309,7 +334,7 @@ export function AttentionEvidencePanel({
                 disabled={disposing}
                 onClick={onDismiss}
               >
-                {t('action.dismiss')}
+                {canDispose ? t('action.dismiss') : t('action.dismissLocal')}
               </button>
             )}
           </div>

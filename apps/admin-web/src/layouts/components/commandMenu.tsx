@@ -14,6 +14,7 @@ import {
   v5SecondaryButtonClass,
 } from '@/components/admin/v5Controls'
 import { ConfirmDialog } from '@/components/page/confirmDialog'
+import { hasUnsavedDirtyForAgent } from '@/hooks/unsavedDirtyStore'
 import { appendAuditLog, bumpIntentStat, loadAuditLog, type AuditEntry } from '@/lib/auditLog'
 import { cn } from '@/lib/cn'
 import { INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
@@ -55,6 +56,8 @@ export function CommandMenu() {
   const [executing, setExecuting] = useState(false)
   const [execError, setExecError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  /** 確認框打開時凍結的 publish 前置條件（所見 live）；確認期間預覽刷新不改它。 */
+  const [frozenExpectedLive, setFrozenExpectedLive] = useState<number | undefined>(undefined)
   const [audit, setAudit] = useState<AuditEntry[]>(() => loadAuditLog())
   const inputRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -152,6 +155,7 @@ export function CommandMenu() {
     setQuery('')
     setActive(0)
     setConfirming(false)
+    setFrozenExpectedLive(undefined)
     setExecError(null)
   }, [])
 
@@ -211,7 +215,9 @@ export function CommandMenu() {
     setExecError(null)
     try {
       const outcome = await executeIntent(intent, t, {
-        expectedLiveRevisionNo: previewQuery.data?.expectedLiveRevisionNo,
+        // publish：用確認框打開時凍結的前置條件 + 該 Agent 的 dirty（與頂欄發布同口徑攔截）。
+        expectedLiveRevisionNo: frozenExpectedLive,
+        dirty: intent.kind === 'publish' ? hasUnsavedDirtyForAgent(intent.agent.id) : undefined,
       })
       bumpIntentStat('executed')
       setAudit(
@@ -267,7 +273,14 @@ export function CommandMenu() {
     // 預覽未回來/失敗時不執行（#298 UoW-3）：Enter 不得繞過 diff 預覽直執行，
     // 執行按鈕同口徑禁用；不可逆/批准類 Enter 只開確認框，確認需顯式點擊。
     if (!previewQuery.data) return
+    if (intent.kind === 'publish' && hasUnsavedDirtyForAgent(intent.agent.id)) {
+      // 與頂欄同口徑：有未保存修改先保存，不開確認框、不發布舊工作副本。
+      setExecError(t('commandMenu.intent.publishDirty'))
+      return
+    }
     if (requiresIntentConfirmation(intent) || previewQuery.data.irreversible) {
+      // 打開確認框即凍結所見 live 前置條件，發布只用凍結值。
+      setFrozenExpectedLive(previewQuery.data.expectedLiveRevisionNo)
       setConfirming(true)
       return
     }
@@ -383,6 +396,10 @@ export function CommandMenu() {
           <p className="border-b border-v5-border px-3 py-2.5 text-v5-sm text-v5-secondary" data-intent-negated>
             {t('commandMenu.intent.negated')}
           </p>
+        ) : parse.state === 'multi-intent' ? (
+          <p className="border-b border-v5-border px-3 py-2.5 text-v5-sm text-v5-secondary" data-intent-multi>
+            {t('commandMenu.intent.multiIntent')}
+          </p>
         ) : parse.state === 'invalid-value' ? (
           <p className="border-b border-v5-border px-3 py-2.5 text-v5-sm text-v5-secondary" data-intent-invalid>
             {t('commandMenu.intent.invalidValue')}
@@ -462,7 +479,10 @@ export function CommandMenu() {
           pending={executing}
           error={execError}
           onConfirm={() => void runIntent()}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => {
+            setConfirming(false)
+            setFrozenExpectedLive(undefined)
+          }}
         />
       ) : null}
     </div>,

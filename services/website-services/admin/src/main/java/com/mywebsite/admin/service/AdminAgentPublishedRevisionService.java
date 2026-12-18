@@ -9,7 +9,8 @@ import java.util.List;
 public interface AdminAgentPublishedRevisionService {
 
     /**
-     * @param expectedLiveRevisionNo 可选前置条件：非 null 且与当前 live 修订号（从未发布＝0）不一致 →
+     * @param expectedLiveRevisionNo Publish 前置条件：已有 live 时不可省略（null 按前置过期拒绝），
+     *                                仅首发（从未发布）允许 null；非 null 且与当前 live 修订号（从未发布＝0）不一致 →
      *     {@link com.mywebsite.admin.exception.AdminLiveRevisionConflictException}（409 + data）
      */
     AdminAgentPublishedRevisionDetailDto publish(long agentId, String note, Integer expectedLiveRevisionNo);

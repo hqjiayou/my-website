@@ -420,11 +420,11 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
 
-        // 工作副本仍是 r2 内容、与新 live（r1）不同 → Publish 成功并生成 r3（revision_no 不复用）
+        // 工作副本仍是 r2 内容、与新 live（r1）不同 → 带前置条件 Publish 成功并生成 r3（revision_no 不复用）
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(APPLICATION_JSON)
-                        .content("{}"))
+                        .content("{\"expectedLiveRevisionNo\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.revisionNo").value(3))
                 .andExpect(jsonPath("$.data.live").value(true));
@@ -478,7 +478,7 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
     }
 
     @Test
-    void publishExpectedLiveMatchesOrOmittedSucceeds() throws Exception {
+    void publishExpectedLiveMatchesSucceedsAndOmittedAfterLiveConflicts() throws Exception {
         String token = tokenFor(500L);
         long agentId = createAgent(token, "pub_exp_match");
         seedWorkingCopy(agentId);
@@ -503,11 +503,20 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
 
         updatePrompt(token, agentId, "third prompt", "0.60", "skill-c");
 
-        // 缺省＝不校验（旧客户端行为）。
+        // 已有 live 时缺省前置条件一律拒绝（409 + 当前 live），不盲目覆盖；live 指针不动。
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(APPLICATION_JSON)
                         .content("{\"note\":\"no precondition\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentLiveRevisionNo").value(2));
+        assertThat(liveRevisionNo(agentId)).isEqualTo(2);
+
+        // 带正确前置条件才发布 r3。
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.revisionNo").value(3));
     }
@@ -788,10 +797,11 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
     }
 
     private void publishRevision(String token, long agentId) throws Exception {
+        Integer live = liveRevisionNo(agentId);
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(APPLICATION_JSON)
-                        .content("{}"))
+                        .content("{\"expectedLiveRevisionNo\":" + (live == null ? 0 : live) + "}"))
                 .andExpect(status().isOk());
     }
 

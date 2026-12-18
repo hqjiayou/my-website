@@ -193,4 +193,36 @@ class AdminAgentProbeMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data.probes", hasSize(1)))
                 .andExpect(jsonPath("$.data.probes[0].question").value("second"));
     }
+
+    @Test
+    void fingerprintRoundTripsAndLegacyNullStaysNull() throws Exception {
+        String admin = tokenFor(500L);
+        long agentId = createAgent(admin);
+
+        // 帶指紋寫入 → GET 原樣返回（跨端 stale 判定依據，V87）。
+        String withFingerprint = "{\"baseSyncToken\":0,\"probes\":[{\"question\":\"q1\","
+                + "\"kind\":\"functional\",\"lastStatus\":\"pass\",\"lastAnswer\":\"a\","
+                + "\"fingerprint\":\"fp-canonical-v2\"}]}";
+        MvcResult replaced = mockMvc.perform(put("/api/admin/agents/" + agentId + "/probes")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                        .contentType(APPLICATION_JSON)
+                        .content(withFingerprint))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.probes[0].fingerprint").value("fp-canonical-v2"))
+                .andReturn();
+        long token = syncTokenOf(replaced.getResponse().getContentAsString());
+
+        mockMvc.perform(get("/api/admin/agents/" + agentId + "/probes")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.probes[0].fingerprint").value("fp-canonical-v2"));
+
+        // 舊數據形態（無指紋欄）寫入 → fingerprint 為 null，前端判未知不保留 pass。
+        mockMvc.perform(put("/api/admin/agents/" + agentId + "/probes")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                        .contentType(APPLICATION_JSON)
+                        .content(probesBody(token, "legacy")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.probes[0].fingerprint").value(org.hamcrest.Matchers.nullValue()));
+    }
 }

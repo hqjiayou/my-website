@@ -344,6 +344,9 @@ type CompareMode = 'live' | 'prev' | 'working'
 const compareButtonClass =
   'admin-focus-ring h-7 rounded-[var(--admin-radius-sm)] px-2.5 text-v5-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40'
 
+/** 修訂行按鈕：390 觸控高 ≥44（min-h 蓋過 sm 固定高）。 */
+const versionRowButtonClass = `${adminSecondaryButtonSmClass} max-sm:min-h-11`
+
 /**
  * 行内详情：快照摘要 + 与 live / 上一条 / 工作副本的差异。仅在展开时挂载，因此请求也只在展开后发出；
  * 目标与对比对象的详情用同一组 queryKey，彼此并行、已缓存的不再重复请求。
@@ -769,7 +772,7 @@ export function AgentStudioVersionsPane() {
           data-testid="studio-version-current"
           className="border-b border-admin bg-admin-surface-muted last:border-b-0"
         >
-          <div className="flex items-center gap-3 px-3.5 py-[11px]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-[11px]">
             <span className="font-mono text-v5-sm text-admin">v{site.version}</span>
             <span className="text-v5-base text-admin">
               {hasUnsaved ? t('studio.versions.draftLabel') : t('studio.versions.savedLabel')}
@@ -814,7 +817,7 @@ export function AgentStudioVersionsPane() {
                   data-testid="studio-workingcopy-view"
                   aria-expanded={workingCopyExpanded}
                   aria-controls="studio-workingcopy-detail"
-                  className={adminSecondaryButtonSmClass}
+                  className={versionRowButtonClass}
                   onClick={() => setWorkingCopyExpanded((value) => !value)}
                 >
                   {workingCopyExpanded ? t('studio.versions.workingCopyHide') : t('studio.versions.workingCopyView')}
@@ -860,7 +863,7 @@ export function AgentStudioVersionsPane() {
               data-live={item.live ? 'true' : 'false'}
               className="border-b border-admin last:border-b-0"
             >
-              <div className="flex items-center gap-3 px-3.5 py-[11px]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-[11px]">
                 <span className="font-mono text-v5-sm text-admin">r{item.revisionNo}</span>
                 <span className="text-v5-base text-admin">{t('studio.versions.publishedLabel')}</span>
                 {item.live ? (
@@ -874,7 +877,7 @@ export function AgentStudioVersionsPane() {
                   data-testid={`studio-version-view-${item.revisionNo}`}
                   aria-expanded={expanded}
                   aria-controls={`studio-version-detail-${item.revisionNo}`}
-                  className={adminSecondaryButtonSmClass}
+                  className={versionRowButtonClass}
                   onClick={() => setExpandedNo(expanded ? null : item.revisionNo)}
                 >
                   {expanded ? t('studio.versions.viewHide') : t('studio.versions.view')}
@@ -886,7 +889,7 @@ export function AgentStudioVersionsPane() {
                     disabled={restoreDisabled}
                     aria-disabled={restoreDisabled}
                     title={restoreTitle}
-                    className={adminSecondaryButtonSmClass}
+                    className={versionRowButtonClass}
                     onClick={() => {
                       if (restoreDisabled) return
                       setRestoreTarget(item.revisionNo)
@@ -901,7 +904,7 @@ export function AgentStudioVersionsPane() {
                     data-testid={`studio-version-setlive-${item.revisionNo}`}
                     disabled={setLiveMutation.isPending}
                     title={t('studio.versions.setLiveHint')}
-                    className={adminSecondaryButtonSmClass}
+                    className={versionRowButtonClass}
                     onClick={() => setSetLiveTarget(item.revisionNo)}
                   >
                     {t('studio.versions.setLive')}

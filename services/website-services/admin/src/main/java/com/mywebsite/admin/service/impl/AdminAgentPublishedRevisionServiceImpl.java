@@ -75,7 +75,7 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     public AdminAgentPublishedRevisionDetailDto publish(long agentId, String note, Integer expectedLiveRevisionNo) {
         // 悲观锁住 agent 行：同一 agent 的 Publish / 设为线上 / Restore 串行，第二个请求等第一个提交后再读到最新 live。
         AdminAgentEntity agent = requireAgentForUpdate(agentId);
-        requireExpectedLive(agent, expectedLiveRevisionNo);
+        requirePublishExpectedLive(agent, expectedLiveRevisionNo);
         AgentRuntimeBundle bundle = assembleWorkingCopyBundle(agent);
         String contentHash = AgentRuntimeBundleCodec.contentHash(bundle);
         if (agent.getLiveRevisionId() != null) {
@@ -387,8 +387,26 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     }
 
     /**
-     * 可选前置条件（持锁后比较，避免 TOCTOU）：调用方声明的 live 修订号须等于当前值，从未发布按 0。
-     * null＝不校验。优先于「无变更 / 已是 live」的 409 判定，调用方据 data.currentLiveRevisionNo 区分。
+     * Publish 前置条件不可省略（持锁后比较，避免 TOCTOU）：已有 live 时 null 一律按前置过期拒绝
+     * （409 + data.currentLiveRevisionNo），防止未读到 live 的调用方盲目覆盖别处刚发布的版本；
+     * 仅首发（从未发布、current=0）允许 null。非 null 须等于当前 live 修订号。
+     */
+    private static void requirePublishExpectedLive(AdminAgentEntity agent, Integer expectedLiveRevisionNo) {
+        int current = agent.getLiveRevisionNo() == null ? 0 : agent.getLiveRevisionNo();
+        if (expectedLiveRevisionNo == null) {
+            if (current != 0) {
+                throw new AdminLiveRevisionConflictException(current);
+            }
+            return;
+        }
+        if (expectedLiveRevisionNo != current) {
+            throw new AdminLiveRevisionConflictException(current);
+        }
+    }
+
+    /**
+     * Set-live / Restore 的可选前置条件（持锁后比较，避免 TOCTOU）：调用方声明的 live 修订号须等于当前值，
+     * 从未发布按 0；null＝不校验。优先于「无变更 / 已是 live」的 409 判定，调用方据 data.currentLiveRevisionNo 区分。
      */
     private static void requireExpectedLive(AdminAgentEntity agent, Integer expectedLiveRevisionNo) {
         if (expectedLiveRevisionNo == null) {

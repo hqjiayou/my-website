@@ -109,7 +109,11 @@ export function InboxPage() {
   const selectedIndex = requestedIndex >= 0 ? requestedIndex : 0
   const selected = queue[selectedIndex] ?? null
   const sourceErrors = query.data?.sourceErrors ?? []
+  const unknownSources = query.data?.unknownSources ?? []
   const hasSourceErrors = sourceErrors.length > 0
+  const hasUnknownSources = unknownSources.length > 0
+  // 無權未知或讀取失敗都使隊列不完整：空隊列不得宣稱全部正常。
+  const queueIncomplete = hasSourceErrors || hasUnknownSources
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY })
@@ -123,35 +127,41 @@ export function InboxPage() {
     [queue],
   )
 
-  const localDismiss = useCallback(
-    (item: AttentionItem, snoozeDays = 0) => {
+  const restoreWithFeedback = useCallback(
+    async (item: AttentionItem, selectNext: boolean) => {
       const next = nextAfterRemoval(item)
-      dismissItem(item.id, snoozeDays)
+      const synced = await undismissItem(item.id, { sync: inboxAccess.canDispose })
+      setDismissedIds(loadDismissedIds())
+      selectItem(selectNext ? next : item)
+      if (!inboxAccess.canDispose) toast(t('toast.restoredLocal'))
+      else if (!synced) toast.error(t('toast.restoredUnsaved'))
+      else toast(t('toast.restored'))
+    },
+    [inboxAccess.canDispose, nextAfterRemoval, selectItem, t],
+  )
+
+  const localDismiss = useCallback(
+    async (item: AttentionItem, snoozeDays = 0) => {
+      const next = nextAfterRemoval(item)
+      const synced = await dismissItem(item.id, snoozeDays, {
+        sync: inboxAccess.canDispose,
+      })
       setDismissedIds(loadDismissedIds())
       if (!showDismissed) selectItem(next)
-      toast(t('toast.dismissed'), {
-        action: {
-          label: t('toast.undo'),
-          onClick: () => {
-            undismissItem(item.id)
-            setDismissedIds(loadDismissedIds())
-            selectItem(item)
-          },
-        },
-      })
+      const undo = {
+        label: t('toast.undo'),
+        onClick: () => void restoreWithFeedback(item, false),
+      }
+      if (!inboxAccess.canDispose) toast(t('toast.dismissedLocal'), { action: undo })
+      else if (!synced) toast.error(t('toast.dismissedUnsaved'), { action: undo })
+      else toast(t('toast.dismissed'), { action: undo })
     },
-    [nextAfterRemoval, selectItem, showDismissed, t],
+    [inboxAccess.canDispose, nextAfterRemoval, restoreWithFeedback, selectItem, showDismissed, t],
   )
 
   const restoreItem = useCallback(
-    (item: AttentionItem) => {
-      const next = nextAfterRemoval(item)
-      undismissItem(item.id)
-      setDismissedIds(loadDismissedIds())
-      selectItem(next)
-      toast(t('toast.restored'))
-    },
-    [nextAfterRemoval, selectItem, t],
+    (item: AttentionItem) => void restoreWithFeedback(item, true),
+    [restoreWithFeedback],
   )
 
   const dispose = useCallback(
@@ -166,7 +176,7 @@ export function InboxPage() {
           if (item.failedMessageId != null) qs.set('messageId', String(item.failedMessageId))
           navigate(`${ROUTES.apps.agentRuns(item.agentId)}?${qs.toString()}`)
         } else {
-          localDismiss(item)
+          void localDismiss(item)
         }
         return
       }
@@ -177,7 +187,7 @@ export function InboxPage() {
               ? `${ROUTES.ai.harnessLab}?report=${encodeURIComponent(item.reportName)}`
               : ROUTES.ai.harnessLab,
           )
-        else localDismiss(item, 7)
+        else void localDismiss(item, 7)
         return
       }
       // experience：批准 / 駁回走真 API
@@ -271,7 +281,7 @@ export function InboxPage() {
         void dispose(selected, 'secondary')
       } else if (key === 'x') {
         if (showDismissed) restoreItem(selected)
-        else localDismiss(selected)
+        else void localDismiss(selected)
       } else if (key === 'enter') {
         // 隊列行以外的按鈕/連結保留原生 Enter；隊列行與頁面空白處才跳證據。
         const interactive = target?.closest('button, a, [role="tab"]')
@@ -369,6 +379,16 @@ export function InboxPage() {
         <p className="text-v5-sm text-v5-tertiary max-sm:basis-full">{t('keyboardHint')}</p>
       </div>
 
+      {hasUnknownSources && (
+        <div
+          role="alert"
+          className="mb-3 rounded-v5-md border border-v5-border bg-v5-selected px-3 py-2 text-v5-sm text-v5-warning"
+          data-inbox-unknown-sources
+        >
+          {t('unknownSource', { sources: unknownSources.join(', ') })}
+        </div>
+      )}
+
       {hasSourceErrors && (
         <div
           role="alert"
@@ -419,7 +439,7 @@ export function InboxPage() {
               <p className="text-v5-section font-semibold text-v5-text">{t('dismissedEmpty')}</p>
               <p className="mt-1 text-v5-sm text-v5-secondary">{t('dismissedEmptyHint')}</p>
             </>
-          ) : hasSourceErrors ? (
+          ) : queueIncomplete ? (
             <>
               <p className="text-v5-section font-semibold text-v5-text">{t('partialEmpty')}</p>
               <p className="mt-1 text-v5-sm text-v5-secondary">{t('partialEmptyHint')}</p>
@@ -462,10 +482,11 @@ export function InboxPage() {
               item={selected}
               disposing={disposingId === selected.id}
               canReview={inboxAccess.canReview}
+              canDispose={inboxAccess.canDispose}
               dismissed={showDismissed}
               onPrimary={() => void dispose(selected, 'primary')}
               onSecondary={() => void dispose(selected, 'secondary')}
-              onDismiss={() => localDismiss(selected)}
+              onDismiss={() => void localDismiss(selected)}
               onRestore={() => restoreItem(selected)}
             />
           )}

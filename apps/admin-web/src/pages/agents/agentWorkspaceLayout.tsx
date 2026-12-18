@@ -135,7 +135,7 @@ export function AgentWorkspaceLayout() {
     },
   })
 
-  // 只用来给 Publish 按钮加「与 live 一致」提示；取不到就不提示，不影响 Publish 行为。
+  // Publish 前置条件来源：未載入/失敗/無權（query 未啟用）時禁用發布，絕不省略 expectedLiveRevisionNo 盲發。
   const workingCopyQuery = useQuery({
     queryKey: queryKeys.sites.ai.workingCopySnapshot(parsedId),
     queryFn: () => aiApi.getWorkingCopySnapshot(parsedId),
@@ -176,14 +176,22 @@ export function AgentWorkspaceLayout() {
   }
 
   const showPlayground = canPrompt && playgroundOpen
-  const publishDisabled = !canUpdate || hasUnsaved || publishMutation.isPending || !Number.isFinite(parsedId)
+  const publishPreconditionReady = workingCopyQuery.isSuccess
+  const publishDisabled =
+    !canUpdate || hasUnsaved || publishMutation.isPending || !Number.isFinite(parsedId) || !publishPreconditionReady
   const publishTitle = !canUpdate
     ? t('studio.publish.noPermissionTitle')
-    : hasUnsaved
-      ? t('studio.publish.dirtyTitle')
-      : publishMutation.isPending
-        ? t('studio.publish.publishing')
-        : t('studio.publish.label')
+    : !publishPreconditionReady
+      ? workingCopyQuery.isError
+        ? t('studio.publish.workingCopyFailedTitle')
+        : !canList
+          ? t('studio.publish.workingCopyNoPermissionTitle')
+          : t('studio.publish.workingCopyLoadingTitle')
+      : hasUnsaved
+        ? t('studio.publish.dirtyTitle')
+        : publishMutation.isPending
+          ? t('studio.publish.publishing')
+          : t('studio.publish.label')
   // 与后端 409 同口径；仅作 title 提示，不禁用（口径割裂时以后端为准）。
   const publishUnchanged = workingCopyQuery.data?.unpublishedChanges === false
   const publishTooltip = !publishDisabled && publishUnchanged ? t('studio.publish.unchangedTitle') : publishTitle

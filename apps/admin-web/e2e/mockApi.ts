@@ -963,7 +963,11 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       const existing = revisionsByAgent.get(agentId) ?? []
       const live = existing.find((item) => item.live)
       // 与后端同序：先校验前置条件（409 + data.currentLiveRevisionNo），再判「无变更」。
-      if (body.expectedLiveRevisionNo != null && body.expectedLiveRevisionNo !== (live?.revisionNo ?? 0)) {
+      // 已有 live 时前置条件不可省略（null 同样 409），仅首发允许 null。
+      if (
+        (body.expectedLiveRevisionNo == null && live != null) ||
+        (body.expectedLiveRevisionNo != null && body.expectedLiveRevisionNo !== (live?.revisionNo ?? 0))
+      ) {
         await json(route, { ...fail('common.error.conflict', 1005), data: { currentLiveRevisionNo: live?.revisionNo ?? 0 } }, 409)
         return
       }

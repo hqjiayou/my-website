@@ -15,7 +15,8 @@ import { queryKeys } from '@/utils/http/queryKeys'
 /**
  * G3-A 共用殼：頂欄 Agent 切換器（取代側欄置頂列表與 Studio 第二左欄）。
  * 可搜索名稱/code，顯示狀態與 live 版本（版本取自收件箱 facts 同源查詢，取不到不假裝）；
- * 切換保留當前子頁語義（只換路徑中的 agentId 段，query 一併保留）。
+ * 切換保留當前子頁語義（只換路徑中的 agentId 段；query 只保留 view/panel/cap，
+ * id/messageId/report/lesson 等指向舊 Agent 證據的參數一律丟棄）。
  */
 export function AgentSwitcher({ currentAgentId, currentName }: { currentAgentId: number; currentName?: string }) {
   const { t } = useTranslation('layout')
@@ -83,9 +84,19 @@ export function AgentSwitcher({ currentAgentId, currentName }: { currentAgentId:
     setOpen(false)
     triggerRef.current?.focus()
     if (agentId === currentAgentId) return
-    // 保留子頁語義：/agent/:id/agent/runs?id=… → 只換 id 段。
+    // 保留子頁語義：/agent/:id/agent/runs → 只換 id 段；query 白名單 view/panel/cap，
+    // 證據參數（id/messageId/report/lesson 等）屬舊 Agent，帶過去會指向不存在/錯誤的證據。
     const nextPath = location.pathname.replace(/^\/agent\/\d+/, `/agent/${agentId}`)
-    navigate(`${nextPath === location.pathname ? ROUTES.apps.agent(agentId) : nextPath}${location.search}`)
+    const current = new URLSearchParams(location.search)
+    const kept = new URLSearchParams()
+    for (const key of ['view', 'panel', 'cap']) {
+      const value = current.get(key)
+      if (value != null) kept.set(key, value)
+    }
+    const search = kept.toString()
+    navigate(
+      `${nextPath === location.pathname ? ROUTES.apps.agent(agentId) : nextPath}${search ? `?${search}` : ''}`,
+    )
   }
 
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -131,7 +142,10 @@ export function AgentSwitcher({ currentAgentId, currentName }: { currentAgentId:
       </button>
 
       {open ? (
-        <div className="shadow-admin-pop absolute left-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-v5-lg border border-admin bg-admin-surface">
+        <div
+          data-testid="agent-switcher-dropdown"
+          className="shadow-admin-pop absolute z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-v5-lg border border-admin bg-admin-surface max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-14 max-sm:w-auto sm:left-0"
+        >
           <div className="flex items-center gap-2 border-b border-admin-subtle px-3">
             <Search className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
             <input

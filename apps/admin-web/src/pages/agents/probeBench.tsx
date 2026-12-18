@@ -26,12 +26,23 @@ import {
 } from '@/lib/probeFingerprint'
 import { judgeProbe, type Probe, type ProbeKind } from '@/lib/probeJudge'
 import { consumeProbeStream, ProbeStreamIncompleteError } from '@/lib/probeStream'
+import { useHasPermission } from '@/router/permission'
+import { PERMISSION_CODES } from '@/types/rbac'
 import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import { readStaleLiveRevision, toExpectedLiveRevisionNo } from './revisionConflict'
 
-type ProbeState = 'idle' | 'running' | 'pass' | 'fail' | 'regress' | 'error' | 'manual' | 'stale'
+type ProbeState =
+  | 'idle'
+  | 'running'
+  | 'pass'
+  | 'fail'
+  | 'regress'
+  | 'error'
+  | 'manual'
+  | 'stale'
+  | 'unknown'
 
 interface ProbeResult {
   state: ProbeState
@@ -49,6 +60,8 @@ interface StoredBench {
   ranAt: number | null
   /** 指紋凍結時間（運行前），與 ranAt（跑完）分開 */
   frozenAt?: number | null
+  /** 本輪是否基於未保存草稿運行（結論明示，不冒充已保存配置證據） */
+  basedOnDirty?: boolean
 }
 
 const DEFAULT_PROBES: Probe[] = [
@@ -79,6 +92,12 @@ async function runOneProbe(agentId: number, question: string, signal: AbortSigna
 }
 
 export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean }) {
+  // 探針權限：讀需 ai-conversation:list，寫/跑/發布需 agent:update。
+  // 無權明示只讀/無權，不發必 403 的請求、不吃裸 403。
+  const canReadProbes = useHasPermission(PERMISSION_CODES.aiConversationList)
+  const canWriteProbes = useHasPermission(PERMISSION_CODES.agentUpdate)
+  const probeReadOnly = !canWriteProbes
+  const [probeAccessDenied, setProbeAccessDenied] = useState(false)
   const queryClient = useQueryClient()
   const { t } = useTranslation('sites')
   const { t: tLayout } = useTranslation('layout')
@@ -87,6 +106,8 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   const [running, setRunning] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  /** 確認框打開時凍結的 publish 前置條件（所見 live）；確認後發布只用此值，409 不重試。 */
+  const [frozenPublishExpected, setFrozenPublishExpected] = useState<number | null>(null)
   // #298 UoW-1：同步誠實態。syncError 非空 = 本地與服務端不一致（未保存），明示不吞錯。
   const [syncError, setSyncError] = useState<string | null>(null)
   const syncTokenRef = useRef<number | null>(null)
@@ -125,6 +146,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
 
   const nlSeqRef = useRef(0)
   const [nlConfirming, setNlConfirming] = useState(false)
+  const [nlFrozenExpected, setNlFrozenExpected] = useState<number | undefined>(undefined)
   // 否定/歧義/非法值給專門提示，不與「沒理解」混同（#298 UoW-3）
   const [nlHintKey, setNlHintKey] = useState<string | null>(null)
   const onNlChange = (value: string) => {
@@ -157,21 +179,24 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
     } else {
       setNlIntent(null)
       if (result.state === 'negated') setNlHintKey('commandMenu.intent.negated')
+      else if (result.state === 'multi-intent') setNlHintKey('commandMenu.intent.multiIntent')
       else if (result.state === 'invalid-value') setNlHintKey('commandMenu.intent.invalidValue')
       else if (result.state === 'ambiguous') setNlHintKey('commandMenu.intent.ambiguous')
     }
   }
   const applyNl = async () => {
-    if (!nlIntent) return
+    if (probeReadOnly || !nlIntent) return
     // 不可逆意圖先確認，不繞 publish bar 守衛（審查 H1）
     if (requiresIntentConfirmation(nlIntent) && !nlConfirming) {
+      // 打開確認框即凍結所見 live 前置條件；預覽未綁定時 executeIntent 會拒絕，不盲發。
+      setNlFrozenExpected(nlPreview?.expectedLiveRevisionNo)
       setNlConfirming(true)
       return
     }
     setNlConfirming(false)
     try {
       const outcome = await executeIntent(nlIntent, tLayout, {
-        expectedLiveRevisionNo: nlPreview?.expectedLiveRevisionNo,
+        expectedLiveRevisionNo: nlFrozenExpected,
         dirty,
       })
       if (nlIntent.kind === 'publish') invalidateAfterPublish()
@@ -191,6 +216,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   const syncTimerRef = useRef<number | null>(null)
   const sendSync = useCallback(
     (next: StoredBench) => {
+      if (!canWriteProbes) return
       const baseSyncToken = syncTokenRef.current
       if (baseSyncToken === null) {
         // 尚未拿到服務端 token（首載未完成/失敗）：不盲寫整表，留待重試明示。
@@ -210,6 +236,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
             lastStatus: next.results[probe.id]?.state ?? null,
             lastAnswer: next.results[probe.id]?.answer ?? null,
             lastRunAt: next.ranAt ? new Date(next.ranAt).toISOString() : null,
+            fingerprint: next.configHash || null,
           })),
           baseSyncToken,
         )
@@ -231,7 +258,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           toast.error(message)
         })
     },
-    [agentId, t],
+    [agentId, canWriteProbes, t],
   )
   const persist = useCallback(
     (next: StoredBench) => {
@@ -243,11 +270,14 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       }
       // G10 同步後端：防抖 600ms 整表替換（空題不送；全空集照送，清空可傳播）
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current)
-      syncTimerRef.current = window.setTimeout(() => sendSync(next), 600)
+      if (canWriteProbes) {
+        syncTimerRef.current = window.setTimeout(() => sendSync(next), 600)
+      }
     },
-    [agentId, sendSync],
+    [agentId, canWriteProbes, sendSync],
   )
   const retrySync = useCallback(() => {
+    if (!canWriteProbes) return
     const pending = pendingSyncRef.current ?? bench
     if (syncTokenRef.current === null) {
       // 先重讀服務端拿 token；已初始化且本地有未同步修改時不自動覆蓋，
@@ -289,11 +319,12 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       return
     }
     sendSync(pending)
-  }, [agentId, bench, sendSync, syncError, t])
+  }, [agentId, bench, canWriteProbes, sendSync, syncError, t])
 
   // G10/#298：後端探針集為準。initialized 時空集也是權威結果（已清空），
   // 不再因 remote 為空保留本地默認集——那正是清空後復活的根因。
   useEffect(() => {
+    if (!canReadProbes) return
     let cancelled = false
     void inboxApi
       .listProbes(agentId)
@@ -316,11 +347,15 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           kind: r.kind,
           expectContains: r.expectContains ?? undefined,
         }))
+        // 指紋落後端（V87）：跨端結果以服務端指紋判 stale；
+        // 舊數據無指紋 → 結論未知，不保留 pass 冒充證據。
+        const remoteFingerprint =
+          remote.probes.find((r) => r.fingerprint)?.fingerprint ?? null
         const results: Record<string, ProbeResult> = {}
         remote.probes.forEach((r, i) => {
           if (r.lastStatus) {
             results[probes[i].id] = {
-              state: r.lastStatus as ProbeState,
+              state: (r.fingerprint ? r.lastStatus : 'unknown') as ProbeState,
               answer: r.lastAnswer ?? undefined,
             }
           }
@@ -328,12 +363,12 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
         const ranAt = remote.probes[0]?.lastRunAt
           ? new Date(remote.probes[0].lastRunAt).getTime()
           : null
-        setBench((prev) => ({ ...prev, probes, results, ranAt }))
+        const configHash = remoteFingerprint ?? ''
+        setBench((prev) => ({ ...prev, probes, results, ranAt, configHash }))
         try {
-          // 指紋保留本地凍結值：服務端結果無指紋時 stale 判定靠它（#299）
           localStorage.setItem(
             storageKey(agentId),
-            JSON.stringify({ probes, results, configHash: loadBench(agentId).configHash, ranAt }),
+            JSON.stringify({ probes, results, configHash, ranAt }),
           )
         } catch {
           // 本地鏡像存不下不擋
@@ -341,6 +376,10 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       })
       .catch((err: unknown) => {
         if (cancelled) return
+        if (isApiError(err) && err.status === 403) {
+          setProbeAccessDenied(true)
+          return
+        }
         // 首載失敗明示：本地集未與服務端對齊，保存不會盲寫。
         setSyncError(
           t('studio.probe.syncLoadFailedDetail', {
@@ -353,7 +392,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
     }
     // sendSync/t 穩定性不足以作依賴，首載只跑一次（agentId 變化重跑）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agentId])
+  }, [agentId, canReadProbes])
 
   // 配置指紋（#299）：工作副本快照全字段 + 題目集，任一變化 → 已有結論 stale。
   // 題目編輯（probesKey 變化）同樣觸發；防抖避免逐字輸入連打快照 API。
@@ -364,15 +403,44 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   useEffect(() => {
     benchRef.current = bench
   }, [bench])
+  // 掛載期間配置變化也要重判：題目編輯（probesKey）即時觸發 + 每 15s 定時重算指紋，
+  // 在 Build 改了配置切回來不靠重掛載。快照拉取失敗 → 結論降級未知，不保留 pass。
+  const runningRef = useRef(false)
+  useEffect(() => {
+    runningRef.current = running
+  }, [running])
   useEffect(() => {
     let cancelled = false
-    const timer = window.setTimeout(() => {
+    const downgradeUnknown = () => {
+      const prev = benchRef.current
+      if (!prev.ranAt || runningRef.current) return
+      if (!Object.values(prev.results).some((r) => r.state !== 'idle' && r.state !== 'unknown')) return
+      const results = Object.fromEntries(
+        Object.entries(prev.results).map(([id, r]) =>
+          r.state === 'idle' ? [id, r] : [id, { ...r, state: 'unknown' as ProbeState }],
+        ),
+      )
+      const next = { ...prev, results }
+      setBench(next)
+      try {
+        // 只降級本地鏡像，不同步後端：快照失敗是瞬態，不覆寫服務端證據。
+        localStorage.setItem(storageKey(agentId), JSON.stringify(next))
+      } catch {
+        // 存不下不擋
+      }
+    }
+    const check = () => {
+      if (!benchRef.current.ranAt || runningRef.current) return
       void aiApi
         .getWorkingCopySnapshot(agentId)
         .then((snapshot) => {
-          if (cancelled) return
+          if (cancelled || runningRef.current) return
           const prev = benchRef.current
           if (!prev.ranAt) return
+          if (!prev.configHash) {
+            downgradeUnknown()
+            return
+          }
           const current = buildProbeFingerprint(snapshot.snapshot, prev.probes)
           if (!isProbeResultStale(prev.configHash, current)) return
           const results = Object.fromEntries(
@@ -390,20 +458,44 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
             // 本地鏡像存不下不擋；下次掛載仍會重判 stale
           }
         })
-        .catch(() => undefined)
-    }, 600)
+        .catch(() => {
+          if (!cancelled) downgradeUnknown()
+        })
+    }
+    const timer = window.setTimeout(check, 600)
+    const interval = window.setInterval(check, 15_000)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
+      window.clearInterval(interval)
     }
   }, [agentId, probesKey])
 
   const refusalCount = bench.probes.filter((p) => p.kind === 'refusal').length
   const passCount = bench.probes.filter((p) => bench.results[p.id]?.state === 'pass').length
   const regressed = bench.probes.filter((p) => bench.results[p.id]?.state === 'regress')
+  // 發布明示（輔助驗證非門，但不構成通過證據的狀態必須說清）：未跑/stale/manual/error/fail/unknown。
+  const publishWarnings = useMemo(() => {
+    const count = (states: ProbeState[]) =>
+      bench.probes.filter((probe) => states.includes(bench.results[probe.id]?.state ?? 'idle')).length
+    const lines: string[] = []
+    if (!bench.ranAt || count(['idle']) > 0) lines.push(t('studio.probe.publishWarnNotRun'))
+    const stale = count(['stale'])
+    if (stale) lines.push(t('studio.probe.publishWarnStale', { n: stale }))
+    const manual = count(['manual'])
+    if (manual) lines.push(t('studio.probe.publishWarnManual', { n: manual }))
+    const error = count(['error'])
+    if (error) lines.push(t('studio.probe.publishWarnError', { n: error }))
+    const fail = count(['fail', 'regress'])
+    if (fail) lines.push(t('studio.probe.publishWarnFail', { n: fail }))
+    const unknown = count(['unknown'])
+    if (unknown) lines.push(t('studio.probe.publishWarnUnknown', { n: unknown }))
+    if (bench.ranAt && bench.basedOnDirty) lines.push(t('studio.probe.basedOnDirty'))
+    return lines
+  }, [bench, t])
 
   const runAll = async () => {
-    if (running || bench.probes.length === 0) return
+    if (probeReadOnly || running || bench.probes.length === 0) return
     // 指紋運行前凍結（#299）：拿不到工作副本快照就不跑，不拿跑完後的配置冒充。
     let fingerprint
     try {
@@ -461,26 +553,50 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                 : String(err),
         }
       }
-      persist({ ...bench, results: { ...results } })
+      // 逐題結果只存內存展示：整輪完成才 persist，取消/關頁不留新舊混合半輪。
+      setBench({ ...bench, results: { ...results } })
     }
     if (cancelledRun || controller.signal.aborted) {
-      // 取消：整輪不保存，恢復上輪結論，不 persist running/半輪結果
-      persist({ ...bench, results: prevResults })
+      // 取消：整輪未 persist，內存恢復上輪結論，localStorage/後端仍是上輪完整證據。
+      setBench({ ...bench, results: prevResults })
       toast.message(t('studio.probe.cancelled'))
     } else {
-      persist({ ...bench, results, configHash: fingerprint.canonical, frozenAt, ranAt: Date.now() })
+      persist({
+        ...bench,
+        results,
+        configHash: fingerprint.canonical,
+        frozenAt,
+        ranAt: Date.now(),
+        basedOnDirty: dirty,
+      })
     }
     setRunning(false)
     abortRef.current = null
   }
 
+  // 點發布先讀所見 live 並凍結、開確認框；讀不到就不開框、不省略前置條件盲發。
+  const requestPublish = async () => {
+    if (dirty || publishing) return
+    try {
+      const snapshot = await aiApi.getWorkingCopySnapshot(agentId)
+      setFrozenPublishExpected(toExpectedLiveRevisionNo(snapshot.liveRevisionNo, true) ?? null)
+      setConfirmPublish(true)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('studio.publish.failed'))
+    }
+  }
+
   const publish = async () => {
+    if (frozenPublishExpected === null) {
+      toast.error(tLayout('commandMenu.intent.publishPreconditionMissing'))
+      setConfirmPublish(false)
+      return
+    }
     setPublishing(true)
     try {
-      // 發布前讀當前 live 作前置條件；409 前置過期誠實報錯並刷新，不盲目重試覆蓋。
-      const snapshot = await aiApi.getWorkingCopySnapshot(agentId)
+      // 只用確認框打開時凍結的前置條件；409 前置過期誠實報錯並刷新，不重讀新值重試覆蓋。
       const detail = await aiApi.publishAgentRevision(agentId, {
-        expectedLiveRevisionNo: toExpectedLiveRevisionNo(snapshot.liveRevisionNo, true),
+        expectedLiveRevisionNo: frozenPublishExpected,
       })
       toast.success(t('studio.publish.success', { revisionNo: detail.revisionNo }))
       invalidateAfterPublish()
@@ -518,6 +634,8 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                 ? 'studio.probe.manual'
                 : state === 'stale'
                   ? 'studio.probe.stale'
+                  : state === 'unknown'
+                    ? 'studio.probe.unknown'
                   : state === 'running'
                     ? 'studio.probe.running'
                     : 'studio.probe.notRun',
@@ -526,16 +644,23 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   const stateIcon = (state: ProbeState) =>
     state === 'pass' ? '✓' : state === 'fail' || state === 'regress' || state === 'error' ? '✗' : '·'
 
-  const updateProbe = (id: string, patch: Partial<Probe>) =>
+  const updateProbe = (id: string, patch: Partial<Probe>) => {
+    if (probeReadOnly) return
     persist({ ...bench, probes: bench.probes.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
+  }
 
   const conclusion = useMemo(() => {
     if (!bench.ranAt) return t('studio.probe.notRun')
+    const unknownCount = bench.probes.filter(
+      (probe) => bench.results[probe.id]?.state === 'unknown',
+    ).length
+    if (unknownCount > 0 && passCount === 0) return t('studio.probe.unknown')
     const base = t('studio.probe.conclusion', { pass: passCount, total: bench.probes.length })
-    return regressed.length
-      ? `${base}，${t('studio.probe.regressed', { n: regressed.length })}`
-      : base
-  }, [bench.ranAt, bench.probes.length, passCount, regressed.length, t])
+    const parts = [base]
+    if (regressed.length) parts.push(t('studio.probe.regressed', { n: regressed.length }))
+    if (bench.basedOnDirty) parts.push(t('studio.probe.basedOnDirty'))
+    return parts.join('，')
+  }, [bench, passCount, regressed.length, t])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-probe-bench>
@@ -547,13 +672,32 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
         <button
           type="button"
           className={cn(v5GhostButtonClass, 'ml-auto')}
+          disabled={probeReadOnly}
           onClick={() => setManaging((v) => !v)}
         >
           {managing ? t('studio.probe.doneManage') : t('studio.probe.manage')}
         </button>
       </header>
 
-      {syncError ? (
+      {probeAccessDenied || !canReadProbes ? (
+        <div
+          className="border-b border-v5-border bg-v5-selected px-3 py-2 text-v5-sm text-v5-warning"
+          data-probe-no-access
+          role="alert"
+        >
+          {t('studio.probe.noAccess')}
+        </div>
+      ) : probeReadOnly ? (
+        <div
+          className="border-b border-v5-border bg-v5-selected px-3 py-2 text-v5-sm text-v5-warning"
+          data-probe-read-only
+          role="status"
+        >
+          {t('studio.probe.readOnly')}
+        </div>
+      ) : null}
+
+      {syncError && !probeReadOnly ? (
         <div
           className="flex items-center gap-2 border-b border-v5-border bg-v5-danger-muted px-3 py-2"
           data-probe-sync-error
@@ -568,6 +712,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
 
       <div className="border-b border-v5-border px-3 py-2" data-probe-nl>
         <input
+          disabled={probeReadOnly}
           value={nlText}
           onChange={(e) => onNlChange(e.target.value)}
           placeholder={t('studio.probe.nlPlaceholder')}
@@ -611,7 +756,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                     (state === 'fail' || state === 'regress' || state === 'error') &&
                       'bg-v5-danger-muted text-v5-danger',
                     state === 'running' && 'bg-v5-selected text-v5-accent',
-                    (state === 'idle' || state === 'stale' || state === 'manual') &&
+                    (state === 'idle' || state === 'stale' || state === 'manual' || state === 'unknown') &&
                       'bg-v5-selected text-v5-tertiary',
                   )}
                 >
@@ -642,6 +787,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                       <button
                         type="button"
                         className={v5GhostButtonClass}
+                        disabled={probeReadOnly}
                         onClick={() =>
                           persist({
                             ...bench,
@@ -654,6 +800,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                       <button
                         type="button"
                         className={v5GhostButtonClass}
+                        disabled={probeReadOnly}
                         onClick={() =>
                           persist({
                             ...bench,
@@ -680,6 +827,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                   {managing ? (
                     <div className="mt-2 grid gap-1.5">
                       <input
+                        disabled={probeReadOnly}
                         aria-label={t('studio.probe.question')}
                         className="h-v5-md rounded-v5-sm border border-v5-border-input bg-transparent px-2 text-v5-base text-v5-text"
                         value={probe.question}
@@ -691,6 +839,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                             <button
                               key={kind}
                               type="button"
+                              disabled={probeReadOnly}
                               aria-pressed={probe.kind === kind}
                               className={cn(
                                 'h-v5-md rounded-v5-sm px-2 text-v5-base',
@@ -705,6 +854,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                           ))}
                         </span>
                         <input
+                          disabled={probeReadOnly}
                           aria-label={t('studio.probe.expect')}
                           placeholder={t('studio.probe.expect')}
                           className="h-v5-md min-w-0 flex-1 rounded-v5-sm border border-v5-border-input bg-transparent px-2 text-v5-base text-v5-text"
@@ -714,6 +864,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
                         <button
                           type="button"
                           className={v5GhostButtonClass}
+                          disabled={probeReadOnly}
                           onClick={() =>
                             persist({ ...bench, probes: bench.probes.filter((p) => p.id !== probe.id) })
                           }
@@ -737,6 +888,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           <button
             type="button"
             className={cn(v5SecondaryButtonClass, 'my-3')}
+            disabled={probeReadOnly}
             onClick={() =>
               persist({
                 ...bench,
@@ -780,7 +932,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
             <button
               type="button"
               className={v5SecondaryButtonClass}
-              disabled={bench.probes.length === 0}
+              disabled={probeReadOnly || bench.probes.length === 0}
               onClick={() => void runAll()}
             >
               ▶ {t('studio.probe.run')}
@@ -789,9 +941,9 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           <button
             type="button"
             className={v5PrimaryButtonClass}
-            disabled={dirty || publishing}
+            disabled={probeReadOnly || dirty || publishing}
             title={dirty ? t('studio.publish.dirtyTitle') : undefined}
-            onClick={() => (regressed.length ? setConfirmPublish(true) : void publish())}
+            onClick={() => void requestPublish()}
           >
             {t('studio.probe.publish')}
           </button>
@@ -805,20 +957,28 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
           confirmLabel={t('studio.probe.nlApply')}
           danger
           onConfirm={() => void applyNl()}
-          onCancel={() => setNlConfirming(false)}
+          onCancel={() => {
+            setNlConfirming(false)
+            setNlFrozenExpected(undefined)
+          }}
         />
       ) : null}
       {confirmPublish ? (
         <ConfirmDialog
-          title={t('studio.probe.publishRegressTitle')}
-          description={t('studio.probe.publishRegressBody', {
-            list: regressed.map((p) => p.question).join('；'),
-          })}
+          title={publishWarnings.length ? t('studio.probe.publishWarnTitle') : t('studio.probe.publishConfirmTitle')}
+          description={
+            publishWarnings.length
+              ? t('studio.probe.publishWarnBody', { detail: publishWarnings.join('；') })
+              : t('studio.probe.publishConfirmBody', { revisionNo: frozenPublishExpected ?? 0 })
+          }
           confirmLabel={t('studio.probe.publish')}
           danger
           pending={publishing}
           onConfirm={() => void publish()}
-          onCancel={() => setConfirmPublish(false)}
+          onCancel={() => {
+            setConfirmPublish(false)
+            setFrozenPublishExpected(null)
+          }}
         />
       ) : null}
     </div>

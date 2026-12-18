@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { loginWithMocks } from './mockApi'
 
 
-/** 注入 P0 失敗 + 預設 P1 經驗 + P2 評測退化，湊齊 master-detail 三類事項。 */
+/** 注入 P0 失敗 + 預設 P1 經驗 + P2 評測不可比，湊齊 master-detail 三類事項。 */
 async function injectMixedQueue(page: Page) {
   const now = new Date().toISOString()
   await page.route('**/admin/inbox/attention', async (route) => {
@@ -130,7 +130,7 @@ test.describe('V6 duty desk inbox', () => {
     await expect(card).toBeVisible()
   })
 
-  test('eval regression becomes P2 card and does not count toward badge', async ({ page }) => {
+  test('eval delta without fingerprint is incomparable P2, not regression, no badge', async ({ page }) => {
     await loginWithMocks(page)
     await page.route('**/admin/ai/harness-lab/reports', async (route) => {
       await route.fulfill({
@@ -164,6 +164,11 @@ test.describe('V6 duty desk inbox', () => {
     const card = page.locator('[data-attention-card="eval-regression"]')
     await expect(card).toBeVisible()
     await expect(card).toHaveAttribute('data-severity', 'P2')
+    // 報告無數據集/規則指紋：只標不可比/需人工看，不報差值退化
+    await card.click()
+    await expect(card).toContainText('not comparable')
+    await expect(card).not.toContainText('Eval regression:')
+    await expect(page.getByTestId('inbox-evidence')).toContainText('manual review')
     // 徽标只计 P0+P1：经验卡 1 条，P2 不入徽标
     await expect(page.locator('[data-inbox-badge]')).toHaveText('1')
   })
@@ -333,6 +338,16 @@ test.describe('V6 duty desk inbox', () => {
     await expect(evidence).toHaveAttribute('data-evidence-kind', 'experience')
     await expect(evidence.getByRole('button', { name: /Approve|批准/ })).toHaveCount(0)
     await expect(evidence.getByRole('button', { name: /Reject|驳回|駁回/ })).toHaveCount(0)
+    // 無 agent:update：忽略明示僅本地，且不發必 403 的處置寫入
+    await expect(evidence.locator('[data-inbox-local-only]')).toBeVisible()
+    let dispositionWrites = 0
+    await page.route('**/admin/inbox/dispositions**', async (route) => {
+      if (route.request().method() !== 'GET') dispositionWrites += 1
+      await route.fallback()
+    })
+    await evidence.getByRole('button', { name: 'Dismiss locally' }).click()
+    await expect(page.getByText('Dismissed locally only (not saved to the server)')).toBeVisible()
+    expect(dispositionWrites).toBe(0)
   })
   test('master-detail: compact queue rows, filter counts, evidence switching, URL selection (#299 G3-B)', async ({ page }) => {
     await loginWithMocks(page)
@@ -385,7 +400,8 @@ test.describe('V6 duty desk inbox', () => {
     await expect(evidence).toHaveAttribute('data-evidence-kind', 'eval-regression')
     await expect(evidence).toContainText('76%')
     await expect(evidence).toContainText('60%')
-    await expect(evidence).toContainText('does not prove model regression')
+    await expect(evidence).toContainText('not comparable')
+    await expect(evidence).toContainText('do not treat the delta as regression')
     await page.reload()
     await expect(page.getByTestId('inbox-evidence')).toHaveAttribute('data-evidence-kind', 'eval-regression')
     await expect(page.locator('[data-attention-card="eval-regression"]')).toHaveAttribute('aria-selected', 'true')
@@ -467,4 +483,96 @@ test.describe('V6 duty desk inbox', () => {
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1)
   })
 
+
+  test('agent:list only: unknown sources, no fake all-clear or idle self-report', async ({ page }) => {
+    const now = new Date().toISOString()
+    await loginWithMocks(page, { permissions: ['admin:agent:list'] })
+    await page.route('**/admin/inbox/attention', async (route) => {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            facts: [
+              { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: null, failedTurns24h: null, lastFailedAt: null, pendingLessons: null, lastActiveAt: null, liveRevisionNo: 1 },
+            ],
+            failedRuns: [],
+            fetchedAt: now,
+          },
+        }),
+      })
+    })
+    await page.goto('/inbox')
+    await expect(page.locator('[data-inbox-unknown-sources]')).toBeVisible()
+    await expect(page.getByText('Cannot confirm whether anything needs attention')).toBeVisible()
+    await expect(page.getByText('All clear', { exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-self-report="42"]')).toContainText('Status unknown')
+    await expect(page.getByText('No conversation activity in the last 24 hours.')).toHaveCount(0)
+  })
+
+  test('backend attention fails without conversation permission: source error recorded', async ({ page }) => {
+    await loginWithMocks(page, { permissions: ['admin:agent:list'] })
+    await page.route('**/admin/inbox/attention', async (route) => {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 500, message: 'boom', data: null }) })
+    })
+    await page.goto('/inbox')
+    await expect(page.getByText(/Some sources failed to load \(attention\)/)).toBeVisible()
+    await expect(page.getByText('Cannot confirm whether anything needs attention')).toBeVisible()
+    await expect(page.getByText('All clear', { exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-self-report="42"]')).toContainText('Status unknown')
+  })
+
+  test('disposition sync failure does not toast global success', async ({ page }) => {
+    await loginWithMocks(page)
+    await injectMixedQueue(page)
+    await page.route('**/admin/inbox/dispositions**', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 500, message: 'boom', data: null }) })
+    })
+    await page.goto('/inbox')
+    const card = page.locator('[data-attention-card="failed-run"]')
+    await card.click()
+    await page.keyboard.press('x')
+    await expect(
+      page.getByText('Dismissed locally, but saving to the server failed — not persisted'),
+    ).toBeVisible()
+    await expect(page.getByText('Dismissed', { exact: true })).toHaveCount(0)
+  })
+
+  test('probe bench without agent:update is explicit read-only, no probe writes', async ({ page }) => {
+    let probeWrites = 0
+    await loginWithMocks(page, {
+      permissions: ['admin:agent:list', 'admin:ai-prompt:read', 'admin:ai-conversation:list'],
+    })
+    await page.route(/\/admin\/agents\/42\/probes$/, async (route) => {
+      if (route.request().method() !== 'GET') probeWrites += 1
+      await route.fallback()
+    })
+    await page.goto('/agent/42/agent?view=playground&panel=probe')
+    await expect(page.locator('[data-probe-bench]')).toBeVisible()
+    await expect(page.locator('[data-probe-read-only]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Manage', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /Run probes/ })).toBeDisabled()
+    await expect(page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' })).toBeDisabled()
+    expect(probeWrites).toBe(0)
+  })
+
+  test('probe bench without conversation list shows no-access and does not call probes API', async ({ page }) => {
+    let probeCalls = 0
+    await loginWithMocks(page, {
+      permissions: ['admin:agent:list', 'admin:ai-prompt:read', 'admin:agent:update'],
+    })
+    await page.route(/\/admin\/agents\/42\/probes$/, async (route) => {
+      probeCalls += 1
+      await route.fallback()
+    })
+    await page.goto('/agent/42/agent?view=playground&panel=probe')
+    await expect(page.locator('[data-probe-bench]')).toBeVisible()
+    await expect(page.locator('[data-probe-no-access]')).toBeVisible()
+    expect(probeCalls).toBe(0)
+  })
 })

@@ -31,6 +31,7 @@ class AdminInboxControllerMvcTest extends AbstractAdminSpringBootTest {
 
     private static final long READONLY_USER_ID = 610L;
     private static final long NO_PERM_USER_ID = 611L;
+    private static final long WRITER_USER_ID = 612L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -42,6 +43,8 @@ class AdminInboxControllerMvcTest extends AbstractAdminSpringBootTest {
     void seedUsers() {
         seedUser(READONLY_USER_ID, 91, "inbox_readonly", 25, 61);
         seedUser(NO_PERM_USER_ID, 92, "inbox_noperm");
+        // agent:list(25) + agent:update(28)
+        seedUser(WRITER_USER_ID, 93, "inbox_writer", 25, 28);
     }
 
     private void seedUser(long userId, long roleId, String code, long... permissionIds) {
@@ -104,6 +107,29 @@ class AdminInboxControllerMvcTest extends AbstractAdminSpringBootTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + readonly))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void auditActorComesFromLoginNotForgedClientFields() throws Exception {
+        String writer = tokenFor(WRITER_USER_ID);
+        jdbcTemplate.update("DELETE FROM intent_audit");
+
+        mockMvc.perform(post("/api/admin/inbox/audit")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + writer)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"action\":\"publish\",\"detail\":\"client summary\","
+                                + "\"actorUserId\":999,\"actorUsername\":\"forged\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.actorUserId").value(WRITER_USER_ID))
+                .andExpect(jsonPath("$.data.actorUsername").value("inbox_writer"))
+                .andExpect(jsonPath("$.data.contentSource").value("CLIENT_REPORTED"));
+
+        Long actorId = jdbcTemplate.queryForObject(
+                "SELECT actor_user_id FROM intent_audit ORDER BY id DESC LIMIT 1", Long.class);
+        String actorName = jdbcTemplate.queryForObject(
+                "SELECT actor_username FROM intent_audit ORDER BY id DESC LIMIT 1", String.class);
+        org.junit.jupiter.api.Assertions.assertEquals(WRITER_USER_ID, actorId);
+        org.junit.jupiter.api.Assertions.assertEquals("inbox_writer", actorName);
     }
 
     @Test

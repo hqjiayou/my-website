@@ -10,10 +10,12 @@ export interface InboxAgentFacts {
   agentId: number
   agentName: string
   status: string
-  conversations24h: number
-  failedTurns24h: number
+  /** 無 ai-conversation:list 時為 null（未知），不得以 0 冒充。 */
+  conversations24h: number | null
+  failedTurns24h: number | null
   lastFailedAt: string | null
-  pendingLessons: number
+  /** 無 ai-model:read 時為 null（未知）。 */
+  pendingLessons: number | null
   lastActiveAt: string | null
   liveRevisionNo: number | null
 }
@@ -34,6 +36,17 @@ export interface InboxAttention {
   fetchedAt: string
 }
 
+export interface InboxAuditRecord {
+  id: number
+  action: string
+  detail: string | null
+  createdAt: string | null
+  actorUserId: number | null
+  actorUsername: string | null
+  /** CLIENT_REPORTED：內容為前端自報，非服務端可信審計證據。 */
+  contentSource: string
+}
+
 export interface InboxDisposition {
   itemKey: string
   dismissedUntil: string | null
@@ -47,6 +60,8 @@ export interface AgentProbeDto {
   lastStatus: string | null
   lastAnswer: string | null
   lastRunAt: string | null
+  /** 上輪運行前凍結的配置指紋（V87）；null=舊數據無指紋，結論判未知。 */
+  fingerprint: string | null
 }
 
 export interface AgentProbeSet {
@@ -96,9 +111,13 @@ export const inboxApi = {
       .delete<HttpMessageBody<void>>(`/admin/inbox/dispositions?itemKey=${encodeURIComponent(itemKey)}`)
       .then(unwrapData)
   },
-  recordAudit(action: string, detail: string): Promise<unknown> {
+  /**
+   * 意圖記錄落庫：action/detail 為前端自報內容（後端標 CLIENT_REPORTED），
+   * 操作者由後端登入態綁定，前端不傳身份字段。
+   */
+  recordAudit(action: string, detail: string): Promise<InboxAuditRecord> {
     return httpClient
-      .post<HttpMessageBody<unknown>, { action: string; detail: string }>('/admin/inbox/audit', {
+      .post<HttpMessageBody<InboxAuditRecord>, { action: string; detail: string }>('/admin/inbox/audit', {
         action,
         detail,
       })

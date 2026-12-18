@@ -16,6 +16,8 @@ public class AdminAgentProbeEntity extends AbstractAuditableEntity {
     private String lastStatus;
     private String lastAnswer;
     private OffsetDateTime lastRunAt;
+    /** 上輪運行前凍結的配置指紋（V87）；NULL=舊數據無指紋，結論判未知。 */
+    private String fingerprint;
 
     public Long getAgentId() { return agentId; }
     public void setAgentId(Long agentId) { this.agentId = agentId; }
@@ -33,4 +35,6 @@ public class AdminAgentProbeEntity extends AbstractAuditableEntity {
     public void setLastAnswer(String lastAnswer) { this.lastAnswer = lastAnswer; }
     public OffsetDateTime getLastRunAt() { return lastRunAt; }
     public void setLastRunAt(OffsetDateTime lastRunAt) { this.lastRunAt = lastRunAt; }
+    public String getFingerprint() { return fingerprint; }
+    public void setFingerprint(String fingerprint) { this.fingerprint = fingerprint; }
 }

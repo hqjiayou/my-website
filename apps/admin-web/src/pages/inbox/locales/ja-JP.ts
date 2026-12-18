@@ -9,6 +9,7 @@ export default {
   backToQueue: 'キューに戻る',
   refresh: '更新',
   sourceError: '一部のデータソース取得に失敗しました（{{sources}}）。以下のキューは不完全で、すべて正常とは判断できません。取得済みの事項は処理できます。',
+  unknownSource: '権限により一部のデータソースが不明です（{{sources}}）。キューは不完全で、すべて正常とは判断できません。',
   retry: '再試行',
   loading: '対応キューを読み込み中',
   queueLabel: '対応キュー',
@@ -36,6 +37,7 @@ export default {
     failedRun: '{{n}} 件の失敗ターンで通常応答なし',
     experience: '承認すると経験ライブラリに追加',
     evalRegression: '指標が {{delta}} ポイント低下',
+    evalIncomparable: '比較不可・手動確認が必要',
   },
   severity: { P0: '▲ 要対応', P1: '● 要審査', P2: '◆ 注目' },
   kind: {
@@ -46,6 +48,8 @@ export default {
     experienceDescNoAgent: '経験候補。承認すると経験ライブラリに入ります。',
     evalRegression: '評価後退：{{model}} {{metric}} {{from}} → {{to}}',
     evalRegressionDesc: '最新評価が同一モデルの前回レポートより後退しています。',
+    evalIncomparable: '評価変化は比較不可：{{model}} {{metric}}',
+    evalIncomparableDesc: 'データセット/ルールの指紋が一致しないため、差では後退と断定できません。手動で確認してください。',
   },
   action: {
     approve: '承認して登録',
@@ -57,6 +61,9 @@ export default {
     evidence: '証拠',
     dismiss: '無視',
     restore: '復元',
+    dismissLocal: 'ローカルのみ無視',
+    restoreLocal: 'ローカルのみ復元',
+    localOnlyNote: '全体処置への書き込み権限がありません。ここでの無視/復元はこのブラウザのみに影響します。',
   },
   evidence: {
     title: '証拠',
@@ -78,6 +85,8 @@ export default {
     detailLoading: '経験の原文を読み込み中…',
     detailFailed: '経験の原文取得に失敗しました。以下は一覧の要約のみです。承認前に全文を確認してください。',
     evalCaveat: '同一モデルの隣接レポート間の指標差です。データセットや評価ルールが変わった場合、差だけではモデル後退と断定できません。',
+    evalIncomparableCaveat: 'データセット/ルールの指紋が一致せず比較不可です。数値は手動確認用で、差を後退とみなさないでください。',
+    previousReport: '前回レポート',
   },
   toast: {
     approved: '承認しました',
@@ -86,6 +95,10 @@ export default {
     restored: 'キューに復元しました',
     undo: '元に戻す',
     failed: '処理に失敗しました。再試行してください',
+    dismissedLocal: 'ローカルのみ無視しました（サーバー未保存）',
+    restoredLocal: 'ローカルのみ復元しました（サーバー未保存）',
+    dismissedUnsaved: 'ローカルでは無視しましたが、サーバー保存に失敗し未永続化です',
+    restoredUnsaved: 'ローカルでは復元しましたが、サーバー保存に失敗し未永続化です',
   },
   report: {
     title: 'Agent 自己報告',

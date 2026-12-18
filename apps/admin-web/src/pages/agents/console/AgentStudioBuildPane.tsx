@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Brain, ChevronRight, FileText, Plug, Wrench } from 'lucide-react'
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -10,6 +10,11 @@ import { CapabilityChipGroup, FormDialog, ModelPicker, ModelPickerCapsule, type 
 import { RouteFallback } from '@/components/page'
 import { adminDangerButtonMdClass, adminFormActionsClass, adminSecondaryButtonClass } from '@/components/admin/controls'
 import { useFormDialogIsDirty } from '@/hooks/useFormDialogDirty'
+import {
+  allowNextStudioCapNavigation,
+  setUnsavedDirtyKey,
+  STUDIO_CAP_DRAWER_DIRTY_KEY,
+} from '@/hooks/unsavedDirtyStore'
 import { cn } from '@/lib/cn'
 import { useHasPermission } from '@/router/permission'
 import type { AiChainMode, AiMcpSelectionMode, AiModelEntry } from '@/types/ai'
@@ -114,6 +119,8 @@ function CapabilityDrawerSwitcher({
               onClick={() => {
                 const target = pendingTab
                 setPendingTab(null)
+                // 已在此確認放棄：放行隨後的 cap 導航，避免守衛二次彈窗。
+                allowNextStudioCapNavigation()
                 onSwitch(target)
               }}
             >
@@ -124,6 +131,21 @@ function CapabilityDrawerSwitcher({
       ) : null}
     </>
   )
+}
+
+/**
+ * 抽屜 dirty 橋接：面板經 FormDialog 上報的 dirty 同步登記到未保存守衛 store，
+ * 使 cap search 導航（後退/深鏈/編程式）卸載抽屜前也被攔截確認，不只 Esc/遮罩/頁籤。
+ * 須渲染在 FormDialog 內（讀其 dirty context）；卸載時自動清除登記。
+ */
+function CapabilityDrawerDirtyBridge() {
+  const isDirty = useFormDialogIsDirty()
+  // layout effect：dirty 一上報就在下一次導航判定前登記；卸載清除。
+  useLayoutEffect(() => {
+    setUnsavedDirtyKey(STUDIO_CAP_DRAWER_DIRTY_KEY, isDirty)
+    return () => setUnsavedDirtyKey(STUDIO_CAP_DRAWER_DIRTY_KEY, false)
+  }, [isDirty])
+  return null
 }
 
 function parseStudioCapability(value: string | null): StudioCapability | null {
@@ -244,6 +266,8 @@ export function AgentStudioBuildPane() {
   }
 
   const closeCapability = () => {
+    // FormDialog 已處理 dirty 確認（或本來不 dirty）：放行這次 cap 導航，不二次彈窗。
+    allowNextStudioCapNavigation()
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
@@ -635,6 +659,7 @@ export function AgentStudioBuildPane() {
           placement="end"
         >
           <div data-testid="studio-capability-panel" className="flex min-h-0 flex-col gap-3">
+            <CapabilityDrawerDirtyBridge />
             <CapabilityDrawerSwitcher
               tabs={drawerTabs}
               activeId={capability}

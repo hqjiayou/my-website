@@ -331,17 +331,17 @@ export function AgentsPage() {
             )
           }
           const tags: Array<{ key: string; label: string; className: string }> = []
-          if (fact.failedTurns24h > 0) {
+          if ((fact.failedTurns24h ?? 0) > 0) {
             tags.push({
               key: 'failed',
-              label: t('list.attention.failed', { count: fact.failedTurns24h }),
+              label: t('list.attention.failed', { count: fact.failedTurns24h ?? 0 }),
               className: 'border-danger/35 bg-danger-muted text-danger-emphasis',
             })
           }
-          if (fact.pendingLessons > 0) {
+          if ((fact.pendingLessons ?? 0) > 0) {
             tags.push({
               key: 'pending',
-              label: t('list.attention.pendingLessons', { count: fact.pendingLessons }),
+              label: t('list.attention.pendingLessons', { count: fact.pendingLessons ?? 0 }),
               className: 'border-warning/40 bg-warning-muted text-warning-emphasis',
             })
           }
@@ -352,7 +352,7 @@ export function AgentsPage() {
               className: 'border-warning/40 bg-warning-muted text-warning-emphasis',
             })
           }
-          if ((fact.unknownSources?.length ?? 0) > 0) {
+          if ((fact.unknownSources?.length ?? 0) > 0 || fact.failedTurns24h == null || fact.pendingLessons == null) {
             tags.push({
               key: 'unknown',
               label: t('list.attention.unknown'),

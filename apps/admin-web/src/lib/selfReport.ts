@@ -15,14 +15,14 @@ export interface AgentFacts {
   /** ACTIVE / DISABLED（后端原值）。 */
   status: string
   /** 过去 24h 内有活动的会话数（后端聚合或前端扇出近似，见 inboxSources）。 */
-  conversations24h: number
+  conversations24h: number | null
   /** 24h 内失败轮次（isFailedAssistantTurn 判定）。 */
-  failedTurns24h: number
+  failedTurns24h: number | null
   lastFailedAt: string | null
   /** 24h 内最近一次会话活动（ISO）；无活动或未知为 null。 */
   lastActiveAt?: string | null
   /** 待审经验条数（sourceAgentId 归属）。 */
-  pendingLessons: number
+  pendingLessons: number | null
   /** 线上版本号；0/null＝从未发布，undefined＝该事实未知（降级扇出拿不到）。 */
   liveRevisionNo?: number | null
   /** 配置是否完整（Prompt + 至少一条模型链）；undefined＝未知。 */
@@ -67,15 +67,17 @@ function timeParam(iso: string | null | undefined): string {
 export function buildSelfReport(facts: AgentFacts): SelfReport {
   const runsPath = `/agent/${facts.agentId}/agent/runs`
   const unknown = new Set(facts.unknownSources ?? [])
+  if (facts.conversations24h == null || facts.failedTurns24h == null) unknown.add('runs')
+  if (facts.pendingLessons == null) unknown.add('experience')
 
   if (facts.status === 'DISABLED') {
     if (unknown.has('runs')) {
       return { key: 'report.disabledUnknown', params: {}, evidencePath: runsPath, tone: 'disabled' }
     }
-    if (facts.conversations24h > 0) {
+    if ((facts.conversations24h ?? 0) > 0) {
       return {
         key: 'report.disabledRecent',
-        params: { n: facts.conversations24h, time: timeParam(facts.lastActiveAt) },
+        params: { n: facts.conversations24h ?? 0, time: timeParam(facts.lastActiveAt) },
         evidencePath: runsPath,
         tone: 'disabled',
       }
@@ -83,18 +85,18 @@ export function buildSelfReport(facts: AgentFacts): SelfReport {
     return { key: 'report.disabled', params: {}, evidencePath: runsPath, tone: 'disabled' }
   }
 
-  if (!unknown.has('runs') && facts.failedTurns24h > 0) {
+  if (!unknown.has('runs') && (facts.failedTurns24h ?? 0) > 0) {
     return {
       key: 'report.blocked',
-      params: { n: facts.failedTurns24h },
+      params: { n: facts.failedTurns24h ?? 0 },
       evidencePath: runsPath,
       tone: 'blocked',
     }
   }
-  if (!unknown.has('experience') && facts.pendingLessons > 0) {
+  if (!unknown.has('experience') && (facts.pendingLessons ?? 0) > 0) {
     return {
       key: 'report.pendingLessons',
-      params: { n: facts.pendingLessons },
+      params: { n: facts.pendingLessons ?? 0 },
       evidencePath: '/inbox',
       tone: 'attention',
     }
@@ -108,10 +110,10 @@ export function buildSelfReport(facts: AgentFacts): SelfReport {
   if (facts.configComplete === false) {
     return { key: 'report.configIncomplete', params: {}, evidencePath: runsPath, tone: 'attention' }
   }
-  if (facts.conversations24h > 0) {
+  if ((facts.conversations24h ?? 0) > 0) {
     return {
       key: 'report.recentActive',
-      params: { n: facts.conversations24h, time: timeParam(facts.lastActiveAt) },
+      params: { n: facts.conversations24h ?? 0, time: timeParam(facts.lastActiveAt) },
       evidencePath: runsPath,
       tone: 'recent',
     }

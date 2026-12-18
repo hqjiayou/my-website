@@ -163,7 +163,7 @@ function DefaultSkillsSection({
   const modesDirty =
     modesDraft != null && JSON.stringify(modesDraft) !== JSON.stringify(serverModes)
   const dirty = (draft != null && draft.join(',') !== serverIds.join(',')) || modesDirty
-  useUnsavedDirtyKey(`agent-skills-${agentId}`, !studio && dirty)
+  useUnsavedDirtyKey(studio ? `studio-cap-drawer-skills-${agentId}` : `agent-skills-${agentId}`, dirty)
   // 在 Studio 能力抽屉里时，向抽屉上报未保存草稿，Esc / 关闭前先确认
   useReportFormDialogDirty(dirty)
 
@@ -459,7 +459,7 @@ function McpSelectionSection({
       (mode === 'CUSTOM' &&
         (selected.length !== saved.serverNames.length ||
           selected.some((name) => !saved.serverNames.includes(name)))))
-  useUnsavedDirtyKey(`agent-mcp-${agentId}`, !studio && serverDirty)
+  useUnsavedDirtyKey(studio ? `studio-cap-drawer-mcp-${agentId}` : `agent-mcp-${agentId}`, serverDirty)
   useReportFormDialogDirty(serverDirty)
 
   const saveMutation = useMutation({

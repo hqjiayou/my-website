@@ -12,10 +12,10 @@ public final class AdminInboxDtos {
             long agentId,
             String agentName,
             String status,
-            long conversations24h,
-            long failedTurns24h,
+            Long conversations24h,
+            Long failedTurns24h,
             OffsetDateTime lastFailedAt,
-            long pendingLessons,
+            Long pendingLessons,
             OffsetDateTime lastActiveAt,
             Integer liveRevisionNo) {}
 
@@ -37,7 +37,18 @@ public final class AdminInboxDtos {
 
     public record AuditRequest(String action, String detail) {}
 
-    public record AuditDto(long id, String action, String detail, OffsetDateTime createdAt) {}
+    /**
+     * actorUserId/actorUsername 由後端登入態綁定；action/detail 是前端自報內容，
+     * contentSource 固定 CLIENT_REPORTED，不冒充服務端可信審計證據。
+     */
+    public record AuditDto(
+            long id,
+            String action,
+            String detail,
+            OffsetDateTime createdAt,
+            Long actorUserId,
+            String actorUsername,
+            String contentSource) {}
 
     /** 活 Trace 介入門檻統計（deep1 G8 前置）：P90 <10s 只做回放不做介入。 */
     public record DurationStatsDto(

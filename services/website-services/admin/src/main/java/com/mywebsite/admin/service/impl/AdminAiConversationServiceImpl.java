@@ -25,7 +25,6 @@ import com.mywebsite.agent.dto.AgentTraceIoLimiter;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -277,26 +276,21 @@ public class AdminAiConversationServiceImpl implements AdminAiConversationServic
         return agent;
     }
 
-    /** 本頁會話最近一輪 ASSISTANT 的 agentMeta（一次批量查，id 降序取首見）；無元數據不入表。 */
+    /**
+     * 本頁會話最近一輪 ASSISTANT 的 agentMeta；無元數據不入表。
+     * 查詢有界：mapper 按會話分組取 MAX(id) 回查，每會話至多一行，不拉全部歷史消息。
+     */
     private Map<Long, AgentRunMeta> lastRunMetaByConversation(
             long agentId, List<AdminAiConversationEntity> conversations) {
         if (conversations.isEmpty()) {
             return Map.of();
         }
         List<Long> conversationIds = conversations.stream().map(AdminAiConversationEntity::getId).toList();
-        List<AdminAiMessageEntity> messages = messageMapper.selectList(
-                new LambdaQueryWrapper<AdminAiMessageEntity>()
-                        .eq(AdminAiMessageEntity::getAgentId, agentId)
-                        .in(AdminAiMessageEntity::getConversationId, conversationIds)
-                        .eq(AdminAiMessageEntity::getRole, AdminAiMessageEntity.ROLE_ASSISTANT)
-                        .orderByDesc(AdminAiMessageEntity::getId));
+        List<AdminAiMessageEntity> messages =
+                messageMapper.selectLatestAssistantByConversations(agentId, conversationIds);
         Map<Long, AgentRunMeta> result = new HashMap<>();
-        java.util.Set<Long> seen = new HashSet<>();
         for (AdminAiMessageEntity message : messages) {
             // 只認最近一輪：最新助手消息無 meta 時狀態/耗時/模型為未知，不回退更早輪次冒充。
-            if (!seen.add(message.getConversationId())) {
-                continue;
-            }
             AgentRunMeta meta = readAgentMeta(message);
             if (meta != null) {
                 result.put(message.getConversationId(), meta);

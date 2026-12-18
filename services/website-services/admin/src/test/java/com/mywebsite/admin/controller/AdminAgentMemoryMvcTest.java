@@ -140,7 +140,7 @@ class AdminAgentMemoryMvcTest extends AbstractAdminSpringBootTest {
         mockMvc.perform(post(ai + "/published-revisions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(APPLICATION_JSON)
-                        .content("{}"))
+                        .content("{\"expectedLiveRevisionNo\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapshot.memoryMode").value("OFF"));
         String snapshotJson = jdbcTemplate.queryForObject(

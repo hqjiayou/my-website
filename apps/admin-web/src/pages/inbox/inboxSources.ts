@@ -48,15 +48,25 @@ export interface AttentionItem {
   failedMessageId?: number | null
   /** 評測退化對應的最新報告名（深鏈 ?report=）。 */
   reportName?: string
-  regression?: { model: string; metric: string; from: number; to: number }
+  regression?: {
+    model: string
+    metric: string
+    from: number
+    to: number
+    /** false=報告無數據集/規則指紋可比，只標不可比/需人工看，不報差值退化。 */
+    comparable: boolean
+    previousReportName?: string
+  }
 }
 
 export interface InboxData {
   items: AttentionItem[]
   facts: AgentFacts[]
   agents: AgentListItem[]
-  /** 失败的数据源名（experience / harness / agents / runs），页面出内联警告。 */
+  /** 失败的数据源名（experience / harness / agents / runs / attention），页面出内联警告。 */
   sourceErrors: string[]
+  /** 無權限而未知的数据源（runs / experience / harness）：隊列不完整，不得宣稱全部正常。 */
+  unknownSources: string[]
   fetchedAt: string
 }
 
@@ -91,20 +101,32 @@ function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
   for (const [model, list] of byModel) {
     if (list.length < 2) continue
     const [latest, prev] = list
+    // 報告 DTO 目前無數據集/規則指紋：只有兩份都帶且相等才可比；
+    // 不可比時差值只作「需人工看」線索，不報退化結論。
+    const comparable =
+      Boolean(latest.datasetFingerprint) &&
+      latest.datasetFingerprint === prev.datasetFingerprint &&
+      Boolean(latest.ruleVersion) &&
+      latest.ruleVersion === prev.ruleVersion
+    const push = (metric: string, from: number, to: number) => {
+      items.push({
+        id: comparable
+          ? `eval-regression:${latest.name}:${metric}`
+          : `eval-incomparable:${latest.name}:${metric}`,
+        kind: 'eval-regression',
+        severity: 'P2',
+        agentId: null,
+        agentName: null,
+        createdAt: latest.generatedAt,
+        reportName: latest.name,
+        regression: { model, metric, from, to, comparable, previousReportName: prev.name },
+      })
+    }
     for (const metric of REGRESSION_METRICS) {
       const to = latest.headline[metric]
       const from = prev.headline[metric]
       if (typeof to === 'number' && typeof from === 'number' && from - to >= 0.1) {
-        items.push({
-          id: `eval-regression:${latest.name}:${metric}`,
-          kind: 'eval-regression',
-          severity: 'P2',
-          agentId: null,
-          agentName: null,
-          createdAt: latest.generatedAt,
-          reportName: latest.name,
-          regression: { model, metric, from, to },
-        })
+        push(metric, from, to)
       }
     }
     const refusalTo = latest.headline.refusal_correct
@@ -115,16 +137,7 @@ function detectRegressions(reports: AiHarnessLabReportItem[]): AttentionItem[] {
       refusalFrom >= 0.999 &&
       refusalTo < 0.999
     ) {
-      items.push({
-        id: `eval-regression:${latest.name}:refusal_correct`,
-        kind: 'eval-regression',
-        severity: 'P2',
-        agentId: null,
-        agentName: null,
-        createdAt: latest.generatedAt,
-        reportName: latest.name,
-        regression: { model, metric: 'refusal_correct', from: refusalFrom, to: refusalTo },
-      })
+      push('refusal_correct', refusalFrom, refusalTo)
     }
   }
   return items
@@ -179,6 +192,12 @@ export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): P
     agents.map((a) => [a.id, a.promptConfigured && a.chainKeyCount + a.chainCliCount > 0]),
   )
   const lessonsUnknown = !access.lessons || lessonsResult.status === 'rejected'
+  const unknownSources = new Set<string>()
+  if (!access.conversations) unknownSources.add('runs')
+  if (!access.lessons) {
+    unknownSources.add('experience')
+    unknownSources.add('harness')
+  }
 
   // 失败运行 + Agent 事实：后端聚合优先（G1），失败降级前端扇出（partial failure）
   const facts: AgentFacts[] = []
@@ -189,10 +208,17 @@ export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): P
     backendOk = true
     fetchedAt = attention.fetchedAt
     for (const f of attention.facts) {
+      const factUnknown = new Set<string>()
+      if (lessonsUnknown || f.pendingLessons == null) factUnknown.add('experience')
+      if (!access.conversations || f.conversations24h == null || f.failedTurns24h == null) {
+        factUnknown.add('runs')
+        unknownSources.add('runs')
+      }
+      if (f.pendingLessons == null) unknownSources.add('experience')
       facts.push({
         ...f,
         configComplete: configByAgent.get(f.agentId),
-        unknownSources: lessonsUnknown ? ['experience'] : [],
+        unknownSources: [...factUnknown],
         fetchedAt,
         fetchedAtSource: 'server',
       })
@@ -226,7 +252,9 @@ export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): P
         conversations24h: 0,
         failedTurns24h: 0,
         lastFailedAt: null,
-        pendingLessons: lessons.filter((l) => l.sourceAgentId === agent.id).length,
+        pendingLessons: lessonsUnknown
+          ? null
+          : lessons.filter((l) => l.sourceAgentId === agent.id).length,
         lastActiveAt: null,
         configComplete: configByAgent.get(agent.id),
         unknownSources: lessonsUnknown ? ['experience'] : [],
@@ -248,7 +276,7 @@ export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): P
           const messages = await aiAgentRuntimeApi.listConversationMessages(agent.id, conv.id)
           const failed = messages.filter(isFailedAssistantTurn)
           if (failed.length === 0) return
-          fact.failedTurns24h += failed.length
+          fact.failedTurns24h = (fact.failedTurns24h ?? 0) + failed.length
           const lastFailed = failed[failed.length - 1]
           const lastAt = lastFailed.createdAt
           if (fact.lastFailedAt == null || lastAt > fact.lastFailedAt) fact.lastFailedAt = lastAt
@@ -268,11 +296,38 @@ export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): P
         runsFailed = true
         // 该 Agent 的运行事实未知，不以 0 冒充无活动（#298 UoW-4）。
         fact.unknownSources = [...(fact.unknownSources ?? []), 'runs']
+        fact.conversations24h = null
+        fact.failedTurns24h = null
+        fact.lastFailedAt = null
         fact.lastActiveAt = null
       }
       facts.push(fact)
     })
     if (runsFailed) sourceErrors.push('runs')
+  } else if (!backendOk) {
+    // 後端聚合失敗且無權/無源扇出：必須記 sourceErrors，隊列不完整不得 allClear；
+    // 有 Agent 列表時仍給自述行，但運行/經驗計數全為 null（未知）。
+    sourceErrors.push('attention')
+    for (const agent of agents) {
+      const factUnknown = new Set<string>(['runs'])
+      if (lessonsUnknown) factUnknown.add('experience')
+      facts.push({
+        agentId: agent.id,
+        agentName: agent.agentName,
+        status: agent.status,
+        conversations24h: null,
+        failedTurns24h: null,
+        lastFailedAt: null,
+        pendingLessons: lessonsUnknown
+          ? null
+          : lessons.filter((l) => l.sourceAgentId === agent.id).length,
+        lastActiveAt: null,
+        configComplete: configByAgent.get(agent.id),
+        unknownSources: [...factUnknown],
+        fetchedAt,
+        fetchedAtSource: 'local',
+      })
+    }
   }
 
   const severityRank: Record<AttentionSeverity, number> = { P0: 0, P1: 1, P2: 2 }
@@ -282,7 +337,7 @@ export async function fetchInboxData(access: InboxAccess = FULL_INBOX_ACCESS): P
   )
   facts.sort((a, b) => a.agentId - b.agentId)
 
-  return { items, facts, agents, sourceErrors, fetchedAt }
+  return { items, facts, agents, sourceErrors, unknownSources: [...unknownSources], fetchedAt }
 }
 
 /** 侧栏徽标数：P0+P1（P2 只进队列不计徽标，防通知疲劳）。 */

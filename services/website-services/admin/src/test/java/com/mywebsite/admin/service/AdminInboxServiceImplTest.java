@@ -1,6 +1,7 @@
 package com.mywebsite.admin.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -10,12 +11,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mywebsite.admin.dto.AdminInboxDtos.DispositionRequest;
 import com.mywebsite.admin.entity.AdminAgentEntity;
 import com.mywebsite.admin.entity.AdminAiMessageEntity;
+import com.mywebsite.admin.dto.AdminInboxDtos.AuditRequest;
 import com.mywebsite.admin.entity.AdminInboxDispositionEntity;
+import com.mywebsite.admin.entity.AdminIntentAuditEntity;
+import com.mywebsite.admin.entity.AdminUserEntity;
 import com.mywebsite.admin.mapper.AdminAgentMapper;
 import com.mywebsite.admin.mapper.AdminAiConversationMapper;
 import com.mywebsite.admin.mapper.AdminAiMessageMapper;
 import com.mywebsite.admin.mapper.AdminInboxDispositionMapper;
 import com.mywebsite.admin.mapper.AdminIntentAuditMapper;
+import com.mywebsite.admin.mapper.AdminUserMapper;
+import com.mywebsite.admin.security.AdminCurrentUserIdSupplier;
 import com.mywebsite.admin.security.AdminPermissionChecker;
 import com.mywebsite.admin.service.impl.AdminInboxServiceImpl;
 import java.time.OffsetDateTime;
@@ -34,6 +40,8 @@ class AdminInboxServiceImplTest {
     private final AdminIntentAuditMapper auditMapper = mock(AdminIntentAuditMapper.class);
     private final AdminAiExperienceLessonService lessonService = mock(AdminAiExperienceLessonService.class);
     private final AdminPermissionChecker permissionChecker = mock(AdminPermissionChecker.class);
+    private final AdminCurrentUserIdSupplier currentUserIdSupplier = mock(AdminCurrentUserIdSupplier.class);
+    private final AdminUserMapper userMapper = mock(AdminUserMapper.class);
 
     private AdminInboxServiceImpl service() {
         return new AdminInboxServiceImpl(
@@ -44,7 +52,9 @@ class AdminInboxServiceImplTest {
                 auditMapper,
                 lessonService,
                 new ObjectMapper(),
-                permissionChecker);
+                permissionChecker,
+                currentUserIdSupplier,
+                userMapper);
     }
 
     private AdminAiMessageEntity failedMessage(long id, OffsetDateTime createdAt) {
@@ -95,9 +105,11 @@ class AdminInboxServiceImplTest {
         var attention = service().attention();
 
         assertEquals(1, attention.facts().size());
-        assertEquals(0, attention.facts().get(0).conversations24h());
-        assertEquals(0, attention.facts().get(0).failedTurns24h());
-        assertEquals(0, attention.facts().get(0).pendingLessons());
+        // 無對應讀碼：計數為 null（未知），不得以 0 冒充無活動/無失敗/無待審。
+        assertNull(attention.facts().get(0).conversations24h());
+        assertNull(attention.facts().get(0).failedTurns24h());
+        assertNull(attention.facts().get(0).pendingLessons());
+        assertNull(attention.facts().get(0).lastActiveAt());
         assertEquals(0, attention.failedRuns().size());
         verify(messageMapper, org.mockito.Mockito.never()).selectList(any());
         verify(lessonService, org.mockito.Mockito.never()).listByStatus(any());
@@ -122,6 +134,27 @@ class AdminInboxServiceImplTest {
         assertEquals(0, attention.facts().size());
         assertEquals(1, attention.failedRuns().size());
         assertEquals(null, attention.failedRuns().get(0).agentName());
+    }
+
+    @Test
+    void recordAuditBindsActorFromLoginAndMarksClientReported() {
+        when(currentUserIdSupplier.currentUserId()).thenReturn(612L);
+        AdminUserEntity actor = new AdminUserEntity();
+        actor.setId(612L);
+        actor.setUsername("inbox_writer");
+        when(userMapper.selectById(612L)).thenReturn(actor);
+        org.mockito.ArgumentCaptor<AdminIntentAuditEntity> captor =
+                org.mockito.ArgumentCaptor.forClass(AdminIntentAuditEntity.class);
+
+        var result = service().recordAudit(new AuditRequest("publish", "client summary"));
+
+        verify(auditMapper).insert(captor.capture());
+        assertEquals(612L, captor.getValue().getActorUserId());
+        assertEquals("inbox_writer", captor.getValue().getActorUsername());
+        assertEquals("CLIENT_REPORTED", captor.getValue().getContentSource());
+        assertEquals(612L, result.actorUserId());
+        assertEquals("inbox_writer", result.actorUsername());
+        assertEquals("CLIENT_REPORTED", result.contentSource());
     }
 
     @Test

@@ -22,7 +22,9 @@ import com.mywebsite.admin.mapper.AdminAiConversationMapper;
 import com.mywebsite.admin.mapper.AdminAiMessageMapper;
 import com.mywebsite.admin.mapper.AdminInboxDispositionMapper;
 import com.mywebsite.admin.mapper.AdminIntentAuditMapper;
+import com.mywebsite.admin.mapper.AdminUserMapper;
 import com.mywebsite.admin.service.AdminAiExperienceLessonService;
+import com.mywebsite.admin.security.AdminCurrentUserIdSupplier;
 import com.mywebsite.admin.security.AdminPermissionChecker;
 import com.mywebsite.admin.service.AdminInboxService;
 import com.mywebsite.common.enums.ErrorCode;
@@ -56,6 +58,8 @@ public class AdminInboxServiceImpl implements AdminInboxService {
     private final AdminAiExperienceLessonService lessonService;
     private final ObjectMapper objectMapper;
     private final AdminPermissionChecker permissionChecker;
+    private final AdminCurrentUserIdSupplier currentUserIdSupplier;
+    private final AdminUserMapper userMapper;
 
     public AdminInboxServiceImpl(
             AdminAgentMapper agentMapper,
@@ -65,7 +69,9 @@ public class AdminInboxServiceImpl implements AdminInboxService {
             AdminIntentAuditMapper auditMapper,
             AdminAiExperienceLessonService lessonService,
             ObjectMapper objectMapper,
-            AdminPermissionChecker permissionChecker) {
+            AdminPermissionChecker permissionChecker,
+            AdminCurrentUserIdSupplier currentUserIdSupplier,
+            AdminUserMapper userMapper) {
         this.agentMapper = agentMapper;
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
@@ -74,6 +80,8 @@ public class AdminInboxServiceImpl implements AdminInboxService {
         this.lessonService = lessonService;
         this.objectMapper = objectMapper;
         this.permissionChecker = permissionChecker;
+        this.currentUserIdSupplier = currentUserIdSupplier;
+        this.userMapper = userMapper;
     }
 
     @Override
@@ -157,11 +165,12 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                     agent.getId(),
                     agent.getAgentName(),
                     agent.getStatus(),
-                    conversationsByAgent.getOrDefault(agent.getId(), 0L),
-                    failedByAgent.getOrDefault(agent.getId(), 0L),
-                    lastFailedByAgent.get(agent.getId()),
-                    pendingByAgent.getOrDefault(agent.getId(), 0L),
-                    lastActiveByAgent.get(agent.getId()),
+                    // 無對應讀碼時計數為 null（未知），不得以 0 冒充無活動/無失敗/無待審。
+                    canConversations ? conversationsByAgent.getOrDefault(agent.getId(), 0L) : null,
+                    canConversations ? failedByAgent.getOrDefault(agent.getId(), 0L) : null,
+                    canConversations ? lastFailedByAgent.get(agent.getId()) : null,
+                    canLessons ? pendingByAgent.getOrDefault(agent.getId(), 0L) : null,
+                    canConversations ? lastActiveByAgent.get(agent.getId()) : null,
                     agent.getLiveRevisionNo()));
         }
         return new InboxAttentionDto(
@@ -270,8 +279,31 @@ public class AdminInboxServiceImpl implements AdminInboxService {
         AdminIntentAuditEntity row = new AdminIntentAuditEntity();
         row.setAction(request.action());
         row.setDetail(request.detail());
+        // 操作者只認登入態：前端即使自報 actor 字段也不採信（DTO 亦不接收）。
+        Long actorUserId = currentUserIdSupplier.currentUserId();
+        row.setActorUserId(actorUserId);
+        row.setActorUsername(actorUserId == null ? null : usernameOf(actorUserId));
+        row.setContentSource("CLIENT_REPORTED");
+        row.setCreatedBy(actorUserId);
+        row.setUpdatedBy(actorUserId);
         auditMapper.insert(row);
-        return new AuditDto(row.getId(), row.getAction(), row.getDetail(), row.getCreatedAt());
+        return toAuditDto(row);
+    }
+
+    private String usernameOf(long userId) {
+        var user = userMapper.selectById(userId);
+        return user == null ? null : user.getUsername();
+    }
+
+    private AuditDto toAuditDto(AdminIntentAuditEntity e) {
+        return new AuditDto(
+                e.getId(),
+                e.getAction(),
+                e.getDetail(),
+                e.getCreatedAt(),
+                e.getActorUserId(),
+                e.getActorUsername(),
+                e.getContentSource() == null ? "CLIENT_REPORTED" : e.getContentSource());
     }
 
     @Override
@@ -282,7 +314,7 @@ public class AdminInboxServiceImpl implements AdminInboxService {
                         .orderByDesc(AdminIntentAuditEntity::getId)
                         .last("LIMIT " + capped))
                 .stream()
-                .map(e -> new AuditDto(e.getId(), e.getAction(), e.getDetail(), e.getCreatedAt()))
+                .map(this::toAuditDto)
                 .toList();
     }
 }

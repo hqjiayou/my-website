@@ -44,6 +44,9 @@ test.describe('V6 probe bench', () => {
         request.method() === 'POST' && /\/ai\/published-revisions$/.test(new URL(request.url()).pathname),
     )
     await page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' }).click()
+    // 未跑探針發布須明示確認（輔助驗證非門，但不冒充通過證據）
+    await expect(page.getByText(/Probes not run/).first()).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click()
     const request = await publishRequest
     expect(request.postDataJSON()).toEqual({ expectedLiveRevisionNo: 0 })
     await expect(page.getByText('Published as revision 1')).toBeVisible()
@@ -73,6 +76,7 @@ test.describe('V6 probe bench', () => {
     await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe-bench]')).toBeVisible()
     await page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click()
     await expect(
       page.getByText('The live revision changed elsewhere (now r2). Refreshed'),
     ).toBeVisible()
@@ -179,5 +183,157 @@ test.describe('V6 probe bench', () => {
     await expect(page.locator('[data-probe-state="running"]')).toHaveCount(0)
     const stored = await page.evaluate(() => localStorage.getItem('admin-web.probes.42.v1') ?? '')
     expect(stored).not.toContain('"running"')
+  })
+
+  // P1-4：取消半輪不 persist——第一題已完成、第二題掛起時取消，
+  // localStorage 仍是上一輪完整證據，不留新舊混合。
+  test('cancelling mid-run does not persist half-round results', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent?view=playground')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe="p2"] [data-probe-state="fail"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Run probes/ })).toBeVisible()
+    const before = await page.evaluate(() => localStorage.getItem('admin-web.probes.42.v1') ?? '')
+    expect(before).toContain('"ranAt"')
+
+    let calls = 0
+    await page.route(/\/preview\/chat\/stream$/, async (route) => {
+      calls += 1
+      if (calls === 1) {
+        await route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+          body: 'event: TEXT_DELTA\ndata: {"delta":"half-round answer"}\n\nevent: DONE\ndata: {}\n\n',
+        })
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+      await route.abort().catch(() => undefined)
+    })
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe-state="running"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: /Run probes/ })).toBeVisible()
+    const after = await page.evaluate(() => localStorage.getItem('admin-web.probes.42.v1') ?? '')
+    expect(after).toBe(before)
+    expect(after).not.toContain('half-round answer')
+  })
+
+  // P1-4：舊數據無指紋 → 結論未知，不保留 pass。
+  test('legacy server results without fingerprint are unknown, not pass', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route(/\/admin\/agents\/42\/probes$/, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            initialized: true,
+            syncToken: 9,
+            probes: [
+              {
+                id: 1,
+                question: 'legacy q',
+                kind: 'functional',
+                expectContains: null,
+                lastStatus: 'pass',
+                lastAnswer: 'old answer',
+                lastRunAt: new Date().toISOString(),
+                fingerprint: null,
+              },
+            ],
+          },
+        }),
+      })
+    })
+    await page.goto('/agent/42/agent?view=playground')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe-state="unknown"]')).toBeVisible()
+    await expect(page.locator('[data-probe-state="pass"]')).toHaveCount(0)
+    await expect(page.locator('[data-probe-bar]')).toContainText(/Verdict unknown/)
+  })
+
+  // P1-4：快照拉取失敗 → 結論降級未知，不保留 pass。
+  test('snapshot fetch failure downgrades verdict to unknown', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent?view=playground')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe="p2"] [data-probe-state="fail"]')).toBeVisible()
+    await page.route(/working-copy|snapshot/, async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 1000, message: 'common.error.system', data: null }),
+      })
+    })
+    // 改題觸發重判，快照失敗應降級 unknown 而非保留舊結論
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+    await page.locator('[data-probe="p1"] input').first().fill('改過的問題？')
+    await expect(page.locator('[data-probe="p2"] [data-probe-state="unknown"]')).toBeVisible()
+  })
+
+  // P1-4：dirty 可跑，結論標「基於未保存草稿」。
+  test('running with unsaved draft labels verdict as based on unsaved draft', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent')
+    const promptBox = page.locator('.cm-content').first()
+    await expect(promptBox).toBeVisible()
+    await promptBox.click()
+    await page.keyboard.type(' dirty edit')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+    await page.getByRole('link', { name: 'Playground', exact: true }).click()
+    await page.locator('[data-rail-tab="probe"]').click()
+    await page.getByRole('button', { name: /Run probes/ }).click()
+    await expect(page.locator('[data-probe-bar]')).toContainText(/Based on unsaved draft/)
+  })
+
+  // 確認框打開時凍結前置條件：確認期間 live 變了也只用凍結值，409 不重試。
+  test('probe publish uses frozen precondition from confirm open', async ({ page }) => {
+    let armed = false
+    let liveRevisionNo: number | null = null
+    let publishPosts = 0
+    let publishBody: unknown = null
+    await loginWithMocks(page)
+    await page.route(/\/ai\/working-copy-snapshot$/, async (route) => {
+      if (!armed) return route.fallback()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: { contentHash: 'h', liveContentHash: null, liveRevisionNo, unpublishedChanges: true, snapshot: {} },
+        }),
+      })
+    })
+    await page.route(/\/ai\/published-revisions$/, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      publishPosts += 1
+      publishBody = route.request().postDataJSON()
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 1005, message: 'common.error.conflict', data: { currentLiveRevisionNo: 5 } }),
+      })
+    })
+    await page.goto('/agent/42/agent?view=playground')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe-bench]')).toBeVisible()
+    armed = true
+    await page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    liveRevisionNo = 5
+    await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click()
+    await expect(page.getByText(/changed elsewhere \(now r5\)/)).toBeVisible()
+    expect(publishBody).toEqual({ expectedLiveRevisionNo: 0 })
+    expect(publishPosts).toBe(1)
   })
 })

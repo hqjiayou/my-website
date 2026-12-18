@@ -44,7 +44,7 @@ public class AdminAgentPublishedRevisionController {
 
     @PostMapping(PUBLISHED_REVISIONS)
     @PreAuthorize("@adminPermissionChecker.hasPermission('admin:agent:update')")
-    @Operation(summary = "Publish：冻结当前工作副本为不可变修订并切 live（同 hash 空转 409；可选 expectedLiveRevisionNo 前置条件）")
+    @Operation(summary = "Publish：冻结当前工作副本为不可变修订并切 live（同 hash 空转 409；expectedLiveRevisionNo 前置条件已有 live 时不可省略，仅首发可 null）")
     public ResponseEntity<HttpMessageBody<AdminAgentPublishedRevisionDetailDto>> publish(
             @PathVariable long agentId, @Valid @RequestBody(required = false) AdminAgentPublishRequest request) {
         String note = request == null ? null : request.note();

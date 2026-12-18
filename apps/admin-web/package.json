@@ -26,7 +26,8 @@
     "test:e2e:studio-v4-shots": "playwright test -c playwright.studio-v4-shots.config.ts",
     "test:e2e:visual": "playwright test -c playwright.visual.config.ts",
     "design": "node scripts/design.mjs",
-    "test:probe": "node --experimental-strip-types scripts/check-probe-fingerprint.ts"
+    "test:probe": "node --experimental-strip-types scripts/check-probe-fingerprint.ts",
+    "test:intent": "node --experimental-strip-types scripts/check-intent-parser.ts"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.17",

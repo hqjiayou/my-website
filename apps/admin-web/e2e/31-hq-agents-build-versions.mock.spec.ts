@@ -95,4 +95,31 @@ test.describe('HQ agents / build / versions (G3-C)', () => {
     expect(rightBox!.x).toBeGreaterThan(leftBox!.x)
     expect(Math.abs(rightBox!.width - leftBox!.width)).toBeLessThanOrEqual(2)
   })
+
+  test('versions 390: revision rows wrap, buttons >= 44, no horizontal overflow', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('studio-publish').click()
+    await expect(page.getByText(/Published as revision 1/)).toBeVisible()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/agent/42/agent/versions')
+    const row = page.getByTestId('studio-version-published-1')
+    await expect(row).toBeVisible()
+    await expect(page.getByTestId('studio-version-current')).toBeVisible()
+
+    for (const testId of ['studio-workingcopy-view', 'studio-version-view-1', 'studio-version-restore-1']) {
+      const button = page.getByTestId(testId)
+      await expect(button).toBeVisible()
+      const box = (await button.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(390)
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    ).toBe(true)
+  })
 })

@@ -117,7 +117,7 @@ test.describe('V6 intent bar', () => {
     await loginWithMocks(page)
     await page.getByTestId('command-menu-trigger').click()
     const input = page.getByTestId('command-menu').getByRole('combobox')
-    for (const q of ['不要发布 Demo Agent', '别批准 Weather API 经验', 'do not publish Demo Agent', 'never approve lesson']) {
+    for (const q of ['不要发布 Demo Agent', '别批准 Weather API 经验', 'do not publish Demo Agent', 'never approve lesson', '不发布 Demo Agent', '先不发布 Demo Agent', '不用发布 Demo Agent', '暂不发布 Demo Agent', 'Demo Agent 公開しない', 'Demo Agent 公開しないで']) {
       await input.fill(q)
       await expect(page.locator('[data-intent-negated]')).toBeVisible()
       await expect(page.locator('[data-intent-card]')).toHaveCount(0)
@@ -198,5 +198,151 @@ test.describe('V6 intent bar', () => {
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     expect(approvePosts).toBe(0)
     await expect(page.getByText(/Executed/)).toHaveCount(0)
+  })
+
+  // 多意圖拒絕拆分，不只執行第一個。
+  test('multi-action commands are refused, nothing executes', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    for (const q of ['暂停 Demo Agent 并发布 Demo Agent', 'pause Demo Agent and publish Demo Agent', 'Demo Agent temperature 0.3 同时发布']) {
+      await input.fill(q)
+      await expect(page.locator('[data-intent-multi]')).toBeVisible()
+      await expect(page.locator('[data-intent-card]')).toHaveCount(0)
+    }
+    await input.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    await expect(page.getByText(/Executed/)).toHaveCount(0)
+  })
+
+  // Cmd-K 發布與頂欄同口徑：該 Agent 有未保存修改時攔截，不開確認框、不發請求。
+  test('publish intent is blocked while the agent has unsaved edits', async ({ page }) => {
+    let publishPosts = 0
+    await loginWithMocks(page)
+    await page.route(/\/ai\/published-revisions$/, async (route) => {
+      if (route.request().method() === 'POST') publishPosts += 1
+      await route.fallback()
+    })
+    await page.goto('/agent/42/agent')
+    const promptBox = page.locator('.cm-content').first()
+    await expect(promptBox).toBeVisible()
+    await promptBox.click()
+    await page.keyboard.type(' dirty edit')
+    await expect(page.getByText('Draft · unsaved')).toBeVisible()
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('publish Demo Agent')
+    await expect(page.locator('[data-intent-card="publish"]')).toBeVisible()
+    await input.press('Enter')
+    await expect(page.locator('[data-intent-card="publish"]')).toContainText('unsaved edits')
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    expect(publishPosts).toBe(0)
+  })
+
+  // 確認框打開時凍結前置條件：確認期間 live 變了也只用凍結值，409 不重試。
+  test('publish intent uses frozen precondition from confirm open', async ({ page }) => {
+    let liveRevisionNo: number | null = null
+    let publishPosts = 0
+    let publishBody: unknown = null
+    await loginWithMocks(page)
+    await page.route(/\/ai\/working-copy-snapshot$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: { contentHash: 'h', liveContentHash: null, liveRevisionNo, unpublishedChanges: true, snapshot: {} },
+        }),
+      })
+    })
+    await page.route(/\/ai\/published-revisions$/, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      publishPosts += 1
+      publishBody = route.request().postDataJSON()
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 1005, message: 'common.error.conflict', data: { currentLiveRevisionNo: 5 } }),
+      })
+    })
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('publish Demo Agent')
+    await expect(page.locator('[data-intent-card="publish"]')).toContainText('never published')
+    await input.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
+    liveRevisionNo = 5
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Execute' }).click()
+    await expect(page.locator('[data-intent-card="publish"]')).toContainText('changed elsewhere (now r5)')
+    expect(publishBody).toEqual({ expectedLiveRevisionNo: 0 })
+    expect(publishPosts).toBe(1)
+  })
+
+  // 批准不可假撤銷：無 Undo 入口，明示不可回待審。
+  test('approve intent offers no fake undo', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('approve Weather API rate limit lesson')
+    await expect(page.locator('[data-intent-card="lesson"]')).toBeVisible()
+    await input.press('Enter')
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Execute' }).click()
+    await expect(page.getByText(/approval cannot be undone back to pending/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  })
+
+  // Temperature undo 只回溫度：期間 prompt 被改，undo 不整表回寫覆蓋。
+  test('temperature undo merges current prompt instead of overwriting it', async ({ page }) => {
+    const putBodies: Array<Record<string, unknown>> = []
+    let promptChangedElsewhere = false
+    await loginWithMocks(page)
+    await page.route(/\/ai\/prompt$/, async (route) => {
+      if (route.request().method() === 'PUT') {
+        putBodies.push(route.request().postDataJSON() as Record<string, unknown>)
+        return route.fallback()
+      }
+      if (promptChangedElsewhere && route.request().method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 0,
+            message: 'ok',
+            data: { agentId: 42, systemPrompt: 'changed elsewhere', temperature: 0.3, defaultSkillIds: ['weather'] },
+          }),
+        })
+      }
+      return route.fallback()
+    })
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('Demo Agent temperature 0.3')
+    await expect(page.locator('[data-intent-card="temperature"]')).toContainText('0.2 → 0.3')
+    await input.press('Enter')
+    await expect(page.getByText(/Executed/)).toBeVisible()
+    promptChangedElsewhere = true
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByText('Undone')).toBeVisible()
+    const undoBody = putBodies[putBodies.length - 1]
+    expect(undoBody.systemPrompt).toBe('changed elsewhere')
+    expect(undoBody.temperature).toBe(0.2)
+    expect(undoBody.defaultSkillIds).toEqual(['weather'])
+  })
+
+  // 頂欄發布：workingCopy 載入失敗時禁用並明示，不省略前置條件。
+  test('header publish disabled when working copy fails to load', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route(/\/ai\/working-copy-snapshot$/, async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 50001, message: 'mock: snapshot failed', data: null }),
+      })
+    })
+    await page.goto('/agent/42/agent')
+    const publish = page.getByTestId('studio-publish')
+    await expect(publish).toBeDisabled()
+    await expect(publish).toHaveAttribute('title', /Could not load the live revision/)
   })
 })

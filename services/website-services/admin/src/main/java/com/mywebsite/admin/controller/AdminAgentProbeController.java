@@ -47,7 +47,8 @@ public class AdminAgentProbeController {
             String expectContains,
             String lastStatus,
             String lastAnswer,
-            OffsetDateTime lastRunAt) {}
+            OffsetDateTime lastRunAt,
+            String fingerprint) {}
 
     /** probes + 是否曾初始化（区分从未设置与已清空）+ 并发前置 token。 */
     public record ProbeSetDto(List<ProbeDto> probes, boolean initialized, long syncToken) {}
@@ -103,6 +104,7 @@ public class AdminAgentProbeController {
             row.setLastStatus(probe.lastStatus());
             row.setLastAnswer(probe.lastAnswer());
             row.setLastRunAt(probe.lastRunAt() != null ? probe.lastRunAt() : OffsetDateTime.now(ZoneOffset.UTC));
+            row.setFingerprint(probe.fingerprint());
             probeMapper.insert(row);
         }
         if (request.probes().isEmpty()) {
@@ -126,7 +128,8 @@ public class AdminAgentProbeController {
                         e.getExpectContains(),
                         e.getLastStatus(),
                         e.getLastAnswer(),
-                        e.getLastRunAt()))
+                        e.getLastRunAt(),
+                        e.getFingerprint()))
                 .toList();
         long token = probeMapper.maxProbeRowId(agentId);
         return new ProbeSetDto(probes, token > 0, token);

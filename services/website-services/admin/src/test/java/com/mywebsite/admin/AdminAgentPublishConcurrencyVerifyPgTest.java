@@ -80,8 +80,8 @@ class AdminAgentPublishConcurrencyVerifyPgTest {
     }
 
     /**
-     * 无前置条件、每个线程先改 prompt 再发布（内容各不相同，不会命中「无变更」409）：
-     * 结果只能是「成功」或 {@code CONFLICT}，不允许出现 DuplicateKey / 500；
+     * 无前置条件、每个线程先改 prompt 再发布：首发成功后其余线程因已有 live 且前置缺省被 409 拒绝
+     * （AdminLiveRevisionConflictException，属 CONFLICT），不允许 DuplicateKey / 500；
      * 成功的发布号连续、唯一，live 指针指向最大号。
      */
     @Test
@@ -119,7 +119,7 @@ class AdminAgentPublishConcurrencyVerifyPgTest {
         long agentId = createAgentWithWorkingCopy("setlive");
         for (int n = 1; n <= 3; n++) {
             jdbcTemplate.update("UPDATE agent SET prompt_system_prompt = ? WHERE id = ?", "v" + n, agentId);
-            service.publish(agentId, "r" + n, null);
+            service.publish(agentId, "r" + n, n - 1);
         }
         assertThat(liveNo(agentId)).isEqualTo(3);
 

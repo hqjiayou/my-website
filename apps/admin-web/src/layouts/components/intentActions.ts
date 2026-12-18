@@ -35,7 +35,7 @@ export interface IntentPreview {
 }
 
 export interface ExecuteIntentOptions {
-  /** publish 專用：預覽綁定的 live 前置條件；缺省時執行前重讀工作副本快照取得。 */
+  /** publish 專用：確認框打開時凍結的 live 前置條件；必傳，缺省直接拒絕（不重讀、不盲發）。 */
   expectedLiveRevisionNo?: number
   /** publish 專用：呼叫方已知有未保存修改時攔截（發布的是已保存工作副本）。 */
   dirty?: boolean
@@ -141,11 +141,13 @@ export async function executeIntent(
       })
       return {
         summary: `${intent.agent.agentName} temperature ${old ?? '—'}→${intent.value}`,
+        // Undo 只回溫度一欄：重讀現值合併其餘欄，期間別處改的 prompt/技能集不被整表回寫覆蓋。
         undo: async () => {
+          const current = await aiApi.getAgentPromptConfig(intent.agent.id)
           await aiApi.updateAgentPromptConfig(intent.agent.id, {
-            systemPrompt: cfg.systemPrompt,
+            systemPrompt: current.systemPrompt,
             temperature: old,
-            defaultSkillIds: cfg.defaultSkillIds,
+            defaultSkillIds: current.defaultSkillIds,
           })
         },
       }
@@ -172,12 +174,12 @@ export async function executeIntent(
       if (options?.dirty) {
         throw new Error(t('commandMenu.intent.publishDirty'))
       }
-      const expectedLiveRevisionNo =
-        options?.expectedLiveRevisionNo ??
-        toExpectedLiveRevisionNo(
-          (await aiApi.getWorkingCopySnapshot(intent.agent.id)).liveRevisionNo,
-          true,
-        )
+      // 前置條件必須是確認框打開時所見 live 的凍結值：缺省說明預覽未綁定，拒絕執行，
+      // 絕不執行前重讀新值（那會把確認後別處的發布悄悄覆蓋掉）。409 亦不重試（下方）。
+      if (options?.expectedLiveRevisionNo === undefined) {
+        throw new Error(t('commandMenu.intent.publishPreconditionMissing'))
+      }
+      const expectedLiveRevisionNo = options.expectedLiveRevisionNo
       try {
         const res = await aiApi.publishAgentRevision(intent.agent.id, { expectedLiveRevisionNo })
         return { summary: `${intent.agent.agentName} publish r${res.revisionNo}` }
@@ -200,11 +202,9 @@ export async function executeIntent(
     case 'lesson': {
       if (intent.action === 'approve') {
         await aiApi.approveExperienceLesson(intent.lesson.id, {})
+        // 批准無法真恢復 pending（disable ≠ 待審）：不給假 undo，明示不可撤銷。
         return {
-          summary: `approve · ${intent.lesson.title}`,
-          undo: async () => {
-            await aiApi.disableExperienceLesson(intent.lesson.id)
-          },
+          summary: `approve · ${intent.lesson.title} · ${t('commandMenu.intent.approveIrreversible')}`,
         }
       }
       await aiApi.rejectExperienceLesson(intent.lesson.id)
@@ -225,6 +225,7 @@ export async function executeIntent(
       await aiApi.loadAgentChainTemplate(intent.agent.id, intent.mode, intent.preset.id)
       return {
         summary: `${intent.agent.agentName} ${intent.mode} chain → ${intent.preset.name}`,
+        // Undo 只回該模式的鏈（updateAgentChain 按 mode 寫入），另一模式與其餘配置不動。
         undo: async () => {
           await aiApi.updateAgentChain(intent.agent.id, intent.mode, oldIds)
         },

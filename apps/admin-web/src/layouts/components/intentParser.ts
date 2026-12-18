@@ -45,6 +45,8 @@ export type IntentParseResult =
   | { state: 'missing-value'; verb: string; agent: IntentAgent }
   /** 否定句（#298 UoW-3）：識別到否定+動作，一律不解析為該動作。 */
   | { state: 'negated' }
+  /** 多意圖（並/且/同時/and 連接兩個動作）：拒絕並提示拆分，不只執行第一個。 */
+  | { state: 'multi-intent' }
   /** 歧義（多同名 preset / 多條經驗命中）：列候選要求澄清，不取第一個。token 為澄清後綴（#id）。 */
   | { state: 'ambiguous'; candidates: { label: string; token: string }[] }
   /** 數值非法（負數/科學計數/超範圍/畸形）：報錯，不靜默修正。 */
@@ -56,7 +58,7 @@ const VERBS = {
   temperature: /temperature|温度|溫度/i,
   pause: /暂停|暫停|停用|disable|pause/i,
   resume: /恢复|恢復|启用|啟用|enable|resume/i,
-  publish: /发布|發布|publish/i,
+  publish: /发布|發布|公开|公開|publish/i,
   approve: /批准|通过|通過|approve/i,
   reject: /驳回|駁回|拒绝|拒絕|reject/i,
   failedRuns: /(失败|失敗|failed).*(运行|運行|run)|(运行|運行|run).*(失败|失敗|failed)/i,
@@ -68,12 +70,29 @@ const VERBS = {
  *  「別」只在緊跟動作詞時算否定，避免「別名」誤傷；「拒絕+發布」是對發布的否定，
  *  但單獨「拒絕經驗」是駁回動作本身，不在此列。 */
 const NEGATION =
-  /不要|请勿|請勿|勿|禁止|不许|不准|不得|不能|不可以|取消|撤销|撤銷|别(?=发布|發布|批准|通过|通過|驳回|駁回|拒绝|拒絕|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入|改|调|調|设|設|换|換|用)|別(?=发布|發布|批准|通过|通過|驳回|駁回|拒绝|拒絕|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入|改|调|調|设|設|换|換|用)|(?:拒绝|拒絕)(?=发布|發布|批准|通过|通過|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入)|しないで|やめて|キャンセル/i
+  /不要|先不|不用|不需要|无需|無需|暂不|暫不|不发布|不發布|不公开|不公開|请勿|請勿|勿|禁止|不许|不准|不得|不能|不可以|取消|撤销|撤銷|(?:不|未)(?=发布|發布|公开|公開|批准|通过|通過|驳回|駁回|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入)|别(?=发布|發布|公开|公開|批准|通过|通過|驳回|駁回|拒绝|拒絕|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入|改|调|調|设|設|换|換|用)|別(?=发布|發布|公开|公開|批准|通过|通過|驳回|駁回|拒绝|拒絕|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入|改|调|調|设|設|换|換|用)|(?:拒绝|拒絕)(?=发布|發布|公开|公開|批准|通过|通過|暂停|暫停|停用|恢复|恢復|启用|啟用|重新嵌入)|公開しない|发布しない|發布しない|しないで|やめて|キャンセル/i
 const NEGATION_EN =
   /\b(?:do not|don't|dont|never|no longer|cancel|stop)\b[^.!?]{0,24}\b(?:publish|approve|reject|disable|pause|enable|resume|re-?embed|set|change|apply)\b|\bnot\s+(?:publish|approve|reject|disable|pause|enable|resume)\b/i
 
 function hasActionVerb(query: string): boolean {
   return Object.values(VERBS).some((re) => re.test(query))
+}
+
+/** 多意圖連接詞：並/且/同時/and 等連接兩個不同動作動詞時整句拒絕，提示拆分逐條執行。 */
+const CONJUNCTION = /並|并|且|同時|同时|＆|&|\band\b/i
+const ACTION_VERB_GROUPS = [
+  VERBS.temperature,
+  VERBS.pause,
+  VERBS.resume,
+  VERBS.publish,
+  VERBS.approve,
+  VERBS.reject,
+  VERBS.reembed,
+  VERBS.chain,
+]
+function isMultiIntent(query: string): boolean {
+  if (!CONJUNCTION.test(query)) return false
+  return ACTION_VERB_GROUPS.filter((re) => re.test(query)).length >= 2
 }
 
 function matchAgents(query: string, agents: IntentAgent[]): IntentAgent[] {
@@ -106,6 +125,11 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
   // 否定句先行（#298 UoW-3）：「不要發布」絕不解析成發布；提示改肯定句或手動操作。
   if (hasActionVerb(query) && (NEGATION.test(query) || NEGATION_EN.test(query))) {
     return { state: 'negated' }
+  }
+
+  // 多意圖先行：兩個動作只執行第一個會悄悄丟掉第二個（或反之），一律拒絕提示拆分。
+  if (isMultiIntent(query)) {
+    return { state: 'multi-intent' }
   }
 
   if (VERBS.reembed.test(query)) {
