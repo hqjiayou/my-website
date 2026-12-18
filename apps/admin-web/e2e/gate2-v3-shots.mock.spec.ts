@@ -207,7 +207,7 @@ async function ensurePlaygroundOpen(page: Page) {
 
 async function waitAgentsReady(page: Page) {
   await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('link', { name: 'Demo Agent' })).toBeVisible()
+  await expect(page.getByTestId('agents-list').getByRole('link', { name: 'Demo Agent' })).toBeVisible()
   await expect(page.getByText('demo-agent')).toBeVisible()
   await expect(page.locator('table tbody tr').first()).toBeVisible()
 }
