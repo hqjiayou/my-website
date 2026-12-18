@@ -4,12 +4,14 @@
 artifact_type: SPEC
 status: CURRENT
 owner: platform
-last_verified: 2026-12-15
+last_verified: 2026-12-18
 source_of_truth: services/website-services + apps/admin-web + apps/agent-portal（代码优先）
 supersedes:
   - docs/website-services/总览/当前功能完成度总览.md（已于 2026-10-29 移除，见 git 历史）
   - docs/audit/FULL_FUNCTION_IMPLEMENTATION_EXECUTION_REPORT.md（已于 2026-10-29 移除，见 git 历史）
 ```
+
+> **2026-12-18 V6（v6 分支，未合 dev）**：值班台收件箱 `/inbox`（後端聚合 `GET /api/admin/inbox/attention`、處置/審計落庫 V84、duration-stats）、意圖命令層、探針台（V85）、工具三態權限（#296，V83：RUN/APPROVAL/OFF 以技能為單位，OFF/APPROVAL 經 blockedSkillIds 下發執行層、預選與自選雙路排除、全阻斷下發顯式空集不回落進程默認、損壞 fail-closed）、分面篩選（#295）、設計內核 tokens/registry/rules + Design API、紙/墨 OKLCH。詳見 `docs/v6-tracking.md`。
 
 > 禁止使用无范围的裸 `COMPLETE` / `DONE` / `PASS`。历史 Execution Report 的 COMPLETE 声称已被 Acceptance Audit 部分推翻；以本文 + 代码为准。
 

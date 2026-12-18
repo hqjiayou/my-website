@@ -7,6 +7,15 @@ import { ROUTES } from '@/router/config/routePaths'
 
 import type { ParsedIntent } from './intentParser'
 
+/** 不可逆判定不依赖 preview 請求：preview 未回來也不許繞確認框（審查 H1）。 */
+export function isIrreversibleIntent(intent: ParsedIntent): boolean {
+  return (
+    intent.kind === 'publish' ||
+    intent.kind === 'reembed' ||
+    (intent.kind === 'lesson' && intent.action === 'reject')
+  )
+}
+
 export interface IntentPreview {
   /** diff 主行（mono） */
   line: string

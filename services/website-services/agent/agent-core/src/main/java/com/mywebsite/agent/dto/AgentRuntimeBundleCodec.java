@@ -120,7 +120,10 @@ public final class AgentRuntimeBundleCodec {
         }
         if (!bundle.toolPermissionModes().isEmpty()) {
             ObjectNode modes = CANONICAL.createObjectNode();
-            bundle.toolPermissionModes().forEach(modes::put);
+            // 按键排序写入：hash 必须可复现，不依赖 Map 迭代序（审查 H3）
+            bundle.toolPermissionModes().entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey())
+                    .forEach(e -> modes.put(e.getKey(), e.getValue()));
             root.set(TOOL_PERMISSION_MODES_KEY, modes);
         }
         return root;

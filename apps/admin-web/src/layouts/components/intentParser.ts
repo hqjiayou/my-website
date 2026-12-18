@@ -100,7 +100,10 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
   if (VERBS.temperature.test(query)) {
     const found = needAgent('temperature', query, ctx)
     if ('result' in found) return found.result
-    const num = query.match(/(\d+(?:\.\d+)?)/)
+    // 取溫度關鍵詞之後的數字，避免 Agent 名裡的數字誤命中（審查 M5）
+    const kw = query.search(VERBS.temperature)
+    const tail = kw >= 0 ? query.slice(kw) : query
+    const num = tail.match(/(\d+(?:\.\d+)?)/)
     const value = num ? Number(num[1]) : NaN
     if (!num || Number.isNaN(value) || value < 0 || value > 2) {
       return { state: 'missing-value', verb: 'temperature', agent: found.agent }
@@ -109,11 +112,17 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
   }
 
   if (VERBS.approve.test(query) || VERBS.reject.test(query)) {
+    // 兩動詞同現不猜（審查 H2）
+    if (VERBS.approve.test(query) && VERBS.reject.test(query)) {
+      return { state: 'not-understood' }
+    }
     const action = VERBS.reject.test(query) ? 'reject' : 'approve'
     const q = query.toLowerCase()
-    const lesson = ctx.pendingLessons.find(
+    const hits = ctx.pendingLessons.filter(
       (l) => q.includes(l.title.toLowerCase()) || titleKeywordHit(q, l.title),
     )
+    // 多條命中不猜第一條
+    const lesson = hits.length === 1 ? hits[0] : undefined
     if (lesson) return { state: 'parsed', intent: { kind: 'lesson', lesson, action } }
     if (/经验|經驗|lesson/i.test(query)) return { state: 'not-understood' }
     // 無經驗語境的批准/駁回不猜，交回跳轉搜尋
@@ -137,6 +146,9 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
   }
 
   if (VERBS.pause.test(query) || VERBS.resume.test(query)) {
+    if (VERBS.pause.test(query) && VERBS.resume.test(query)) {
+      return { state: 'not-understood' }
+    }
     const status = VERBS.pause.test(query) ? 'DISABLED' : 'ACTIVE'
     const found = needAgent(status === 'DISABLED' ? 'pause' : 'resume', query, ctx)
     if ('result' in found) return found.result
@@ -146,11 +158,13 @@ export function parseIntent(rawQuery: string, ctx: IntentContext): IntentParseRe
   return { state: 'none' }
 }
 
-/** 標題關鍵詞命中：標題切詞後任一 ≥3 字詞出現在輸入中（經驗標題常為英文長句）。 */
+/** 標題關鍵詞命中（審查 H2 收緊）：≥2 個 ≥4 字詞命中，或單個 ≥6 字長詞命中；
+ *  the/api/for 等常見短詞不再單獨命中，避免批准錯經驗。 */
 function titleKeywordHit(queryLower: string, title: string): boolean {
-  return title
+  const words = title
     .toLowerCase()
     .split(/[^a-z0-9\u4e00-\u9fff]+/)
-    .filter((w) => w.length >= 3)
-    .some((w) => queryLower.includes(w))
+    .filter((w) => w.length >= 4)
+  const hit = words.filter((w) => queryLower.includes(w))
+  return hit.length >= 2 || hit.some((w) => w.length >= 6)
 }

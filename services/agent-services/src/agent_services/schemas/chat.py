@@ -183,6 +183,10 @@ class ChatRequest(BaseModel):
     prompt_profile: PromptProfile | None = Field(default=None, alias="promptProfile")
     history: list[ChatHistoryMessage] | None = Field(default=None, max_length=MAX_HISTORY_ITEMS)
     skills: list[SkillId] | None = Field(default=None, max_length=MAX_SKILL_IDS)
+    # #296 三态阻断集（OFF/APPROVAL）：预选与模型自选双路排除，Java 下发
+    blocked_skill_ids: list[SkillId] | None = Field(
+        default=None, alias="blockedSkillIds", max_length=MAX_SKILL_IDS
+    )
     todos: list[TodoItem] | None = Field(default=None, max_length=MAX_TODO_ITEMS)
     model_selection: ModelSelection | None = Field(default=None, alias="model")
     # 入口备援链（各自带凭证）；主用构建失败时不得顶替，仅运行期 API 错误时顺链切换

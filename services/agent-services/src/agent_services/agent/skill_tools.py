@@ -48,6 +48,8 @@ class SkillLoadCollector:
 
     loaded_ids: list[str] = field(default_factory=list)
     loaded_chars: int = 0
+    # #296 三态阻断集：load_skill 命中即拒绝，不靠 catalog 隐藏兜底
+    blocked_ids: frozenset[str] = frozenset()
 
     def record(self, skill_id: str) -> None:
         if skill_id not in self.loaded_ids:
@@ -86,6 +88,8 @@ def build_skill_toolset(
         skill that does not match the task.
         """
         sid = skill_id.strip()
+        if sid in collector.blocked_ids:
+            return f"error: skill '{sid}' is disabled for this agent and cannot be loaded."
         catalog = discover_skills(skills_dir)
         definition = catalog.get(sid)
         if definition is None:

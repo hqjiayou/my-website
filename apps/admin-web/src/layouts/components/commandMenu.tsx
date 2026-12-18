@@ -23,7 +23,7 @@ import { buildSidebarEntries } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
 
 import { COMMAND_MENU_OPEN_EVENT } from './commandMenuEvents'
-import { executeIntent, previewIntent } from './intentActions'
+import { executeIntent, previewIntent, isIrreversibleIntent } from './intentActions'
 import { parseIntent, type ParsedIntent } from './intentParser'
 
 interface CommandItem {
@@ -252,7 +252,7 @@ export function CommandMenu() {
 
   const requestExecute = () => {
     if (!intent) return
-    if (previewQuery.data?.irreversible) {
+    if (isIrreversibleIntent(intent) || previewQuery.data?.irreversible) {
       setConfirming(true)
       return
     }

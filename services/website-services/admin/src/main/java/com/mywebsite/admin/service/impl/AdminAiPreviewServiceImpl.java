@@ -183,7 +183,8 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
                 // MCP per-agent 名字过滤（Issue #192 UoW-3）：与正式对话同口径三态。
                 mcpWireNames(agentId),
                 // 可检索知识空间集（Issue #209 UoW-2）：与正式对话同口径展开。
-                knowledgeBaseIds(agentId));
+                knowledgeBaseIds(agentId))
+                .withBlockedSkillIds(blockedSkillIds(agentId));
         // 用量记账归属（Issue #140）：试聊只打单入口——点名时就是点名 id，未点名时
         // 是该模式链首（与 previewModel 回填同一口径：chainCandidates 的首元）。
         Long usageEntryId = request.modelEntryId();
@@ -512,9 +513,11 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
         try {
             List<String> parsed =
                     objectMapper.readValue(agent.getDefaultSkillIds(), new TypeReference<List<String>>() {});
+            List<String> normalized = normalizeSkills(parsed);
             List<String> skills = com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
-                    normalizeSkills(parsed), modes);
-            return skills.isEmpty() ? null : skills;
+                    normalized, modes);
+            // 全被阻断下发显式空集，不回落进程默认（审查 H1）
+            return skills.isEmpty() && !normalized.isEmpty() ? List.of() : (skills.isEmpty() ? null : skills);
         } catch (JsonProcessingException ex) {
             log.warn("agent {} has malformed default_skill_ids, preview treated as no default skills", agentId, ex);
             return null;
@@ -531,8 +534,14 @@ public class AdminAiPreviewServiceImpl implements AdminAiPreviewService {
                     new TypeReference<java.util.Map<String, String>>() {});
             return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
         } catch (JsonProcessingException ex) {
-            return java.util.Map.of();
+            // fail-closed（审查 H5）
+            throw new BusinessException(ErrorCode.EXTERNAL_DEPENDENCY_BLOCKED);
         }
+    }
+
+    private List<String> blockedSkillIds(long agentId) {
+        return com.mywebsite.agent.dto.AgentToolPermissionModes.blockedSkillIds(
+                readToolPermissionModes(adminAgentMapper.selectById(agentId)));
     }
 
     /**

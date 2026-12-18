@@ -20,7 +20,7 @@ import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
 import { AgentSelfReportSection } from './agentSelfReport'
 import { AttentionCard } from './attentionCard'
 import { fetchInboxData, INBOX_QUERY_KEY, type AttentionItem } from './inboxSources'
-import { dismissItem, loadDismissedIds, undismissItem } from './inboxStore'
+import { dismissItem, loadDismissedIds, syncDispositionsFromBackend, undismissItem } from './inboxStore'
 
 
 export function InboxPage() {
@@ -40,6 +40,10 @@ export function InboxPage() {
   const landing = useAdminPreferencesStore((st) => st.preferences.landing)
   const setPreferences = useAdminPreferencesStore((st) => st.setPreferences)
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadDismissedIds())
+  // 跨設備處置同步（審查 M1）：掛載時拉後端處置合併進本地
+  useEffect(() => {
+    void syncDispositionsFromBackend().then(() => setDismissedIds(loadDismissedIds()))
+  }, [])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [disposingId, setDisposingId] = useState<string | null>(null)
@@ -225,7 +229,7 @@ export function InboxPage() {
             <div key={i} className="h-[104px] animate-pulse rounded-v5-lg bg-v5-selected" />
           ))}
         </div>
-      ) : queue.length === 0 && !showDismissed ? (
+      ) : queue.length === 0 && !showDismissed && !(query.data?.sourceErrors.length) ? (
         <div className="rounded-v5-lg border border-v5-border bg-v5-elevated px-4 py-6 text-center">
           <p className="text-v5-section font-semibold text-v5-text">{t('allClear')}</p>
           <p className="mt-1 text-v5-sm text-v5-secondary">{t('allClearHint')}</p>

@@ -1,5 +1,7 @@
 package com.mywebsite.agent.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.mywebsite.infra.entity.AbstractAuditableEntity;
 import java.math.BigDecimal;
@@ -46,6 +48,7 @@ public class AgentEntity extends AbstractAuditableEntity {
     private String memoryMode;
 
     /** V83：工具三态权限 JSON map（#296，只存非 RUN 条目；空=全 RUN）。 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String toolPermissionModes;
 
     public String getAgentCode() {

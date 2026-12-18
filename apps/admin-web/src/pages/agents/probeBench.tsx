@@ -1,7 +1,7 @@
 /**
  * V6 探針台 v0（配置即實驗）：右欄頁籤與試聊並存。
  * v0 前端編排：逐題調預覽 SSE 跑工作副本；拒答題詞表判定、功能題關鍵詞/人工標記；
- * 探針集與上輪結果存 localStorage（G10 後端 CRUD+批量運行是正解）。
+ * 探針集與上輪結果存 localStorage 並同步後端（G10，防抖整表替換）。
  * 發布走既有 publish API；退化時確認框明示退化題；未跑探針不阻斷（單人校準）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { agentApi, aiApi, inboxApi, streamPreviewChat } from '@/api'
-import { executeIntent, previewIntent, type IntentPreview } from '@/layouts/components/intentActions'
+import { executeIntent, isIrreversibleIntent, previewIntent, type IntentPreview } from '@/layouts/components/intentActions'
 import { parseIntent, type IntentAgent, type ParsedIntent } from '@/layouts/components/intentParser'
 import {
   v5GhostButtonClass,
@@ -127,7 +127,10 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       cancelled = true
     }
   }, [agentId])
+  const nlSeqRef = useRef(0)
+  const [nlConfirming, setNlConfirming] = useState(false)
   const onNlChange = (value: string) => {
+    const seq = ++nlSeqRef.current
     setNlText(value)
     setNlPreview(null)
     if (!nlAgent || !value.trim()) {
@@ -143,14 +146,25 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
     if (result.state === 'parsed') {
       setNlIntent(result.intent)
       void previewIntent(result.intent, tLayout)
-        .then(setNlPreview)
-        .catch(() => setNlPreview(null))
+        .then((preview) => {
+          // 序號守衛：舊 preview 不覆蓋新意圖（審查 M4）
+          if (nlSeqRef.current === seq) setNlPreview(preview)
+        })
+        .catch(() => {
+          if (nlSeqRef.current === seq) setNlPreview(null)
+        })
     } else {
       setNlIntent(null)
     }
   }
   const applyNl = async () => {
     if (!nlIntent) return
+    // 不可逆意圖先確認，不繞 publish bar 守衛（審查 H1）
+    if (isIrreversibleIntent(nlIntent) && !nlConfirming) {
+      setNlConfirming(true)
+      return
+    }
+    setNlConfirming(false)
     try {
       const outcome = await executeIntent(nlIntent, tLayout)
       toast.success(outcome.summary, {
@@ -166,6 +180,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
     }
   }
 
+  const syncTimerRef = useRef<number | null>(null)
   const persist = useCallback(
     (next: StoredBench) => {
       setBench(next)
@@ -174,21 +189,26 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       } catch {
         // 存不下不擋運行
       }
-      // G10：探針集+上輪結果同步後端（失敗不阻斷本地）
-      void inboxApi
-        .replaceProbes(
-          agentId,
-          next.probes.map((probe) => ({
+      // G10 同步後端：防抖 600ms 整表替換，空題不送（審查 H3：每鍵一請求
+      // 會競態覆蓋、空題被拒後全部同步靜默失敗）
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current)
+      syncTimerRef.current = window.setTimeout(() => {
+        const syncable = next.probes.filter((probe) => probe.question.trim())
+        void inboxApi
+          .replaceProbes(
+            agentId,
+            syncable.map((probe) => ({
             id: null,
             question: probe.question,
             kind: probe.kind,
             expectContains: probe.expectContains ?? null,
             lastStatus: next.results[probe.id]?.state ?? null,
             lastAnswer: next.results[probe.id]?.answer ?? null,
-            lastRunAt: next.ranAt ? new Date(next.ranAt).toISOString() : null,
-          })),
-        )
-        .catch(() => undefined)
+              lastRunAt: next.ranAt ? new Date(next.ranAt).toISOString() : null,
+            })),
+          )
+          .catch(() => undefined)
+      }, 600)
     },
     [agentId],
   )
@@ -580,6 +600,16 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
         </div>
       </footer>
 
+      {nlConfirming && nlIntent ? (
+        <ConfirmDialog
+          title={tLayout('commandMenu.intent.confirmTitle')}
+          description={nlPreview?.line ?? nlText}
+          confirmLabel={t('studio.probe.nlApply')}
+          danger
+          onConfirm={() => void applyNl()}
+          onCancel={() => setNlConfirming(false)}
+        />
+      ) : null}
       {confirmPublish ? (
         <ConfirmDialog
           title={t('studio.probe.publishRegressTitle')}

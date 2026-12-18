@@ -312,10 +312,17 @@ async def _prepare_execution(
     """
     settings = request.app.state.settings
     skills_dir = _skills_dir(request)
+    blocked = frozenset(s.strip() for s in (body.blocked_skill_ids or []) if s and s.strip())
+    requested = (
+        [s for s in body.skills if s not in blocked] if body.skills is not None else None
+    )
+    defaults = default_skill_ids_for_request(body.skills, settings.agent_default_skills)
+    if defaults is not None:
+        defaults = [s for s in defaults if s not in blocked]
     resolution = resolve_skills(
         skills_dir=skills_dir,
-        requested_skill_ids=body.skills,
-        default_skill_ids=default_skill_ids_for_request(body.skills, settings.agent_default_skills),
+        requested_skill_ids=requested,
+        default_skill_ids=defaults,
     )
     policy = (settings.agent_skills_unknown_policy or "ignore").strip().lower()
     if policy == "reject" and resolution.has_missing:
@@ -338,7 +345,9 @@ async def _prepare_execution(
     # 模型自选 skill（Issue #195）：开关关时收集器为 None，工厂不注册两工具、
     # 组装不注入 catalog，整条链与未启用时逐字一致。
     skill_collector = (
-        SkillLoadCollector() if settings.agent_skills_self_select_enabled else None
+        SkillLoadCollector(blocked_ids=blocked)
+        if settings.agent_skills_self_select_enabled
+        else None
     )
     retrieval = _retrieval_service_or_none(request)
     tables_available = await structured_tables_available(
@@ -608,7 +617,8 @@ async def internal_chat(request: Request, body: ChatRequest) -> dict[str, object
             list_skill_catalog(_skills_dir(request)) if skill_collector is not None else None
         ),
         skills_self_select_enabled=skill_collector is not None,
-        skill_catalog_exclude_ids=tuple(skill_resolution.applied_ids),
+        skill_catalog_exclude_ids=tuple(skill_resolution.applied_ids)
+            + tuple(body.blocked_skill_ids or []),
     )
 
     if isinstance(outcome, ChatBlocked):
@@ -864,7 +874,8 @@ async def internal_chat_stream(request: Request, body: ChatRequest) -> Streaming
                 else None
             ),
             skills_self_select_enabled=skill_collector is not None,
-            skill_catalog_exclude_ids=tuple(skill_resolution.applied_ids),
+            skill_catalog_exclude_ids=tuple(skill_resolution.applied_ids)
+            + tuple(body.blocked_skill_ids or []),
             skill_load_collector=skill_collector,
             trace_source=(
                 TraceSource.ADMIN_PREVIEW if body.preview else TraceSource.PORTAL

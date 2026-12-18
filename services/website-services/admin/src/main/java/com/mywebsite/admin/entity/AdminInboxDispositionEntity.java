@@ -1,5 +1,7 @@
 package com.mywebsite.admin.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.mywebsite.infra.entity.AbstractAuditableEntity;
 import java.time.OffsetDateTime;
@@ -9,6 +11,7 @@ import java.time.OffsetDateTime;
 public class AdminInboxDispositionEntity extends AbstractAuditableEntity {
 
     private String itemKey;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private OffsetDateTime dismissedUntil;
 
     public String getItemKey() {

@@ -118,10 +118,15 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                     history,
                     toPromptProfile(bundle),
                     readTodos(conversation),
-                    // #296：OFF 关闭、APPROVAL 无批准通道不注册（不静默放行）
-                    ownSkillIds(com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
-                            bundle.defaultSkillIds(), bundle.toolPermissionModes())),
-                    live.get().toRunBundle());
+                    // #296：OFF 关闭、APPROVAL 无批准通道不注册（不静默放行）；
+                    // 全被阻断时下发显式空集，绝不回落进程默认（审查 H1）
+                    explicitSkillIds(
+                            bundle.defaultSkillIds(),
+                            com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
+                                    bundle.defaultSkillIds(), bundle.toolPermissionModes())),
+                    live.get().toRunBundle(),
+                    com.mywebsite.agent.dto.AgentToolPermissionModes.blockedSkillIds(
+                            bundle.toolPermissionModes()));
         }
         AgentEntity agent = agentMapper.selectById(agentId);
         return new ChatPreparation(
@@ -130,7 +135,9 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                 toPromptProfile(agent),
                 readTodos(conversation),
                 ownSkillIds(agent),
-                AgentRunMeta.Bundle.workingCopy());
+                AgentRunMeta.Bundle.workingCopy(),
+                com.mywebsite.agent.dto.AgentToolPermissionModes.blockedSkillIds(
+                        readToolPermissionModes(agent)));
     }
 
     @Override
@@ -632,9 +639,10 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
             // 直写 DB 的重复 id 不原样重复下发执行层。
             List<String> skills =
                     new ArrayList<>(new LinkedHashSet<>(parsed.stream().filter(Objects::nonNull).toList()));
-            skills = com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
+            List<String> runnable = com.mywebsite.agent.dto.AgentToolPermissionModes.runnableSkills(
                     skills, readToolPermissionModes(agent));
-            return skills.isEmpty() ? null : List.copyOf(skills);
+            // 原集非空但全被三态阻断：显式空集（审查 H1），不回落进程默认
+            return runnable.isEmpty() ? List.of() : List.copyOf(runnable);
         } catch (JsonProcessingException ex) {
             log.warn(
                     "agent {} has malformed default_skill_ids, treated as no default skills",
@@ -654,9 +662,19 @@ public class AgentAiConversationServiceImpl implements AgentAiConversationServic
                     raw, new TypeReference<java.util.Map<String, String>>() {});
             return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
         } catch (JsonProcessingException ex) {
-            log.warn("agent {} has malformed tool_permission_modes, treated as all RUN", agent.getId());
-            return java.util.Map.of();
+            // fail-closed（审查 H5）：权限字段损坏不得按全 RUN 放行
+            log.warn("agent {} has malformed tool_permission_modes, blocking chat", agent.getId());
+            throw new com.mywebsite.common.exception.BusinessException(
+                    com.mywebsite.common.enums.ErrorCode.EXTERNAL_DEPENDENCY_BLOCKED);
         }
+    }
+
+    /** 原集非空而过滤后为空 = 全被阻断，下发显式空集；原集为空才 null（进程默认）。 */
+    private static List<String> explicitSkillIds(List<String> original, List<String> runnable) {
+        if (original == null || original.isEmpty()) {
+            return ownSkillIds(runnable);
+        }
+        return runnable == null || runnable.isEmpty() ? List.of() : ownSkillIds(runnable);
     }
 
     private static List<String> ownSkillIds(List<String> skillIds) {

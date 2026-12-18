@@ -37,11 +37,15 @@ public final class AgentToolPermissionModes {
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(e -> {
                     String mode = e.getValue().trim().toUpperCase(Locale.ROOT);
-                    if (ALL.contains(mode) && !RUN.equals(mode)) {
+                    // fail-closed：非法模式值按 OFF 处理，绝不静默变 RUN
+                    if (!ALL.contains(mode)) {
+                        out.put(e.getKey().trim(), OFF);
+                    } else if (!RUN.equals(mode)) {
                         out.put(e.getKey().trim(), mode);
                     }
                 });
-        return Map.copyOf(out);
+        // 保序不可变：Map.copyOf 迭代序随机，会让 bundle hash 不可复现（审查 H3）
+        return java.util.Collections.unmodifiableMap(out);
     }
 
     public static String modeOf(Map<String, String> modes, String skillId) {
@@ -50,6 +54,18 @@ public final class AgentToolPermissionModes {
         }
         String mode = modes.get(skillId);
         return mode != null && ALL.contains(mode) ? mode : RUN;
+    }
+
+    /** 被三态阻断的技能 id（OFF/APPROVAL）：下发执行层从自选 catalog 排除。 */
+    public static List<String> blockedSkillIds(Map<String, String> modes) {
+        if (modes == null || modes.isEmpty()) {
+            return List.of();
+        }
+        return modes.entrySet().stream()
+                .filter(e -> !RUN.equals(modeOf(modes, e.getKey())))
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
     }
 
     /** 运行时可注册技能：只留 RUN（OFF 关闭、APPROVAL 无批准通道不放行）。 */

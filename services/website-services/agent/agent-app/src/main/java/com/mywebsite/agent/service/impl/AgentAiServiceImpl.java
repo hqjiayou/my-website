@@ -552,7 +552,8 @@ public class AgentAiServiceImpl implements AgentAiService {
                 null,
                 experienceLessons == null || experienceLessons.isEmpty() ? null : experienceLessons,
                 mcpServerNames,
-                knowledgeBaseIds(agentId));
+                knowledgeBaseIds(agentId))
+                .withBlockedSkillIds(preparation.blockedSkills());
         return new BuiltChatRequest(request, links);
     }
 

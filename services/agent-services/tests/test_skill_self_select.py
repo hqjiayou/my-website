@@ -160,6 +160,18 @@ def test_load_skill_preselected_is_not_reloaded(tmp_path: Path) -> None:
     assert collector.loaded_ids == []
 
 
+def test_load_skill_blocked_id_is_rejected(tmp_path: Path) -> None:
+    # #296 三态阻断：自选路不得加载 OFF/APPROVAL 技能
+    _write_skill(tmp_path, "alpha", "Alpha instructions.")
+    clear_skills_cache()
+    collector = SkillLoadCollector(blocked_ids=frozenset({"alpha"}))
+    toolset = build_skill_toolset(str(tmp_path), collector=collector)
+    text = _tool(toolset, "load_skill")("alpha")
+    assert text.startswith("error:")
+    assert "disabled" in text
+    assert collector.loaded_ids == []
+
+
 def test_load_skill_unknown_id_returns_error_not_raise(tmp_path: Path) -> None:
     _write_skill(tmp_path, "alpha", "Alpha instructions.")
     clear_skills_cache()

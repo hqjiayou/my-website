@@ -15,7 +15,7 @@
 | S1 身份样张+外壳 | AgentSpine/AgentPulse（12 环 OKLCH 身份色、状态覆写、reduced-motion）；Agent 列表书脊+脉搏+自述行；侧栏「需要你」入口+徽标（P0+P1） | ✅ 本批 |
 | S2 值班台核心 | 收件箱 v0（失败运行 P0 扇出 / 经验待审 P1 / 评测退化 P2，键盘流 J/K/A/R/X/Enter、undo、部分失败、60s 轮询）；自述 v0（模板引擎+证据链）；落点偏好 landing（默认 inbox，可切回 agents） | ✅ 本批 |
 | S2 | 意图命令层 v1（白名单：改 temperature/暂停恢复/发布/批准驳回经验/查失败运行/重新嵌入/切链预设+跳转；diff 预览+undo+不可逆确认+审计 localStorage+顶栏 P0 红点） | ✅ 本批 |
-| S2 | 探针台 v0（右栏探针/試聊頁籤默認探針、逐題預覽 SSE、拒答詞表判定+人工標記、退化對照、publish bar 退化確認；探針集 localStorage，G10 後端正解） | ✅ 本批 |
+| S2 | 探针台 v0（右栏探针/試聊頁籤默認試聊（b651fd90）、逐題預覽 SSE、拒答詞表判定+人工標記、退化對照、publish bar 退化確認；探針集 localStorage，G10 後端正解） | ✅ 本批 |
 | S2/S3 | 状态感知导航完整版（Agent 置顶区+自述截断+顶栏 P0 红点） | ✅ |
 | S2/S3 | 分面契约 #295 全链（后端四参+前端 chip 由契约生成，backend=ready） | ✅ 3e75950b |
 | S2/S3 | 信任梯度 #296 全链（V83 tool_permission_modes 三态、bundle 携带、运行时不静默放行、技能 chip 三段切换） | ✅ 193f76da |
@@ -25,9 +25,9 @@
 | S4 | 纸/墨 OKLCH 全色迁移+身份色相断言+灯下模式 v0（意图面板触发） | ✅ ebe0e5ac |
 | S4 | 颜色主权 chroma lint（chrome 色度为 0 进 design check）+ 双体字 serif token 落自述面 | ✅ 0354582f |
 | S3 工作台深水 | 回放 scrubber+快照（摘录版）；durationMs 分布统计决定介入做不做；墨线图用量页+异常卡 | ⏳ |
-| S4 全站对齐 | Design API CLI（tokens/archetype/scaffold/check 四命令，check 并入 test:design CI 硬门）+ registry 30 路由登记（逃生口 15 带 reason）+ rules.json | ✅ 本批 |
+| S4 全站对齐 | Design API CLI（tokens/archetype/scaffold/check 四命令，check 并入 test:design CI 硬门）+ registry 26 路由登记（逃生口 11 带 reason，D2 下架後）+ rules.json | ✅ 本批 |
 | S4 全站对齐 | 保留微调 14 页逐页对齐；页面 schema+渲染器首批；灯下其余三触发点 | ⏳ |
-| S5 收官 | 占位页下架 D2（analytics/params/system/developer，菜单 V76 已退役）+ /ai/prompts 合并重定向 | ✅ 31a15dcc |
+| S5 收官 | 占位页下架 D2（analytics/params/system/developer，菜单 V76 已退役）；/ai/prompts 合并試做後撤回（存量對比度測試承重，071a82f7） | ✅ 31a15dcc |
 | S5 收官 | 证据矩阵生成；双端 tokens（portal 去留未定）；旧别名删除 | ⏳ |
 
 ## 后端缺口（deep1 G1–G14 摘要）
@@ -39,7 +39,7 @@ L 级全部设前置门槛（如介入先看 durationMs P90<10s 则只做回放�
 ## 待 kou 裁决（deep3 D1–D10，未决前不擅自执行破坏性项）
 
 - D1 三条系统法则整体接受（已按接受推进 S0–S2 首批）
-- D2 占位页删除/合并（系统设置/参数/开发者删、数据分析并用量）——**未执行，等裁决**
+- D2 占位页删除——**已执行**（31a15dcc，四頁下架；数据分析未并用量）
 - D3 落点改收件箱（已实施，可切回；两周使用证伪）
 - D4 Agent 列表行高 48 vs 卡片模式（现行：自述行自然撑高，待样张判断）
 - D5 身份色哈希+手动改色 12 环（哈希已实施，手动改色待后端偏好字段）
@@ -56,3 +56,7 @@ L 级全部设前置门槛（如介入先看 durationMs P90<10s 则只做回放�
 - S1+S2 首批：mock e2e `24-v6-inbox` 4/4（落点/键盘批准/徽标清零、P0 卡+X 忽略+undo、
   P2 退化卡不入徽标、列表书脊/脉搏/自述行）；全量 mock e2e 回归见提交记录。
 - 教训沿用 V5：本地全绿不算完成，push 后 CI 绿才算；visual 基线因列表行变化需以 CI 快照再生。
+
+## 2026-12-18 獨立深查與修復批
+
+kou 不信任自報，派 3 子 agent 深查（前端/後端/證據）。結論：骨架真、CI 綠真，但 #296 安全宣稱三條繞過（全 OFF 回落進程默認、自選繞過、hash 不穩定）、處置表唯一鍵衝突、不可逆繞確認框、探針同步靜默丟數據等實錘。修復批：blockedSkillIds 下發執行層雙路排除＋顯式空集＋fail-closed＋normalize 保序/codec 排序＋V86 部分唯一索引與觸發器＋FieldStrategy.ALWAYS＋前端 H1–H3/M1–M3＋後端單測。合 dev 前 dispatch backend-ci。

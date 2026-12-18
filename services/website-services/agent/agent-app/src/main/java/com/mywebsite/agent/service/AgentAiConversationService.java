@@ -129,7 +129,8 @@ public interface AgentAiConversationService {
             AgentPromptProfile promptProfile,
             List<AgentTodoItem> todos,
             List<String> defaultSkills,
-            AgentRunMeta.Bundle bundle) {
+            AgentRunMeta.Bundle bundle,
+            List<String> blockedSkills) {
 
         /** 兼容尚无归属信息的构造点（bundle 缺省 null = 不并入）。 */
         public ChatPreparation(
@@ -138,7 +139,17 @@ public interface AgentAiConversationService {
                 AgentPromptProfile promptProfile,
                 List<AgentTodoItem> todos,
                 List<String> defaultSkills) {
-            this(conversation, history, promptProfile, todos, defaultSkills, null);
+            this(conversation, history, promptProfile, todos, defaultSkills, null, null);
+        }
+
+        public ChatPreparation(
+                AgentAiConversationEntity conversation,
+                List<AgentChatHistoryMessage> history,
+                AgentPromptProfile promptProfile,
+                List<AgentTodoItem> todos,
+                List<String> defaultSkills,
+                AgentRunMeta.Bundle bundle) {
+            this(conversation, history, promptProfile, todos, defaultSkills, bundle, null);
         }
     }
 }

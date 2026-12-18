@@ -50,7 +50,58 @@ public record AgentChatRequest(
         // 本 agent 可检索的知识空间 id 集（Issue #209 UoW-2）：创建的空间∪订阅的
         // 空间，字符串化 id。向量分区键已改 base，执行层据此跨空间检索；
         // null＝不带（无空间或展开失败降级），NON_NULL 下报文与旧版一致。
-        List<String> knowledgeBaseIds) {
+        List<String> knowledgeBaseIds,
+        // #296 三态阻断集（OFF/APPROVAL）：执行层从预选与自选 catalog 双路排除；
+        // 无阻断时传 null，NON_NULL 下报文与旧版一致。
+        List<String> blockedSkillIds) {
+
+    public AgentChatRequest withBlockedSkillIds(List<String> blocked) {
+        return new AgentChatRequest(
+                agentId, message, locale, conversationId, promptProfile, history, skills, todos,
+                model, businessApiBaseUrl, knowledgeContext, attachments, memories, memoryEnabled,
+                fallbackModels, documents, embeddingSpec, embeddingApiKey, embeddingBaseUrl,
+                embeddingClasses, timezone, latitude, longitude, accuracyMeters, preview,
+                experienceLessons, mcpServerNames, knowledgeBaseIds,
+                blocked == null || blocked.isEmpty() ? null : blocked);
+    }
+
+    /** 兼容不带 blockedSkillIds 的构造点（#296 前）。 */
+    public AgentChatRequest(
+            String agentId,
+            String message,
+            String locale,
+            String conversationId,
+            AgentPromptProfile promptProfile,
+            List<AgentChatHistoryMessage> history,
+            List<String> skills,
+            List<AgentTodoItem> todos,
+            AgentModelSelection model,
+            String businessApiBaseUrl,
+            List<String> knowledgeContext,
+            List<AgentAttachmentDto> attachments,
+            List<String> memories,
+            Boolean memoryEnabled,
+            List<AgentModelSelection> fallbackModels,
+            List<AgentDocumentContext> documents,
+            String embeddingSpec,
+            String embeddingApiKey,
+            String embeddingBaseUrl,
+            List<AgentEmbeddingClass> embeddingClasses,
+            String timezone,
+            Double latitude,
+            Double longitude,
+            Double accuracyMeters,
+            Boolean preview,
+            List<AgentExperienceLessonItem> experienceLessons,
+            List<String> mcpServerNames,
+            List<String> knowledgeBaseIds) {
+        this(
+                agentId, message, locale, conversationId, promptProfile, history, skills, todos,
+                model, businessApiBaseUrl, knowledgeContext, attachments, memories, memoryEnabled,
+                fallbackModels, documents, embeddingSpec, embeddingApiKey, embeddingBaseUrl,
+                embeddingClasses, timezone, latitude, longitude, accuracyMeters, preview,
+                experienceLessons, mcpServerNames, knowledgeBaseIds, null);
+    }
 
     /** 兼容不带 timezone 的构造点。缺省时执行层回退 UTC。 */
     public AgentChatRequest(
@@ -95,6 +146,7 @@ public record AgentChatRequest(
                 embeddingApiKey,
                 embeddingBaseUrl,
                 embeddingClasses,
+                null,
                 null,
                 null,
                 null,

@@ -21,6 +21,7 @@ import { getUnsavedDirtySnapshot, subscribeUnsavedDirty } from '@/hooks/unsavedD
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/constants'
 import { cn } from '@/lib/cn'
 import { fetchInboxData, INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
+import { loadDismissedIds } from '@/pages/inbox/inboxStore'
 import { resolveNavTitleKey } from '@/router/navigation'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAdminPreferencesStore } from '@/stores/adminPreferencesStore'
@@ -46,7 +47,9 @@ export function Header() {
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
-  const hasP0 = (inboxQuery.data?.items ?? []).some((i) => i.severity === 'P0')
+  const hasP0 = (inboxQuery.data?.items ?? []).some(
+    (i) => i.severity === 'P0' && !loadDismissedIds().has(i.id),
+  )
 
   // 静态 nav（工作区子页等）优先；其余能从后端菜单派生的标题不再双维护
   const titleKey = resolveNavTitleKey(location.pathname)

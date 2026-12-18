@@ -325,8 +325,8 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
                     objectMapper.readValue(raw, new TypeReference<java.util.Map<String, String>>() {});
             return com.mywebsite.agent.dto.AgentToolPermissionModes.normalize(parsed);
         } catch (JsonProcessingException ex) {
-            log.warn("tool_permission_modes JSON 损坏，按全 RUN 处理: {}", ex.getMessage());
-            return java.util.Map.of();
+            log.warn("tool_permission_modes JSON 损坏，拒绝发布/恢复（fail-closed）: {}", ex.getMessage());
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
         }
     }
 
