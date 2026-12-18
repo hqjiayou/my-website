@@ -148,7 +148,7 @@ export async function fetchInboxData(): Promise<InboxData> {
 
   // 失败运行 + Agent 事实：后端聚合优先（G1），失败降级前端扇出（partial failure）
   const facts: AgentFacts[] = []
-  let backendOk = false
+  let backendOk: boolean
   try {
     const attention = await inboxApi.attention()
     backendOk = true
