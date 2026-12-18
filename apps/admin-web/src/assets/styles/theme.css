@@ -209,8 +209,8 @@
   --v5-bg-hover: rgb(255 255 255 / 0.05);
   --v5-bg-selected: rgb(255 255 255 / 0.08);
   --v5-text: rgb(230 230 231);
-  --v5-text-secondary: rgb(230 230 231 / 0.62);
-  --v5-text-tertiary: rgb(230 230 231 / 0.45);
+  --v5-text-secondary: rgb(230 230 231 / 0.70);
+  --v5-text-tertiary: rgb(230 230 231 / 0.58); /* WCAG AA ≥4.5:1 on #0F1011 / #1A1B1E / #2C2D30 */
   --v5-text-disabled: rgb(230 230 231 / 0.3);
   --v5-border: rgb(255 255 255 / 0.08);
   --v5-border-strong: rgb(255 255 255 / 0.12);
@@ -881,6 +881,10 @@ html[data-density='compact'] {
 
 .admin-data-table tbody tr:last-child td {
   border-bottom: 1px solid rgb(237 237 240);
+}
+
+.dark .admin-data-table tbody tr:last-child td {
+  border-bottom-color: rgb(var(--border));
 }
 
 .admin-data-table tbody tr:hover {

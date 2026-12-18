@@ -413,7 +413,11 @@ export function MenuTreePage() {
           {
             id: 'code',
             header: t('labels.code'),
-            cell: (item) => <span className="font-mono text-v5-sm whitespace-nowrap text-v5-secondary">{item.code}</span>,
+            cell: (item) => (
+              <span className="block truncate font-mono text-v5-sm text-v5-secondary" title={item.code}>
+                {item.code}
+              </span>
+            ),
           },
           { id: 'path', header: t('labels.path'), cell: (item) => item.path || '—' },
           { id: 'sort', header: t('labels.sort'), mobile: 'hidden', cell: (item) => <span className="tabular-nums">{item.sort}</span> },

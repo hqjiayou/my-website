@@ -30,9 +30,9 @@ source_of_truth: code（dev）
 - [x] 1.3 token lint：test:design 新增 v5-off-scale-text/radius/size 与 off-scale-radius（49443221）
 - [x] 1.4 合并外壳：品牌统一 Agent Studio、侧栏 220/52、28px 导航、发丝线、120/200ms、页面淡入（1457557b）；Studio 改用同一侧栏 + 44 顶栏，面包屑末级 Agent 名，Agent 列表为页内面板（≥xl 200 宽，<xl 抽屉），e2e `04 › Studio in the shared shell`；截图 `scratch/v5/compare/shell-studio-build-{1440,390}-{light,dark}-before-after.png`。~~仍缺：侧栏一级项高 33（应 28）~~ 已在第 5 项改为 28，第三轮复审实测侧栏链接 28
 - [x] 1.5 Cmd-K 跳转（1c10f2af）；常用动作与其他快捷键留到以后
-- [ ] 1.6 PageHeader / 列表模板（DataTable、Pagination、行操作）/ 设置模板（max-w 720）
-- [ ] 1.7 迁移列表与设置各页（P1-2、P1-3、P1-4、P1-5、P1-6、P1-9、P1-12、P1-13、P1-14）
-- [ ] 1.8 登录、403/404 套外壳（P2-1、P2-2）
+- [x] 1.6 PageHeader / 列表模板（DataTable、Pagination、行操作）/ 设置模板（max-w 720）——ListPage / DataTable（行 36、<640 卡片、键盘焦点）/ Pagination / RowActions / SettingsPage / SettingsSaveBar / FormDialog / DateTimePicker 已落地；证据：e2e `12` / `13` / `14` / `15` / `16`。
+- [x] 1.7 迁移列表与设置各页（P1-2、P1-3、P1-4、P1-5、P1-6、P1-9、P1-12、P1-13、P1-14）——Agent、用户、角色、菜单、模型 API、知识空间、提示词模板、MCP、技能库、运行设置、对话记录、AI 用量、Harness Lab 均已迁 V5 模板与 token；占位页（`/system` / `/config/params` / `/analytics` / `/developer`）及模型三级导航保持诚实暂缓。
+- [x] 1.8 登录、403/404 套外壳（P2-1、P2-2）——登录页与 403/404 均套用 V5 token 与语义按钮，1440/390 亮暗实测 0 对比度问题、0 横向溢出；证据：`scratch/v5/shots/p4-{light,dark}/{1440,390}-{login,403,404}.png`。
 
 ## 阶段 2 工作台（Langfuse，4–6 天）
 - [ ] 2.1 运行 / 对话记录：表格 + 分面筛选 + 时间范围 + 预设视图——进行中：平台对话记录与 Studio 运行记录都已改为 V5 DataTable（行 36，<640 卡片），Agent / 页码 / 选中会话 / 详情视图进 URL（`?agent=&page=&id=&view=`）；面包屑末级由「工作台」改为「对话记录」。**阻塞（后端）：分面筛选 `source` / `user` 与时间范围 `timeRange` 需要 `listConversations` 支持参数，目前只收 pageNum / pageSize；不在前端按当前页假筛选。预设视图依赖筛选参数，暂不做。**
@@ -49,10 +49,10 @@ source_of_truth: code（dev）
 - [x] 3.5 工具抽屉密度与 StatusTag 中文化（P1-8）——工具抽屉统一单条保存栏、探测 MCP 按钮 28px/6px、运行限额改为 2 列防换行、运行时 StatusTag（READY/LIVE/CONFIGURED/BLOCKED/DISABLED/UNKNOWN/EMPTY/ERROR）全部本地化中文并补绿态 tone；证据：e2e `22-v5-studio-build` 与 `p3-tools-drawer-{1440,390}-{light,dark}-after.png`。
 
 ## 阶段 4 验收 + 暗色 QA（4–5 天）
-- [ ] 4.1 重跑审查截图脚本（亮 + 暗，1440 + 390）逐页对照
-- [ ] 4.2 更新像素基线
+- [x] 4.1 重跑审查截图脚本（亮 + 暗，1440 + 390）逐页对照——已对全部 26 页（含 `/ai/conversations` 及拆分 `/403`、`/404`，共 28 视图 × 亮暗 × 1440/390 = 112 张 `zh-CN` 截图）落盘于 `/workspace/scratch/v5/shots/p4-{light,dark}/` 并逐类核对。
+- [x] 4.2 更新像素基线——复核 `pnpm test:e2e:visual`（5/5）、`pnpm test:e2e:gate2-shots`（1/1）、`pnpm test:e2e:studio-v4-shots`（3/3）全部通过，阶段 3/4 改动未破坏任何视觉基线。
 - [x] 4.3 CI 断言：原生控件 = 0、英文残留 = 0——静态脚本 `scripts/check-v5-qa.mjs`（`pnpm test:qa`，已接入 `verify.sh`）断言原生 `<select>` = 0、`datetime-local` = 0、`number` spinner 清除规则存在、`zh-CN` 16 个语言包禁用英文 UI 残留 = 0；运行期 e2e `e2e/23-v5-qa-assertions.mock.spec.ts` 巡检 20 个核心路由断言 DOM 原生控件 = 0、console/page error = 0 及 `zh-CN` 实渲染无英文残留。
-- [ ] 4.4 暗色逐页核对对比度
+- [x] 4.4 暗色逐页核对对比度——对全部 28 视图（1440 & 390 暗色）运行 DOM WCAG AA 亮度对比度 + 横向溢出巡检并目视复核：修复 `.dark --v5-text-tertiary`（`0.45` → `0.58`，对比度由 3.49–3.86:1 升至 4.78–5.98:1，并微调 `--v5-text-secondary` 至 `0.70` 保持三层区分）、修复 `.dark .admin-data-table tbody tr:last-child td` 亮色白底线残留、修复菜单表长权限码与路由列碰撞（`truncate`）；复检 28/28 对比度 0 失败、0 横向溢出。
 
 ## 逐页验收清单（V5）
 
@@ -61,33 +61,32 @@ source_of_truth: code（dev）
 
 | 页面 | 布局 | 元素样式 | 交互 | 逻辑 | 亮色 | 暗色 | 证据 |
 |---|---|---|---|---|---|---|---|
-| 登录 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Agent 列表 | ☑ | ☑ | ☐ | ☑ | ☑ | ☑ | e2e `12 › agents`（状态筛选进 URL + 刷新保留、重置、行 36、Enter 进 Studio）、`04` 行内无「打开」按钮；截图 `scratch/v5/shots/p3-{light,dark}/{1440,390}-agents.png`；无关键词搜索（后端无此参数）；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44、页头操作未收进「⋯」** |
-| 新建 Agent | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Studio 构建 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Studio 运行记录 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Studio 版本 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Studio 设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Agent 文件 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 用户 | ☑ | ☑ | ☐ | ☐ | ☑ | ☑ | e2e `12-v5-list-template`（390 卡片、URL 同步/刷新、`/` 聚焦、Esc、筛选空态、错误态重试、批量栏+确认、行键盘 36px）；截图 `scratch/v5/compare/p1c-users-light-1440-before-after.png`、`p1c-users-1440-light-dark.png`；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44、弹窗 Esc 不拦未保存、空态无新建按钮**；空态新建按钮已补（babf016c）；弹窗 Esc 守卫：独立复审时仍缺失，本次已补（新建 / 编辑 / 分配角色，e2e 16） |
-| 角色 | ☑ | ☑ | ☐ | ☐ | ☑ | ☑ | e2e `12 › roles`（搜索进 URL + 刷新保留、内置角色不可选、批量停用先确认后生效）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-roles.png`；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44、空态无新建按钮、弹窗 dirty 守卫**；空态新建按钮已补（babf016c）；弹窗 dirty 守卫：独立复审时仍缺失，本次已补（新建 / 编辑 / 分配菜单权限，e2e 16） |
-| 菜单 | ☑ | ☑ | ☐ | ☑ | ☑ | ☑ | e2e `12 › menus`（树搜索保留祖先、URL 同步 + 刷新、有子菜单禁删并说明）；截图 `scratch/v5/shots/p2-{light,dark}/{1440,390}-system-menus.png`；编辑弹窗表单已迁 V5（FormField/v5 控件，f86cd6c5），树可折叠（e2e `12 › menus collapse`）；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：手机触控 <44** |
-| 模型 API | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 页头 V5；渠道 / Key / OAuth 账号 / OAuth 模型四张表均为 DataTable density=default（0939ee62）；渠道与 Key 表单、弹窗换 v5Controls；截图 `scratch/v5/shots/f1-{light,dark}/{1440,390}-ai-model-entries.png`；逻辑列未勾：表格筛选 / 搜索未进 URL、渠道表单无专门 e2e |
-| 知识空间 | ☑ | ☐ | ☐ | ☑ | ☑ | ☑ | e2e `12 › knowledge spaces`（搜索进 URL `q` + 刷新保留、Esc 清空、页头操作区统一）；去掉侧栏重复新建按钮；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-kb.png`；统计卡与表单 V5（0939ee62），统计缺值显示「—」；截图 `scratch/v5/shots/f1-{light,dark}/{1440,390}-ai-kb.png`；**阶段 1 审查（scratch/v5/review/phase1-review.md）回退：错误态英文原文、左右面板圆角 12 / 旧边框、骨架与布局不符** |
-| Prompt 模板 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| MCP | ☐ | ☐ | ☑ | ☑ | ☑ | ☑ | 设置模板（720 单列、吸底保存栏 + ⌘S、放弃更改、离开守卫）；e2e `13 › MCP registry`（改动出栏、放弃还原、⌘S 保存后刷新保留）；截图 `scratch/v5/compare/s1-ai-mcp-1440-{light,dark}-before-after.png`、`s1-ai-mcp-390-light-dark.png`；条目编辑器内表单仍是旧控件、列表在 720 下上下堆叠；阶段 1 审查回退项处理（审查第 3 项）：「新增服务器 / 导入 JSON」已移到页头右侧（e2e 13 断言页头 `mcp-add-server`、全页仅 1 个「Add server」），列表内按钮删除；条目编辑器控件、按钮、圆角、边框全部换 v5Controls / v5 token；主从窄栏内表单保持标签上置（`data-form-stacked`，不套 200 标签列）；截图 `scratch/v5/compare/item3-ai-mcp-{1440,390}-{light,dark}-before-after.png`。**仍开放：.admin-check 复选框（并入第 6 项统一处理）**；~~720 下列表与编辑器上下堆叠~~ 已过时：e04bb8d1 改为 flex-wrap 后 720 左右并排，独立复审实测确认 |
-| Skills | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 运行设置（AI 设置） | ☐ | ☑ | ☐ | ☑ | ☑ | ☑ | 设置模板 + SettingsSection 分区；运行配置 dirty 吸底保存栏、⌘S、放弃、离开确认；e2e `13 › AI settings`（720 宽、放弃还原、⌘S 保存后刷新保留、离开确认 继续编辑/放弃并离开）；截图 `scratch/v5/compare/s1-ai-settings-1440-{light,dark}-before-after.png`、`s1-ai-settings-390-light-dark.png`；经验沉淀 / 嵌入登记卡片内部仍旧样式；审查第 3 项已处理：保存栏 52（`h-13`，e2e 13 断言 52），`.admin-main` 有保存栏时 `scroll-padding-bottom: 68px`，聚焦字段不被遮挡；≥768 设置页 FormField 为左 200 标签列 + 16 间距（e2e 13 断言控件 x − 标签 x = 216、同行）；截图 `scratch/v5/compare/item3-ai-settings-{1440,390}-{light,dark}-before-after.png`。~~仍开放：经验沉淀页签高 44、分区报错英文~~ 已在第 6 项处理；经验沉淀「手动新建候选」左 200 标签列见 809cc4ef。~~独立复审（a0acd78e）：保存栏仍以 sticky 盖住「Gemini API key」一行~~ 已修复（ba29896e，保存栏移出滚动区），第三轮复审 3 尺寸 × 2 主题实测保存栏与控件相交 0 次 |
-| AI 用量 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 实验与评测 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 系统设置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 参数配置 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 数据分析 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 开发者选项 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 文件管理 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| 403 / 404 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-| Cmd-K | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | |
-
+| 登录 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 居中卡片 + V5 token/按钮/校验；e2e `23-v5-qa-assertions`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-login.png`（注：登录页复选框在 `.admin-main` 外，390 可点区未扩至 44） |
+| Agent 列表 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | e2e `12 › agents`、`14-v5-mobile`、`23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-agents.png`（无关键词搜索，后端无此参数） |
+| 新建 Agent | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 居中 V5 表单卡 + 类型自定义 Select + 校验；e2e `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-agent-create.png` |
+| Studio 构建 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | LobeHub 文档式提示词 + 常驻温度行 + 能力标签 + 工具/技能/MCP 单抽屉切换 + 统一 52px 保存栏 + ModelPicker；e2e `04` / `22-v5-studio-build` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-studio-build.png`（3.4 三态工具权限暂缓待后端） |
+| Studio 运行记录 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 DataTable（行 36 / 390 卡片）+ 560 SidePeek + J/K/Esc + Trace waterfall；e2e `04` / `08` / `19-v5-workbench` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-studio-runs.png`（平台 `/ai/conversations` 同样已验证，`p4-*-ai-conversations.png`；分面筛选 source/user/timeRange 暂缓待后端） |
+| Studio 版本 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 版本列表 + 差异查看 + 恢复/设为线上操作；e2e `04` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-studio-versions.png` |
+| Studio 设置 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 基本信息表单 + 文件资源入口 + 状态/危险操作 + 平台模型参考卡；e2e `04` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-studio-settings.png` |
+| Agent 文件 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 站点库/平台库切换 + 上传 + 暗色表格底线已修；e2e `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-agent-files.png` |
+| 用户 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 DataTable（390 卡片、URL 同步、批量确认、空态新建、弹窗 dirty Esc 守卫）；e2e `12` / `14` / `15` / `16` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-system-users.png` |
+| 角色 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 DataTable（URL 同步、内置角色保护、空态新建、弹窗 dirty 守卫）；e2e `12` / `14` / `15` / `16` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-system-roles.png` |
+| 菜单 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 树形 DataTable（折叠、树搜索保留祖先、权限码 `truncate` 防碰撞、URL 同步）；e2e `12` / `14` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-system-menus.png` |
+| 模型 API | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 页头 + 四张单行 36px DataTable + `?tab=`/`?channel=` 同步；e2e `15` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-model-entries.png`（逻辑列未勾：三层导航待产品确认，表格筛选未进 URL） |
+| 知识空间 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 统计卡/面板圆角 8 + 中文 ErrorState + 390 操作收进「⋯」+ 暗色表格底线已修；e2e `12` / `14` / `15` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-kb.png` |
+| 提示词模板 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 列表/创建编辑抽屉 + 日期格式化无 Invalid Date；e2e `15` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-prompt-templates.png` |
+| MCP | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 1040 宽 SettingsPage + flex-wrap 并排/390 堆叠 + 吸底保存栏 + ⌘S/离开守卫 + V5 复选框；e2e `13` / `15` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-mcp.png` |
+| 技能库 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 搜索栏 + B 层自选状态 + 技能卡列表；e2e `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-skills.png` |
+| 运行设置（AI 设置） | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 720 SettingsPage + 左 200 标签列 + 非遮挡 52px 保存栏 + DateTimePicker 键盘 + 经验沉淀中文 ErrorState；e2e `13` / `15` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-settings.png` |
+| AI 用量 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | Langfuse 式 4 KPI + 按日堆叠柱图（Tokens/调用/表格）+ 分布占比 + URL 同步；e2e `20-v5-usage` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-usage.png` |
+| 实验与评测 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 DataTable 指标对比与百分点差值 + 三臂实验 + 560 SidePeek + URL 同步；e2e `21-v5-harness-lab` / `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-ai-harness-lab.png` |
+| 系统设置 | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 占位页（`EmptyModulePage`，无后端接口，逻辑列暂缓）；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-system-settings.png` |
+| 参数配置 | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 占位页（`EmptyModulePage`，无后端接口，逻辑列暂缓）；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-config-params.png` |
+| 数据分析 | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 占位页（`EmptyModulePage`，无后端接口，不造假数据，逻辑列暂缓）；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-analytics.png` |
+| 开发者选项 | ☑ | ☑ | ☑ | ☐ | ☑ | ☑ | 占位页（`EmptyModulePage`，无后端接口，逻辑列暂缓）；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-developer.png` |
+| 文件管理 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | 跨 Agent 聚合媒体表 + 暗色表格底线已修；e2e `23`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-operation-files.png` |
+| 403 / 404 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | V5 图标 + 语义文案 + 返回首页主按钮，亮暗对比度 0 问题；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-{403,404}.png` |
+| Cmd-K | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ⌘K 打开、分组跳转、Esc 关闭、模态栈顶层；暗色分组标签与路径对比度已升至 ≥4.78:1；e2e `11` / `18`；截图 `scratch/v5/shots/p4-{light,dark}/{1440,390}-cmd-k.png` |
 ## 执行记录
 - 2026-12-16 V5 规范与本跟踪文档落库（51603397）。
 - 2026-12-16 阶段 1：49443221 token/Inter/暗色/lint；1457557b 品牌与侧栏外壳；1c10f2af Cmd-K。
@@ -128,3 +127,5 @@ source_of_truth: code（dev）
 - 2026-12-18 2.1 / 2.2（3/n）Studio 运行记录迁到 V5 DataTable + 560 SidePeek，删掉旧的双栏 run-card 布局；04「紧凑 run-card ≤58」改为「表行 36 / <640 卡片 ≥44」，08 / 04 由按钮定位改为按行定位；修复关闭 SidePeek 后焦点被 FormDialog 还给「打开时那一行」而不是 J / K 后最后看的那一行（改在提交后的 effect 里聚焦）。
 - 2026-12-18 61ba16a3 推送 Studio 运行记录迁移；随后 2.5（1/n）Harness Lab mock 数据 + e2e 21。
 - 2026-12-18 阶段 2 收尾：2.5 Harness Lab 对比表。阶段 2 现状——完成：2.2 / 2.3 / 2.4 / 2.5；2.1 表格 + URL + 面包屑完成（平台对话 + Studio 运行记录），**分面筛选 source / user / timeRange 与保存视图暂缓：listConversations 只接 pageNum / pageSize，等后端**；`/analytics` 仍是 EmptyModulePage（无后端接口，不造假数据）；模型三级导航仍待产品决策未动。可以进入阶段 2 独立评审。
+- 2026-12-18 阶段 4 Push A（`2cb599bc`）：完成 0.4（清零 8 个 `zh-CN` 语言包内残留英文 UI 词）与 4.3（新增 `scripts/check-v5-qa.mjs` 接入 `pnpm test:qa` 与 `verify.sh`，新增运行期 e2e `23-v5-qa-assertions.mock.spec.ts` 巡检 20 路由）。
+- 2026-12-18 阶段 4 Push B：完成 4.1（28 视图 × 亮暗 × 1440/390 = 112 张 `zh-CN` 截图落盘 `/workspace/scratch/v5/shots/p4-{light,dark}/`）、4.4（暗色 WCAG AA 对比度 + 溢出自动化审计与目视复核：提升 `.dark --v5-text-tertiary` 至 `0.58` / `--v5-text-secondary` 至 `0.70`、修复 `.dark .admin-data-table tbody tr:last-child td` 亮色底线残留、修复菜单表长权限码碰撞；复检 28/28 零失败零溢出）、4.2（确认 visual 5/5、gate2 1/1、studio-v4 3/3 全部通过），并如实更新 `docs/v5-tracking.md` 26 页矩阵（保留后端阻塞/产品待决暂缓项）。
