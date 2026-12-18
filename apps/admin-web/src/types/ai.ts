@@ -656,6 +656,8 @@ export interface AiAgentRuntimeSnapshot {
   knowledgeBaseIds: number[]
   /** V4 BE-2c：记忆策略；旧后端 / 旧快照可能缺省，按 ON 处理。 */
   memoryMode?: AiAgentMemoryMode
+  /** #296：工具三态（只含非 RUN 条目）；旧后端 / 旧快照可能缺省，按空表（全 RUN）处理。 */
+  toolPermissionModes?: Record<string, string>
 }
 
 /** V4 BE-2a：Agent 记忆策略。 */

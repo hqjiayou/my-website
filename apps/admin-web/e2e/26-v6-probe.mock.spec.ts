@@ -31,4 +31,52 @@ test.describe('V6 probe bench', () => {
     // 結論保留（localStorage）
     await expect(page.locator('[data-probe-bar]')).toContainText('Probes 1/3')
   })
+
+  // Issue #297 UoW-2：探針台發布帶 expectedLiveRevisionNo（mock 從未發布 → 0），
+  // 成功後修訂/工作副本 query 失效（以成功 toast + 請求體為證）。
+  test('probe publish carries expectedLiveRevisionNo', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe-bench]')).toBeVisible()
+    const publishRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && /\/ai\/published-revisions$/.test(new URL(request.url()).pathname),
+    )
+    await page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' }).click()
+    const request = await publishRequest
+    expect(request.postDataJSON()).toEqual({ expectedLiveRevisionNo: 0 })
+    await expect(page.getByText('Published as revision 1')).toBeVisible()
+  })
+
+  // Issue #297 UoW-2：409 前置過期時報錯提示重讀，不重試覆蓋。
+  test('probe publish 409 stale live reports error without retry', async ({ page }) => {
+    await loginWithMocks(page)
+    let publishPosts = 0
+    await page.route(/\/ai\/published-revisions$/, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      publishPosts += 1
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 1005,
+          message: 'common.error.conflict',
+          data: { currentLiveRevisionNo: 2 },
+        }),
+      })
+    })
+    await page.goto('/agent/42/agent')
+    await page.locator('[data-rail-tab="probe"]').click()
+    await expect(page.locator('[data-probe-bench]')).toBeVisible()
+    await page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' }).click()
+    await expect(
+      page.getByText('The live revision changed elsewhere (now r2). Refreshed'),
+    ).toBeVisible()
+    await expect(page.getByText(/Published as revision/)).toHaveCount(0)
+    expect(publishPosts).toBe(1)
+  })
 })

@@ -260,6 +260,16 @@ function SnapshotSummary({ snapshot, names }: { snapshot: AiAgentRuntimeSnapshot
         : snapshot.mcp.mode,
     ],
     ['knowledgeBaseIds', joinedIds(snapshot.knowledgeBaseIds, names.knowledgeBases)],
+    ['memoryMode', snapshot.memoryMode ?? 'ON'],
+    [
+      'toolPermissionModes',
+      joined(
+        Object.entries(snapshot.toolPermissionModes ?? {})
+          .filter(([, mode]) => mode !== 'RUN')
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([skillId, mode]) => `${skillId}: ${mode}`),
+      ),
+    ],
   ]
   return (
     <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-sm">

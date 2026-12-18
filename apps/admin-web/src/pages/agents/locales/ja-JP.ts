@@ -433,6 +433,8 @@ export default {
       diffFieldChainCli: 'チェーン（CLI）',
       diffFieldMcp: 'MCP',
       diffFieldKnowledge: 'ナレッジベース',
+      diffFieldMemoryMode: 'メモリポリシー',
+      diffFieldToolPermissionModes: 'ツール権限',
       diffSummaryChanged: '{{field}}が変更',
       diffSummaryCounts: '{{field}} {{counts}}',
       diffSummaryNone: '差分なし',

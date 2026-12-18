@@ -178,7 +178,8 @@ def test_load_skill_unknown_id_returns_error_not_raise(tmp_path: Path) -> None:
     toolset = build_skill_toolset(str(tmp_path), collector=SkillLoadCollector())
     text = _tool(toolset, "load_skill")("nope")
     assert text.startswith("error: unknown skill id 'nope'")
-    assert "alpha" in text
+    # #297 UoW-1：未知 id 不回列名单，全量名单会泄漏被阻断技能。
+    assert "alpha" not in text
 
 
 def test_load_skill_respects_instruction_budget(tmp_path: Path) -> None:
@@ -224,6 +225,48 @@ def test_read_skill_reference_rejects_traversal_and_unregistered(
         assert text.startswith("error:"), f"{bad} should be rejected, got {text!r}"
         assert "secret" not in text or "not registered" in text
     assert read("nope", "guide.md").startswith("error: unknown skill id 'nope'")
+
+
+def test_read_skill_reference_blocked_id_is_rejected(tmp_path: Path) -> None:
+    # #297 UoW-1：OFF/APPROVAL 技能（同入 blocked_ids）reference 全文
+    # 不可读，与 load_skill 同口径；正常技能仍可读。
+    _write_skill(
+        tmp_path, "alpha", "Alpha body.", references={"guide.md": "alpha secret guide"}
+    )
+    _write_skill(
+        tmp_path, "beta", "Beta body.", references={"guide.md": "beta secret guide"}
+    )
+    _write_skill(
+        tmp_path, "gamma", "Gamma body.", references={"guide.md": "gamma guide"}
+    )
+    clear_skills_cache()
+    collector = SkillLoadCollector(blocked_ids=frozenset({"alpha", "beta"}))
+    toolset = build_skill_toolset(str(tmp_path), collector=collector)
+    read = _tool(toolset, "read_skill_reference")
+    for blocked in ("alpha", "beta"):
+        text = read(blocked, "guide.md")
+        assert text.startswith("error:")
+        assert "disabled" in text
+        assert "secret guide" not in text
+    assert read("gamma", "guide.md") == "gamma guide"
+
+
+def test_skill_tools_unknown_id_error_hides_catalog(tmp_path: Path) -> None:
+    # #297 UoW-1：未知 id 错误不回列全部 id，被阻断名单不泄漏。
+    _write_skill(
+        tmp_path, "alpha", "Alpha body.", references={"guide.md": "guide"}
+    )
+    _write_skill(tmp_path, "beta", "Beta body.")
+    clear_skills_cache()
+    collector = SkillLoadCollector(blocked_ids=frozenset({"alpha"}))
+    toolset = build_skill_toolset(str(tmp_path), collector=collector)
+    for text in (
+        _tool(toolset, "load_skill")("nope"),
+        _tool(toolset, "read_skill_reference")("nope", "guide.md"),
+    ):
+        assert text.startswith("error: unknown skill id 'nope'")
+        assert "alpha" not in text
+        assert "beta" not in text
 
 
 def test_merge_skills_applied_orders_and_dedupes() -> None:

@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn'
 import { INBOX_QUERY_KEY } from '@/pages/inbox/inboxSources'
 import { ROUTES } from '@/router/config/routePaths'
 import { useAuthStore } from '@/stores/authStore'
+import { queryKeys } from '@/utils/http/queryKeys'
 import { buildSidebarEntries } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
 
@@ -209,12 +210,23 @@ export function CommandMenu() {
     setExecuting(true)
     setExecError(null)
     try {
-      const outcome = await executeIntent(intent, t)
+      const outcome = await executeIntent(intent, t, {
+        expectedLiveRevisionNo: previewQuery.data?.expectedLiveRevisionNo,
+      })
       bumpIntentStat('executed')
       setAudit(
         appendAuditLog({ at: Date.now(), intent: intent.kind, summary: outcome.summary, ok: true }),
       )
       void queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY })
+      if (intent.kind === 'publish') {
+        // Publish 改了 live：修訂列表與工作副本判定一併失效（同正規入口口徑）。
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.sites.ai.publishedRevisions(intent.agent.id),
+        })
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.sites.ai.workingCopySnapshot(intent.agent.id),
+        })
+      }
       void queryClient.invalidateQueries({ queryKey: ['intent-context'] })
       close()
       if (outcome.navigateTo) {

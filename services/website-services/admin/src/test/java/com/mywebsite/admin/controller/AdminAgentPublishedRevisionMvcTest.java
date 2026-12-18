@@ -47,7 +47,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
             "chainCliEntryIds",
             "mcp",
             "knowledgeBaseIds",
-            "memoryMode");
+            "memoryMode",
+            "toolPermissionModes");
 
     @Autowired
     private MockMvc mockMvc;
@@ -80,6 +81,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
                 .andExpect(jsonPath("$.data.snapshot.chainCliEntryIds").isArray())
                 .andExpect(jsonPath("$.data.snapshot.mcp.mode").value("OFF"))
                 .andExpect(jsonPath("$.data.snapshot.knowledgeBaseIds", hasSize(1)))
+                .andExpect(jsonPath("$.data.snapshot.memoryMode").value("READ_ONLY"))
+                .andExpect(jsonPath("$.data.snapshot.toolPermissionModes.skill-a").value("OFF"))
                 .andReturn();
 
         JsonNode snapshot = MAPPER.readTree(publishResult.getResponse().getContentAsString())
@@ -807,7 +810,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
     private void seedWorkingCopy(long agentId) {
         jdbcTemplate.update(
                 "UPDATE agent SET prompt_system_prompt = ?, prompt_temperature = ?, default_skill_ids = ?,"
-                        + " chain_key_entry_ids = ?, chain_cli_entry_ids = ? WHERE id = ?",
+                        + " chain_key_entry_ids = ?, chain_cli_entry_ids = ?, memory_mode = 'READ_ONLY',"
+                        + " tool_permission_modes = '{\"skill-a\":\"OFF\"}' WHERE id = ?",
                 "published prompt",
                 new BigDecimal("0.40"),
                 "[\"skill-a\"]",

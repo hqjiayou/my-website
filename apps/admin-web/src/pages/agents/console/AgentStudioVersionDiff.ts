@@ -16,6 +16,8 @@ export const DIFF_FIELD_LABEL_KEYS = {
   chainCliEntryIds: 'studio.versions.diffFieldChainCli',
   mcp: 'studio.versions.diffFieldMcp',
   knowledgeBaseIds: 'studio.versions.diffFieldKnowledge',
+  memoryMode: 'studio.versions.diffFieldMemoryMode',
+  toolPermissionModes: 'studio.versions.diffFieldToolPermissionModes',
 } as const
 
 export type DiffFieldKey = keyof typeof DIFF_FIELD_LABEL_KEYS
@@ -148,6 +150,19 @@ function diffSet(base: readonly (string | number)[], target: readonly (string | 
   return added.length > 0 || removed.length > 0 || reordered ? { added, removed, reordered } : undefined
 }
 
+/**
+ * 工具三态是 map 不是集合：同一技能改模式（OFF→APPROVAL）也要算变化。
+ * 展示成 `skillId: MODE` 条目增删；缺省条目即 RUN，显式写 RUN 与缺省等价（后端 normalize 已剔除 RUN）。
+ */
+function diffToolPermissionModes(base: Record<string, string>, target: Record<string, string>) {
+  const entries = (modes: Record<string, string>) =>
+    Object.entries(modes)
+      .filter(([, mode]) => mode !== 'RUN')
+      .map(([skillId, mode]) => `${skillId}: ${mode}`)
+      .sort()
+  return diffSet(entries(base), entries(target), plainItem)
+}
+
 function diffScalar(from: string, to: string) {
   return from === to ? undefined : { from, to }
 }
@@ -200,6 +215,11 @@ export function diffSnapshots(
     }),
     diffGroup('knowledgeBaseIds', {
       set: diffSet(base.knowledgeBaseIds, target.knowledgeBaseIds, idItem(names.knowledgeBases)),
+    }),
+    // 旧快照缺省 memoryMode 按 ON、缺省 toolPermissionModes 按空表（全 RUN），与后端读出口径一致。
+    diffGroup('memoryMode', { scalar: diffScalar(base.memoryMode ?? 'ON', target.memoryMode ?? 'ON') }),
+    diffGroup('toolPermissionModes', {
+      set: diffToolPermissionModes(base.toolPermissionModes ?? {}, target.toolPermissionModes ?? {}),
     }),
   ]
 }

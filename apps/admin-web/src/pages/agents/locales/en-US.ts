@@ -434,6 +434,8 @@ export default {
       diffFieldChainCli: 'Chain (CLI)',
       diffFieldMcp: 'MCP',
       diffFieldKnowledge: 'Knowledge bases',
+      diffFieldMemoryMode: 'Memory policy',
+      diffFieldToolPermissionModes: 'Tool permissions',
       diffSummaryChanged: '{{field}} changed',
       diffSummaryCounts: '{{field}} {{counts}}',
       diffSummaryNone: 'no differences',

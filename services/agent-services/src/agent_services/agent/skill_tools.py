@@ -48,7 +48,8 @@ class SkillLoadCollector:
 
     loaded_ids: list[str] = field(default_factory=list)
     loaded_chars: int = 0
-    # #296 三态阻断集：load_skill 命中即拒绝，不靠 catalog 隐藏兜底
+    # #296 三态阻断集（OFF/APPROVAL）：load_skill 与 read_skill_reference
+    # 命中即拒绝，不靠 catalog 隐藏兜底（#297 UoW-1）
     blocked_ids: frozenset[str] = frozenset()
 
     def record(self, skill_id: str) -> None:
@@ -93,8 +94,9 @@ def build_skill_toolset(
         catalog = discover_skills(skills_dir)
         definition = catalog.get(sid)
         if definition is None:
-            available = ", ".join(sorted(catalog)) or "(none)"
-            return f"error: unknown skill id '{sid}'; available skill ids: {available}"
+            # 不回列技能名单：全量名单含被三态阻断的技能，等于泄漏被封
+            # 名单（#297 UoW-1）；可用技能已在 catalog 段给出。
+            return f"error: unknown skill id '{sid}'."
         if sid in preselected:
             return (
                 f"skill '{sid}' is already active for this run; its instructions "
@@ -134,11 +136,15 @@ def build_skill_toolset(
         reference for details or templates.
         """
         sid = skill_id.strip()
+        # 与 load_skill 同口径（#297 UoW-1）：三态阻断的技能 reference
+        # 全文同样不可读，先于查 catalog 拒绝，不靠 catalog 隐藏兜底。
+        if sid in collector.blocked_ids:
+            return f"error: skill '{sid}' is disabled for this agent and cannot be loaded."
         catalog = discover_skills(skills_dir)
         definition = catalog.get(sid)
         if definition is None:
-            available = ", ".join(sorted(catalog)) or "(none)"
-            return f"error: unknown skill id '{sid}'; available skill ids: {available}"
+            # 不回列技能名单，避免泄漏被阻断技能（同 load_skill）。
+            return f"error: unknown skill id '{sid}'."
         rel = reference_path.strip().replace("\\", "/")
         # 准入只认登记清单：../、绝对路径、未登记路径都在此被拒，
         # 不拿模型给的路径直接拼文件系统。

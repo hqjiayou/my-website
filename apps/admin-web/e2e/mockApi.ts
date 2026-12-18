@@ -498,6 +498,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       mcp: { mode: string; serverNames: string[] }
       knowledgeBaseIds: number[]
       memoryMode?: string
+      toolPermissionModes?: Record<string, string>
     }
   }
   const revisionsByAgent = new Map<number, MockPublishedRevision[]>()
@@ -519,6 +520,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       mcp: { mode: mcpSelection.mode, serverNames: [...mcpSelection.serverNames] },
       knowledgeBaseIds,
       memoryMode,
+      toolPermissionModes: { ...prompt.toolPermissionModes },
     }
   }
 
@@ -1018,6 +1020,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
         temperature: snapshot.temperature,
         promptTemplateId: snapshot.promptTemplateId,
         defaultSkillIds: [...snapshot.defaultSkillIds],
+        toolPermissionModes: { ...(snapshot.toolPermissionModes ?? {}) },
       })
       if (chainState.agentId === agentId) {
         chainState = {

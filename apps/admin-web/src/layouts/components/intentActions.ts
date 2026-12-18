@@ -3,7 +3,9 @@
  * preview 拉現值組 diff；execute 回傳 undo（可逆動作）供 toast 撤銷。
  */
 import { agentApi, aiApi } from '@/api'
+import { readStaleLiveRevision, toExpectedLiveRevisionNo } from '@/pages/agents/revisionConflict'
 import { ROUTES } from '@/router/config/routePaths'
+import { isApiError } from '@/utils/http/apiError'
 
 import type { ParsedIntent } from './intentParser'
 
@@ -22,6 +24,15 @@ export interface IntentPreview {
   /** 影響說明 */
   impact: string
   irreversible: boolean
+  /** publish 專用：預覽時看到的 live 修訂號，執行時作前置條件（Issue #297 UoW-2）。 */
+  expectedLiveRevisionNo?: number
+}
+
+export interface ExecuteIntentOptions {
+  /** publish 專用：預覽綁定的 live 前置條件；缺省時執行前重讀工作副本快照取得。 */
+  expectedLiveRevisionNo?: number
+  /** publish 專用：呼叫方已知有未保存修改時攔截（發布的是已保存工作副本）。 */
+  dirty?: boolean
 }
 
 export interface IntentOutcome {
@@ -52,12 +63,26 @@ export async function previewIntent(intent: ParsedIntent, t: T): Promise<IntentP
         ),
         irreversible: false,
       }
-    case 'publish':
+    case 'publish': {
+      // 預覽即綁定 live 前置條件並明示發布對象是「已保存」工作副本（Issue #297 UoW-2）：
+      // 未保存修改不包含在內；與 live 無差異時預覽直接說無可發布，不造假 diff。
+      const snapshot = await aiApi.getWorkingCopySnapshot(intent.agent.id)
+      const expectedLiveRevisionNo = toExpectedLiveRevisionNo(snapshot.liveRevisionNo, true)
       return {
-        line: `${intent.agent.agentName} · publish`,
-        impact: t('commandMenu.intent.impactPublish'),
+        line:
+          snapshot.liveRevisionNo == null
+            ? t('commandMenu.intent.publishPreviewNever', { name: intent.agent.agentName })
+            : t('commandMenu.intent.publishPreviewLive', {
+                name: intent.agent.agentName,
+                revisionNo: snapshot.liveRevisionNo,
+              }),
+        impact: snapshot.unpublishedChanges
+          ? t('commandMenu.intent.impactPublish')
+          : t('commandMenu.intent.publishNoChange'),
         irreversible: true,
+        expectedLiveRevisionNo,
       }
+    }
     case 'lesson':
       return {
         line: `${intent.action} · ${intent.lesson.title}`,
@@ -94,7 +119,11 @@ export async function previewIntent(intent: ParsedIntent, t: T): Promise<IntentP
   }
 }
 
-export async function executeIntent(intent: ParsedIntent, t: T): Promise<IntentOutcome> {
+export async function executeIntent(
+  intent: ParsedIntent,
+  t: T,
+  options?: ExecuteIntentOptions,
+): Promise<IntentOutcome> {
   switch (intent.kind) {
     case 'temperature': {
       const cfg = await aiApi.getAgentPromptConfig(intent.agent.id)
@@ -132,9 +161,34 @@ export async function executeIntent(intent: ParsedIntent, t: T): Promise<IntentO
       }
     }
     case 'publish': {
-      const res = await aiApi.publishAgentRevision(intent.agent.id, {})
-      return {
-        summary: `${intent.agent.agentName} publish r${(res as { revisionNo?: number }).revisionNo ?? ''}`,
+      // 與 Build/Versions 正規入口同一口徑（Issue #297 UoW-2）：帶 expectedLiveRevisionNo，
+      // 409 前置過期誠實報錯提示重讀，絕不拿新值盲目重試覆蓋別處剛發布的版本。
+      if (options?.dirty) {
+        throw new Error(t('commandMenu.intent.publishDirty'))
+      }
+      const expectedLiveRevisionNo =
+        options?.expectedLiveRevisionNo ??
+        toExpectedLiveRevisionNo(
+          (await aiApi.getWorkingCopySnapshot(intent.agent.id)).liveRevisionNo,
+          true,
+        )
+      try {
+        const res = await aiApi.publishAgentRevision(intent.agent.id, { expectedLiveRevisionNo })
+        return { summary: `${intent.agent.agentName} publish r${res.revisionNo}` }
+      } catch (error) {
+        const currentLive = readStaleLiveRevision(error)
+        if (currentLive !== null) {
+          throw new Error(
+            currentLive === 0
+              ? t('commandMenu.intent.publishLiveChangedNone')
+              : t('commandMenu.intent.publishLiveChanged', { revisionNo: currentLive }),
+            { cause: error },
+          )
+        }
+        if (isApiError(error) && error.status === 409) {
+          throw new Error(t('commandMenu.intent.publishNoChange'), { cause: error })
+        }
+        throw error
       }
     }
     case 'lesson': {

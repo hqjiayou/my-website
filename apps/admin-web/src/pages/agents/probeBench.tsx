@@ -4,6 +4,7 @@
  * 探針集與上輪結果存 localStorage 並同步後端（G10，防抖整表替換）。
  * 發布走既有 publish API；退化時確認框明示退化題；未跑探針不阻斷（單人校準）。
  */
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -19,6 +20,10 @@ import {
 import { ConfirmDialog } from '@/components/page/confirmDialog'
 import { cn } from '@/lib/cn'
 import { judgeProbe, type Probe, type ProbeKind } from '@/lib/probeJudge'
+import { isApiError } from '@/utils/http/apiError'
+import { queryKeys } from '@/utils/http/queryKeys'
+
+import { readStaleLiveRevision, toExpectedLiveRevisionNo } from './revisionConflict'
 
 type ProbeState = 'idle' | 'running' | 'pass' | 'fail' | 'regress' | 'error' | 'manual' | 'stale'
 
@@ -94,6 +99,7 @@ async function runOneProbe(agentId: number, question: string, signal: AbortSigna
 }
 
 export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean }) {
+  const queryClient = useQueryClient()
   const { t } = useTranslation('sites')
   const { t: tLayout } = useTranslation('layout')
   const [bench, setBench] = useState<StoredBench>(() => loadBench(agentId))
@@ -127,6 +133,12 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       cancelled = true
     }
   }, [agentId])
+  // Publish 改了 live：修訂列表與工作副本判定一併失效（同 Build/Versions 正規入口口徑，#297 UoW-2）。
+  const invalidateAfterPublish = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(agentId) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(agentId) })
+  }, [agentId, queryClient])
+
   const nlSeqRef = useRef(0)
   const [nlConfirming, setNlConfirming] = useState(false)
   const onNlChange = (value: string) => {
@@ -166,7 +178,11 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
     }
     setNlConfirming(false)
     try {
-      const outcome = await executeIntent(nlIntent, tLayout)
+      const outcome = await executeIntent(nlIntent, tLayout, {
+        expectedLiveRevisionNo: nlPreview?.expectedLiveRevisionNo,
+        dirty,
+      })
+      if (nlIntent.kind === 'publish') invalidateAfterPublish()
       toast.success(outcome.summary, {
         action: outcome.undo
           ? { label: tLayout('commandMenu.intent.undo'), onClick: () => void outcome.undo?.() }
@@ -319,11 +335,28 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
   const publish = async () => {
     setPublishing(true)
     try {
-      const detail = await aiApi.publishAgentRevision(agentId, {})
+      // 發布前讀當前 live 作前置條件；409 前置過期誠實報錯並刷新，不盲目重試覆蓋。
+      const snapshot = await aiApi.getWorkingCopySnapshot(agentId)
+      const detail = await aiApi.publishAgentRevision(agentId, {
+        expectedLiveRevisionNo: toExpectedLiveRevisionNo(snapshot.liveRevisionNo, true),
+      })
       toast.success(t('studio.publish.success', { revisionNo: detail.revisionNo }))
+      invalidateAfterPublish()
       setConfirmPublish(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('studio.publish.failed'))
+      const currentLive = readStaleLiveRevision(err)
+      if (currentLive !== null) {
+        invalidateAfterPublish()
+        toast.error(
+          currentLive === 0
+            ? t('studio.publish.liveChangedNone')
+            : t('studio.publish.liveChanged', { revisionNo: currentLive }),
+        )
+      } else if (isApiError(err) && err.status === 409) {
+        toast.message(t('studio.publish.noChange'))
+      } else {
+        toast.error(err instanceof Error ? err.message : t('studio.publish.failed'))
+      }
     } finally {
       setPublishing(false)
     }
@@ -603,7 +636,7 @@ export function ProbeBench({ agentId, dirty }: { agentId: number; dirty: boolean
       {nlConfirming && nlIntent ? (
         <ConfirmDialog
           title={tLayout('commandMenu.intent.confirmTitle')}
-          description={nlPreview?.line ?? nlText}
+          description={nlPreview ? `${nlPreview.line}。${nlPreview.impact}` : nlText}
           confirmLabel={t('studio.probe.nlApply')}
           danger
           onConfirm={() => void applyNl()}

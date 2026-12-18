@@ -431,6 +431,8 @@ export default {
       diffFieldChainCli: '链（CLI）',
       diffFieldMcp: 'MCP',
       diffFieldKnowledge: '知识库',
+      diffFieldMemoryMode: '记忆策略',
+      diffFieldToolPermissionModes: '工具权限',
       diffSummaryChanged: '{{field}}变更',
       diffSummaryCounts: '{{field}} {{counts}}',
       diffSummaryNone: '无差异',

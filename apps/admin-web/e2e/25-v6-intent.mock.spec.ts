@@ -55,4 +55,60 @@ test.describe('V6 intent bar', () => {
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect(page.locator('[data-intent-card="publish"]')).toBeVisible()
   })
+
+  // Issue #297 UoW-2：intent 發布與正規入口同口徑——預覽綁定 live 前置條件，
+  // 執行請求帶 expectedLiveRevisionNo（mock 從未發布 → 0），預覽明示發布已保存工作副本。
+  test('publish intent carries expectedLiveRevisionNo from preview', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('publish Demo Agent')
+    const card = page.locator('[data-intent-card="publish"]')
+    await expect(card).toContainText('never published')
+    await expect(card).toContainText('unsaved edits are not included')
+    await input.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
+    const publishRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && /\/ai\/published-revisions$/.test(new URL(request.url()).pathname),
+    )
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Execute' }).click()
+    const request = await publishRequest
+    expect(request.postDataJSON()).toEqual({ expectedLiveRevisionNo: 0 })
+    await expect(page.getByText(/Executed.*publish r1/)).toBeVisible()
+  })
+
+  // Issue #297 UoW-2：409 前置過期（別處已發布）誠實報錯、不盲目重試覆蓋。
+  test('publish intent 409 stale live reports error without overwriting', async ({ page }) => {
+    await loginWithMocks(page)
+    let publishPosts = 0
+    await page.route(/\/ai\/published-revisions$/, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      publishPosts += 1
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 1005,
+          message: 'common.error.conflict',
+          data: { currentLiveRevisionNo: 3 },
+        }),
+      })
+    })
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('publish Demo Agent')
+    await expect(page.locator('[data-intent-card="publish"]')).toContainText('never published')
+    await input.press('Enter')
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Execute' }).click()
+    await expect(page.locator('[data-intent-card="publish"]')).toContainText(
+      'changed elsewhere (now r3); nothing was overwritten',
+    )
+    await expect(page.getByText(/Executed.*publish/)).toHaveCount(0)
+    expect(publishPosts).toBe(1)
+  })
 })
