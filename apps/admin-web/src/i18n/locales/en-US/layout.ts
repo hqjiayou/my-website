@@ -65,6 +65,13 @@ export default {
     clearHint: 'Clears UI preferences only. Sign-in and tokens are not affected.',
     clearConfirm: 'Reset all local UI settings to defaults?',
   },
+  agentSwitcher: {
+    label: 'Switch agent',
+    search: 'Search by name or code',
+    loading: 'Loading agents…',
+    loadFailed: 'Failed to load agents',
+    empty: 'No matching agents',
+  },
   commandMenu: {
     title: 'Go to…',
     placeholder: 'Search pages to jump to',

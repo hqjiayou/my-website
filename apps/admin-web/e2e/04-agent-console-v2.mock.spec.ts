@@ -45,13 +45,14 @@ test.describe('Agent Console V2 (mock API)', () => {
     // exact：避免匹配侧栏/顶栏 品牌名 "Agent Studio"
     const workspaceNav = page.getByRole('navigation', { name: 'Agent', exact: true })
     await expect(workspaceNav).toBeVisible()
-    // Studio：Build | Runs | Versions | Settings；右栏 Playground 与 Build 同屏。
+    // G3-A Studio：Build | Playground | Runs | Versions | Settings；Playground 為寬面頁籤，Build 時隱藏。
     await expect(workspaceNav.getByRole('link', { name: 'Build' })).toBeVisible()
+    await expect(workspaceNav.getByRole('link', { name: 'Playground' })).toBeVisible()
     await expect(workspaceNav.getByRole('link', { name: 'Runs' })).toBeVisible()
     await expect(workspaceNav.getByRole('link', { name: 'Versions' })).toBeVisible()
     await expect(workspaceNav.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await expect(page.getByTestId('studio-playground-surface')).toBeHidden()
     // 有 update 权限且未 dirty → Publish 可点（契约已接线）。
     await expect(page.getByTestId('studio-publish')).toBeEnabled()
 
@@ -59,19 +60,17 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByTestId('header-crumb-current')).toHaveText('Demo Agent')
     await expect(page.getByTestId('header-crumb-parent')).toHaveAttribute('href', '/agent')
     await expect(page.getByTestId('studio-rail-workspace')).toHaveCount(0)
-    // ≥xl：页内 Agent 面板常驻（宽 200）；点另一 Agent 切换。
+    // G3-A：無第二左欄/側欄置頂；頂欄可搜索切換器切換 Agent。
     await page.setViewportSize({ width: 1280, height: 800 })
-    const railAgents = page.getByTestId('studio-rail-agents')
-    await expect(railAgents).toBeVisible()
-    expect(Math.round((await page.getByTestId('studio-agent-panel').boundingBox())?.width ?? 0)).toBe(200)
-    await expect(page.getByTestId('studio-agent-switcher')).toBeHidden()
-    await expect(railAgents.getByText('Your Agents', { exact: true })).toBeVisible()
-    await expect(railAgents.getByRole('link', { name: 'Demo Agent' })).toHaveAttribute('aria-current', 'page')
-    await railAgents.getByRole('link', { name: 'Other Agent' }).click()
+    await expect(page.getByTestId('studio-agent-panel')).toHaveCount(0)
+    await expect(page.locator('[data-sidebar-agents]')).toHaveCount(0)
+    await page.getByTestId('agent-switcher-trigger').click()
+    await page.getByTestId('agent-switcher-search').fill('Other')
+    await page.locator('[data-agent-switcher-option="43"]').click()
     await page.waitForURL('**/agent/43/agent')
     await expect(page.getByRole('heading', { name: 'Other Agent' })).toBeVisible()
-    await expect(railAgents.getByRole('link', { name: 'Other Agent' })).toHaveAttribute('aria-current', 'page')
-    await railAgents.getByRole('link', { name: 'Demo Agent' }).click()
+    await page.getByTestId('agent-switcher-trigger').click()
+    await page.locator('[data-agent-switcher-option="42"]').click()
     await page.waitForURL('**/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Demo Agent' })).toBeVisible()
 
@@ -80,16 +79,16 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByLabel('Manage model chain', { exact: true }).click()
     await expect(page).toHaveURL(/[?&]cap=models/)
     await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await expect(page.getByTestId('studio-playground-surface')).toBeHidden()
     // studio 轻量壳：面板内无 SectionShell 大页标题（外层返回条已有标题）。
     await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Save' }).first()).toBeVisible()
     await closeStudioCapDrawer(page)
     await expect(page).not.toHaveURL(/[?&]cap=/)
 
-    // 旧 config/* 深链仍可用；进入 config 时 Playground 仍同屏
+    // 舊 config/* 深鏈仍可用；Playground 寬面不常駐同屏
     await page.goto('/agent/42/agent/config/models')
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await expect(page.getByTestId('studio-playground-surface')).toBeHidden()
     const configNav = page.getByRole('navigation', { name: 'Capabilities', exact: true })
     await expect(configNav).toBeVisible()
     await expect(configNav.getByRole('link', { name: 'Model chain' })).toBeVisible()
@@ -107,10 +106,10 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.waitForURL('**/agent/42/agent/config/tools')
     await expect(page.getByText(/Runtime|运行|MCP/i).first()).toBeVisible()
 
-    // 旧 debug → Studio Build（Playground 常驻）
+    // 舊 debug → Playground 寬面頁籤
     await page.goto('/agent/42/agent/debug')
-    await page.waitForURL('**/agent/42/agent')
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await page.waitForURL('**/agent/42/agent?view=playground')
+    await expect(page.getByTestId('studio-playground-surface')).toBeVisible()
 
     await workspaceNav.getByRole('link', { name: 'Runs' }).click()
     await page.waitForURL('**/agent/42/agent/runs')
@@ -246,7 +245,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(workspaceNav.getByRole('link', { name: 'Build' })).toHaveCount(0)
     await expect(workspaceNav.getByRole('link', { name: 'Versions' })).toHaveCount(0)
     await expect(workspaceNav.getByRole('link', { name: 'Runs' })).toHaveCount(0)
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toHaveCount(0)
+    await expect(page.getByTestId('studio-playground-surface')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Debug' })).toHaveCount(0)
   })
 
@@ -258,7 +257,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByLabel('Manage model chain', { exact: true }).click()
     await expect(page).toHaveURL(/[?&]cap=models/)
     await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await expect(page.getByTestId('studio-playground-surface')).toBeHidden()
     await expect(page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' })).toBeVisible()
     // 同屏 studio 壳：无重复大页标题，仍有真实 Save 控件。
     await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
@@ -310,13 +309,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
   })
 
-  test('Build capabilities open same-pane panel; playground stays; old config URL works', async ({ page }) => {
+  test('Build capabilities open same-pane panel; playground is a wide tab; old config URL works', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
-    const playground = page.getByRole('complementary', { name: 'Playground' })
-    await expect(playground).toBeVisible()
+    const playground = page.getByTestId('studio-playground-surface')
+    await expect(playground).toBeHidden()
     await page.screenshot({ path: 'e2e/artifacts/studio-build-default.png', fullPage: true })
 
     // 刀 4：trail 与 mock 一致——0 skills · MCP inherit；Demo KB 属 agent 42 → 1 linked。
@@ -328,7 +327,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
     await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Save' }).first()).toBeVisible()
-    await expect(playground).toBeVisible()
+    await expect(playground).toBeHidden()
     await closeStudioCapDrawer(page)
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
 
@@ -448,16 +447,16 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
 
-    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' }).click()
+    const playground = page.getByTestId('studio-playground-surface')
     await expect(playground).toBeVisible()
     const composer = playground.getByPlaceholder('Preview message…')
     await composer.fill('Knife3: open this-run from chat')
     await playground.getByRole('button', { name: 'Send' }).click()
     await expect(playground.getByText('Mock preview reply.', { exact: true })).toBeVisible({ timeout: 20_000 })
 
-    await playground.getByTestId('studio-view-this-run').click()
-    const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
-    await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute('aria-pressed', 'true')
+    // ≥1440 Inspector 常駐分欄：本輪執行摘要同屏可見（非完整 Trace 的誠實文案在 Inspector 內）
+    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true })).toBeVisible()
     await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
     // 默认 mock DONE 无 spans：诚实说明 + 禁止假 Prepare / 假 Agent execution 树
     await expect(playground.getByText(/No DONE\.trace spans|无 trace\.spans|PREPARE\/MODEL/i)).toBeVisible()
@@ -465,7 +464,6 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(playground.getByTestId('trace-span-tree')).toHaveCount(0)
     await expect(playground.getByText('Agent execution', { exact: true })).toHaveCount(0)
 
-    await viewSwitch.getByRole('button', { name: 'Chat', exact: true }).click()
     await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
     await expect(page.getByText(/conversation list\. Open one and switch to Trace/i)).toBeVisible()
     // 阶段 2.1 / 2.2：Studio Runs 与平台对话记录同一张 V5 表 + 560 SidePeek；详情里仍可 Open playground，诚实 Trace 文案仍在。
@@ -497,7 +495,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Open playground' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(playground).toBeVisible()
-    await expect(viewSwitch.getByRole('button', { name: 'This run' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true })).toBeVisible()
   })
 
   test('Playground This run: DONE with spans shows TOOL node (no fake Prepare)', async ({ page }) => {
@@ -524,14 +522,14 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
 
-    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' }).click()
+    const playground = page.getByTestId('studio-playground-surface')
     await playground.getByPlaceholder('Preview message…').fill('Knife10: spans tree')
     await playground.getByRole('button', { name: 'Send' }).click()
     await expect(playground.getByText('Mock preview reply with spans.', { exact: true })).toBeVisible({
       timeout: 20_000,
     })
 
-    await playground.getByTestId('studio-view-this-run').click()
     await expect(playground.getByTestId('trace-span-tree')).toBeVisible()
     await expect(playground.getByTestId('trace-span-tool')).toHaveText('kb_search')
     await expect(playground.getByTestId('trace-span-agent')).toHaveText('Agent execution')
@@ -1083,7 +1081,7 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     await expect(page).toHaveURL(/[?&]cap=tools/)
     await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toBeVisible()
+    await expect(page.getByTestId('studio-playground-surface')).toBeHidden()
     await closeStudioCapDrawer(page)
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
     await expect(promptBox).toContainText('Draft must survive cap panels')
@@ -1115,8 +1113,10 @@ test.describe('Agent Console V2 (mock API)', () => {
     // Playground 里先填一条，作为「关抽屉后不丢状态」的证据；再给 Publish 按钮打 DOM 标记，证明 Studio 没重挂载。
     await page.getByTestId('account-menu-trigger').click()
     await expect(page.getByTestId('account-menu')).toHaveCount(0)
-    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' }).click()
+    const playground = page.getByTestId('studio-playground-surface')
     await playground.getByPlaceholder('Preview message…').fill('keep me')
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }).click()
     await page.getByTestId('studio-publish').evaluate((node) => {
       ;(node as HTMLElement & { __mounted?: boolean }).__mounted = true
     })
@@ -1182,8 +1182,8 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     const bar = page.locator('header').first()
     const metrics = () => bar.evaluate((el) => ({ height: el.getBoundingClientRect().height, overflow: el.scrollWidth - el.clientWidth }))
-    // 全局顶栏 44 + 下边框 1，与平台页一致
-    expect(await metrics()).toEqual({ height: 45, overflow: 0 })
+    // 全局頂欄 48 + 下邊框 1（G3-A），與平台頁一致
+    expect(await metrics()).toEqual({ height: 49, overflow: 0 })
     // §10：手机不显示「工作区 /」，面包屑只留 Agent 名
     await expect(page.getByTestId('header-crumb-current')).toHaveText('Demo Agent')
     await expect(page.getByTestId('header-crumb-parent')).toBeHidden()
@@ -1191,19 +1191,18 @@ test.describe('Agent Console V2 (mock API)', () => {
     // 菜单按钮打开全局侧栏（Studio 不再藏掉它）
     await expect(bar.getByRole('button').first()).toBeVisible()
 
-    // <xl：标题带「切换智能体」打开 Agent 抽屉；点另一个 Agent 跳转并自动关闭；Esc 也能关
-    const switcher = page.getByTestId('studio-agent-switcher')
+    // G3-A：頂欄切換器（390 觸控 ≥44）；Esc 關閉；選另一 Agent 跳轉並保留子頁語義
+    const switcher = page.getByTestId('agent-switcher-trigger')
     await expect(switcher).toBeVisible()
-    const panel = page.getByTestId('studio-agent-panel')
-    await expect(panel).toBeHidden()
+    const switcherBox = (await switcher.boundingBox())!
+    expect(switcherBox.height).toBeGreaterThanOrEqual(44)
     await switcher.click()
-    await expect(panel).toBeVisible()
+    await expect(page.getByTestId('agent-switcher-search')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
+    await expect(page.getByTestId('agent-switcher-search')).toHaveCount(0)
     await switcher.click()
-    await panel.getByRole('link', { name: 'Other Agent' }).click()
+    await page.locator('[data-agent-switcher-option="43"]').click()
     await page.waitForURL('**/agent/43/agent')
-    await expect(panel).toBeHidden()
     await expect(page.getByTestId('header-crumb-current')).toHaveText('Other Agent')
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
@@ -1213,7 +1212,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await promptBox.click()
     await page.keyboard.type(' x')
     await expect(page.getByText('Draft · unsaved')).toBeVisible()
-    expect(await metrics()).toEqual({ height: 45, overflow: 0 })
+    expect(await metrics()).toEqual({ height: 49, overflow: 0 })
 
     const triggerBox = await page.getByTestId('account-menu-trigger').boundingBox()
     expect(triggerBox && triggerBox.x + triggerBox.width <= 390).toBeTruthy()
@@ -1227,7 +1226,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('dialog', { name: 'Appearance & preferences' })).toBeVisible()
   })
 
-  test('Studio 17d density: title band, Playground head and Runs cards hold at 1440 / 1024 / 390', async ({ page }) => {
+  test('Studio density: title band, Playground wide tab and Runs cards hold at 1440 / 1024 / 390', async ({ page }) => {
     await loginWithMocks(page)
     const usage = { requests: 1, toolCalls: 2, inputTokens: 420, outputTokens: 88 }
     await page.route('**/api/**/conversations/101/messages', async (route) => {
@@ -1297,48 +1296,18 @@ test.describe('Agent Console V2 (mock API)', () => {
         }
       }
 
-      // 2) Playground 头：新对话为图标按钮（有名称）；<sm 触控 ≥44；模型行不撑破
-      if (vp.width < 1280) {
-        await page.getByRole('button', { name: 'Open playground', exact: true }).click()
-      }
-      const playground = page.getByRole('complementary', { name: 'Playground' })
-      const newPreview = playground.getByRole('button', { name: /New preview/ })
-      await expect(newPreview).toBeVisible()
-      const newBox = (await newPreview.boundingBox())!
+      // 2) Playground 寬面頁籤：試聊子頁籤 + composer 可見；整頁不橫向溢出；390 子頁籤觸控 ≥44
+      await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' }).click()
+      const playground = page.getByTestId('studio-playground-surface')
+      await expect(playground).toBeVisible()
+      await expect(playground.getByPlaceholder('Preview message…')).toBeVisible()
+      const chatTab = playground.getByRole('tab', { name: 'Chat', exact: true })
+      await expect(chatTab).toHaveAttribute('aria-selected', 'true')
       if (mobile) {
-        expect(newBox.width).toBeGreaterThanOrEqual(44)
-        expect(newBox.height).toBeGreaterThanOrEqual(44)
-        const closeBox = (await playground.getByRole('button', { name: 'Collapse playground' }).boundingBox())!
-        expect(closeBox.width).toBeGreaterThanOrEqual(44)
-        expect(closeBox.height).toBeGreaterThanOrEqual(44)
-        // Q6：<sm 头折行，模型行单独一行且占满宽；头高 48 + 16 = 64
-        const headBox = (await playground.getByTestId('playground-head').boundingBox())!
-        expect(Math.round(headBox.height)).toBe(64)
-        const modelBox = (await playground.getByTestId('playground-model-line').boundingBox())!
-        expect(modelBox.y).toBeGreaterThanOrEqual(newBox.y + newBox.height - 1)
-        expect(modelBox.y + modelBox.height).toBeLessThanOrEqual(headBox.y + headBox.height + 1)
-        expect(modelBox.width).toBeGreaterThan(headBox.width - 24)
-      } else {
-        expect(newBox.width).toBeLessThanOrEqual(36)
-        // ≥sm 仍单行 36 高，模型行与按钮同排
-        const headBox = (await playground.getByTestId('playground-head').boundingBox())!
-        expect(Math.round(headBox.height)).toBe(36)
-        const modelBox = (await playground.getByTestId('playground-model-line').boundingBox())!
-        expect(Math.abs(modelBox.y + modelBox.height / 2 - (newBox.y + newBox.height / 2))).toBeLessThanOrEqual(2)
+        const tabBox = (await chatTab.boundingBox())!
+        expect(tabBox.height).toBeGreaterThanOrEqual(44)
       }
-      // 键盘焦点可见：Tab 进入后命中 :focus-visible 且有轮廓
-      await playground.getByRole('button', { name: 'This run' }).focus()
-      await page.keyboard.press('Tab')
-      await expect(newPreview).toBeFocused()
-      const ring = await newPreview.evaluate((el) => {
-        const style = getComputedStyle(el)
-        return el.matches(':focus-visible') && (style.outlineStyle !== 'none' || style.boxShadow !== 'none')
-      })
-      expect(ring).toBe(true)
       expect(await noHorizontalOverflow()).toBe(true)
-      if (vp.width < 1280) {
-        await page.getByRole('button', { name: 'Collapse playground', exact: true }).last().click()
-      }
 
       // 3) Runs：V5 表行 36（<640 卡片，触控 ≥44）；归属在用量之前同一行；SidePeek 详情头不互相压盖
       await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
@@ -1537,8 +1506,8 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await loginWithMocks(page)
     await openStudioBuild(page)
 
-    // 选中的左栏项上放一段 text-admin-muted（该项自身是 text-admin，没有 muted 文本，探针承载 token 本身）
-    const selected = page.getByTestId('studio-rail-agents').getByRole('link', { name: 'Demo Agent' })
+    // G3-A 無左欄 Agent 項：側欄導航項上放一段 text-admin-muted 探針承載 token 本身
+    const selected = page.locator('#admin-sidebar .admin-nav-item').first()
     await selected.evaluate((node) => {
       const probe = document.createElement('span')
       probe.className = 'text-admin-muted'
@@ -1548,8 +1517,8 @@ test.describe('Studio light skin (v4 tokens)', () => {
     })
     await expectContrast('muted on selected rail item', await readTextColors(page.locator('#muted-probe')), 4.5)
 
-    // hover：左栏另一项自带 text-admin-muted，悬停后底色是 sidebar-accent/55
-    const other = page.getByTestId('studio-rail-agents').getByRole('link', { name: 'Other Agent' })
+    // hover：側欄另一導航項懸停後底色變化
+    const other = page.locator('#admin-sidebar .admin-nav-item').nth(1)
     const resting = await readTextColors(other)
     await other.hover()
     await expect
@@ -1577,7 +1546,8 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await setPrefs(page, 'light', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
-    const composer = page.getByRole('complementary', { name: 'Playground' }).getByPlaceholder('Preview message…')
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' }).click()
+    const composer = page.getByTestId('studio-playground-surface').getByPlaceholder('Preview message…')
     await expect(composer).toBeVisible()
     const colors = await readTextColors(composer, '::placeholder')
     // 与同作用域内 adminFieldClass 字段的占位色一致：对白 7.73
@@ -1590,7 +1560,8 @@ test.describe('Studio light skin (v4 tokens)', () => {
     await setPrefs(page, 'dark', 'purple')
     await loginWithMocks(page)
     await openStudioBuild(page)
-    const composer = page.getByRole('complementary', { name: 'Playground' }).getByPlaceholder('Preview message…')
+    await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' }).click()
+    const composer = page.getByTestId('studio-playground-surface').getByPlaceholder('Preview message…')
     await expect(composer).toBeVisible()
     const colors = await readTextColors(composer, '::placeholder')
     // V5 暗色内容底 #0F1011
@@ -1794,7 +1765,7 @@ test.describe('Studio debt (knife 20)', () => {
     })
   }
 
-  test('390: Studio shows the same global header avatar (hit area >= 44x44, header 44 + border)', async ({ page }) => {
+  test('390: Studio shows the same global header avatar (hit area >= 44x44, header 48 + border)', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/agent/42/agent')
@@ -1802,10 +1773,10 @@ test.describe('Studio debt (knife 20)', () => {
     const m = await measureAvatar(page)
     expect(m.allHit, 'a 44x44 box centred on the avatar button must hit it').toBe(true)
     expect(m.trigger.w).toBeGreaterThanOrEqual(44)
-    // 与平台页同一个全局 Header：按钮本体 36、头像 28、顶栏 44 + 下边框 1
+    // 與平台頁同一個全局 Header：頭像 28、頂欄 48 + 下邊框 1（G3-A）
     expect(m.trigger.h).toBe(36)
     expect(m.avatarW).toBe(28)
-    expect(m.headerH).toBe(45)
+    expect(m.headerH).toBe(49)
     expect(m.headerOverflow).toBe(0)
     expect(m.neighboursOk).toBe(true)
   })
@@ -1820,7 +1791,7 @@ test.describe('Studio debt (knife 20)', () => {
     expect(m.trigger.w).toBeGreaterThanOrEqual(44)
     expect(m.trigger.h).toBe(36)
     expect(m.avatarW).toBe(28)
-    expect(m.headerH).toBe(45) // 顶栏 44（FE-1b，V3 为 52）+ 下边框 1
+    expect(m.headerH).toBe(49) // 頂欄 48（G3-A）+ 下邊框 1
     expect(m.headerOverflow).toBe(0)
     expect(m.neighboursOk).toBe(true)
     // 菜单照常能开
@@ -1852,7 +1823,7 @@ test.describe('Studio debt (knife 20)', () => {
     }, handle)
   }
 
-  test('390: Studio Publish and Playground buttons have a >= 44x44 hit area, visual height unchanged (FE-4a)', async ({
+  test('390: Studio Publish hit area >= 44x44 and Playground tab touch >= 44 (FE-4a/G3-A)', async ({
     page,
   }) => {
     await loginWithMocks(page)
@@ -1862,18 +1833,19 @@ test.describe('Studio debt (knife 20)', () => {
 
     const publish = await hitBox44(page, 'studio-publish', null)
     expect(publish.allHit, 'Publish 44x44 hit box: ' + JSON.stringify(publish.hit)).toBe(true)
-    expect(publish.h, 'visual height is the V5 default control (28)').toBe(28)
+    expect(publish.h, 'visual height is the G3-A default control (32)').toBe(32)
 
-    const playground = await hitBox44(page, null, /Open playground|Close playground/i)
-    expect(playground.allHit, 'Playground 44x44 hit box: ' + JSON.stringify(playground.hit)).toBe(true)
-    expect(playground.h).toBe(28)
+    const playgroundTab = page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Playground' })
+    const tabBox = (await playgroundTab.boundingBox())!
+    expect(tabBox.height, 'Playground tab touch height').toBeGreaterThanOrEqual(44)
+    expect(tabBox.width, 'Playground tab touch width').toBeGreaterThanOrEqual(44)
 
-    // 全局顶栏仍是一行（44 + 下边框 1），没溢出
+    // 全局頂欄仍是一行（48 + 下邊框 1），沒溢出
     const bar = await page.evaluate(() => {
       const header = document.querySelector('header') as HTMLElement
       return { h: Math.round(header.getBoundingClientRect().height), overflow: header.scrollWidth - header.clientWidth }
     })
-    expect(bar.h).toBe(45)
+    expect(bar.h).toBe(49)
     expect(bar.overflow).toBe(0)
   })
 

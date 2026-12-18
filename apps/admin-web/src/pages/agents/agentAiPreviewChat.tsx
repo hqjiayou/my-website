@@ -554,7 +554,7 @@ function applyAgentEvent(trace: RunTrace, event: AiPreviewAgentEvent, requestedS
   }
 }
 
-/** page：整页调试（Chat + 右侧 Inspector 分栏）；playground：Studio 右栏窄列，Chat | 本轮执行 分段，无第二列 Inspector。 */
+/** page：寬面除錯（閱讀寬 720 + Inspector 340 分欄，G3-A Playground 頁籤復用）；playground：窄列分段（保留相容）。 */
 export type PreviewChatVariant = 'page' | 'playground'
 
 export function AgentAiPreviewChat({
@@ -575,15 +575,19 @@ export function AgentAiPreviewChat({
   const [playgroundView, setPlaygroundView] = useState<PlaygroundView>('chat')
   // kick 对象每次由宿主新建：渲染期按引用比较 prev 后采纳视图（官方「渲染期调整 state」模式），
   // 消费通知（宿主 setState）仍放在 effect。
+  // 寬面 Inspector 預設展開、寬 340 可收起（G3-A）；<1440 同態為抽屜 overlay。
+  const [inspectorOpen, setInspectorOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1440px)').matches)
   const [appliedViewKick, setAppliedViewKick] = useState<PlaygroundViewKick | null>(null)
-  if (variant === 'playground' && viewKick != null && viewKick !== appliedViewKick) {
+  if (viewKick != null && viewKick !== appliedViewKick) {
     setAppliedViewKick(viewKick)
     setPlaygroundView(viewKick.view)
+    // G3-A 寬面（page variant）：trace kick 開 Inspector 顯示本輪執行摘要。
+    if (variant === 'page' && viewKick.view === 'trace') setInspectorOpen(true)
   }
   useEffect(() => {
-    if (variant !== 'playground' || viewKick == null) return
+    if (viewKick == null) return
     onViewKickConsumed?.()
-  }, [variant, viewKick, onViewKickConsumed])
+  }, [viewKick, onViewKickConsumed])
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   const [todos, setTodos] = useState<AiPreviewTodoItem[]>([])
   const [trace, setTrace] = useState<RunTrace>(EMPTY_TRACE)
@@ -599,14 +603,12 @@ export function AgentAiPreviewChat({
   const [threadEpoch, setThreadEpoch] = useState(0)
   // 取消在途恢复：新建会话时递增，旧 listConversationMessages 回调丢弃。
   const [restoreEpoch, setRestoreEpoch] = useState(0)
-  // 宽屏 Inspector 默认展开，宽 320 沿用 V3 数值（Studio 内未按 V4 单独调整）；窄屏同态为抽屉（可关）。
-  const [inspectorOpen, setInspectorOpen] = useState(true)
   /** 与 Inspector 遮罩断点一致：窄屏模态时聊天区 inert，避免只露出输入框却被挡住仍可 Tab。 */
   const [inspectorModal, setInspectorModal] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1279px)').matches : true,
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1439px)').matches : true,
   )
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 1279px)')
+    const media = window.matchMedia('(max-width: 1439px)')
     const sync = () => setInspectorModal(media.matches)
     sync()
     media.addEventListener('change', sync)
@@ -1315,7 +1317,7 @@ function PreviewChatThread({
           <WorkspaceSplitSeparator disabled={!inspectorOpen} />
           <WorkspaceSplitPanel
             panelRef={inspectorPanelRef}
-            defaultSize={320}
+            defaultSize={340}
             minSize={260}
             maxSize={480}
             collapsible

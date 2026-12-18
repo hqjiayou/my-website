@@ -26,14 +26,14 @@ async function shot(page: Page, viewport: string, name: string, fullPage = true)
 }
 
 function playgroundOf(page: Page) {
-  return page.getByRole('complementary', { name: 'Playground' })
+  return page.getByTestId('studio-playground-surface')
 }
 
 /** <xl 默认收起；顶栏 Open playground 打开。 */
 async function ensurePlaygroundOpen(page: Page) {
   const playground = playgroundOf(page)
   if (await playground.isVisible().catch(() => false)) return playground
-  await page.getByRole('button', { name: /Open playground|^Playground$/i }).first().click()
+  await page.getByRole('link', { name: 'Playground', exact: true }).first().click()
   await expect(playground).toBeVisible({ timeout: 20_000 })
   return playground
 }

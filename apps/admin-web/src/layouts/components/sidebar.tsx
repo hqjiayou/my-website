@@ -17,8 +17,6 @@ import {
   type SidebarLink,
 } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
-import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
-import { buildSelfReport } from '@/lib/selfReport'
 import { useInboxAccess } from '@/pages/inbox/inboxAccess'
 import { badgeCount } from '@/pages/inbox/inboxSources'
 import { loadDismissedIds } from '@/pages/inbox/inboxStore'
@@ -66,7 +64,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
     [menus, tNav],
   )
   const desktop = useDesktopSidebar()
-  // V5：Agent Studio 路径与平台页共用同一侧栏，Studio 内固定为 52 图标栏（Studio 自己的 Agent 列表在其左栏）
+  // G3-A：全站單導航（220／折疊 52）；Agent 切換在頂欄，側欄不再置頂 Agent 列表
   const compact = (sidebarCollapsed || forceCompact) && desktop
   const asideRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -131,7 +129,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
         onFocus={compactMode ? showTooltip : undefined}
         onBlur={compactMode ? hideTooltip : undefined}
         className={cn(
-          'admin-nav-item admin-focus-ring flex h-[var(--admin-nav-item-height)] items-center px-[9px] text-v5-base',
+          'admin-nav-item admin-focus-ring flex h-[var(--admin-nav-item-height)] items-center px-[9px] text-v5-base max-lg:min-h-11',
           compactMode ? 'justify-center px-0' : 'gap-2.5',
         )}
       >
@@ -260,7 +258,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
             ref={closeButtonRef}
             type="button"
             onClick={closeSidebar}
-            className="admin-icon-button admin-focus-ring absolute top-3 right-2 inline-flex lg:hidden"
+            className="admin-icon-button admin-focus-ring absolute top-1 right-2 inline-flex size-11 lg:hidden"
             aria-label={tLayout('preferences.close')}
           >
             <X className="h-4 w-4" strokeWidth={2} />
@@ -275,7 +273,7 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
             end
             aria-label={compact ? tInbox('title') : undefined}
             className={cn(
-              'admin-nav-item admin-focus-ring relative flex h-[var(--admin-nav-item-height)] items-center px-[9px] text-v5-base',
+              'admin-nav-item admin-focus-ring relative flex h-[var(--admin-nav-item-height)] items-center px-[9px] text-v5-base max-lg:min-h-11',
               compact ? 'justify-center px-0' : 'gap-2.5',
             )}
           >
@@ -293,58 +291,6 @@ export function Sidebar({ forceCompact = false }: { forceCompact?: boolean } = {
               </span>
             ) : null}
           </NavLink>
-          ) : null}
-          {/* V6 狀態感知導航：Agent 置頂區（阻塞優先，書脊+脈搏+自述截斷行） */}
-          {inboxAccess.canEnter && !compact && inboxQuery.data && inboxQuery.data.facts.length > 0 ? (
-            <div className="mb-1 grid gap-0.5" data-sidebar-agents>
-              {[...inboxQuery.data.facts]
-                .sort((a, b) => {
-                  const rank = (f: typeof a) =>
-                    f.status === 'DISABLED'
-                      ? 4
-                      : f.failedTurns24h > 0
-                        ? 0
-                        : f.pendingLessons > 0
-                          ? 1
-                          : f.conversations24h > 0
-                            ? 2
-                            : 3
-                  return rank(a) - rank(b)
-                })
-                .slice(0, 8)
-                .map((facts) => {
-                  const report = buildSelfReport(facts)
-                  // 无实时运行证据不呼吸（#298 UoW-4）。
-                  const pulse =
-                    report.tone === 'blocked'
-                      ? 'blocked'
-                      : report.tone === 'attention'
-                        ? 'awaiting'
-                        : 'idle'
-                  return (
-                    <NavLink
-                      key={facts.agentId}
-                      to={ROUTES.apps.agent(facts.agentId)}
-                      className="admin-nav-item admin-focus-ring flex items-stretch gap-2 rounded-v5-sm px-[9px] py-1.5"
-                      data-sidebar-agent={facts.agentId}
-                    >
-                      <AgentSpine
-                        agentId={facts.agentId}
-                        state={report.tone === 'blocked' ? 'blocked' : report.tone === 'disabled' ? 'disabled' : report.key === 'report.unpublished' ? 'draft' : 'live'}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5">
-                          <AgentPulse agentId={facts.agentId} state={pulse} />
-                          <span className="truncate text-v5-base text-v5-text">{facts.agentName}</span>
-                        </span>
-                        <span className="block truncate text-v5-sm text-v5-tertiary">
-                          {tInbox(report.key, report.params)}
-                        </span>
-                      </span>
-                    </NavLink>
-                  )
-                })}
-            </div>
           ) : null}
           {sidebarEntries.length === 0 ? (
             <p className={cn('text-v5-base text-admin-muted', compact ? 'text-center' : 'px-3')}>

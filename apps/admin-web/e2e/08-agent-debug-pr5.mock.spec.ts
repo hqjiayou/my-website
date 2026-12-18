@@ -31,21 +31,15 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
       })
     })
 
-    // Studio：旧 debug redirect 到 Build，右栏 Playground 的「本轮执行」视图承载原 Inspector 内容。
+    // G3-A：旧 debug redirect 到 Playground 寬面；Inspector 承載本輪執行 + 調試參數。
     await page.goto('/agent/42/agent/debug')
-    await page.waitForURL('**/agent/42/agent')
-    const playground = page.getByRole('complementary', { name: 'Playground' })
+    await page.waitForURL('**/agent/42/agent?view=playground')
+    const playground = page.getByTestId('studio-playground-surface')
     await expect(playground).toBeVisible({ timeout: 20_000 })
-    const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
-    const traceView = viewSwitch.getByRole('button', { name: 'This run' })
-    const chatView = viewSwitch.getByRole('button', { name: 'Chat', exact: true })
-    await expect(chatView).toHaveAttribute('aria-pressed', 'true')
-    await traceView.click()
-    await expect(traceView).toHaveAttribute('aria-pressed', 'true')
-    // embedded 去掉重复 h3 后，可见标题只剩可折叠 run section 的 h4。
-    await expect(playground.getByRole('heading', { name: 'This run', exact: true })).toBeVisible()
-    // 刀 3：embedded 时调试参数默认收起；展开后再改入口
-    const debugParams = playground.getByRole('button', { name: /Debug parameters|调试参数/ })
+    await expect(playground.getByRole('tab', { name: 'Chat', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await playground.getByRole('button', { name: 'Open debug parameters' }).click()
+    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true }).first()).toBeVisible()
+    const debugParams = playground.getByRole('button', { name: /Debug parameters|调试参数/ }).last()
     await expect(debugParams).toBeVisible()
     if ((await debugParams.getAttribute('aria-expanded')) !== 'true') {
       await debugParams.click()
@@ -60,7 +54,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(playground.locator('button[data-select]').first()).toBeVisible()
 
     await playground.getByRole('button', { name: 'CLI proxy', exact: true }).click()
-    await chatView.click()
+    await playground.getByRole('button', { name: 'Close debug parameters' }).click()
 
     // 未开启定位：发送也不会触发 geolocation（mock 流可能失败，只断言未调定位）
     const callsBefore = await page.evaluate(() => (window as unknown as { __geoCalls?: number }).__geoCalls ?? 0)
@@ -79,7 +73,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ })).toHaveCount(0)
-    await traceView.click()
+    await playground.getByRole('button', { name: 'Open debug parameters' }).click()
     await expect(page.getByRole('heading', { name: /Debug parameters|调试参数/ }).first()).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/agent-debug-pr5-1440.png', fullPage: true })
   })
@@ -206,14 +200,14 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await loginWithMocks(page, {
       permissions: ['admin:agent:list', 'admin:ai-model:read', 'admin:ai-kb:list', 'admin:agent:detail'],
     })
-    // 旧 debug 只 redirect → Build；无 prompt 权限则不挂 Playground
+    // 舊 debug redirect → Playground 頁籤；無 prompt 權限則不掛 Playground 面（落 Build 內容）
     await page.goto('/agent/42/agent/debug')
-    await expect(page).toHaveURL(/\/agent\/42\/agent\/?$/)
+    await expect(page).toHaveURL(/\/agent\/42\/agent\?view=playground$/)
     await expect(page.getByRole('heading', { name: 'Access denied' })).toHaveCount(0)
     await expect(
       page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' }),
     ).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Playground' })).toHaveCount(0)
+    await expect(page.getByTestId('studio-playground-surface')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Playground$/ })).toHaveCount(0)
   })
 })

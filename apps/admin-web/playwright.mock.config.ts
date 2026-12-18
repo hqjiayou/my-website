@@ -36,6 +36,8 @@ export default defineConfig({
     '**/29-v6-version-diff-fields.mock.spec.ts',
     '**/30-hq-model-picker-table.mock.spec.ts',
     '**/30-ia-legacy-routes.mock.spec.ts',
+    '**/31-hq-agents-build-versions.mock.spec.ts',
+    '**/32-hq-shell.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

@@ -255,9 +255,9 @@ export function AgentAiDebugInspector({
   const [traceOpen, setTraceOpen] = useState(true)
   const [skillsOpen, setSkillsOpen] = useState(!embedded)
   const [paramsOpen, setParamsOpen] = useState(!embedded)
-  /** <xl：遮罩抽屉（模态）；xl+：停靠旁栏（非模态，不锁聊天）。embedded 恒非模态。 */
+  /** <1440：遮罩抽屜 overlay（模態，G3-A 1280/1024 單主工作面）；≥1440：停靠旁欄。embedded 恆非模態。 */
   const [viewportModal, setIsModal] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1279px)').matches : true,
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1439px)').matches : true,
   )
   const isModal = viewportModal && !embedded
   const panelRef = useRef<HTMLElement>(null)
@@ -283,7 +283,7 @@ export function AgentAiDebugInspector({
   }, [onClose])
 
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 1279px)')
+    const media = window.matchMedia('(max-width: 1439px)')
     const sync = () => setIsModal(media.matches)
     sync()
     media.addEventListener('change', sync)
@@ -347,7 +347,7 @@ export function AgentAiDebugInspector({
             : embedded
               ? 'flex min-h-0 w-full flex-1 flex-col bg-admin-workspace'
               : // 窄屏抽屉；宽屏由 WorkspaceSplit 托管宽度，本地仅静态旁栏。
-                'fixed inset-x-0 top-0 z-50 flex max-h-[min(70dvh,100%)] w-full flex-col border-b border-admin bg-admin-workspace shadow-admin-overlay outline-none sm:inset-x-auto sm:right-0 sm:left-auto sm:w-[min(20rem,100vw)] sm:border-b-0 sm:border-l xl:static xl:z-auto xl:h-full xl:max-h-none xl:w-full xl:shrink-0 xl:border-0 xl:shadow-none'
+                'fixed inset-x-0 top-0 z-50 flex max-h-[min(70dvh,100%)] w-full flex-col border-b border-admin bg-admin-workspace shadow-admin-overlay outline-none sm:inset-x-auto sm:right-0 sm:left-auto sm:w-[min(20rem,100vw)] sm:border-b-0 sm:border-l min-[1440px]:static min-[1440px]:z-auto min-[1440px]:h-full min-[1440px]:max-h-none min-[1440px]:w-full min-[1440px]:shrink-0 min-[1440px]:border-0 min-[1440px]:shadow-none'
         }
       >
         {embedded ? (

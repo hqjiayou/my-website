@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { agentApi } from '@/api'
+import { agentApi, aiApi } from '@/api'
 import {
   DataTable,
   DataTableColumnMenu,
@@ -24,7 +24,10 @@ import { PERMISSION_CODES } from '@/types/rbac'
 import { AGENT_KIND_VALUES, SITE_STATUS_VALUES, SITE_TYPE_PRESETS, type AgentKind, type AgentListItem } from '@/types/site'
 
 import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
+import { agentHue } from '@/lib/agentHue'
+import { cn } from '@/lib/cn'
 import { buildSelfReport } from '@/lib/selfReport'
+import { queryKeys } from '@/utils/http/queryKeys'
 import { useInboxAccess } from '@/pages/inbox/inboxAccess'
 
 import { firstAgentConfigPath } from './agentConfigNav'
@@ -96,6 +99,34 @@ export function AgentsPage() {
     () => new Map((inboxQuery.data?.facts ?? []).map((f) => [f.agentId, f])),
     [inboxQuery.data],
   )
+  // 主用模型摘要（#299 G3-C）：列表 DTO 只有鏈成員計數，主用/備名稱用既有
+  // getAgentChain + 模型目錄解析；只對已配鏈的行扇出，queryKey 與 Build 共用。
+  // 無權限/失敗顯示未知，不回填默認模型、不拿計數冒充名稱。
+  const canChain = canPrompt || canModel
+  const chainedRecords = records.filter((row) => row.chainKeyCount > 0 || row.chainCliCount > 0)
+  const chainQueries = useQueries({
+    queries: chainedRecords.map((row) => ({
+      queryKey: queryKeys.sites.ai.chain(row.id),
+      queryFn: () => aiApi.getAgentChain(row.id),
+      enabled: canChain,
+      staleTime: 30_000,
+    })),
+  })
+  const chainByAgent = useMemo(
+    () => new Map(chainedRecords.map((row, index) => [row.id, chainQueries[index]])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chainQueries 引用每渲染新，靠其 dataUpdatedAt 集合判變
+    [chainedRecords.map((row) => row.id).join(','), chainQueries.map((q) => q.dataUpdatedAt).join(',')],
+  )
+  const modelEntriesQuery = useQuery({
+    queryKey: queryKeys.ai.modelEntries,
+    queryFn: () => aiApi.listModelEntries(),
+    enabled: canChain && chainedRecords.length > 0,
+    staleTime: 30_000,
+  })
+  const entryById = useMemo(
+    () => new Map((modelEntriesQuery.data ?? []).map((entry) => [entry.id, entry])),
+    [modelEntriesQuery.data],
+  )
   const total = sitesQuery.data?.total ?? 0
   const filteredEmpty =
     !sitesQuery.isPending && !sitesQuery.isError && records.length === 0 && list.hasFilters
@@ -106,18 +137,29 @@ export function AgentsPage() {
         id: 'identity',
         header: t('list.columns.agentNameCode'),
         hideable: false,
-        className: 'w-[30%] min-w-0',
-        headerClassName: 'w-[30%]',
+        className: 'w-[24%] min-w-0',
+        headerClassName: 'w-[24%]',
         cell: (row) => {
           const fact = factsByAgent.get(row.id)
           const report = fact ? buildSelfReport(fact) : null
           return (
-            <div className="flex min-w-0 items-stretch gap-2.5">
+            <div
+              className="flex min-w-0 items-stretch gap-2.5 py-2"
+              data-testid={`agent-identity-${row.id}`}
+              title={report ? tInbox(report.key, report.params) : undefined}
+            >
               <AgentSpine
                 agentId={row.id}
                 state={report?.tone === 'blocked' ? 'error' : row.status === 'ACTIVE' ? 'live' : 'disabled'}
               />
-              <div className="min-w-0 flex-1 py-0.5">
+              <span
+                aria-hidden
+                className="flex size-7 flex-none items-center justify-center self-center rounded-v5-sm text-v5-sm font-semibold text-white"
+                style={{ backgroundColor: `oklch(0.55 0.13 ${agentHue(row.id)})` }}
+              >
+                {row.agentName.trim().charAt(0) || '?'}
+              </span>
+              <div className="min-w-0 flex-1 self-center">
                 <div className="flex min-w-0 items-center gap-2">
                   <AgentPulse
                     agentId={row.id}
@@ -132,17 +174,16 @@ export function AgentsPage() {
                   />
                   <Link
                     to={ROUTES.apps.agent(row.id)}
+                    title={row.agentName}
                     className="admin-focus-ring min-w-0 truncate font-medium text-v5-text hover:underline"
                   >
                     {row.agentName}
                   </Link>
-                  <span className="min-w-0 truncate font-mono text-v5-sm text-v5-tertiary">{row.agentCode}</span>
                 </div>
-                {report ? (
-                  <p className="mt-0.5 truncate text-v5-sm text-v5-secondary">
-                    {tInbox(report.key, report.params)}
-                  </p>
-                ) : null}
+                <p className="mt-0.5 truncate font-mono text-v5-sm text-v5-tertiary" title={row.agentCode}>
+                  {row.agentCode}
+                  <span className="font-sans"> · {t(`list.kind.${row.agentKind}`)}</span>
+                </p>
               </div>
             </div>
           )
@@ -152,35 +193,114 @@ export function AgentsPage() {
         id: 'status',
         header: t('list.columns.status'),
         hideable: false,
-        className: 'w-[12%]',
-        headerClassName: 'w-[12%]',
+        className: 'w-[9%]',
+        headerClassName: 'w-[9%]',
         cell: (row) => (
           <StatusTag status={row.status} label={t(`status.${row.status}`, { defaultValue: row.status })} />
         ),
       },
       {
+        id: 'liveVersion',
+        header: t('list.columns.liveVersion'),
+        className: 'w-[8%] min-w-0',
+        headerClassName: 'w-[8%]',
+        cell: (row) => {
+          const fact = factsByAgent.get(row.id)
+          if (!fact || fact.liveRevisionNo === undefined) {
+            return (
+              <span className="text-v5-secondary" data-testid={`agent-live-${row.id}`} data-state="unknown">
+                {t('list.live.unknown')}
+              </span>
+            )
+          }
+          if (fact.liveRevisionNo === null || fact.liveRevisionNo === 0) {
+            return (
+              <span
+                className="rounded border border-warning/40 bg-warning-muted px-1.5 py-px text-v5-sm text-warning-emphasis"
+                data-testid={`agent-live-${row.id}`}
+                data-state="unpublished"
+              >
+                {t('list.live.unpublished')}
+              </span>
+            )
+          }
+          return (
+            <span
+              className="font-mono text-v5-base text-v5-text"
+              data-testid={`agent-live-${row.id}`}
+              data-state="live"
+            >
+              r{fact.liveRevisionNo}
+            </span>
+          )
+        },
+      },
+      {
         id: 'chain',
         header: t('list.columns.chain'),
-        className: 'w-[20%] min-w-0',
-        headerClassName: 'w-[20%]',
+        className: 'w-[23%] min-w-0',
+        headerClassName: 'w-[23%]',
         cell: (row) => {
           const hasChain = row.chainKeyCount > 0 || row.chainCliCount > 0
           if (!hasChain) {
-            return <span className="block truncate text-v5-secondary">{t('list.associations.chainNone')}</span>
+            return (
+              <span className="block truncate text-v5-secondary" data-testid={`agent-chain-${row.id}`}>
+                {t('list.associations.chainNone')}
+              </span>
+            )
           }
-          const counts = `CLI ${row.chainCliCount} · KEY ${row.chainKeyCount}`
+          if (!canChain) {
+            return (
+              <span className="block truncate text-v5-secondary" data-testid={`agent-chain-${row.id}`}>
+                {t('list.chainSummary.unknown')}
+              </span>
+            )
+          }
+          const chainQuery = chainByAgent.get(row.id)
+          if (!chainQuery || chainQuery.isPending || modelEntriesQuery.isPending) {
+            return (
+              <span className="block truncate text-v5-secondary" data-testid={`agent-chain-${row.id}`}>
+                {t('list.chainSummary.loading')}
+              </span>
+            )
+          }
+          if (chainQuery.isError || modelEntriesQuery.isError || !chainQuery.data) {
+            return (
+              <span className="block truncate text-v5-secondary" data-testid={`agent-chain-${row.id}`}>
+                {t('list.chainSummary.unknown')}
+              </span>
+            )
+          }
+          const nameOf = (id: number) => {
+            const entry = entryById.get(id)
+            if (!entry) return t('list.chainSummary.unknownEntry', { id })
+            return entry.enabled
+              ? entry.displayName
+              : `${entry.displayName}（${t('list.chainSummary.disabled')}）`
+          }
+          const modeLine = (mode: 'CLI' | 'KEY', ids: number[]) => {
+            if (ids.length === 0) return `${mode} · ${t('list.chainSummary.notConfigured')}`
+            const backup =
+              ids.length > 1
+                ? ` → ${nameOf(ids[1])}（${t('list.chainSummary.backup')}）${ids.length > 2 ? ` +${ids.length - 2}` : ''}`
+                : ''
+            return `${mode} · ${nameOf(ids[0])}${backup}`
+          }
+          const cliLine = modeLine('CLI', chainQuery.data.cliEntryIds)
+          const keyLine = modeLine('KEY', chainQuery.data.keyEntryIds)
           return (
-            <span className="block truncate font-mono text-v5-sm text-v5-text" title={t('list.associations.chainConfigured')}>
-              {counts}
-            </span>
+            <div className="min-w-0 py-1" data-testid={`agent-chain-${row.id}`} title={`${keyLine}\n${cliLine}`}>
+              <p className="truncate text-v5-base text-v5-text">{keyLine}</p>
+              <p className="mt-0.5 truncate text-v5-sm text-v5-secondary">{cliLine}</p>
+            </div>
           )
         },
       },
       {
         id: 'capabilities',
         header: t('list.columns.capabilities'),
-        className: 'w-[23%] min-w-0',
-        headerClassName: 'w-[23%]',
+        className: 'w-[17%] min-w-0',
+        headerClassName: 'w-[17%]',
         cell: (row) => {
           const promptText =
             row.promptTemplateName ??
@@ -190,10 +310,71 @@ export function AgentsPage() {
             spaces: row.subscriptionCount,
           })
           return (
-            <span className="block truncate" title={`${promptText} · ${skillsText}`}>
-              <span className="text-v5-text">{promptText}</span>
-              <span className="text-v5-tertiary"> · {skillsText}</span>
-            </span>
+            <div className="min-w-0 py-1" title={`${promptText} · ${skillsText}`}>
+              <p className="truncate text-v5-base text-v5-text">{skillsText}</p>
+              <p className="mt-0.5 truncate text-v5-sm text-v5-tertiary">{promptText}</p>
+            </div>
+          )
+        },
+      },
+      {
+        id: 'attention',
+        header: t('list.columns.attention'),
+        className: 'w-[11%] min-w-0',
+        headerClassName: 'w-[11%]',
+        cell: (row) => {
+          const fact = factsByAgent.get(row.id)
+          if (!fact) {
+            return (
+              <span className="text-v5-secondary" data-testid={`agent-attention-${row.id}`}>
+                {t('list.attention.unknown')}
+              </span>
+            )
+          }
+          const tags: Array<{ key: string; label: string; className: string }> = []
+          if (fact.failedTurns24h > 0) {
+            tags.push({
+              key: 'failed',
+              label: t('list.attention.failed', { count: fact.failedTurns24h }),
+              className: 'border-danger/35 bg-danger-muted text-danger-emphasis',
+            })
+          }
+          if (fact.pendingLessons > 0) {
+            tags.push({
+              key: 'pending',
+              label: t('list.attention.pendingLessons', { count: fact.pendingLessons }),
+              className: 'border-warning/40 bg-warning-muted text-warning-emphasis',
+            })
+          }
+          if (fact.configComplete === false) {
+            tags.push({
+              key: 'config',
+              label: t('list.attention.configIncomplete'),
+              className: 'border-warning/40 bg-warning-muted text-warning-emphasis',
+            })
+          }
+          if ((fact.unknownSources?.length ?? 0) > 0) {
+            tags.push({
+              key: 'unknown',
+              label: t('list.attention.unknown'),
+              className: 'border-admin text-v5-secondary',
+            })
+          }
+          if (tags.length === 0) {
+            return (
+              <span className="text-v5-tertiary" data-testid={`agent-attention-${row.id}`}>
+                {t('list.attention.none')}
+              </span>
+            )
+          }
+          return (
+            <div className="flex flex-wrap gap-1 py-1" data-testid={`agent-attention-${row.id}`}>
+              {tags.map((tag) => (
+                <span key={tag.key} className={cn('rounded border px-1.5 py-px text-v5-sm', tag.className)}>
+                  {tag.label}
+                </span>
+              ))}
+            </div>
           )
         },
       },
@@ -307,11 +488,11 @@ export function AgentsPage() {
         },
       },
     ],
-    [canConfig, canKnowledge, canModel, canPrompt, canUpdate, factsByAgent, kindMutation, navigate, t, tInbox],
+    [canChain, canConfig, canKnowledge, canModel, canPrompt, canUpdate, chainByAgent, entryById, factsByAgent, kindMutation, modelEntriesQuery.isError, modelEntriesQuery.isPending, navigate, t, tInbox],
   )
 
   const columnVisibility = useColumnVisibility(allColumns, {
-    storageKey: 'admin-web.agents-table.columns.v4',
+    storageKey: 'admin-web.agents-table.columns.v5',
     defaultHiddenIds: ['code', 'kind', 'prompt', 'skillsKnowledge', 'updatedAt'],
   })
   const visibleColumns = columnVisibility.visibleColumns as DataTableColumn<AgentListItem>[]

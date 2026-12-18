@@ -30,6 +30,7 @@ import { useLayoutStore } from '@/stores/layout'
 import { resolveMenuTitle } from '@/utils/menu'
 import { createMenuLabelResolver } from '@/utils/menuLabel'
 
+import { AgentSwitcher } from './agentSwitcher'
 import { openCommandMenu } from './commandMenuEvents'
 import { Select } from '@/components/admin/select'
 
@@ -59,6 +60,8 @@ export function Header() {
   const pageTitle = titleKey ? tNav(titleKey) : menuTitle ?? tLayout('fallbackPageTitle')
   // 详情页（Agent Studio）登记的对象名：页面标题变成可点的上一级，对象名为末级。
   const crumb = usePageCrumbValue()
+  // G3-A：Agent 工作區頂欄放可搜索切換器（取代側欄置頂 + Studio 第二左欄）。
+  const studioAgentId = /^\/agent\/(\d+)(?:\/|$)/.exec(location.pathname)?.[1]
   const parentTo = crumb ? location.pathname.split('/').slice(0, 2).join('/') || '/' : null
 
   return (
@@ -70,7 +73,7 @@ export function Header() {
         <button
           type="button"
           onClick={toggleSidebar}
-          className="admin-icon-button admin-focus-ring inline-flex lg:hidden"
+          className="admin-icon-button admin-focus-ring inline-flex max-lg:size-11 lg:hidden"
           aria-label={tLayout('sidebar.title')}
         >
           <Menu className="h-5 w-5" />
@@ -107,6 +110,9 @@ export function Header() {
           )}
         </nav>
 
+        {studioAgentId ? (
+          <AgentSwitcher currentAgentId={Number(studioAgentId)} currentName={crumb ?? undefined} />
+        ) : null}
         <button
           type="button"
           onClick={openCommandMenu}

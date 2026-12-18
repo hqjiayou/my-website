@@ -65,6 +65,13 @@ export default {
     clearHint: 'UI 設定のみ削除します。ログイン状態やトークンは保持されます。',
     clearConfirm: 'すべてのローカル UI 設定を既定値に戻しますか？',
   },
+  agentSwitcher: {
+    label: 'Agent を切替',
+    search: '名前または code で検索',
+    loading: 'Agent を読み込み中…',
+    loadFailed: 'Agent の読み込みに失敗しました',
+    empty: '一致する Agent がありません',
+  },
   commandMenu: {
     title: '移動…',
     placeholder: 'ページを検索して移動',

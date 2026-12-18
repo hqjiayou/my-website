@@ -1,6 +1,70 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { loginWithMocks } from './mockApi'
+
+
+/** 注入 P0 失敗 + 預設 P1 經驗 + P2 評測退化，湊齊 master-detail 三類事項。 */
+async function injectMixedQueue(page: Page) {
+  const now = new Date().toISOString()
+  await page.route('**/admin/inbox/attention', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          facts: [
+            { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 1, lastFailedAt: now, pendingLessons: 1, lastActiveAt: now, liveRevisionNo: 1 },
+          ],
+          failedRuns: [
+            { agentId: 42, agentName: 'Demo Agent', conversationId: 201, failedTurns: 1, lastFailedAt: now, lastFailedMessageId: 9001 },
+          ],
+          fetchedAt: now,
+        },
+      }),
+    })
+  })
+  await page.route('**/admin/ai/experience-lessons/7', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          id: 7,
+          title: 'Weather API rate limit: retry with backoff',
+          symptom: 'weather.query returns 429 during bursts.',
+          lesson: 'Wait for the retry window, then retry weather.query once before failing the turn.',
+          evidence: 'Source conversation showed a successful retry after backoff.',
+          sourceAgentId: 42,
+          sourceConversationId: 4790,
+          sourceMessageId: 8801,
+          status: 'PENDING',
+          lessonNo: null,
+          createdAt: '2026-11-09T07:00:00Z',
+          updatedAt: null,
+          reviewedAt: null,
+        },
+      }),
+    })
+  })
+  await page.route('**/admin/ai/harness-lab/reports', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          truncated: false,
+          reports: [
+            { name: 'eval-new.json', kind: 'eval', generatedAt: '2026-11-10T08:00:00Z', model: 'gpt-4.1-mini', headline: { passed: 0.6, refusal_correct: 1, count: 50 } },
+            { name: 'eval-old.json', kind: 'eval', generatedAt: '2026-11-02T08:00:00Z', model: 'gpt-4.1-mini', headline: { passed: 0.76, refusal_correct: 1, count: 50 } },
+          ],
+        },
+      }),
+    })
+  })
+}
 
 /**
  * V6 值班台 S1：收件箱 v0 + 自述 v0 + 落点 + 身份样张。
@@ -109,7 +173,7 @@ test.describe('V6 duty desk inbox', () => {
     await page.goto('/agent')
     await expect(page.locator('[data-agent-spine]').first()).toBeVisible()
     await expect(page.locator('[data-agent-pulse]').first()).toBeVisible()
-    await expect(page.getByText(/new lesson\(s\) waiting/)).toBeVisible()
+    await expect(page.getByText(/lessons pending/).first()).toBeVisible()
   })
 
   test('dismissed failure event stays dismissed; new failure in same conversation re-enters queue', async ({ page }) => {
@@ -215,6 +279,9 @@ test.describe('V6 duty desk inbox', () => {
     await page.goto('/inbox')
     await expect(page.getByText(/Status unknown/).first()).toBeVisible()
     await expect(page.getByText('No conversation activity in the last 24 hours.')).toHaveCount(0)
+    // 部分失敗且無已載入事項：不得宣稱全部正常
+    await expect(page.getByText('Cannot confirm whether anything needs attention')).toBeVisible()
+    await expect(page.getByText('All clear', { exact: true })).toHaveCount(0)
   })
 
   test('stale fetchedAt shows as-of time from server', async ({ page }) => {
@@ -262,7 +329,142 @@ test.describe('V6 duty desk inbox', () => {
     await page.goto('/inbox')
     const card = page.locator('[data-attention-card="experience"]')
     await expect(card).toBeVisible()
-    await expect(card.getByRole('button', { name: /Approve|批准/ })).toHaveCount(0)
-    await expect(card.getByRole('button', { name: /Reject|驳回|駁回/ })).toHaveCount(0)
+    const evidence = page.getByTestId('inbox-evidence')
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'experience')
+    await expect(evidence.getByRole('button', { name: /Approve|批准/ })).toHaveCount(0)
+    await expect(evidence.getByRole('button', { name: /Reject|驳回|駁回/ })).toHaveCount(0)
   })
+  test('master-detail: compact queue rows, filter counts, evidence switching, URL selection (#299 G3-B)', async ({ page }) => {
+    await loginWithMocks(page)
+    await injectMixedQueue(page)
+    await page.goto('/inbox')
+
+    const rows = page.locator('[data-attention-card]')
+    await expect(rows).toHaveCount(3)
+    for (let i = 0; i < 3; i += 1) {
+      const box = await rows.nth(i).boundingBox()
+      expect(box?.height).toBeGreaterThanOrEqual(56)
+      expect(box?.height).toBeLessThanOrEqual(64)
+    }
+    const queueBox = await page.getByTestId('inbox-queue').boundingBox()
+    const evidenceBox = await page.getByTestId('inbox-evidence').boundingBox()
+    expect(evidenceBox?.x).toBeGreaterThan((queueBox?.x ?? 0) + (queueBox?.width ?? 0) - 1)
+
+    await expect(page.getByRole('tab', { name: /All\s*3/ })).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Failed runs\s*1/ })).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Lessons\s*1/ })).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Eval regressions\s*1/ })).toBeVisible()
+
+    const evidence = page.getByTestId('inbox-evidence')
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'failed-run')
+    await expect(evidence).toContainText('#201')
+    await expect(evidence).toContainText('#9001')
+
+    // J 下移並寫入 URL；Enter 聚焦證據；K 回上
+    await rows.first().click()
+    await page.keyboard.press('j')
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'experience')
+    await expect(evidence).toContainText('Wait for the retry window')
+    await expect(page).toHaveURL(/[?&]item=experience%3A7(?:&|$)/)
+    await expect(page.locator('[data-attention-card="experience"]')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect(evidence).toBeFocused()
+    await page.keyboard.press('k')
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'failed-run')
+
+    // 篩選真過濾且計數不變
+    await page.getByRole('tab', { name: /Lessons\s*1/ }).click()
+    await expect(rows).toHaveCount(1)
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'experience')
+    await expect(page).toHaveURL(/[?&]kind=experience(?:&|$)/)
+    await page.getByRole('tab', { name: /All\s*3/ }).click()
+    await expect(rows).toHaveCount(3)
+
+    // 評測證據是對照而非一句結論；重載後 URL 選中態恢復
+    await page.locator('[data-attention-card="eval-regression"]').click()
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'eval-regression')
+    await expect(evidence).toContainText('76%')
+    await expect(evidence).toContainText('60%')
+    await expect(evidence).toContainText('does not prove model regression')
+    await page.reload()
+    await expect(page.getByTestId('inbox-evidence')).toHaveAttribute('data-evidence-kind', 'eval-regression')
+    await expect(page.locator('[data-attention-card="eval-regression"]')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('filter with no items shows filtered empty state, not all-clear (#299 G3-B)', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/inbox')
+    await page.getByRole('tab', { name: /Failed runs\s*0/ }).click()
+    await expect(page.getByText('No items in this filter')).toBeVisible()
+    await expect(page.getByText('All clear', { exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: /^All$/ }).click()
+    await expect(page.locator('[data-attention-card="experience"]')).toBeVisible()
+  })
+
+  test('keyboard flow ignores input, IME composition and dialog targets (#299 G3-B)', async ({ page }) => {
+    await loginWithMocks(page)
+    await injectMixedQueue(page)
+    await page.goto('/inbox')
+    const evidence = page.getByTestId('inbox-evidence')
+    await page.locator('[data-attention-card="failed-run"]').click()
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'failed-run')
+
+    await page.evaluate(() => {
+      const input = document.createElement('input')
+      input.id = 'inbox-keyboard-guard-input'
+      document.body.append(input)
+      input.focus()
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+      input.remove()
+
+      const dialog = document.createElement('div')
+      dialog.setAttribute('role', 'dialog')
+      const button = document.createElement('button')
+      button.textContent = 'guard'
+      dialog.append(button)
+      document.body.append(dialog)
+      button.focus()
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+      dialog.remove()
+
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'j', bubbles: true, isComposing: true }),
+      )
+    })
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'failed-run')
+
+    await page.locator('[data-attention-card="failed-run"]').click()
+    await page.keyboard.press('j')
+    await expect(evidence).toHaveAttribute('data-evidence-kind', 'experience')
+  })
+
+  test('390px: queue and evidence stack with 44px touch targets, no horizontal overflow (#299 G3-B)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loginWithMocks(page)
+    await injectMixedQueue(page)
+    await page.goto('/inbox')
+
+    const queueBox = await page.getByTestId('inbox-queue').boundingBox()
+    const evidenceBox = await page.getByTestId('inbox-evidence').boundingBox()
+    expect(queueBox).not.toBeNull()
+    expect(evidenceBox).not.toBeNull()
+    expect(evidenceBox!.y).toBeGreaterThanOrEqual(queueBox!.y + queueBox!.height - 1)
+
+    const rowBox = await page.locator('[data-attention-card]').first().boundingBox()
+    expect(rowBox?.height).toBeGreaterThanOrEqual(56)
+    const tabBox = await page.getByRole('tab', { name: /All\s*3/ }).boundingBox()
+    expect(tabBox?.height).toBeGreaterThanOrEqual(44)
+    const actionBox = await page
+      .getByTestId('inbox-evidence')
+      .getByRole('button', { name: 'View run' })
+      .boundingBox()
+    expect(actionBox?.height).toBeGreaterThanOrEqual(44)
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }))
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1)
+  })
+
 })

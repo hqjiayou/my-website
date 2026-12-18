@@ -185,14 +185,14 @@ async function assertShellGeometry(
   })
 
   expect(metrics.sidebarWidth, 'sidebar width').toBe(220)
-  expect(metrics.headerHeight, 'header height').toBe(44)
+  expect(metrics.headerHeight, 'header height').toBe(48)
   expect(metrics.marginTop, 'workspace margin-top').toBe(0)
   expect(metrics.marginRight, 'workspace margin-right').toBe(0)
   expect(metrics.radius, 'workspace radius').toBe(0)
 }
 
 function playgroundOf(page: Page) {
-  return page.getByRole('complementary', { name: 'Playground' })
+  return page.getByTestId('studio-playground-surface')
 }
 
 /** <xl 默认收起 Playground；用顶栏 Open playground 打开。 */
@@ -200,7 +200,7 @@ async function ensurePlaygroundOpen(page: Page) {
   const playground = playgroundOf(page)
   if (await playground.isVisible().catch(() => false)) return playground
 
-  await page.getByRole('button', { name: /Open playground|^Playground$/i }).first().click()
+  await page.getByRole('link', { name: 'Playground', exact: true }).first().click()
   await expect(playground).toBeVisible({ timeout: 20_000 })
   return playground
 }

@@ -65,6 +65,13 @@ export default {
     clearHint: '仅清除 UI 偏好，不会退出登录或清除认证信息。',
     clearConfirm: '确定清除所有本地 UI 配置并恢复默认？',
   },
+  agentSwitcher: {
+    label: '切换 Agent',
+    search: '按名称或 code 搜索',
+    loading: '正在加载 Agent…',
+    loadFailed: 'Agent 加载失败',
+    empty: '没有匹配的 Agent',
+  },
   commandMenu: {
     title: '跳转到…',
     placeholder: '搜索页面并跳转',

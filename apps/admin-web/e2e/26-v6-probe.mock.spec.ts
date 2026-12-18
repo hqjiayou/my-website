@@ -3,13 +3,13 @@ import { expect, test } from '@playwright/test'
 import { loginWithMocks } from './mockApi'
 
 /**
- * V6 探針台 v0：右欄頁籤默認探針、逐題跑預覽 SSE、拒答詞表判定、人工標記、結論條。
+ * G3-A 探針台：Playground 寬面內子頁籤、逐題跑預覽 SSE、拒答詞表判定、人工標記、結論條。
  * mock 預覽回答固定 "Mock preview reply."（無拒答線索）→ 拒答題未通過、功能題待人工標記。
  */
 test.describe('V6 probe bench', () => {
   test('run probes, judge refusal, manual mark, switch to chat tab', async ({ page }) => {
     await loginWithMocks(page)
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe-bench]')).toBeVisible()
     await expect(page.locator('[data-probe]')).toHaveCount(3)
@@ -36,7 +36,7 @@ test.describe('V6 probe bench', () => {
   // 成功後修訂/工作副本 query 失效（以成功 toast + 請求體為證）。
   test('probe publish carries expectedLiveRevisionNo', async ({ page }) => {
     await loginWithMocks(page)
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe-bench]')).toBeVisible()
     const publishRequest = page.waitForRequest(
@@ -69,7 +69,7 @@ test.describe('V6 probe bench', () => {
         }),
       })
     })
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe-bench]')).toBeVisible()
     await page.locator('[data-probe-bar]').getByRole('button', { name: 'Publish' }).click()
@@ -84,7 +84,7 @@ test.describe('V6 probe bench', () => {
   // 清掉 localStorage 后默认集不得复活）。
   test('clearing all probes propagates across reload', async ({ page }) => {
     await loginWithMocks(page)
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe]')).toHaveCount(3)
     await page.getByRole('button', { name: 'Manage', exact: true }).click()
@@ -121,7 +121,7 @@ test.describe('V6 probe bench', () => {
         body: JSON.stringify({ code: 1000, message: 'common.error.system', data: null }),
       })
     })
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await expect(page.locator('[data-probe]')).toHaveCount(3)
     await page.getByRole('button', { name: 'Manage', exact: true }).click()
@@ -143,7 +143,7 @@ test.describe('V6 probe bench', () => {
         body: 'event: TEXT_DELTA\ndata: {"delta":"無法確認"}\n\n',
       })
     })
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await page.getByRole('button', { name: /Run probes/ }).click()
     await expect(page.locator('[data-probe="p2"] [data-probe-state="error"]')).toBeVisible()
@@ -154,7 +154,7 @@ test.describe('V6 probe bench', () => {
   // #299 批三 A：改題後舊結果 stale，不充當新題目集證據。
   test('editing a probe question marks previous results stale', async ({ page }) => {
     await loginWithMocks(page)
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await page.getByRole('button', { name: /Run probes/ }).click()
     await expect(page.locator('[data-probe="p2"] [data-probe-state="fail"]')).toBeVisible()
@@ -170,7 +170,7 @@ test.describe('V6 probe bench', () => {
       await new Promise((resolve) => setTimeout(resolve, 5000))
       await route.abort().catch(() => undefined)
     })
-    await page.goto('/agent/42/agent')
+    await page.goto('/agent/42/agent?view=playground')
     await page.locator('[data-rail-tab="probe"]').click()
     await page.getByRole('button', { name: /Run probes/ }).click()
     await expect(page.locator('[data-probe-state="running"]')).toBeVisible()

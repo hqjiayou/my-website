@@ -131,11 +131,26 @@ function parseStudioCapability(value: string | null): StudioCapability | null {
   return null
 }
 
-function BuildSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function BuildSection({
+  title,
+  description,
+  action,
+  testId,
+  children,
+}: {
+  title: string
+  description?: string
+  action?: ReactNode
+  testId?: string
+  children: ReactNode
+}) {
   return (
-    <section className="space-y-2">
+    <section className="space-y-2" data-testid={testId}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-v5-section font-semibold text-admin">{title}</h2>
+        <div className="min-w-0">
+          <h2 className="text-v5-section font-semibold text-admin">{title}</h2>
+          {description ? <p className="mt-0.5 text-v5-sm text-admin-muted">{description}</p> : null}
+        </div>
         {action}
       </header>
       {children}
@@ -447,8 +462,9 @@ export function AgentStudioBuildPane() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Build 主面始终保留：抽屉叠在上面，不必「返回」、也不卸 Prompt。 */}
-      <div className="@container space-y-5">
+      {/* Build 主面始终保留：抽屉叠在上面，不必「返回」、也不卸 Prompt。
+          G3-C 文檔流：內容上限 880（55rem），余寬留白不拉長行寬。 */}
+      <div className="@container w-full max-w-[55rem] space-y-5" data-testid="studio-build-doc">
         <BuildSection
           title={t('studio.build.model.title')}
           action={
@@ -474,7 +490,38 @@ export function AgentStudioBuildPane() {
           {modelNode}
         </BuildSection>
 
-        <BuildSection title={t('studio.build.instructions.title')}>
+        {/* Capabilities 摘要進首屏（#299 G3-C）：編輯器自適應高度可能把完整
+            Capabilities 節推到首屏外，先在模型節後給一行摘要，完整節在下方。 */}
+        {canPrompt || canKnowledge ? (
+          <div
+            data-testid="build-capabilities-summary"
+            className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-v5-md border border-admin bg-admin-surface px-3 py-2"
+          >
+            <span className="shrink-0 text-v5-base font-semibold text-admin">
+              {t('studio.build.capabilities.summaryLabel')}
+            </span>
+            {canPrompt ? (
+              <span className="min-w-0 truncate text-v5-sm text-admin-muted">
+                {t('studio.build.capabilities.tools')}：{toolsTrail}
+              </span>
+            ) : null}
+            {canKnowledge ? (
+              <span className="min-w-0 truncate text-v5-sm text-admin-muted">
+                {t('studio.build.capabilities.knowledge')}：{knowledgeTrail}
+              </span>
+            ) : null}
+            {canPrompt ? (
+              <span className="min-w-0 truncate text-v5-sm text-admin-muted">
+                {t('studio.build.capabilities.memory')}：{memoryTrail}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        <BuildSection
+          title={t('studio.build.instructions.title')}
+          description={t('studio.build.instructions.saveNotPublish')}
+        >
           {canPrompt ? (
             <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink variant="studio" onOpenCapability={(cap) => openCapability(cap)} />
           ) : (
@@ -482,7 +529,25 @@ export function AgentStudioBuildPane() {
           )}
         </BuildSection>
 
-        <BuildSection title={t('studio.build.capabilities.title')}>
+        <BuildSection title={t('studio.build.parameters.title')} testId="build-parameters">
+          <div className={cn(capsShellClass, 'px-3 py-2.5')}>
+            <dl className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-base">
+              <dt className="text-admin-muted">{t('studio.build.parameters.temperatureSaved')}</dt>
+              <dd className="min-w-0 text-admin" data-testid="build-temperature-saved">
+                {!canPrompt || promptConfigQuery.isError
+                  ? t('studio.build.parameters.unknown')
+                  : promptConfigQuery.isPending
+                    ? t('aiWorkspace.loading')
+                    : promptConfigQuery.data?.temperature == null
+                      ? t('studio.build.parameters.temperatureDefault')
+                      : String(promptConfigQuery.data.temperature)}
+              </dd>
+            </dl>
+            <p className="mt-1.5 text-v5-sm text-admin-muted">{t('studio.build.parameters.temperatureHint')}</p>
+          </div>
+        </BuildSection>
+
+        <BuildSection title={t('studio.build.capabilities.title')} testId="build-capabilities">
           <div className={capsShellClass}>
             {canPrompt ? (
               <button

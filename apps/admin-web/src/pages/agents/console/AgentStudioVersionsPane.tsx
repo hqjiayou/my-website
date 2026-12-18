@@ -110,42 +110,93 @@ function useSnapshotNames(): SnapshotNames {
 const addedChipClass = 'border-success/35 bg-success-muted text-success-emphasis'
 const removedChipClass = 'border-danger/35 bg-danger-muted text-danger-emphasis'
 
+type DiffPairRow =
+  | { kind: 'skip'; count: number }
+  | { kind: 'pair'; left: DiffLine | null; right: DiffLine | null }
+
+/** 並排配對：same 兩邊同行；連續 del 與隨後 add 逐行配對，多出的一邊留空位。 */
+function pairDiffRows(lines: DiffLine[]): DiffPairRow[] {
+  const rows = collapseSameLines(lines)
+  const pairs: DiffPairRow[] = []
+  let index = 0
+  while (index < rows.length) {
+    const row = rows[index]
+    if (row.op === 'skip') {
+      pairs.push({ kind: 'skip', count: row.count })
+      index += 1
+    } else if (row.op === 'same') {
+      pairs.push({ kind: 'pair', left: row, right: row })
+      index += 1
+    } else {
+      const dels: DiffLine[] = []
+      const adds: DiffLine[] = []
+      while (index < rows.length && rows[index].op === 'del') {
+        dels.push(rows[index] as DiffLine)
+        index += 1
+      }
+      while (index < rows.length && rows[index].op === 'add') {
+        adds.push(rows[index] as DiffLine)
+        index += 1
+      }
+      // add 在 del 之前出現（純新增塊）時上面 del 為空，配對仍成立。
+      const count = Math.max(dels.length, adds.length)
+      for (let i = 0; i < count; i += 1) {
+        pairs.push({ kind: 'pair', left: dels[i] ?? null, right: adds[i] ?? null })
+      }
+    }
+  }
+  return pairs
+}
+
+function DiffSideCell({ line, side }: { line: DiffLine | null; side: 'left' | 'right' }) {
+  if (!line) {
+    return <div aria-hidden className="min-w-0 bg-admin-surface-muted/40 px-2" />
+  }
+  return (
+    <div
+      data-diff-op={line.op}
+      data-diff-side={side}
+      className={cn(
+        'min-w-0 whitespace-pre-wrap break-words px-2',
+        line.op === 'add' ? 'bg-success-muted text-success-emphasis' : null,
+        line.op === 'del' ? 'bg-danger-muted text-danger-emphasis' : null,
+        line.op === 'same' ? 'text-admin-muted' : null,
+      )}
+    >
+      {/* 符号与颜色并用，不只靠颜色表达增删。 */}
+      <span aria-hidden className="mr-1.5 select-none">
+        {line.op === 'add' ? '+' : line.op === 'del' ? '−' : ' '}
+      </span>
+      {line.text}
+    </div>
+  )
+}
+
 function DiffLinesView({ lines, label }: { lines: DiffLine[]; label: string }) {
   const { t } = useTranslation('sites')
-  const rows = collapseSameLines(lines)
+  const pairs = pairDiffRows(lines)
   const added = lines.filter((line) => line.op === 'add').length
   const removed = lines.filter((line) => line.op === 'del').length
   return (
-    <details open={rows.length <= MAX_OPEN_DIFF_ROWS} className="mt-1.5">
+    <details open={pairs.length <= MAX_OPEN_DIFF_ROWS} className="mt-1.5">
       <summary className="cursor-pointer text-v5-sm text-admin-muted">
         {t('studio.versions.diffLinesSummary', { added, removed })}
       </summary>
       <div
         role="group"
         aria-label={label}
-        className="mt-1 max-h-64 overflow-auto rounded border border-admin font-mono text-v5-sm leading-5"
+        data-testid="studio-diff-side-by-side"
+        className="mt-1 max-h-96 overflow-auto rounded border border-admin font-mono text-v5-sm leading-5"
       >
-        {rows.map((row, index) =>
-          row.op === 'skip' ? (
+        {pairs.map((row, index) =>
+          row.kind === 'skip' ? (
             <div key={index} className="px-2 text-admin-muted">
               {t('studio.versions.diffUnchangedLines', { count: row.count })}
             </div>
           ) : (
-            <div
-              key={index}
-              data-diff-op={row.op}
-              className={cn(
-                'whitespace-pre-wrap break-words px-2',
-                row.op === 'add' ? 'bg-success-muted text-success-emphasis' : null,
-                row.op === 'del' ? 'bg-danger-muted text-danger-emphasis' : null,
-                row.op === 'same' ? 'text-admin-muted' : null,
-              )}
-            >
-              {/* 符号与颜色并用，不只靠颜色表达增删。 */}
-              <span aria-hidden className="mr-1.5 select-none">
-                {row.op === 'add' ? '+' : row.op === 'del' ? '−' : ' '}
-              </span>
-              {row.text}
+            <div key={index} className="grid grid-cols-2">
+              <DiffSideCell line={row.left} side="left" />
+              <DiffSideCell line={row.right} side="right" />
             </div>
           ),
         )}
@@ -183,48 +234,51 @@ function DiffGroupView({ group, testIdPrefix = 'studio-diff' }: { group: DiffGro
         </span>
       </div>
       {group.scalar ? (
-        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-v5-sm">
-          <span className="text-admin-muted" title={group.scalar.fromTitle}>
+        <div className="mt-1.5 grid grid-cols-2 gap-2 font-mono text-v5-sm" data-testid="studio-diff-scalar-pair">
+          <p className="min-w-0 break-words rounded bg-danger-muted px-2 py-1 text-admin-muted" title={group.scalar.fromTitle}>
+            <span aria-hidden className="mr-1.5 select-none">−</span>
             {group.scalar.from}
-          </span>
-          <span aria-hidden className="text-admin-muted">
-            →
-          </span>
-          <span className="font-semibold text-admin" title={group.scalar.toTitle}>
+          </p>
+          <p className="min-w-0 break-words rounded bg-success-muted px-2 py-1 font-semibold text-admin" title={group.scalar.toTitle}>
+            <span aria-hidden className="mr-1.5 select-none">+</span>
             {group.scalar.to}
-          </span>
-        </p>
+          </p>
+        </div>
       ) : null}
       {group.set ? (
-        <ul className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-v5-sm">
-          {group.set.added.map((item) => (
-            <li
-              key={`add-${item.text}`}
-              data-diff-op="add"
-              title={item.title}
-              className={cn('rounded border px-1.5 py-px', addedChipClass)}
-            >
-              <span aria-hidden>+ </span>
-              {item.text}
-            </li>
-          ))}
-          {group.set.removed.map((item) => (
-            <li
-              key={`del-${item.text}`}
-              data-diff-op="del"
-              title={item.title}
-              className={cn('rounded border px-1.5 py-px', removedChipClass)}
-            >
-              <span aria-hidden>− </span>
-              {item.text}
-            </li>
-          ))}
-          {group.set.reordered ? (
-            <li className="rounded border border-admin px-1.5 py-px font-sans text-admin">
-              {t('studio.versions.diffReordered')}
-            </li>
-          ) : null}
-        </ul>
+        <div className="mt-1.5 grid grid-cols-2 gap-2" data-testid="studio-diff-set-pair">
+          <ul className="flex min-w-0 flex-wrap content-start gap-1.5 font-mono text-v5-sm">
+            {group.set.removed.map((item) => (
+              <li
+                key={`del-${item.text}`}
+                data-diff-op="del"
+                title={item.title}
+                className={cn('rounded border px-1.5 py-px', removedChipClass)}
+              >
+                <span aria-hidden>− </span>
+                {item.text}
+              </li>
+            ))}
+          </ul>
+          <ul className="flex min-w-0 flex-wrap content-start gap-1.5 font-mono text-v5-sm">
+            {group.set.added.map((item) => (
+              <li
+                key={`add-${item.text}`}
+                data-diff-op="add"
+                title={item.title}
+                className={cn('rounded border px-1.5 py-px', addedChipClass)}
+              >
+                <span aria-hidden>+ </span>
+                {item.text}
+              </li>
+            ))}
+            {group.set.reordered ? (
+              <li className="rounded border border-admin px-1.5 py-px font-sans text-admin">
+                {t('studio.versions.diffReordered')}
+              </li>
+            ) : null}
+          </ul>
+        </div>
       ) : null}
       {group.lines ? <DiffLinesView lines={group.lines} label={label} /> : null}
     </div>
@@ -272,7 +326,7 @@ function SnapshotSummary({ snapshot, names }: { snapshot: AiAgentRuntimeSnapshot
     ],
   ]
   return (
-    <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-sm">
+    <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-sm xl:grid-cols-[7.5rem_minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
       {rows.map(([key, value]) => (
         <Fragment key={key}>
           <dt className="text-admin-muted">{t(DIFF_FIELD_LABEL_KEYS[key])}</dt>
@@ -703,7 +757,8 @@ export function AgentStudioVersionsPane() {
   })
 
   return (
-    <section className="max-w-[44rem]">
+    // G3-C：去掉 704 上限，Diff 並排占滿主區。
+    <section className="w-full min-w-0" data-testid="studio-versions-pane">
       <header className="mb-3">
         <h2 className="text-v5-title font-semibold tracking-[-0.25px] text-admin">{t('studio.versions.title')}</h2>
       </header>
@@ -935,7 +990,14 @@ export function AgentStudioVersionsPane() {
             <p className="text-v5-sm text-admin-muted" data-testid="studio-setlive-confirm-diff">
               {t('studio.versions.setLiveConfirmDiff', { liveRevisionNo, summary: setLiveDiffSummary })}
             </p>
-          ) : null}
+          ) : (
+            <p className="text-v5-sm text-admin-muted" data-testid="studio-setlive-confirm-diff-unavailable">
+              {t('studio.versions.setLiveDiffUnavailable')}
+            </p>
+          )}
+          <p className="text-v5-sm text-admin-muted" data-testid="studio-setlive-probe-note">
+            {t('studio.versions.setLiveProbeNote')}
+          </p>
           <div className={adminFormActionsClass}>
             <button
               type="button"

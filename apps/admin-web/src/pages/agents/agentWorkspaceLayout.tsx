@@ -1,26 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  PanelLeft,
-  PanelRight,
-} from 'lucide-react'
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { agentApi, aiApi, type Site } from '@/api'
-import { listAllSitesForAggregation } from '@/api/operation/aggregateSites'
 import { StatusTag } from '@/components/admin'
-import { registerModalLayer } from '@/components/admin/modalLayer'
 import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
 import { RouteFallback } from '@/components/page'
 import { usePageCrumb } from '@/hooks/pageCrumbStore'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
-import { v5GhostButtonClass } from '@/components/admin/v5Controls'
 import { cn } from '@/lib/cn'
 import { ROUTES } from '@/router/config/routePaths'
 import { useHasPermission } from '@/router/permission'
-import type { AgentListItem } from '@/types/site'
 import { PERMISSION_CODES } from '@/types/rbac'
 import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
@@ -41,34 +33,7 @@ function formatUpdatedAt(value: string) {
   return date.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-/** 列表缺当前站时补一条展示用项，保证左栏总能看到当前智能体。 */
-function ensureCurrentAgent(list: AgentListItem[], site: Site): AgentListItem[] {
-  if (list.some((item) => item.id === site.id)) return list
-  return [
-    {
-      id: site.id,
-      agentCode: site.agentCode,
-      agentName: site.agentName,
-      agentType: site.agentType,
-      status: site.status,
-      defaultDomain: site.defaultDomain,
-      version: site.version,
-      createdAt: site.createdAt,
-      updatedAt: site.updatedAt,
-      agentKind: site.agentKind,
-      subscriptionCount: 0,
-      chainKeyCount: 0,
-      chainCliCount: 0,
-      promptTemplateId: site.promptTemplateId,
-      promptTemplateName: null,
-      promptConfigured: false,
-      defaultSkillCount: 0,
-    },
-    ...list,
-  ]
-}
-
-type WorkspaceTabKey = 'build' | 'runs' | 'versions' | 'settings'
+type WorkspaceTabKey = 'build' | 'playground' | 'runs' | 'versions' | 'settings'
 
 /** config/* 与旧入口（overview/debug 的 redirect 落点）都算 Build；设置类旧路径归 Settings。 */
 function resolveActiveTab(pathname: string): WorkspaceTabKey {
@@ -82,24 +47,12 @@ function resolveActiveTab(pathname: string): WorkspaceTabKey {
 /** Studio 亮色 v4 皮肤作用域（token 定义见 theme.css）。不导出：本文件导出非组件会触发 only-export-components。 */
 const STUDIO_SKIN_CLASS = 'studio-skin-v4'
 /**
- * <sm 触控（FE-4a）：按钮本体（顶栏 44 高被用例钉死）不变，用伪元素把可点区纵向扩到 44。
+ * <sm 触控（FE-4a）：按钮本体不变，用伪元素把可点区纵向扩到 44。
  * 与 UserMenu 头像触发钮同一手法；横向已 ≥ 44（含图标按钮的 padding）或由文字撑开。
  */
 const STUDIO_TOUCH_TARGET_CLASS =
   'relative max-sm:before:absolute max-sm:before:top-1/2 max-sm:before:h-11 max-sm:before:-translate-y-1/2'
-/** 文字按钮（Publish）宽度已 ≥ 44，横向不扩；图标按钮（Playground，<sm 仅 36 宽）两侧各扩 4px 到 44，不越过 8px 间距。 */
 const STUDIO_TOUCH_TARGET_X_CLASS = 'max-sm:before:inset-x-0'
-const STUDIO_TOUCH_TARGET_ICON_X_CLASS = 'max-sm:before:-inset-x-1'
-
-/** Studio 左栏专用：贴 prototype .nav / .agent-item 密度，不走全局侧栏 admin-nav-item 的 density min-height。 */
-const railItemClass =
-  'admin-focus-ring flex w-full items-center gap-2 rounded-md px-2 py-[7px] text-left text-v5-base font-medium text-admin-muted transition-colors hover:bg-sidebar-accent/55'
-
-function RailLabel({ children }: { children: string }) {
-  return (
-    <p className="px-2 pb-2 text-v5-label font-semibold uppercase tracking-[0.06em] text-admin-muted">{children}</p>
-  )
-}
 
 export function AgentWorkspaceLayout() {
   const { t } = useTranslation('sites')
@@ -108,18 +61,34 @@ export function AgentWorkspaceLayout() {
   const { when: hasUnsaved, dialog: unsavedDialog } = useUnsavedChangesGuard()
   const { agentId } = useParams()
   const parsedId = Number(agentId)
-  // 宽屏默认展开右栏 Playground；窄屏为叠层，默认收起，由顶栏按钮打开。
-  const [playgroundOpen, setPlaygroundOpen] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches,
-  )
+  // G3-A：Playground 是寬面頁籤（?view=playground），不再常駐右欄；探針為其內子頁籤（?panel=probe），不新路由。
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const playgroundOpen = searchParams.get('view') === 'playground'
+  const railTab: 'probe' | 'chat' = searchParams.get('panel') === 'probe' ? 'probe' : 'chat'
   const [playgroundViewKick, setPlaygroundViewKick] = useState<PlaygroundViewKick | null>(null)
-  // V6 探針台：右欄頁籤（探針/試聊），默認探針；試聊常駐掛載只隱藏，不丟線程
-  const [railTab, setRailTab] = useState<'probe' | 'chat'>('chat')
-  const openPlayground = useCallback((view: 'chat' | 'trace' = 'chat') => {
-    setPlaygroundOpen(true)
-    setRailTab('chat')
-    setPlaygroundViewKick({ view, nonce: Date.now() })
-  }, [])
+  const openPlayground = useCallback(
+    (view: 'chat' | 'trace' = 'chat') => {
+      setPlaygroundViewKick({ view, nonce: Date.now() })
+      navigate(`${ROUTES.apps.agent(parsedId)}?view=playground`)
+    },
+    [navigate, parsedId],
+  )
+  const setRailTab = useCallback(
+    (panel: 'probe' | 'chat') => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('view', 'playground')
+          if (panel === 'probe') next.set('panel', 'probe')
+          else next.delete('panel')
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
   const onPlaygroundViewKickConsumed = useCallback(() => setPlaygroundViewKick(null), [])
   const canList = useHasPermission(PERMISSION_CODES.agentList)
   const canUpdate = useHasPermission(PERMISSION_CODES.agentUpdate)
@@ -178,42 +147,21 @@ export function AgentWorkspaceLayout() {
     queryFn: () => agentApi.getSite(parsedId),
     enabled: Number.isFinite(parsedId),
   })
-  const agentsQuery = useQuery({
-    queryKey: queryKeys.sites.list({ scope: 'aggregation' }),
-    queryFn: () => listAllSitesForAggregation(),
-    enabled: canList,
-  })
-  const agents = useMemo(
-    () => (site ? ensureCurrentAgent(agentsQuery.data ?? [], site) : (agentsQuery.data ?? [])),
-    [agentsQuery.data, site],
-  )
-  const activeTab = resolveActiveTab(location.pathname)
+  const activeTab: WorkspaceTabKey = playgroundOpen ? 'playground' : resolveActiveTab(location.pathname)
   usePageCrumb(site?.agentName)
-
-  // <xl 没有常驻 Agent 面板：标题带「切换智能体」打开左侧抽屉；路由变化即关闭，Esc 经弹层栈关闭。
-  const [agentListOpen, setAgentListOpen] = useState(false)
-  const [agentListPath, setAgentListPath] = useState(location.pathname)
-  if (agentListPath !== location.pathname) {
-    setAgentListPath(location.pathname)
-    if (agentListOpen) setAgentListOpen(false)
-  }
-  const agentPanelRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (!agentListOpen) return
-    return registerModalLayer({ panel: agentPanelRef.current, onEscape: () => setAgentListOpen(false) })
-  }, [agentListOpen])
 
   const tabs = useMemo(() => {
     if (!site) return []
     const buildVisible = canAi || canModel
     const items: Array<{ key: WorkspaceTabKey; to: string; end?: boolean; visible: boolean }> = [
       { key: 'build', to: ROUTES.apps.agent(site.id), end: true, visible: buildVisible },
+      { key: 'playground', to: `${ROUTES.apps.agent(site.id)}?view=playground`, visible: canPrompt },
       { key: 'runs', to: ROUTES.apps.agentRuns(site.id), visible: canConversations },
       { key: 'versions', to: ROUTES.apps.agentVersions(site.id), visible: buildVisible },
       { key: 'settings', to: ROUTES.apps.agentSettings(site.id), visible: true },
     ]
     return items.filter((item) => item.visible)
-  }, [canAi, canConversations, canModel, site])
+  }, [canAi, canConversations, canModel, canPrompt, site])
 
   if (!Number.isFinite(parsedId) || isError || (!isPending && !site)) {
     return (
@@ -244,93 +192,13 @@ export function AgentWorkspaceLayout() {
     <>
       <div className={cn('admin-page-fill h-full bg-admin-workspace', STUDIO_SKIN_CLASS)}>
 
-        <div
-          className={cn(
-            'grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[12.5rem_minmax(0,1fr)]',
-            // 试跑列 23rem（368），避免更窄时 composer 过挤。
-            showPlayground && 'xl:grid-cols-[12.5rem_minmax(0,1fr)_23rem]',
-          )}
-        >
-          {/* 页内 Agent 面板：只放 Agent 切换（平台导航由全局侧栏负责；离开经 Link，由未保存守卫拦截）。≥xl 显示，宽 200。 */}
-          {agentListOpen ? (
-            <button
-              type="button"
-              aria-hidden
-              tabIndex={-1}
-              className="admin-overlay fixed inset-0 z-40 xl:hidden"
-              onClick={() => setAgentListOpen(false)}
-            />
-          ) : null}
-          <aside
-            ref={agentPanelRef}
-            data-testid="studio-agent-panel"
-            className={cn(
-              'min-h-0 flex-col overflow-hidden border-r border-v5-border xl:static xl:z-auto xl:flex xl:w-auto xl:shadow-none',
-              agentListOpen
-                ? 'fixed top-0 bottom-0 left-0 z-50 flex w-[min(17.5rem,85vw)] bg-v5-bg shadow-v5-pop'
-                : 'hidden',
-            )}
-          >
-            <nav
-              aria-label={t('studio.rail.agentList')}
-              data-testid="studio-rail-agents"
-              className="admin-pane-scroll px-2.5 pt-2 pb-4"
-            >
-              <RailLabel>{t('studio.rail.agents')}</RailLabel>
-              {agentsQuery.isError ? (
-                <p role="alert" className="px-2 text-v5-sm text-danger-emphasis">
-                  {t('studio.rail.loadFailed')}
-                </p>
-              ) : null}
-              <div className="flex flex-col gap-0.5">
-                {agents.map((item) => {
-                  const current = item.id === site.id
-                  return (
-                    <Link
-                      key={item.id}
-                      to={ROUTES.apps.agent(item.id)}
-                      aria-current={current ? 'page' : undefined}
-                      title={`${item.agentName} · ${item.agentCode}`}
-                      className={cn(
-                        railItemClass,
-                        // 选中：中性底 + 字重，贴 prototype .agent-item.on（dot 仍表状态）
-                        current && 'admin-active-inset font-semibold text-admin',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'h-[7px] w-[7px] shrink-0 rounded-full',
-                          item.status === 'ACTIVE' ? 'bg-success' : 'bg-admin-muted opacity-50',
-                        )}
-                        aria-hidden
-                      />
-                      <span className="min-w-0 truncate">{item.agentName}</span>
-                    </Link>
-                  )
-                })}
-              </div>
-            </nav>
-          </aside>
-
-          {/* 中栏：Agent 标题 + Build | Runs | Versions | Settings */}
-          <section className="flex min-h-0 min-w-0 flex-col bg-admin-workspace">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* 主工作面：Agent 身份標題 + Build | Playground | Runs | Versions | Settings（單左欄＝全局側欄） */}
+          <section data-testid="studio-main" className="flex min-h-0 min-w-0 flex-1 flex-col bg-admin-workspace">
             <div className="shrink-0 border-b border-admin-subtle px-4 pt-2">
               {/* 标题信息带：名称 · 状态 · live 版本 · 草稿态为一组（左），code / 更新时间为元信息（≥sm 靠右）。 */}
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2">
-                {canList ? (
-                  <button
-                    type="button"
-                    data-testid="studio-agent-switcher"
-                    aria-label={t('studio.rail.switchAgent')}
-                    title={t('studio.rail.switchAgent')}
-                    aria-expanded={agentListOpen}
-                    className={cn(v5GhostButtonClass, 'size-[var(--admin-control-height)] px-0 max-sm:size-11 xl:hidden')}
-                    onClick={() => setAgentListOpen(true)}
-                  >
-                    <PanelLeft className="size-4" aria-hidden />
-                  </button>
-                ) : null}
-                <h1 className="min-w-0 max-w-full truncate text-v5-section font-semibold leading-6 tracking-[-0.2px] text-admin">
+                <h1 className="min-w-0 max-w-full truncate text-v5-title font-semibold tracking-[-0.2px] text-admin">
                   {site.agentName}
                 </h1>
                 <StatusTag status={site.status} label={t(`status.${site.status}`, { defaultValue: site.status })} />
@@ -373,19 +241,6 @@ export function AgentWorkspaceLayout() {
                   ) : null}
                 </p>
                 <div className="ml-auto flex shrink-0 items-center gap-2" data-testid="studio-header-actions">
-            {canPrompt ? (
-              <button
-                type="button"
-                aria-pressed={playgroundOpen}
-                aria-label={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
-                title={playgroundOpen ? t('studio.playground.close') : t('studio.playground.open')}
-                className={cn(adminSecondaryButtonSmClass, STUDIO_TOUCH_TARGET_CLASS, STUDIO_TOUCH_TARGET_ICON_X_CLASS)}
-                onClick={() => setPlaygroundOpen((value) => !value)}
-              >
-                <PanelRight className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">{t('studio.playground.title')}</span>
-              </button>
-            ) : null}
             <button
               type="button"
               disabled={publishDisabled}
@@ -432,8 +287,13 @@ export function AgentWorkspaceLayout() {
                 })}
               </nav>
             </div>
-            {/* Runs 诚实说明改由列表下 `studio.runs.note` 单条承载，避免与卡片区 future 叠放。 */}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 py-3">
+            {/* Outlet 與 Playground 寬面互斥顯示、雙雙常駐掛載：切頁籤不丟 Build 草稿與試聊線程。 */}
+            <div
+              className={cn(
+                'min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 py-3 sm:px-6',
+                showPlayground ? 'hidden' : 'flex',
+              )}
+            >
               <Suspense fallback={<RouteFallback />}>
                 {/* key：切换 Agent 时整棵子树重挂载，配合 useUnsavedChangesGuard 与面板级 key */}
                 <Outlet
@@ -442,58 +302,60 @@ export function AgentWorkspaceLayout() {
                 />
               </Suspense>
             </div>
+            {canPrompt ? (
+              <section
+                aria-label={t('studio.playground.title')}
+                data-testid="studio-playground-surface"
+                className={cn('min-h-0 min-w-0 flex-1 flex-col overflow-hidden', showPlayground ? 'flex' : 'hidden')}
+              >
+                <div
+                  className="flex shrink-0 gap-1 border-b border-v5-border px-4 py-1.5 sm:px-6"
+                  role="tablist"
+                  aria-label={t('studio.probe.title')}
+                >
+                  {(
+                    [
+                      ['chat', t('studio.playground.chat')],
+                      ['probe', t('studio.probe.tab')],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={railTab === key}
+                      data-rail-tab={key}
+                      className={cn(
+                        'admin-focus-ring h-[var(--admin-control-height)] rounded-v5-sm px-3 text-v5-base transition-colors max-sm:min-h-11',
+                        railTab === key
+                          ? 'bg-v5-selected font-medium text-v5-text'
+                          : 'text-v5-secondary hover:bg-v5-hover',
+                      )}
+                      onClick={() => setRailTab(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {railTab === 'probe' ? (
+                  <div className="mx-auto flex min-h-0 w-full max-w-[55rem] flex-1 flex-col px-4 sm:px-6">
+                    <ProbeBench key={`probe-${site.id}`} agentId={site.id} dirty={hasUnsaved} />
+                  </div>
+                ) : null}
+                {/* 整頁除錯面復用：閱讀寬 720 + Inspector 340 可收起（<1280 為抽屉 overlay）；
+                    key：切換 Agent 時預覽 runtime / selection / trace 整體重掛載，不跨 Agent 洩漏。 */}
+                <div className={cn('min-h-0 flex-1 flex-col', railTab === 'chat' ? 'flex' : 'hidden')}>
+                  <AgentAiPreviewChat
+                    key={site.id}
+                    agentId={site.id}
+                    variant="page"
+                    viewKick={playgroundViewKick}
+                    onViewKickConsumed={onPlaygroundViewKickConsumed}
+                  />
+                </div>
+              </section>
+            ) : null}
           </section>
-
-          {/* 右栏 Playground：在 Studio 内始终挂载（关闭仅隐藏），切换中栏页签/config 不丢预览线程；<xl 为叠层 */}
-          {canPrompt ? (
-            <aside
-              aria-label={t('studio.playground.title')}
-              className={cn(
-                'fixed top-11 right-0 bottom-0 z-40 w-[min(26rem,100vw)] min-h-0 flex-col overflow-hidden border-l border-admin bg-admin-workspace shadow-admin-overlay xl:static xl:z-auto xl:w-auto xl:shadow-none',
-                showPlayground ? 'flex' : 'hidden',
-              )}
-            >
-              <div className="flex shrink-0 gap-1 border-b border-v5-border px-2 py-1.5" role="tablist" aria-label={t('studio.probe.title')}>
-                {(
-                  [
-                    ['probe', t('studio.probe.tab')],
-                    ['chat', t('studio.playground.chat')],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={railTab === key}
-                    data-rail-tab={key}
-                    className={cn(
-                      'h-v5-sm rounded-v5-sm px-2.5 text-v5-base transition-colors',
-                      railTab === key
-                        ? 'bg-v5-selected font-medium text-v5-text'
-                        : 'text-v5-secondary hover:bg-v5-hover',
-                    )}
-                    onClick={() => setRailTab(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {railTab === 'probe' ? (
-                <ProbeBench key={`probe-${site.id}`} agentId={site.id} dirty={hasUnsaved} />
-              ) : null}
-              {/* key：切换 Agent 时预览 runtime / selection / trace 整体重挂载，不跨 Agent 泄漏。 */}
-              <div className={cn('min-h-0 flex-1 flex-col', railTab === 'chat' ? 'flex' : 'hidden')}>
-              <AgentAiPreviewChat
-                key={site.id}
-                agentId={site.id}
-                variant="playground"
-                viewKick={playgroundViewKick}
-                onViewKickConsumed={onPlaygroundViewKickConsumed}
-                onClosePlayground={() => setPlaygroundOpen(false)}
-              />
-              </div>
-            </aside>
-          ) : null}
         </div>
         {/* 放在皮肤作用域内（FormDialog 是 fixed，不影响布局），「放弃并离开」按钮与 Studio 同色。 */}
         {unsavedDialog}

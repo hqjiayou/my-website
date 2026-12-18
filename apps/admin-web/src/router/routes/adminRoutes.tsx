@@ -25,6 +25,10 @@ const RedirectToAgent = lazyNamed(
   () => import('@/pages/agents/agentRedirect'),
   'RedirectToAgent',
 )
+const RedirectToAgentPlayground = lazyNamed(
+  () => import('@/pages/agents/agentRedirect'),
+  'RedirectToAgentPlayground',
+)
 const RedirectToAgentSettings = lazyNamed(
   () => import('@/pages/agents/agentRedirect'),
   'RedirectToAgentSettings',
@@ -161,7 +165,7 @@ export const adminRoutes = (
       <Route path="contents" element={<RedirectToAgentSettings />} />
       <Route path="ai" element={<RedirectToAgent />} />
       <Route path="agent">
-        {/* Studio：默认 Build；Playground 常驻在 AgentWorkspaceLayout 右栏，故 debug/preview 只需 redirect。 */}
+        {/* Studio：默认 Build；Playground 為寬面頁籤（?view=playground），debug/preview 深鏈 redirect 至該頁籤。 */}
         <Route index element={<AgentStudioBuildPane />} />
         <Route path="config" element={<AgentConfigLayout />}>
           <Route index element={<RedirectToAgentConfigIndex />} />
@@ -170,14 +174,14 @@ export const adminRoutes = (
           <Route path="knowledge" element={<AgentConfigKnowledgePage />} />
           <Route path="tools" element={<AgentConfigToolsPage />} />
         </Route>
-        <Route path="debug" element={<RedirectToAgent />} />
+        <Route path="debug" element={<RedirectToAgentPlayground />} />
         <Route path="versions" element={<AgentStudioVersionsPane />} />
         <Route path="runs" element={<AgentConversationsPage />} />
         <Route path="settings" element={<AgentSettingsPage />} />
         {/* 旧 Agent 子路径 → V2 等价入口（绝对路径，禁止相对解析漂移）。 */}
         <Route path="prompt" element={<RedirectToAgentConfigPrompt />} />
         <Route path="knowledge" element={<RedirectToAgentConfigKnowledge />} />
-        <Route path="preview" element={<RedirectToAgent />} />
+        <Route path="preview" element={<RedirectToAgentPlayground />} />
         <Route path="conversations" element={<RedirectToAgentRuns />} />
         <Route path="runtime" element={<RedirectToAgentConfigTools />} />
       </Route>
