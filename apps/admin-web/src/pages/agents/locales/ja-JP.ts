@@ -685,6 +685,7 @@ export default {
       unevaluatedFormulas: '未計算の数式があり、数値が欠けている可能性があります',
     },
     conversations: {
+      facets: { source: 'ソース', user: 'ユーザー', timeRange: '期間', pending: 'バックエンド対応待ち #{{issue}}' },
       listTitle: '会話',
       empty: '会話がありません',
       untitled: '無題の会話',

@@ -3,7 +3,7 @@
  * V6 Design API CLI（零依赖）：tokens / archetype / scaffold / check 四命令封顶。
  * 采用率不靠自觉——check 谓词并入 test:design 进 CI 硬门，CLI 只是把拦截提前到本地。
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
@@ -145,6 +145,25 @@ function cmdCheck(args) {
     }
     if (entry.schema && !existsSync(join(kernel, 'pages', entry.schema))) {
       problems.push({ ruleId: 'route-registered', message: `${route}: schema file missing ${entry.schema}` })
+    }
+  }
+  // 谓词 4：契约合法性（facet pending 必须带 issue；labelKey 末段存在于 zh 语言包）
+  const contractsDir = join(kernel, 'contracts')
+  if (existsSync(contractsDir)) {
+    const zhLocales = ['src/pages/agents/locales/zh-CN.ts', 'src/i18n/locales/zh-CN/layout.ts']
+      .map((f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : ''))
+      .join('\n')
+    for (const file of readdirSync(contractsDir).filter((f) => f.endsWith('.json'))) {
+      const contract = readJson(join(contractsDir, file))
+      for (const facet of contract.facets ?? []) {
+        if (facet.backend === 'pending' && !facet.issue) {
+          problems.push({ ruleId: 'route-registered', message: `${file}: facet ${facet.param} pending without issue` })
+        }
+        const leaf = facet.labelKey?.split('.').pop()
+        if (leaf && !zhLocales.includes(leaf)) {
+          problems.push({ ruleId: 'route-registered', message: `${file}: facet labelKey ${facet.labelKey} not in zh locale` })
+        }
+      }
     }
   }
   if (args.includes('--json')) {

@@ -686,6 +686,7 @@ export default {
       unevaluatedFormulas: 'Contains formulas that were not calculated; values may be missing',
     },
     conversations: {
+      facets: { source: 'Source', user: 'User', timeRange: 'Time range', pending: 'Backend param pending #{{issue}}' },
       listTitle: 'Conversations',
       empty: 'No conversations',
       untitled: 'Untitled conversation',

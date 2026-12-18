@@ -680,6 +680,7 @@ export default {
       unevaluatedFormulas: '含未计算的公式，数值可能缺失',
     },
     conversations: {
+      facets: { source: '来源', user: '用户', timeRange: '时间范围', pending: '后端参数待 #{{issue}}，暂不可用' },
       listTitle: '会话',
       empty: '暂无会话',
       untitled: '未命名会话',

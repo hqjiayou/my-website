@@ -12,6 +12,8 @@ import { useRecordStepper } from '@/hooks/useRecordStepper'
 import { cn } from '@/lib/cn'
 import type { AiAgentTrace, AiConversationListItem } from '@/types/ai'
 
+import conversationContract from '../../../design/kernel/contracts/conversation.json'
+
 import { toAgentTrace } from './agentAiPreviewSse'
 import { AiRunMetaSummary, AiTraceSpanTree } from './agentAiRunMeta'
 import { isFailedAssistantTurn } from './failedTurn'
@@ -477,6 +479,26 @@ export function AgentAiConversationsPanel({
     const columns = studio ? allColumns.filter((column) => column.id !== 'user' && column.id !== 'createdAt') : allColumns
     return (
       <div ref={tableRef} data-testid={studio ? 'studio-runs-workbench' : 'conversations-workbench'}>
+        {/* V6 契約同源：分面 chip 由 contract 生成；backend=pending 時 disabled 不假篩選（#295 落地改狀態即啟用） */}
+        <div className="mb-2 flex flex-wrap gap-1.5" data-conversation-facets>
+          {conversationContract.facets.map((facet) => (
+            <button
+              key={facet.param}
+              type="button"
+              disabled={facet.backend === 'pending'}
+              title={
+                facet.backend === 'pending'
+                  ? t('aiWorkspace.conversations.facets.pending', { issue: facet.issue })
+                  : undefined
+              }
+              className="h-v5-sm rounded-full border border-v5-border px-2.5 text-v5-sm text-v5-secondary disabled:cursor-not-allowed disabled:text-v5-disabled"
+              data-facet={facet.param}
+              data-facet-backend={facet.backend}
+            >
+              {t(facet.labelKey)}
+            </button>
+          ))}
+        </div>
         <DataTable
           density="default"
           columns={columns}

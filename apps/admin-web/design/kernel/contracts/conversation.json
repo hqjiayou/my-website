@@ -1,0 +1,11 @@
+{
+  "entity": "conversation",
+  "endpoint": "GET /admin/agents/{agentId}/ai/conversations",
+  "fields": ["id", "agentId", "agentUserId", "source", "title", "lastMessageAt", "createdAt"],
+  "query": ["pageNum", "pageSize"],
+  "facets": [
+    { "param": "source", "labelKey": "aiWorkspace.conversations.facets.source", "backend": "pending", "issue": 295 },
+    { "param": "userId", "labelKey": "aiWorkspace.conversations.facets.user", "backend": "pending", "issue": 295 },
+    { "param": "timeRange", "labelKey": "aiWorkspace.conversations.facets.timeRange", "backend": "pending", "issue": 295 }
+  ]
+}
