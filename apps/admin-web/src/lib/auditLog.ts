@@ -10,6 +10,8 @@ export interface AuditEntry {
   ok: boolean
 }
 
+import { inboxApi } from '@/api'
+
 const KEY = 'admin-web.intent.audit.v1'
 const STATS_KEY = 'admin-web.intent.stats.v1'
 const MAX = 50
@@ -26,6 +28,8 @@ export function loadAuditLog(): AuditEntry[] {
 }
 
 export function appendAuditLog(entry: AuditEntry): AuditEntry[] {
+  // G5：后端审计落库（失败不阻断本地尾栏）
+  void inboxApi.recordAudit(entry.intent, entry.summary).catch(() => undefined)
   const next = [entry, ...loadAuditLog()].slice(0, MAX)
   try {
     localStorage.setItem(KEY, JSON.stringify(next))

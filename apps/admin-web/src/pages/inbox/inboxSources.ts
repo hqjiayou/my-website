@@ -7,7 +7,7 @@
  * 正解是后端聚合端点（缺口 G1/G2/G4）；单人规模（Agent <30）扇出可接受，并发限流 4。
  * 任一数据源失败只降级该源（partial failure），不拖垮整页。
  */
-import { agentApi, aiAgentRuntimeApi, aiPlatformApi } from '@/api'
+import { agentApi, aiAgentRuntimeApi, aiPlatformApi, inboxApi } from '@/api'
 import type { AgentFacts } from '@/lib/selfReport'
 import type { AiExperienceLessonListItem, AiHarnessLabReportItem } from '@/types/ai'
 import type { AgentListItem } from '@/types/site'
@@ -146,51 +146,75 @@ export async function fetchInboxData(): Promise<InboxData> {
     sourceErrors.push('harness')
   }
 
-  // 失败运行扇出 + Agent 事实（同一趟查询，收件箱与自述共用，避免双扇出）
-  const since = Date.now() - DAY_MS
+  // 失败运行 + Agent 事实：后端聚合优先（G1），失败降级前端扇出（partial failure）
   const facts: AgentFacts[] = []
-  let runsFailed = false
-  await mapLimit(agents, 4, async (agent) => {
-    const fact: AgentFacts = {
-      agentId: agent.id,
-      agentName: agent.agentName,
-      status: agent.status,
-      conversations24h: 0,
-      failedTurns24h: 0,
-      lastFailedAt: null,
-      pendingLessons: lessons.filter((l) => l.sourceAgentId === agent.id).length,
-      fetchedAt,
+  let backendOk = false
+  try {
+    const attention = await inboxApi.attention()
+    backendOk = true
+    for (const f of attention.facts) {
+      facts.push({ ...f, fetchedAt })
     }
-    try {
-      const page = await aiAgentRuntimeApi.listConversations(agent.id, { pageNum: 1, pageSize: 20 })
-      const recent = page.records.filter(
-        (c) => c.lastMessageAt != null && new Date(c.lastMessageAt).getTime() >= since,
-      )
-      fact.conversations24h = recent.length
-      await mapLimit(recent, 4, async (conv) => {
-        const messages = await aiAgentRuntimeApi.listConversationMessages(agent.id, conv.id)
-        const failed = messages.filter(isFailedAssistantTurn)
-        if (failed.length === 0) return
-        fact.failedTurns24h += failed.length
-        const lastAt = failed[failed.length - 1].createdAt
-        if (fact.lastFailedAt == null || lastAt > fact.lastFailedAt) fact.lastFailedAt = lastAt
-        items.push({
-          id: `failed-run:${conv.id}`,
-          kind: 'failed-run',
-          severity: 'P0',
-          agentId: agent.id,
-          agentName: agent.agentName,
-          createdAt: lastAt,
-          conversationId: conv.id,
-          failedTurns: failed.length,
-        })
+    for (const run of attention.failedRuns) {
+      items.push({
+        id: `failed-run:${run.conversationId}`,
+        kind: 'failed-run',
+        severity: 'P0',
+        agentId: run.agentId,
+        agentName: run.agentName,
+        createdAt: run.lastFailedAt,
+        conversationId: run.conversationId,
+        failedTurns: run.failedTurns,
       })
-    } catch {
-      runsFailed = true
     }
-    facts.push(fact)
-  })
-  if (runsFailed) sourceErrors.push('runs')
+  } catch {
+    backendOk = false
+  }
+  if (!backendOk) {
+    const since = Date.now() - DAY_MS
+    let runsFailed = false
+    await mapLimit(agents, 4, async (agent) => {
+      const fact: AgentFacts = {
+        agentId: agent.id,
+        agentName: agent.agentName,
+        status: agent.status,
+        conversations24h: 0,
+        failedTurns24h: 0,
+        lastFailedAt: null,
+        pendingLessons: lessons.filter((l) => l.sourceAgentId === agent.id).length,
+        fetchedAt,
+      }
+      try {
+        const page = await aiAgentRuntimeApi.listConversations(agent.id, { pageNum: 1, pageSize: 20 })
+        const recent = page.records.filter(
+          (c) => c.lastMessageAt != null && new Date(c.lastMessageAt).getTime() >= since,
+        )
+        fact.conversations24h = recent.length
+        await mapLimit(recent, 4, async (conv) => {
+          const messages = await aiAgentRuntimeApi.listConversationMessages(agent.id, conv.id)
+          const failed = messages.filter(isFailedAssistantTurn)
+          if (failed.length === 0) return
+          fact.failedTurns24h += failed.length
+          const lastAt = failed[failed.length - 1].createdAt
+          if (fact.lastFailedAt == null || lastAt > fact.lastFailedAt) fact.lastFailedAt = lastAt
+          items.push({
+            id: `failed-run:${conv.id}`,
+            kind: 'failed-run',
+            severity: 'P0',
+            agentId: agent.id,
+            agentName: agent.agentName,
+            createdAt: lastAt,
+            conversationId: conv.id,
+            failedTurns: failed.length,
+          })
+        })
+      } catch {
+        runsFailed = true
+      }
+      facts.push(fact)
+    })
+    if (runsFailed) sourceErrors.push('runs')
+  }
 
   const severityRank: Record<AttentionSeverity, number> = { P0: 0, P1: 1, P2: 2 }
   items.sort(

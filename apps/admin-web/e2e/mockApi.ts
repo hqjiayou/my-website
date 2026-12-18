@@ -698,6 +698,21 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       await json(route, ok(MODEL_ENTRIES))
       return
     }
+    if (path === '/admin/inbox/attention' && method === 'GET') {
+      await json(route, ok({
+        facts: [
+          { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 0, lastFailedAt: null, pendingLessons: mockLessons.filter((l) => l.status === 'PENDING').length },
+          { agentId: 43, agentName: 'Other Agent', status: 'ACTIVE', conversations24h: 0, failedTurns24h: 0, lastFailedAt: null, pendingLessons: 0 },
+        ],
+        failedRuns: [],
+        fetchedAt: new Date().toISOString(),
+      }))
+      return
+    }
+    if (path.startsWith('/admin/inbox/dispositions') || path === '/admin/inbox/audit') {
+      await json(route, ok(method === 'GET' ? [] : { itemKey: 'mock', dismissedUntil: null }))
+      return
+    }
     if (path === '/admin/ai/experience-lessons' && method === 'GET') {
       const status = url.searchParams.get('status')
       await json(route, ok(status ? mockLessons.filter((l) => l.status === status) : mockLessons))

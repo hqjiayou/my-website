@@ -10,6 +10,7 @@ export {
   streamPreviewChat,
 } from './apps/aiApi'
 export { authApi } from './authApi'
+export { inboxApi } from './apps/inboxApi'
 export { rbacApi } from './rbacApi'
 export {
   agentApi,

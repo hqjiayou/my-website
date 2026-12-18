@@ -29,47 +29,22 @@ test.describe('V6 duty desk inbox', () => {
   test('failed run becomes P0 card; X dismisses with undo', async ({ page }) => {
     await loginWithMocks(page)
     const now = new Date().toISOString()
-    await page.route('**/admin/agents/42/ai/conversations**', async (route) => {
-      if (route.request().url().includes('/messages')) {
-        await route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify({
-            code: 0,
-            message: 'ok',
-            data: [
-              { id: 1, role: 'USER', content: 'weather?', createdAt: now, agentMeta: null },
-              {
-                id: 2,
-                role: 'ASSISTANT',
-                content: '',
-                createdAt: now,
-                agentMeta: { trace: { status: 'error' } },
-              },
-            ],
-          }),
-        })
-        return
-      }
+    // G1 后端聚合注入失败运行（前端扇出已降为降级路径）
+    await page.route('**/admin/inbox/attention', async (route) => {
       await route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
           code: 0,
           message: 'ok',
           data: {
-            records: [
-              {
-                id: 201,
-                agentId: 42,
-                agentUserId: 7,
-                source: 'PORTAL',
-                title: 'weather',
-                lastMessageAt: now,
-                createdAt: now,
-              },
+            facts: [
+              { agentId: 42, agentName: 'Demo Agent', status: 'ACTIVE', conversations24h: 1, failedTurns24h: 1, lastFailedAt: now, pendingLessons: 1 },
+              { agentId: 43, agentName: 'Other Agent', status: 'ACTIVE', conversations24h: 0, failedTurns24h: 0, lastFailedAt: null, pendingLessons: 0 },
             ],
-            total: 1,
-            pageNum: 1,
-            pageSize: 20,
+            failedRuns: [
+              { agentId: 42, agentName: 'Demo Agent', conversationId: 201, failedTurns: 1, lastFailedAt: now },
+            ],
+            fetchedAt: now,
           },
         }),
       })

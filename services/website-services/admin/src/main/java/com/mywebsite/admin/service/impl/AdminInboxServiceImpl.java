@@ -1,0 +1,216 @@
+package com.mywebsite.admin.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mywebsite.admin.dto.AdminInboxDtos.AgentFactsDto;
+import com.mywebsite.admin.dto.AdminInboxDtos.AuditDto;
+import com.mywebsite.admin.dto.AdminInboxDtos.AuditRequest;
+import com.mywebsite.admin.dto.AdminInboxDtos.DispositionDto;
+import com.mywebsite.admin.dto.AdminInboxDtos.DispositionRequest;
+import com.mywebsite.admin.dto.AdminInboxDtos.FailedRunDto;
+import com.mywebsite.admin.dto.AdminInboxDtos.InboxAttentionDto;
+import com.mywebsite.admin.entity.AdminAgentEntity;
+import com.mywebsite.admin.entity.AdminAiConversationEntity;
+import com.mywebsite.admin.entity.AdminAiMessageEntity;
+import com.mywebsite.admin.entity.AdminInboxDispositionEntity;
+import com.mywebsite.admin.entity.AdminIntentAuditEntity;
+import com.mywebsite.admin.mapper.AdminAgentMapper;
+import com.mywebsite.admin.mapper.AdminAiConversationMapper;
+import com.mywebsite.admin.mapper.AdminAiMessageMapper;
+import com.mywebsite.admin.mapper.AdminInboxDispositionMapper;
+import com.mywebsite.admin.mapper.AdminIntentAuditMapper;
+import com.mywebsite.admin.service.AdminAiExperienceLessonService;
+import com.mywebsite.admin.service.AdminInboxService;
+import com.mywebsite.common.enums.ErrorCode;
+import com.mywebsite.common.exception.BusinessException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+/**
+ * V6 值班台聚合：一次查询出全部 Agent 事实 + 失败运行，替代前端 per-agent 扇出。
+ * 失败判定与前端 isFailedAssistantTurn 同口径：ASSISTANT 空正文 + trace.status ∈ 失败集。
+ */
+@Service
+public class AdminInboxServiceImpl implements AdminInboxService {
+
+    private static final Set<String> FAILURE_TRACE_STATUSES = Set.of("error", "cancelled", "interrupted");
+
+    private final AdminAgentMapper agentMapper;
+    private final AdminAiConversationMapper conversationMapper;
+    private final AdminAiMessageMapper messageMapper;
+    private final AdminInboxDispositionMapper dispositionMapper;
+    private final AdminIntentAuditMapper auditMapper;
+    private final AdminAiExperienceLessonService lessonService;
+    private final ObjectMapper objectMapper;
+
+    public AdminInboxServiceImpl(
+            AdminAgentMapper agentMapper,
+            AdminAiConversationMapper conversationMapper,
+            AdminAiMessageMapper messageMapper,
+            AdminInboxDispositionMapper dispositionMapper,
+            AdminIntentAuditMapper auditMapper,
+            AdminAiExperienceLessonService lessonService,
+            ObjectMapper objectMapper) {
+        this.agentMapper = agentMapper;
+        this.conversationMapper = conversationMapper;
+        this.messageMapper = messageMapper;
+        this.dispositionMapper = dispositionMapper;
+        this.auditMapper = auditMapper;
+        this.lessonService = lessonService;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public InboxAttentionDto attention() {
+        OffsetDateTime since = OffsetDateTime.now(ZoneOffset.UTC).minusHours(24);
+        List<AdminAgentEntity> agents = agentMapper.selectList(
+                new LambdaQueryWrapper<AdminAgentEntity>().orderByAsc(AdminAgentEntity::getId));
+        Map<Long, String> agentNames = new HashMap<>();
+        agents.forEach(a -> agentNames.put(a.getId(), a.getAgentName()));
+
+        List<AdminAiConversationEntity> conversations = conversationMapper.selectList(
+                new LambdaQueryWrapper<AdminAiConversationEntity>()
+                        .ge(AdminAiConversationEntity::getLastMessageAt, since));
+        Map<Long, Long> conversationsByAgent = new HashMap<>();
+        conversations.forEach(c -> conversationsByAgent.merge(c.getAgentId(), 1L, Long::sum));
+
+        // 24h 内空正文 ASSISTANT 消息，trace.status 判定失败
+        List<AdminAiMessageEntity> candidates = messageMapper.selectList(
+                new LambdaQueryWrapper<AdminAiMessageEntity>()
+                        .eq(AdminAiMessageEntity::getRole, "ASSISTANT")
+                        .ge(AdminAiMessageEntity::getCreatedAt, since)
+                        .orderByDesc(AdminAiMessageEntity::getCreatedAt));
+        Map<Long, Long> failedByAgent = new HashMap<>();
+        Map<Long, OffsetDateTime> lastFailedByAgent = new HashMap<>();
+        Map<Long, FailedRunDto> failedByConversation = new HashMap<>();
+        for (AdminAiMessageEntity message : candidates) {
+            if (!isFailedTurn(message)) {
+                continue;
+            }
+            failedByAgent.merge(message.getAgentId(), 1L, Long::sum);
+            lastFailedByAgent.merge(message.getAgentId(), message.getCreatedAt(),
+                    (a, b) -> a.isAfter(b) ? a : b);
+            failedByConversation.merge(
+                    message.getConversationId(),
+                    new FailedRunDto(
+                            message.getAgentId(),
+                            agentNames.get(message.getAgentId()),
+                            message.getConversationId(),
+                            1,
+                            message.getCreatedAt()),
+                    (a, b) -> new FailedRunDto(
+                            a.agentId(),
+                            a.agentName(),
+                            a.conversationId(),
+                            a.failedTurns() + 1,
+                            a.lastFailedAt().isAfter(b.lastFailedAt()) ? a.lastFailedAt() : b.lastFailedAt()));
+        }
+
+        Map<Long, Long> pendingByAgent = new HashMap<>();
+        lessonService.listByStatus("PENDING").forEach(lesson -> {
+            if (lesson.sourceAgentId() != null) {
+                pendingByAgent.merge(lesson.sourceAgentId(), 1L, Long::sum);
+            }
+        });
+
+        List<AgentFactsDto> facts = new ArrayList<>();
+        for (AdminAgentEntity agent : agents) {
+            facts.add(new AgentFactsDto(
+                    agent.getId(),
+                    agent.getAgentName(),
+                    agent.getStatus(),
+                    conversationsByAgent.getOrDefault(agent.getId(), 0L),
+                    failedByAgent.getOrDefault(agent.getId(), 0L),
+                    lastFailedByAgent.get(agent.getId()),
+                    pendingByAgent.getOrDefault(agent.getId(), 0L)));
+        }
+        return new InboxAttentionDto(
+                facts,
+                new ArrayList<>(failedByConversation.values()),
+                OffsetDateTime.now(ZoneOffset.UTC));
+    }
+
+    private boolean isFailedTurn(AdminAiMessageEntity message) {
+        if (StringUtils.hasText(message.getContent()) || !StringUtils.hasText(message.getAgentMeta())) {
+            return false;
+        }
+        try {
+            JsonNode status = objectMapper.readTree(message.getAgentMeta()).path("trace").path("status");
+            return status.isTextual() && FAILURE_TRACE_STATUSES.contains(status.asText());
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    @Override
+    public List<DispositionDto> listDispositions() {
+        return dispositionMapper
+                .selectList(new LambdaQueryWrapper<AdminInboxDispositionEntity>()
+                        .orderByDesc(AdminInboxDispositionEntity::getUpdatedAt))
+                .stream()
+                .map(e -> new DispositionDto(e.getItemKey(), e.getDismissedUntil()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public DispositionDto upsertDisposition(DispositionRequest request) {
+        if (request == null || !StringUtils.hasText(request.itemKey())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
+        AdminInboxDispositionEntity existing = dispositionMapper.selectOne(
+                new LambdaQueryWrapper<AdminInboxDispositionEntity>()
+                        .eq(AdminInboxDispositionEntity::getItemKey, request.itemKey()));
+        if (existing == null) {
+            AdminInboxDispositionEntity row = new AdminInboxDispositionEntity();
+            row.setItemKey(request.itemKey());
+            row.setDismissedUntil(request.dismissedUntil());
+            dispositionMapper.insert(row);
+        } else {
+            existing.setDismissedUntil(request.dismissedUntil());
+            dispositionMapper.updateById(existing);
+        }
+        return new DispositionDto(request.itemKey(), request.dismissedUntil());
+    }
+
+    @Override
+    @Transactional
+    public void deleteDisposition(String itemKey) {
+        dispositionMapper.delete(new LambdaQueryWrapper<AdminInboxDispositionEntity>()
+                .eq(AdminInboxDispositionEntity::getItemKey, itemKey));
+    }
+
+    @Override
+    @Transactional
+    public AuditDto recordAudit(AuditRequest request) {
+        if (request == null || !StringUtils.hasText(request.action())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST);
+        }
+        AdminIntentAuditEntity row = new AdminIntentAuditEntity();
+        row.setAction(request.action());
+        row.setDetail(request.detail());
+        auditMapper.insert(row);
+        return new AuditDto(row.getId(), row.getAction(), row.getDetail(), row.getCreatedAt());
+    }
+
+    @Override
+    public List<AuditDto> listAudit(int limit) {
+        int capped = Math.max(1, Math.min(limit, 200));
+        return auditMapper
+                .selectList(new LambdaQueryWrapper<AdminIntentAuditEntity>()
+                        .orderByDesc(AdminIntentAuditEntity::getId)
+                        .last("LIMIT " + capped))
+                .stream()
+                .map(e -> new AuditDto(e.getId(), e.getAction(), e.getDetail(), e.getCreatedAt()))
+                .toList();
+    }
+}

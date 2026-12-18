@@ -1,0 +1,33 @@
+package com.mywebsite.admin.dto;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/** V6 值班台后端批（G1 聚合 / G3 处置 / G5 审计）。 */
+public final class AdminInboxDtos {
+
+    private AdminInboxDtos() {}
+
+    public record AgentFactsDto(
+            long agentId,
+            String agentName,
+            String status,
+            long conversations24h,
+            long failedTurns24h,
+            OffsetDateTime lastFailedAt,
+            long pendingLessons) {}
+
+    public record FailedRunDto(
+            long agentId, String agentName, long conversationId, long failedTurns, OffsetDateTime lastFailedAt) {}
+
+    public record InboxAttentionDto(
+            List<AgentFactsDto> facts, List<FailedRunDto> failedRuns, OffsetDateTime fetchedAt) {}
+
+    public record DispositionDto(String itemKey, OffsetDateTime dismissedUntil) {}
+
+    public record DispositionRequest(String itemKey, OffsetDateTime dismissedUntil) {}
+
+    public record AuditRequest(String action, String detail) {}
+
+    public record AuditDto(long id, String action, String detail, OffsetDateTime createdAt) {}
+}
