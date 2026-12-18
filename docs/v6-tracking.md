@@ -17,10 +17,16 @@
 | S2 | 意图命令层 v1（白名单：改 temperature/暂停恢复/发布/批准驳回经验/查失败运行/重新嵌入/切链预设+跳转；diff 预览+undo+不可逆确认+审计 localStorage+顶栏 P0 红点） | ✅ 本批 |
 | S2 | 探针台 v0（右栏探针/試聊頁籤默認探針、逐題預覽 SSE、拒答詞表判定+人工標記、退化對照、publish bar 退化確認；探針集 localStorage，G10 後端正解） | ✅ 本批 |
 | S2/S3 | 状态感知导航完整版（Agent 置顶区+自述截断+顶栏 P0 红点） | ✅ |
-| S2/S3 | 分面契约 #295；信任梯度 #296 | ⏳ 后端 |
+| S2/S3 | 分面契约 #295 全链（后端四参+前端 chip 由契约生成，backend=ready） | ✅ 3e75950b |
+| S2/S3 | 信任梯度 #296 全链（V83 tool_permission_modes 三态、bundle 携带、运行时不静默放行、技能 chip 三段切换） | ✅ 193f76da |
+| S3 | 值班台后端批 G1/G3/G5（聚合端点替代扇出、处置/审计落库 V84，前端后端优先降级扇出） | ✅ 182230eb |
+| S3 | 探针台后端化 G10（agent_probe V85 整表替换）+ NL 改配置 G11（复用意图白名单） | ✅ 8b5aae6c |
+| S3 | durationMs 分布统计端点（P90 介入门槛判定，G8 前置） | ✅ |
+| S4 | 纸/墨 OKLCH 全色迁移+身份色相断言+灯下模式 v0（意图面板触发） | ✅ ebe0e5ac |
+| S4 | 颜色主权 chroma lint（chrome 色度为 0 进 design check）+ 双体字 serif token 落自述面 | ✅ 0354582f |
 | S3 工作台深水 | 回放 scrubber+快照（摘录版）；durationMs 分布统计决定介入做不做；墨线图用量页+异常卡 | ⏳ |
 | S4 全站对齐 | Design API CLI（tokens/archetype/scaffold/check 四命令，check 并入 test:design CI 硬门）+ registry 30 路由登记（逃生口 15 带 reason）+ rules.json | ✅ 本批 |
-| S4 全站对齐 | 保留微调 14 页逐页对齐；页面 schema+渲染器首批（提示词模板/用户/角色）；宋體文稿声部；灯下模式 | ⏳ |
+| S4 全站对齐 | 保留微调 14 页逐页对齐；页面 schema+渲染器首批；灯下其余三触发点 | ⏳ |
 | S5 收官 | 占位页下架（待 kou D2 裁决）；证据矩阵生成；双端 tokens；旧别名删除 | ⏳ |
 
 ## 后端缺口（deep1 G1–G14 摘要）
