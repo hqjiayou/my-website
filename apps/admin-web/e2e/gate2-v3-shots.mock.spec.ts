@@ -227,7 +227,7 @@ async function waitPromptReady(page: Page) {
  * 不再依赖 Open debug parameters / Debug parameters drawer。
  */
 async function waitDebugReady(page: Page) {
-  await page.waitForURL('**/agent/42/agent', { timeout: 20_000 })
+  await page.waitForURL('**/agent/42/agent?view=playground', { timeout: 20_000 })
   const playground = await ensurePlaygroundOpen(page)
   const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
   await expect(viewSwitch.getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute(
