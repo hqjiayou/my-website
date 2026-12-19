@@ -119,6 +119,8 @@ export function AgentWorkspaceLayout() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.workingCopySnapshot(parsedId) })
     },
     onError: (error: unknown) => {
+      // 錯誤也關確認框：凍結前置已失效，留框再確認只會重演 409 並擋住後續操作。
+      setPublishConfirm(null)
       const currentLive = readStaleLiveRevision(error)
       if (currentLive !== null) {
         // 线上版本已被别处改动：刷新修订列表与工作副本判定，让用户看清现状后再决定是否发布。

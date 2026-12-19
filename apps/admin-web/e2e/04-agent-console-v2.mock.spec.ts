@@ -585,7 +585,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
     await expect(publish).toBeEnabled()
 
-    await publish.click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
 
     await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Versions' }).click()
@@ -599,7 +599,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByTestId('studio-version-published-11')).toHaveCount(0)
 
     // 无改动再 Publish → 409 诚实提示
-    await publish.click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/No changes since the live revision|无新变更可发布|公開できる変更がありません/)).toBeVisible()
     await expect(page.getByTestId('studio-version-published-1')).toBeVisible()
     await expect(page.getByTestId('studio-version-published-2')).toHaveCount(0)
@@ -742,7 +742,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(r2).toHaveAttribute('data-live', 'true')
 
     // 别处把 live 切回 r1；本页列表仍显示 live=r2
-    expect(await postFromElsewhere(page, '/published-revisions/1/set-live', {})).toBe(200)
+    expect(await postFromElsewhere(page, '/published-revisions/1/set-live', { expectedLiveRevisionNo: 2 })).toBe(200) // 新契約：已有 live 省略前置 409
     await expect(r2).toHaveAttribute('data-live', 'true')
 
     const setLiveBody = page.waitForRequest(
@@ -970,7 +970,7 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     // 在 Versions 页直接 Publish r1：Publish 成功后失效 → 行状态变「与 live 一致」，展开处显示无变化；
     // Publish 按钮不禁用，只加 title 提示
-    await publish.click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
     await expect(status).toHaveText('Matches live')
     await expect(status).toHaveAttribute('data-state', 'synced')
