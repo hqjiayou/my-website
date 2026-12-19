@@ -37,6 +37,10 @@ for (const q of [
   'pause Demo Agent and publish Demo Agent',
   '批准 Weather API 经验并发布 Demo Agent',
   'Demo Agent chain fast-chain and publish Demo Agent',
+  // 無連接詞雙動作同樣拒絕（自查 P1-4）
+  '暫停 Demo Agent 發布 Demo Agent',
+  'pause Demo Agent publish Demo Agent',
+  'Demo Agent temperature 0.3 發布',
 ]) {
   assert.equal(parseIntent(q, ctx).state, 'multi-intent', q)
 }

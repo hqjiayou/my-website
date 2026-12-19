@@ -1000,7 +1000,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       const row = existing.find((item) => item.revisionNo === revisionNo)
       const setLiveBody = (request.postDataJSON() as { expectedLiveRevisionNo?: number | null } | null) ?? {}
       const currentLiveNo = existing.find((item) => item.live)?.revisionNo ?? 0
-      if (setLiveBody.expectedLiveRevisionNo != null && setLiveBody.expectedLiveRevisionNo !== currentLiveNo) {
+      if ((setLiveBody.expectedLiveRevisionNo == null && currentLiveNo !== 0) || (setLiveBody.expectedLiveRevisionNo != null && setLiveBody.expectedLiveRevisionNo !== currentLiveNo)) {
         await json(route, { ...fail('common.error.conflict', 1005), data: { currentLiveRevisionNo: currentLiveNo } }, 409)
         return
       }
@@ -1031,7 +1031,7 @@ export async function installAgentConsoleMocks(page: Page, options: MockAuthOpti
       const restoreBody =
         (request.postDataJSON() as { expectedLiveRevisionNo?: number | null; expectedWorkingCopyHash?: string | null } | null) ?? {}
       const restoreLiveNo = existing.find((item) => item.live)?.revisionNo ?? 0
-      if (restoreBody.expectedLiveRevisionNo != null && restoreBody.expectedLiveRevisionNo !== restoreLiveNo) {
+      if ((restoreBody.expectedLiveRevisionNo == null && restoreLiveNo !== 0) || (restoreBody.expectedLiveRevisionNo != null && restoreBody.expectedLiveRevisionNo !== restoreLiveNo)) {
         await json(route, { ...fail('common.error.conflict', 1005), data: { currentLiveRevisionNo: restoreLiveNo } }, 409)
         return
       }

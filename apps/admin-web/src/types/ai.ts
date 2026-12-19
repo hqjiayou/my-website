@@ -396,9 +396,9 @@ export interface AiHarnessLabReportItem {
   generatedAt: string
   model: string | null
   headline: AiHarnessLabHeadline
-  /** 數據集指紋（後端尚未提供）：缺失時兩份報告不可比，不得以差值報退化。 */
+  /** 數據集指紋（Python report_store 真值生產者）：缺失時兩份報告不可比，不得以差值報退化。 */
   datasetFingerprint?: string | null
-  /** 評測規則版本（後端尚未提供）：同上。 */
+  /** 評測規則版本（passRule 哈希）：同上。 */
   ruleVersion?: string | null
 }
 

@@ -27,7 +27,7 @@ const alt = (names) => names.map((n) => n.replace(/-/g, '\\-')).join('|')
 export const RULES = [
   ['hex', /['"\x60(\[:,\s]#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g],
   ['off-scale-px', /\btext-\[[0-9.]+(?:px|rem|em)\]/g],
-  // V5 §1 字阶只用 11/12/13/15/18/24（text-v5-label/sm/base/section/title/display）：禁 Tailwind 默认字号与 V4 字号类
+  // V5 §1 字阶只用 11/12/13/15/22/24（text-v5-label/sm/base/section/title/display）：禁 Tailwind 默认字号与 V4 字号类
   ['tw-default-text', /(?<![\w-])text-(?:xs|sm|base|lg|xl|[2-9]xl)(?![\w-])/g],
   ['v4-text', /(?<![\w-])text-v4-[\w-]+/g],
   // V5（DESIGN_SYSTEM v5）：只允许 V5 档位的 token 名；任意值圆角 rounded-[Npx] 计入棘轮

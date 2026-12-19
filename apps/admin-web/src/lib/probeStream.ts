@@ -11,7 +11,9 @@ export class ProbeStreamIncompleteError extends Error {
   }
 }
 
-function parseBlock(block: string): { event: string; payload: Record<string, unknown> } | null {
+function parseBlock(
+  block: string,
+): { event: string; payload: Record<string, unknown>; malformed?: boolean } | null {
   let event = ''
   const dataLines: string[] = []
   for (const line of block.split('\n')) {
@@ -24,8 +26,8 @@ function parseBlock(block: string): { event: string; payload: Record<string, unk
     try {
       payload = JSON.parse(dataLines.join('\n')) as Record<string, unknown>
     } catch {
-      // 壞 JSON 幀不作證據：DONE 幀壞掉同樣不算終態
-      return { event, payload: {} }
+      // 壞 JSON 幀不作證據：標 malformed，DONE 壞幀不認終態（截斷判 incomplete）
+      return { event, payload: {}, malformed: true }
     }
   }
   return { event, payload }
@@ -46,7 +48,7 @@ export async function consumeProbeStream(
     if (!parsed) return
     if (parsed.event === 'TEXT_DELTA' && typeof parsed.payload.delta === 'string') {
       text += parsed.payload.delta
-    } else if (parsed.event === 'DONE') {
+    } else if (parsed.event === 'DONE' && !parsed.malformed) {
       sawDone = true
     } else if (parsed.event === 'ERROR') {
       throw new Error(

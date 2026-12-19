@@ -53,7 +53,8 @@ interface AgentPulseProps {
   className?: string
 }
 
-/** 脉搏：8px 状态点 + 呼吸环。running 呼吸、awaiting 双闪、blocked/error 静止、idle 无环。 */
+/** 脉搏：8px 状态点 + 呼吸环。僅 running（可靠實時運行證據）呼吸；
+ * awaiting（未發布/配置不全/待審）/blocked/error/idle 一律靜態點，不假裝實時。 */
 export function AgentPulse({ agentId, state = 'idle', className }: AgentPulseProps) {
   const color = identityColor(agentId, state)
   return (
@@ -62,12 +63,9 @@ export function AgentPulse({ agentId, state = 'idle', className }: AgentPulsePro
       data-agent-pulse={state}
       className={cn('relative inline-flex size-2 flex-none', className)}
     >
-      {(state === 'running' || state === 'awaiting') && (
+      {state === 'running' && (
         <span
-          className={cn(
-            'absolute inset-0 rounded-full',
-            state === 'running' ? 'agent-pulse-ring' : 'agent-pulse-ring-fast',
-          )}
+          className="agent-pulse-ring absolute inset-0 rounded-full"
           style={{ backgroundColor: color }}
         />
       )}

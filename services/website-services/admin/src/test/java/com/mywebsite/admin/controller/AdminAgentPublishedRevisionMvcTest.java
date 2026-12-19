@@ -239,6 +239,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
                 agentId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.restoredRevisionNo").value(1))
@@ -286,6 +288,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
         jdbcTemplate.update("UPDATE agent_ai_knowledge_base SET deleted = TRUE WHERE id = ?", baseId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.skippedKnowledgeBaseIds[0]").value(baseId))
@@ -335,6 +339,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
         var workingBefore = workingCopyRows(agentId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.revisionNo").value(1))
@@ -374,9 +380,32 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
         publishRevision(token, agentId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isConflict());
         assertThat(liveRevisionNo(agentId)).isEqualTo(1);
+    }
+
+    @Test
+    void setLiveAndRestoreWithoutExpectedLiveConflictWhenLiveExists() throws Exception {
+        String token = tokenFor(500L);
+        long agentId = createAgent(token, "pub_omit_expected");
+        seedWorkingCopy(agentId);
+        publishRevision(token, agentId);
+        updatePrompt(token, agentId, "second prompt", "0.70", "skill-b");
+        publishRevision(token, agentId);
+
+        // 已有 live（r2）時省略 expectedLiveRevisionNo：與 Publish 同口徑 409，不盲切/盲恢復
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentLiveRevisionNo").value(2));
+        mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data.currentLiveRevisionNo").value(2));
+        assertThat(liveRevisionNo(agentId)).isEqualTo(2);
     }
 
     @Test
@@ -387,6 +416,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
         publishRevision(token, agentId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/9/set-live")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isNotFound());
         assertThat(liveRevisionNo(agentId)).isEqualTo(1);
@@ -417,6 +448,8 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
         publishRevision(token, agentId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
 
@@ -441,9 +474,13 @@ class AdminAgentPublishedRevisionMvcTest extends AbstractAdminSpringBootTest {
         publishRevision(token, agentId);
 
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/set-live")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/admin/agents/" + agentId + "/ai/published-revisions/1/restore")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":1}")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
 

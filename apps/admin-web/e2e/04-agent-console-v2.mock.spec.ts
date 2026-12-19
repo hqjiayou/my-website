@@ -4,6 +4,14 @@ import { loginWithMocks } from './mockApi'
 import { buildCompletePreviewSseBody } from './previewSseMock'
 
 /** Build 能力抽屉：点标题栏 X（aria-label Close），不必「返回 Build」。 */
+/** 頂欄 Publish 先開確認框（版本摘要+變更概要），確認才真發（自查 P1-1）。 */
+async function publishViaConfirm(page: Page) {
+  await page.getByTestId('studio-publish').click()
+  const dialog = page.getByRole('dialog', { name: /Publish saved working copy/ })
+  await expect(dialog).toBeVisible()
+  await dialog.getByTestId('confirm-dialog-confirm').click()
+}
+
 async function closeStudioCapDrawer(page: Page) {
   const drawer = page.getByRole('dialog').filter({ has: page.getByTestId('studio-capability-panel') })
   await drawer.locator('button[aria-label="Close"]').click()
@@ -606,7 +614,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(editor).toContainText('You are a helpful assistant.')
 
     // Publish r1（快照 = 初始 prompt）
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
 
     // 改 Prompt 并 Save（只动工作副本，不 Publish）
@@ -680,7 +688,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     const publishBody = page.waitForRequest(
       (req) => req.method() === 'POST' && /\/ai\/published-revisions$/.test(new URL(req.url()).pathname),
     )
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     expect((await publishBody).postDataJSON()).toMatchObject({ expectedLiveRevisionNo: 0 })
     await expect(page.getByText(/Published as revision 1/)).toBeVisible()
     await expect(status).toHaveAttribute('data-state', 'synced')
@@ -698,7 +706,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     expect(await postFromElsewhere(page, '/published-revisions', { expectedLiveRevisionNo: 1 })).toBe(200)
 
     // 本页 Publish（期望 r1）→ 409 + currentLiveRevisionNo=2：提示“别处已变更”，并重新拉取修订列表与工作副本判定
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/changed elsewhere \(now r2\)/)).toBeVisible()
     await expect(page.getByText(/nothing to publish/)).toHaveCount(0)
     // 自动刷新：标题带的 live 徽标与 Publish 提示都换成 r2（工作副本与别处发布的 r2 一致）
@@ -707,7 +715,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     // toast 盖在右上角 Publish 上；鼠标停在 toast 上 sonner 会暂停计时，先移开等它消失
     await page.mouse.move(400, 500)
     await expect(page.getByText(/changed elsewhere/)).toHaveCount(0, { timeout: 15_000 })
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/nothing to publish/)).toBeVisible()
   })
 
@@ -719,13 +727,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent')
     const editor = page.locator('.cm-content').first()
     await expect(editor).toContainText('You are a helpful assistant.', { timeout: 20_000 })
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1/)).toBeVisible()
     await editor.click()
     await page.keyboard.type(' stale-setlive-marker')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 2/)).toBeVisible()
 
     await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Versions' }).click()
@@ -758,7 +766,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.goto('/agent/42/agent')
     const editor = page.locator('.cm-content').first()
     await expect(editor).toContainText('You are a helpful assistant.', { timeout: 20_000 })
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1/)).toBeVisible()
     await editor.click()
     await page.keyboard.type(' mine-marker')
@@ -802,13 +810,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
 
     // Publish r1（初始 prompt）→ 改 Prompt、Save、Publish r2；此时 live = r2
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
     await editor.click()
     await page.keyboard.type(' set-live-r2-marker')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 2|已发布为修订 2|リビジョン 2/)).toBeVisible()
 
     await nav.getByRole('link', { name: 'Versions' }).click()
@@ -858,7 +866,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
 
     // r1：初始 Prompt、无技能
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
 
     // 加一个默认技能并保存（配置页），再回 Build 改 Prompt、Save、Publish r2
@@ -878,7 +886,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.keyboard.type(' diff-r2-marker')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 2|已发布为修订 2|リビジョン 2/)).toBeVisible()
 
     await nav.getByRole('link', { name: 'Versions' }).click()
@@ -1025,7 +1033,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
     const nav = page.getByRole('navigation', { name: 'Agent', exact: true })
 
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
 
     let failSnapshot = true
@@ -1265,7 +1273,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1|已发布为修订 1|リビジョン 1/)).toBeVisible()
 
     const noHorizontalOverflow = () =>
@@ -1909,7 +1917,7 @@ test.describe('Studio debt (knife 20)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/agent/42/agent')
     await expect(page.getByTestId('studio-publish')).toBeVisible({ timeout: 20_000 })
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: /Published as revision 1/ })
     await expect(toastEl).toBeVisible()
     await expect(page.locator('[data-sonner-toaster]')).toHaveClass(/studio-skin-v4/)
@@ -2033,7 +2041,7 @@ test.describe('Versions name resolution (knife 21)', () => {
     for (const baseId of state.linkKbs ?? []) {
       await callMock(page, 'POST', `/admin/ai/knowledge-bases/${baseId}/links/42`)
     }
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     // 指针停在 Publish 上会压在 toast 上，sonner 悬停时暂停倒计时：先移开。
     await page.mouse.move(600, 700)
     const published = page.getByText(new RegExp(`Published as revision ${revisionNo}`))

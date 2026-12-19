@@ -90,6 +90,7 @@ export default {
   },
   toast: {
     approved: '承認しました',
+    approvedIrreversible: '承認しました（取り消し不可）',
     rejected: '却下しました',
     dismissed: '無視しました',
     restored: 'キューに復元しました',

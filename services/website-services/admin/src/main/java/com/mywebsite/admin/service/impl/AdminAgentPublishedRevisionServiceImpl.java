@@ -405,17 +405,13 @@ public class AdminAgentPublishedRevisionServiceImpl implements AdminAgentPublish
     }
 
     /**
-     * Set-live / Restore 的可选前置条件（持锁后比较，避免 TOCTOU）：调用方声明的 live 修订号须等于当前值，
-     * 从未发布按 0；null＝不校验。优先于「无变更 / 已是 live」的 409 判定，调用方据 data.currentLiveRevisionNo 区分。
+     * Set-live / Restore 前置条件与 Publish 同口径（持锁后比较，避免 TOCTOU）：已有 live 时
+     * 省略 expectedLiveRevisionNo 一律按前置过期拒绝（409 + data.currentLiveRevisionNo），
+     * 不得盲切/盲恢复覆盖别处刚变更的 live；仅从未发布（current=0）允许 null。
+     * 优先于「无变更 / 已是 live」的 409 判定，调用方据 data.currentLiveRevisionNo 区分。
      */
     private static void requireExpectedLive(AdminAgentEntity agent, Integer expectedLiveRevisionNo) {
-        if (expectedLiveRevisionNo == null) {
-            return;
-        }
-        int current = agent.getLiveRevisionNo() == null ? 0 : agent.getLiveRevisionNo();
-        if (expectedLiveRevisionNo != current) {
-            throw new AdminLiveRevisionConflictException(current);
-        }
+        requirePublishExpectedLive(agent, expectedLiveRevisionNo);
     }
 
     private AdminAgentEntity requireAgent(long agentId) {

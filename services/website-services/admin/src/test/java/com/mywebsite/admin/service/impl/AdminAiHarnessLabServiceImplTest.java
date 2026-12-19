@@ -49,13 +49,17 @@ class AdminAiHarnessLabServiceImplTest {
                                         "eval",
                                         "2026-12-03T00:00:00Z",
                                         "openai:gpt-5.6-sol",
-                                        evalHeadline),
+                                        evalHeadline,
+                                        "dataset-fp-1",
+                                        "passRule-abc"),
                                 new AgentEvalReports.Entry(
                                         "experiment-summary.json",
                                         "experiment",
                                         "2026-12-03T01:00:00Z",
                                         null,
-                                        Map.of("arms", Map.of("A", 0.75, "B", 0.8)))),
+                                        Map.of("arms", Map.of("A", 0.75, "B", 0.8)),
+                                        null,
+                                        null)),
                         true));
 
         AdminAiEvalReportListDto dto = service.listReports();
@@ -70,7 +74,10 @@ class AdminAiHarnessLabServiceImplTest {
         assertThat(dto.reports().get(0).headline()).containsEntry("count", 24);
         assertThat(dto.reports().get(0).headline().get("refusal_correct")).isNull();
         assertThat(dto.reports().get(1).kind()).isEqualTo("experiment");
+        assertThat(dto.reports().get(0).datasetFingerprint()).isEqualTo("dataset-fp-1");
+        assertThat(dto.reports().get(0).ruleVersion()).isEqualTo("passRule-abc");
         assertThat(dto.reports().get(1).headline()).containsKey("arms");
+        assertThat(dto.reports().get(1).datasetFingerprint()).isNull();
     }
 
     @Test

@@ -198,14 +198,8 @@ export function InboxPage() {
       try {
         if (action === 'primary') {
           await aiPlatformApi.approveExperienceLesson(lessonId, {})
-          toast(t('toast.approved'), {
-            action: {
-              label: t('toast.undo'),
-              onClick: () => {
-                void aiPlatformApi.disableExperienceLesson(lessonId).then(refresh)
-              },
-            },
-          })
+          // 批准不可撤銷：disable ≠ 回 pending，不給假 Undo（與 lesson 批准同口徑）
+          toast(t('toast.approvedIrreversible'))
         } else {
           await aiPlatformApi.rejectExperienceLesson(lessonId)
           toast(t('toast.rejected'))

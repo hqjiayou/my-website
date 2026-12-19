@@ -39,7 +39,9 @@ public class AdminAiHarnessLabServiceImpl implements AdminAiHarnessLabService {
                                 entry.kind(),
                                 entry.generatedAt(),
                                 entry.model(),
-                                entry.headline()))
+                                entry.headline(),
+                                entry.datasetFingerprint(),
+                                entry.ruleVersion()))
                         .toList(),
                 reports.truncated());
     }

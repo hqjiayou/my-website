@@ -90,6 +90,7 @@ export default {
   },
   toast: {
     approved: 'Approved',
+    approvedIrreversible: 'Approved — this cannot be undone',
     rejected: 'Rejected',
     dismissed: 'Dismissed',
     restored: 'Restored to the queue',

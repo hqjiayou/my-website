@@ -121,6 +121,13 @@ async function run() {
     consumeProbeStream(sseBody(['event: TEXT_DELTA\ndata: {"delta":"無法確認"}\n\n'])),
     ProbeStreamIncompleteError,
   )
+  // 壞 DONE 幀（JSON 損壞）不認終態 → 未完成，絕不拿半截判定 pass（自查 P1-3）
+  await assert.rejects(
+    consumeProbeStream(
+      sseBody(['event: TEXT_DELTA\ndata: {"delta":"半截"}\n\n', 'event: DONE\ndata: {bad json\n\n']),
+    ),
+    ProbeStreamIncompleteError,
+  )
   // 空流 → 未完成
   await assert.rejects(consumeProbeStream(sseBody([])), ProbeStreamIncompleteError)
   // ERROR 終態 → 拋錯

@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -121,6 +122,41 @@ def _experiment_headline(data: Mapping[str, Any]) -> dict[str, Any]:
     return {"arms": rates}
 
 
+def _dataset_fingerprint(data: Mapping[str, Any]) -> str | None:
+    """數據集指紋（真值生產者）：題目 id 集 + 報告自帶 fingerprint 的 corpus/casesFile。
+
+    任一來源缺失仍以現有真值算；全無（無 cases 且無 fingerprint）回 None，
+    前端據此判不可比，絕不編造。
+    """
+    parts: list[str] = []
+    cases = data.get("cases")
+    if isinstance(cases, list):
+        ids = sorted(
+            str(case["id"]) for case in cases if isinstance(case, Mapping) and case.get("id")
+        )
+        if ids:
+            parts.append("cases:" + ",".join(ids))
+    fingerprint = data.get("fingerprint")
+    if isinstance(fingerprint, Mapping):
+        corpus = fingerprint.get("corpus")
+        if isinstance(corpus, Mapping) and isinstance(corpus.get("sha256"), str):
+            parts.append("corpus:" + corpus["sha256"])
+        cases_file = fingerprint.get("casesFile")
+        if isinstance(cases_file, Mapping) and isinstance(cases_file.get("count"), int):
+            parts.append(f"casesFileCount:{cases_file['count']}")
+    if not parts:
+        return None
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def _rule_version(data: Mapping[str, Any]) -> str | None:
+    """評測規則版本：passRule 原文的 sha256 前 16 位；無 passRule 回 None。"""
+    rule = data.get("passRule")
+    if not isinstance(rule, str) or not rule.strip():
+        return None
+    return "passRule-" + hashlib.sha256(rule.encode("utf-8")).hexdigest()[:16]
+
+
 def _headline_for(kind: str, data: Mapping[str, Any]) -> dict[str, Any]:
     if kind == "eval":
         return _eval_headline(data)
@@ -157,7 +193,7 @@ def _iter_parsed_reports(root: Path) -> list[tuple[Path, dict[str, Any]]]:
 def list_reports(reports_dir: str | Path) -> dict[str, Any]:
     """枚举报告目录 → ``{"reports": [...], "truncated": bool}``。
 
-    每项 ``{name, kind, generated_at, model, headline}``；按 generated_at
+    每项 ``{name, kind, generated_at, model, headline, dataset_fingerprint, rule_version}``；按 generated_at
     降序（同刻按文件名），超过 ``MAX_REPORTS`` 截断并置 ``truncated``。
     """
     root = Path(reports_dir)
@@ -186,6 +222,8 @@ def list_reports(reports_dir: str | Path) -> dict[str, Any]:
                     "generated_at": generated_at,
                     "model": model if isinstance(model, str) else None,
                     "headline": _headline_for(kind, data),
+                    "dataset_fingerprint": _dataset_fingerprint(data),
+                    "rule_version": _rule_version(data),
                 },
             )
         )

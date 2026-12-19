@@ -153,6 +153,29 @@ def test_eval_headline_missing_keys_become_none(tmp_path: Path) -> None:
     assert entry["model"] is None
 
 
+def test_dataset_fingerprint_and_rule_version_producers(tmp_path: Path) -> None:
+    base = {
+        "cases": [{"id": "q1"}, {"id": "q2"}],
+        "passRule": "rule-v1",
+        "fingerprint": {"corpus": {"sha256": "abc"}, "casesFile": {"count": 2}},
+        "summary": {"overall": {"passed": 0.5}},
+    }
+    _write(tmp_path, "answer-eval-a.json", base)
+    _write(tmp_path, "answer-eval-b.json", {**base, "cases": [{"id": "q2"}, {"id": "q1"}]})
+    _write(tmp_path, "answer-eval-c.json", {**base, "cases": [{"id": "q1"}, {"id": "q3"}]})
+    _write(tmp_path, "answer-eval-d.json", {"cases": [], "summary": {}})
+    entries = _by_name(report_store.list_reports(tmp_path))
+    fp_a = entries["answer-eval-a.json"]["dataset_fingerprint"]
+    assert fp_a and len(fp_a) == 64
+    # 題目順序不影響指紋；題集變化指紋必變
+    assert entries["answer-eval-b.json"]["dataset_fingerprint"] == fp_a
+    assert entries["answer-eval-c.json"]["dataset_fingerprint"] != fp_a
+    assert entries["answer-eval-a.json"]["rule_version"].startswith("passRule-")
+    # 無真值來源不編造
+    assert entries["answer-eval-d.json"]["dataset_fingerprint"] is None
+    assert entries["answer-eval-d.json"]["rule_version"] is None
+
+
 def test_experiment_headline_takes_arm_pass_rates(tmp_path: Path) -> None:
     _write(tmp_path, "experiment-summary.json", EXPERIMENT_CONTENT)
     entry = _by_name(report_store.list_reports(tmp_path))["experiment-summary.json"]

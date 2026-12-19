@@ -84,6 +84,9 @@ test.describe('V6 duty desk inbox', () => {
     await card.click()
     await page.keyboard.press('a')
     await expect(card).toHaveCount(0)
+    // 批准不可撤銷：明示且無假 Undo（自查 P1-6）
+    await expect(page.getByText(/cannot be undone/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
     await expect(page.locator('[data-inbox-badge]')).toHaveCount(0)
 
     // 空态不是空白：自述区在场
@@ -173,11 +176,55 @@ test.describe('V6 duty desk inbox', () => {
     await expect(page.locator('[data-inbox-badge]')).toHaveText('1')
   })
 
+  test('eval delta with matching fingerprint is comparable regression', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.route('**/admin/ai/harness-lab/reports', async (route) => {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            truncated: false,
+            reports: [
+              {
+                name: 'eval-new.json',
+                kind: 'eval',
+                generatedAt: '2026-11-10T08:00:00Z',
+                model: 'gpt-4.1-mini',
+                headline: { passed: 0.6, refusal_correct: 0.9, count: 50 },
+                datasetFingerprint: 'fp-same',
+                ruleVersion: 'passRule-same',
+              },
+              {
+                name: 'eval-old.json',
+                kind: 'eval',
+                generatedAt: '2026-11-02T08:00:00Z',
+                model: 'gpt-4.1-mini',
+                headline: { passed: 0.76, refusal_correct: 0.9, count: 50 },
+                datasetFingerprint: 'fp-same',
+                ruleVersion: 'passRule-same',
+              },
+            ],
+          },
+        }),
+      })
+    })
+    await page.goto('/inbox')
+    const card = page.locator('[data-attention-card="eval-regression"]')
+    await expect(card).toBeVisible()
+    await card.click()
+    await expect(card).toContainText('Eval regression:')
+    await expect(card).not.toContainText('not comparable')
+  })
+
   test('agent list carries spine, pulse and self-report line', async ({ page }) => {
     await loginWithMocks(page)
     await page.goto('/agent')
     await expect(page.locator('[data-agent-spine]').first()).toBeVisible()
     await expect(page.locator('[data-agent-pulse]').first()).toBeVisible()
+    // awaiting 不呼吸：無 pulse-ring 動畫元素（自查 P1-8）
+    await expect(page.locator('.agent-pulse-ring, .agent-pulse-ring-fast')).toHaveCount(0)
     await expect(page.getByText(/lessons pending/).first()).toBeVisible()
   })
 

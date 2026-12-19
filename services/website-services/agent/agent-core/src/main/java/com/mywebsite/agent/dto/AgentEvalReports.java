@@ -27,7 +27,9 @@ public record AgentEvalReports(List<Entry> reports, boolean truncated) {
             String kind,
             @JsonProperty("generated_at") String generatedAt,
             String model,
-            Map<String, Object> headline) {
+            Map<String, Object> headline,
+            @JsonProperty("dataset_fingerprint") String datasetFingerprint,
+            @JsonProperty("rule_version") String ruleVersion) {
 
         public Entry {
             // headline 数值可为 null（指标未算出时），不能用 Map.copyOf（遇 null 值抛 NPE）

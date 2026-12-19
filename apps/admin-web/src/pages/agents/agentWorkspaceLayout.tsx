@@ -8,6 +8,7 @@ import { agentApi, aiApi, type Site } from '@/api'
 import { StatusTag } from '@/components/admin'
 import { adminSecondaryButtonClass } from '@/components/admin/controls'
 import { RouteFallback } from '@/components/page'
+import { ConfirmDialog } from '@/components/page/confirmDialog'
 import { usePageCrumb } from '@/hooks/pageCrumbStore'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { cn } from '@/lib/cn'
@@ -18,6 +19,7 @@ import { isApiError } from '@/utils/http/apiError'
 import { queryKeys } from '@/utils/http/queryKeys'
 
 import { AgentAiPreviewChat, type PlaygroundViewKick } from './agentAiPreviewChat'
+import { describeChanges, diffSnapshots } from './console/AgentStudioVersionDiff'
 import { ProbeBench } from './probeBench'
 import { readStaleLiveRevision, toExpectedLiveRevisionNo } from './revisionConflict'
 
@@ -98,17 +100,19 @@ export function AgentWorkspaceLayout() {
   const canModel = useHasPermission(PERMISSION_CODES.aiModelRead)
   const canAi = canPrompt || canKnowledge || canConversations
 
+  const [publishConfirm, setPublishConfirm] = useState<{
+    expectedLiveRevisionNo: number | undefined
+    liveRevisionNo: number | null
+    summary: string | null
+  } | null>(null)
+  const [publishConfirmLoading, setPublishConfirmLoading] = useState(false)
   const publishMutation = useMutation({
     // 带上当前看到的 live 修订号作前置条件（BE-3b）：别处已发布 / 切换时服务端返回 409 + 当前值，而不是悄悄覆盖。
-    mutationFn: () =>
-      aiApi.publishAgentRevision(parsedId, {
-        expectedLiveRevisionNo: toExpectedLiveRevisionNo(
-          workingCopyQuery.data?.liveRevisionNo,
-          workingCopyQuery.isSuccess,
-        ),
-      }),
+    mutationFn: (expectedLiveRevisionNo: number | undefined) =>
+      aiApi.publishAgentRevision(parsedId, { expectedLiveRevisionNo }),
     meta: { skipGlobalErrorToast: true },
     onSuccess: (detail) => {
+      setPublishConfirm(null)
       toast.success(t('studio.publish.success', { revisionNo: detail.revisionNo }))
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.ai.publishedRevisions(parsedId) })
       // Publish 改变 live：工作副本相对 live 的判定随之失效。
@@ -141,6 +145,33 @@ export function AgentWorkspaceLayout() {
     queryFn: () => aiApi.getWorkingCopySnapshot(parsedId),
     enabled: canList && Number.isFinite(parsedId),
   })
+
+  // 頂欄 Publish 確認框（自查 P1-1）：點擊只開框，含版本摘要+未發布變更概要；
+  // 開框凍結 expectedLive，確認才發；期間 live 被別處改動由後端 409 拒，不靜默覆蓋。
+  const openPublishConfirm = async () => {
+    const snapshot = workingCopyQuery.data
+    if (!snapshot) return
+    const expectedLiveRevisionNo = toExpectedLiveRevisionNo(
+      snapshot.liveRevisionNo,
+      workingCopyQuery.isSuccess,
+    )
+    let summary: string | null = null
+    if (snapshot.liveRevisionNo != null) {
+      setPublishConfirmLoading(true)
+      try {
+        const live = await queryClient.fetchQuery({
+          queryKey: queryKeys.sites.ai.publishedRevision(parsedId, snapshot.liveRevisionNo),
+          queryFn: () => aiApi.getPublishedRevision(parsedId, snapshot.liveRevisionNo as number),
+        })
+        summary = describeChanges(diffSnapshots(live.snapshot, snapshot.snapshot), t)
+      } catch {
+        summary = null
+      } finally {
+        setPublishConfirmLoading(false)
+      }
+    }
+    setPublishConfirm({ expectedLiveRevisionNo, liveRevisionNo: snapshot.liveRevisionNo, summary })
+  }
 
   const { data: site, isPending, isError, error } = useQuery({
     queryKey: queryKeys.sites.detail(parsedId),
@@ -265,8 +296,8 @@ export function AgentWorkspaceLayout() {
                 publishDisabled && 'opacity-60',
               )}
               onClick={() => {
-                if (publishDisabled) return
-                publishMutation.mutate()
+                if (publishDisabled || publishConfirmLoading) return
+                void openPublishConfirm()
               }}
             >
               {publishMutation.isPending ? t('studio.publish.publishing') : t('studio.publish.label')}
@@ -366,6 +397,25 @@ export function AgentWorkspaceLayout() {
           </section>
         </div>
         {/* 放在皮肤作用域内（FormDialog 是 fixed，不影响布局），「放弃并离开」按钮与 Studio 同色。 */}
+        {publishConfirm ? (
+          <ConfirmDialog
+            title={t('studio.publish.confirmTitle')}
+            description={[
+              publishConfirm.liveRevisionNo != null
+                ? t('studio.publish.confirmBodyLive', { revisionNo: publishConfirm.liveRevisionNo })
+                : t('studio.publish.confirmBodyFirst'),
+              publishConfirm.liveRevisionNo != null
+                ? publishConfirm.summary
+                  ? t('studio.publish.confirmSummary', { summary: publishConfirm.summary })
+                  : t('studio.publish.confirmSummaryUnavailable')
+                : t('studio.publish.confirmSummaryFirst'),
+            ].join(' ')}
+            confirmLabel={t('studio.publish.label')}
+            pending={publishMutation.isPending}
+            onConfirm={() => publishMutation.mutate(publishConfirm.expectedLiveRevisionNo)}
+            onCancel={() => setPublishConfirm(null)}
+          />
+        ) : null}
         {unsavedDialog}
       </div>
     </>

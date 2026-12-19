@@ -25,6 +25,22 @@ test.describe('V6 intent bar', () => {
     await expect(page.locator('[data-intent-audit]')).toContainText('temperature')
   })
 
+  test('IME composing Enter does not execute intent', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.getByTestId('command-menu-trigger').click()
+    const input = page.getByTestId('command-menu').getByRole('combobox')
+    await input.fill('Demo Agent temperature 0.3')
+    await expect(page.locator('[data-intent-card="temperature"]')).toBeVisible()
+    // 組字中 Enter（isComposing）只選詞，不執行（自查 P1-5）
+    await input.evaluate((el) => {
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+      )
+    })
+    await expect(page.getByText(/Executed/)).toHaveCount(0)
+    await expect(page.getByTestId('command-menu')).toBeVisible()
+  })
+
   test('missing agent slot offers chips that fill the slot', async ({ page }) => {
     await loginWithMocks(page)
     await page.getByTestId('command-menu-trigger').click()
@@ -209,7 +225,7 @@ test.describe('V6 intent bar', () => {
     await loginWithMocks(page)
     await page.getByTestId('command-menu-trigger').click()
     const input = page.getByTestId('command-menu').getByRole('combobox')
-    for (const q of ['暂停 Demo Agent 并发布 Demo Agent', 'pause Demo Agent and publish Demo Agent', 'Demo Agent temperature 0.3 同时发布']) {
+    for (const q of ['暂停 Demo Agent 并发布 Demo Agent', 'pause Demo Agent and publish Demo Agent', 'Demo Agent temperature 0.3 同时发布', '暫停 Demo Agent 發布 Demo Agent']) {
       await input.fill(q)
       await expect(page.locator('[data-intent-multi]')).toBeVisible()
       await expect(page.locator('[data-intent-card]')).toHaveCount(0)

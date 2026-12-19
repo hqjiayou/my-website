@@ -1,6 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { loginWithMocks } from './mockApi'
+
+/** 頂欄 Publish 先開確認框（版本摘要+變更概要），確認才真發（自查 P1-1）。 */
+async function publishViaConfirm(page: Page) {
+  await page.getByTestId('studio-publish').click()
+  const dialog = page.getByRole('dialog', { name: /Publish saved working copy/ })
+  await expect(dialog).toBeVisible()
+  await dialog.getByTestId('confirm-dialog-confirm').click()
+}
 
 /**
  * #299 G3-C：Agents 列表一行看懂 + Build 文檔流 + Versions 並排 Diff。
@@ -65,7 +73,16 @@ test.describe('HQ agents / build / versions (G3-C)', () => {
     const editor = page.locator('.cm-content').first()
     await expect(editor).toContainText('You are a helpful assistant.')
 
+    // 頂欄 Publish 只開確認框：取消不發布（自查 P1-1）
     await page.getByTestId('studio-publish').click()
+    const publishDialog = page.getByRole('dialog', { name: /Publish saved working copy/ })
+    await expect(publishDialog).toBeVisible()
+    await expect(publishDialog).toContainText(/Nothing is live yet/)
+    await publishDialog.getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    await expect(publishDialog).toBeHidden()
+    await expect(page.getByText(/Published as revision 1/)).toHaveCount(0)
+
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1/)).toBeVisible()
 
     await editor.click()
@@ -101,7 +118,7 @@ test.describe('HQ agents / build / versions (G3-C)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
-    await page.getByTestId('studio-publish').click()
+    await publishViaConfirm(page)
     await expect(page.getByText(/Published as revision 1/)).toBeVisible()
 
     await page.setViewportSize({ width: 390, height: 844 })

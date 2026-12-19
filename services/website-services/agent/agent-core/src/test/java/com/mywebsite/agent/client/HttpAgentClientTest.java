@@ -444,7 +444,8 @@ class HttpAgentClientTest {
                 "{\"ok\":true,\"data\":{\"truncated\":true,\"reports\":[{"
                         + "\"name\":\"answer-eval-20261203T000000Z.json\",\"kind\":\"eval\","
                         + "\"generated_at\":\"2026-12-03T00:00:00Z\",\"model\":\"openai:gpt-5.6-sol\","
-                        + "\"headline\":{\"passed\":0.75,\"refusal_correct\":null,\"count\":24}}]}}"));
+                        + "\"headline\":{\"passed\":0.75,\"refusal_correct\":null,\"count\":24},"
+                        + "\"dataset_fingerprint\":\"fp-1\",\"rule_version\":\"passRule-abc\"}]}}"));
 
         AgentEvalReports reports = client.evalReports();
 
@@ -458,6 +459,8 @@ class HttpAgentClientTest {
         assertThat(entry.headline()).containsEntry("passed", 0.75);
         assertThat(entry.headline()).containsEntry("count", 24);
         assertThat(entry.headline().get("refusal_correct")).isNull();
+        assertThat(entry.datasetFingerprint()).isEqualTo("fp-1");
+        assertThat(entry.ruleVersion()).isEqualTo("passRule-abc");
     }
 
     @Test

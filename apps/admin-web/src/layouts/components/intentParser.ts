@@ -45,7 +45,7 @@ export type IntentParseResult =
   | { state: 'missing-value'; verb: string; agent: IntentAgent }
   /** 否定句（#298 UoW-3）：識別到否定+動作，一律不解析為該動作。 */
   | { state: 'negated' }
-  /** 多意圖（並/且/同時/and 連接兩個動作）：拒絕並提示拆分，不只執行第一個。 */
+  /** 多意圖（兩個動作，有無連接詞皆然）：拒絕並提示拆分，不只執行第一個。 */
   | { state: 'multi-intent' }
   /** 歧義（多同名 preset / 多條經驗命中）：列候選要求澄清，不取第一個。token 為澄清後綴（#id）。 */
   | { state: 'ambiguous'; candidates: { label: string; token: string }[] }
@@ -78,8 +78,6 @@ function hasActionVerb(query: string): boolean {
   return Object.values(VERBS).some((re) => re.test(query))
 }
 
-/** 多意圖連接詞：並/且/同時/and 等連接兩個不同動作動詞時整句拒絕，提示拆分逐條執行。 */
-const CONJUNCTION = /並|并|且|同時|同时|＆|&|\band\b/i
 const ACTION_VERB_GROUPS = [
   VERBS.temperature,
   VERBS.pause,
@@ -91,8 +89,12 @@ const ACTION_VERB_GROUPS = [
   VERBS.chain,
 ]
 function isMultiIntent(query: string): boolean {
-  if (!CONJUNCTION.test(query)) return false
-  return ACTION_VERB_GROUPS.filter((re) => re.test(query)).length >= 2
+  const groups = ACTION_VERB_GROUPS.filter((re) => re.test(query)).length
+  if (groups < 2) return false
+  // 無連接詞的雙動作（「暫停 X 發布 X」）同樣只會執行第一個：整句拒絕。
+  // 例外：failed-runs 查詢句含「失敗/運行」不屬動作組，不受影響；
+  // chain 句含 preset 名偶帶動作詞時寧可拒絕提示拆分，不猜。
+  return true
 }
 
 function matchAgents(query: string, agents: IntentAgent[]): IntentAgent[] {

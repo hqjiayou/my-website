@@ -288,6 +288,8 @@ export function CommandMenu() {
   }
 
   const onInputKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // IME 組字中 Enter 是選詞不是執行/跳轉（keyCode 229 為部分瀏覽器組字碼）
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     const min = intent ? -1 : 0
     if (event.key === 'ArrowDown') {
       event.preventDefault()

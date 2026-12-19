@@ -426,8 +426,8 @@ html[data-density='compact'] {
   --text-v5-section: 15px;
   --text-v5-section--line-height: 22px;
   --text-v5-section--font-weight: 600;
-  --text-v5-title: 18px;
-  --text-v5-title--line-height: 26px;
+  --text-v5-title: 22px;
+  --text-v5-title--line-height: 30px;
   --text-v5-title--font-weight: 600;
   --text-v5-display: 24px;
   --text-v5-display--line-height: 32px;

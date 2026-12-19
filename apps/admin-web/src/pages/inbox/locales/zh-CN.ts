@@ -90,6 +90,7 @@ export default {
   },
   toast: {
     approved: '已批准入库',
+    approvedIrreversible: '已批准入库（不可撤销）',
     rejected: '已驳回',
     dismissed: '已忽略',
     restored: '已恢复到队列',

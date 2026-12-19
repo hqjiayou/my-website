@@ -656,13 +656,23 @@ export function AgentStudioVersionsPane() {
   const revisions = revisionsQuery.data ?? []
   // Restore 覆盖已保存工作副本且不可撤销：点「恢复」只记目标修订并开确认框，确认后才 mutate。
   const [restoreTarget, setRestoreTarget] = useState<number | null>(null)
+  // 開框即凍結前置（live + 工作副本 hash）：確認期間列表/快照刷新不靜默換值（自查 P1-2）
+  const [restoreFrozen, setRestoreFrozen] = useState<{
+    expectedLiveRevisionNo: number | undefined
+    expectedWorkingCopyHash: string | undefined
+  } | null>(null)
 
   // 写回的是已持久化工作副本；Prompt/链/MCP/知识订阅都可能变，整棵 agent AI 子树（含工作副本快照）+ 详情（version）一并失效。
   const restoreMutation = useMutation({
     // 前置条件取当前看到的工作副本 hash（BE-3b）：别处刚保存的改动不会被 Restore 悄悄覆盖。
-    mutationFn: (revisionNo: number) =>
-      aiApi.restorePublishedRevision(site.id, revisionNo, {
-        expectedWorkingCopyHash: workingCopyQuery.isSuccess ? workingCopyQuery.data.contentHash : undefined,
+    mutationFn: (vars: {
+      revisionNo: number
+      expectedLiveRevisionNo: number | undefined
+      expectedWorkingCopyHash: string | undefined
+    }) =>
+      aiApi.restorePublishedRevision(site.id, vars.revisionNo, {
+        expectedLiveRevisionNo: vars.expectedLiveRevisionNo,
+        expectedWorkingCopyHash: vars.expectedWorkingCopyHash,
       }),
     meta: { skipGlobalErrorToast: true },
     onSettled: () => setRestoreTarget(null),
@@ -698,6 +708,7 @@ export function AgentStudioVersionsPane() {
   // 设为线上立刻影响 Portal 用户：同样先记目标修订、开确认框，确认后才 mutate。
   // 只切指针、不动工作副本，所以 dirty 不禁用（与「恢复」相反）。
   const [setLiveTarget, setSetLiveTarget] = useState<number | null>(null)
+  const [setLiveFrozenExpectedLive, setSetLiveFrozenExpectedLive] = useState<number | undefined>(undefined)
   const liveRevisionNo = revisions.find((item) => item.live)?.revisionNo
   // 一次只展开一条；详情组件在展开时才挂载，请求随之发出。
   const [expandedNo, setExpandedNo] = useState<number | null>(null)
@@ -722,9 +733,9 @@ export function AgentStudioVersionsPane() {
   })()
   const setLiveMutation = useMutation({
     // 前置条件取列表里看到的 live（BE-3b）：别处已切换 / 发布时服务端 409 + 当前值，不会把别人的切换悄悄覆盖。
-    mutationFn: (revisionNo: number) =>
-      aiApi.setLiveRevision(site.id, revisionNo, {
-        expectedLiveRevisionNo: toExpectedLiveRevisionNo(liveRevisionNo, revisionsQuery.isSuccess),
+    mutationFn: (vars: { revisionNo: number; expectedLiveRevisionNo: number | undefined }) =>
+      aiApi.setLiveRevision(site.id, vars.revisionNo, {
+        expectedLiveRevisionNo: vars.expectedLiveRevisionNo,
       }),
     meta: { skipGlobalErrorToast: true },
     onSettled: () => setSetLiveTarget(null),
@@ -892,6 +903,15 @@ export function AgentStudioVersionsPane() {
                     className={versionRowButtonClass}
                     onClick={() => {
                       if (restoreDisabled) return
+                      setRestoreFrozen({
+                        expectedLiveRevisionNo: toExpectedLiveRevisionNo(
+                          liveRevisionNo,
+                          revisionsQuery.isSuccess,
+                        ),
+                        expectedWorkingCopyHash: workingCopyQuery.isSuccess
+                          ? workingCopyQuery.data.contentHash
+                          : undefined,
+                      })
                       setRestoreTarget(item.revisionNo)
                     }}
                   >
@@ -905,7 +925,12 @@ export function AgentStudioVersionsPane() {
                     disabled={setLiveMutation.isPending}
                     title={t('studio.versions.setLiveHint')}
                     className={versionRowButtonClass}
-                    onClick={() => setSetLiveTarget(item.revisionNo)}
+                    onClick={() => {
+                      setSetLiveFrozenExpectedLive(
+                        toExpectedLiveRevisionNo(liveRevisionNo, revisionsQuery.isSuccess),
+                      )
+                      setSetLiveTarget(item.revisionNo)
+                    }}
                   >
                     {t('studio.versions.setLive')}
                   </button>
@@ -964,7 +989,13 @@ export function AgentStudioVersionsPane() {
               data-testid="studio-restore-confirm"
               className={adminDangerButtonMdClass}
               disabled={restoreMutation.isPending}
-              onClick={() => restoreMutation.mutate(restoreTarget)}
+              onClick={() =>
+                restoreMutation.mutate({
+                  revisionNo: restoreTarget,
+                  expectedLiveRevisionNo: restoreFrozen?.expectedLiveRevisionNo,
+                  expectedWorkingCopyHash: restoreFrozen?.expectedWorkingCopyHash,
+                })
+              }
             >
               {restoreMutation.isPending ? <Spinner /> : null}
               {t('studio.versions.restoreConfirmAction')}
@@ -986,7 +1017,7 @@ export function AgentStudioVersionsPane() {
           <p className="text-v5-base text-admin" data-testid="studio-setlive-confirm-body">
             {t('studio.versions.setLiveConfirmBody', {
               revisionNo: setLiveTarget,
-              currentRevisionNo: liveRevisionNo ?? '—',
+              currentRevisionNo: setLiveFrozenExpectedLive ?? liveRevisionNo ?? '—',
             })}
           </p>
           {setLiveDiffSummary !== null && liveRevisionNo !== undefined ? (
@@ -1015,7 +1046,12 @@ export function AgentStudioVersionsPane() {
               data-testid="studio-setlive-confirm"
               className={adminDangerButtonMdClass}
               disabled={setLiveMutation.isPending}
-              onClick={() => setLiveMutation.mutate(setLiveTarget)}
+              onClick={() =>
+                setLiveMutation.mutate({
+                  revisionNo: setLiveTarget,
+                  expectedLiveRevisionNo: setLiveFrozenExpectedLive,
+                })
+              }
             >
               {setLiveMutation.isPending ? <Spinner /> : null}
               {t('studio.versions.setLiveConfirmAction')}

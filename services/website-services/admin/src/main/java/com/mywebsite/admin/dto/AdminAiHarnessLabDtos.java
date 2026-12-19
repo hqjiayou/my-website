@@ -26,7 +26,13 @@ public final class AdminAiHarnessLabDtos {
      * 是 Python 侧按 kind 预先算好的指标摘要（数值可为 null），管理面原样透传。
      */
     public record AdminAiEvalReportItemDto(
-            String name, String kind, String generatedAt, String model, Map<String, Object> headline) {
+            String name,
+            String kind,
+            String generatedAt,
+            String model,
+            Map<String, Object> headline,
+            String datasetFingerprint,
+            String ruleVersion) {
 
         public AdminAiEvalReportItemDto {
             // headline 数值可为 null（指标未算出时），不能用 Map.copyOf（遇 null 值抛 NPE）
