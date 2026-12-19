@@ -11,7 +11,7 @@ export default {
       agentName: 'Name',
       agentNameCode: 'Name / Code',
       agentCode: 'Code',
-      agentType: 'Site type',
+      agentType: 'Purpose',
       agentKind: 'Agent kind',
       status: 'Status',
       chain: 'Primary model',
@@ -67,8 +67,8 @@ export default {
     filters: {
       searchPlaceholder: 'Search name or code',
       allStatus: 'All statuses',
-      allAgentType: 'All site types',
-      agentType: 'Site type',
+      allAgentType: 'All purposes',
+      agentType: 'Purpose',
       search: 'Search',
       reset: 'Reset',
     },
@@ -103,7 +103,7 @@ export default {
     fields: {
       agentName: 'Name',
       agentCode: 'Code',
-      agentType: 'Type',
+      agentType: 'Purpose',
       customAgentType: 'Custom tag',
       defaultDomain: 'Default Domain',
       agentDescription: 'Description',
@@ -646,12 +646,16 @@ export default {
     inactive: 'Inactive',
   },
   agentType: {
-    PERSONAL: 'Personal',
-    PORTFOLIO: 'Portfolio',
-    BLOG: 'Writing',
+    GENERAL: 'General',
+    CUSTOMER: 'Support',
+    WRITING: 'Writing',
     KNOWLEDGE: 'Knowledge',
     TOOL: 'Tool',
     OTHER: 'Other',
+    // Legacy site-era values display as their new purpose (data not migrated)
+    PERSONAL: 'General',
+    PORTFOLIO: 'Other',
+    BLOG: 'Writing',
   },
   aiWorkspace: {
     loading: 'Loading…',
@@ -947,7 +951,7 @@ export default {
         open: 'Open debug parameters',
         close: 'Close debug parameters',
         title: 'Debug parameters',
-        debugParams: 'Debug parameters',
+        debugParams: 'Access & parameters',
         scopeHint: 'Applies only to the current turns of this preview. Nothing is written to the Agent’s prompt, skills or MCP defaults.',
         location: {
           title: 'Send browser location',

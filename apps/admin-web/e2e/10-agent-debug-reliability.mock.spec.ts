@@ -39,7 +39,11 @@ async function showTrace(page: Page) {
   const playground = playgroundOf(page)
   const open = playground.getByRole('button', { name: 'Open debug parameters' }).filter({ visible: true }).first()
   if (await open.isVisible().catch(() => false)) await open.click()
-  const debugParams = playground.getByRole('button', { name: /Debug parameters|调试参数|デバッグ/ }).filter({ visible: true }).last()
+  const runSection = playground.getByRole('button', { name: /This run|本轮执行|今回の実行/ }).filter({ visible: true }).last()
+  if (await runSection.isVisible().catch(() => false)) {
+    if ((await runSection.getAttribute('aria-expanded')) !== 'true') await runSection.click()
+  }
+  const debugParams = playground.getByRole('button', { name: /Access & parameters|接入与参数|接続とパラメータ/ }).filter({ visible: true }).last()
   if (await debugParams.isVisible().catch(() => false)) {
     if ((await debugParams.getAttribute('aria-expanded')) !== 'true') {
       await debugParams.click()
@@ -283,7 +287,7 @@ test.describe('Agent Debug reliability (mock API)', () => {
     await expect(page.getByPlaceholder(/Preview message|预览消息|プレビュー/)).toBeVisible()
     await showTrace(page)
     await expect(page.getByRole('heading', { name: /This run|本轮执行|今回の実行/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Debug parameters|调试参数|デバッグ/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Access & parameters|接入与参数|接続とパラメータ/ })).toBeVisible()
     await showChat(page)
 
     await page.setViewportSize({ width: 1440, height: 900 })

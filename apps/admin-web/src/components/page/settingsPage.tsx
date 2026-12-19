@@ -9,8 +9,9 @@ import { useUnsavedChangesGuard, useUnsavedDirtyKey } from '@/hooks/useUnsavedCh
 import { cn } from '@/lib/cn'
 
 /**
- * V5 设置模板（DESIGN_SYSTEM v5 §11.7）：
- * - 单列、最大宽 720px、居中；页头复用 AdminPageHeader；
+ * V5 设置模板（DESIGN_SYSTEM v5 §11.7 修訂）：
+ * - 左對齊全寬（與 Build/平台頁同一容器口徑，不再居中窄欄）；頁面以 role=tablist 分區時
+ *   ≥1024 左欄直排導航 + 右欄內容（theme.css .admin-content-settings）；页头复用 AdminPageHeader；
  * - 分区用 SettingsSection（标题 + 说明 + 内容），不再各页手写卡片；
  * - 有改动时底部吸附 SettingsSaveBar：放弃 / 保存，⌘S（Ctrl+S）保存；
  * - 未保存时离开（路由跳转 / 刷新 / 关页）由 useUnsavedChangesGuard 拦截确认。

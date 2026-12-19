@@ -106,7 +106,10 @@ public class AdminAgentServiceImpl implements AdminAgentService {
             }
             if (StringUtils.hasText(query.agentType())) {
                 requireAgentType(query.agentType());
-                wrapper.eq(AdminAgentEntity::getAgentType, query.agentType());
+                // 用途归组：新值与站点时代旧值同查（存量不迁移），自订标签精确匹配。
+                wrapper.in(
+                        AdminAgentEntity::getAgentType,
+                        AdminAgentConstants.agentTypeFilterValues(query.agentType().trim()));
             }
             if (StringUtils.hasText(query.keyword())) {
                 // 名称或编码包含关键词；LIKE 通配符由 MyBatis-Plus 参数化，不拼接 SQL。

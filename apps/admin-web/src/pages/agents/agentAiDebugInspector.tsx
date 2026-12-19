@@ -119,7 +119,9 @@ function PreviewSkillRow({
               aria-expanded={expanded}
               onClick={() => setExpanded((value) => !value)}
             >
-              <span className="min-w-0 flex-1 truncate font-mono text-v5-sm text-admin">{id}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-v5-sm text-admin" title={id}>
+                {id}
+              </span>
               <ChevronDown
                 className={`h-3.5 w-3.5 shrink-0 text-admin-muted transition-transform duration-150 ${
                   expanded ? 'rotate-180' : ''
@@ -128,7 +130,9 @@ function PreviewSkillRow({
               />
             </button>
           ) : (
-            <span className="block truncate font-mono text-v5-sm text-admin">{id}</span>
+            <span className="block truncate font-mono text-v5-sm text-admin" title={id}>
+              {id}
+            </span>
           )}
           {text && expanded ? (
             <p className="mt-1 text-v5-sm leading-5 text-admin-muted">{text}</p>
@@ -149,7 +153,7 @@ function PreviewMcpSection({ agentId }: { agentId: number }) {
   const servers = runtimeQuery.data?.status?.mcpServers ?? []
 
   return (
-    <section className="border-b border-admin-subtle p-4">
+    <section className="border-b border-admin-subtle px-3.5 py-3">
       <div className="mb-0 flex items-center gap-2">
         <button
           type="button"
@@ -185,7 +189,9 @@ function PreviewMcpSection({ agentId }: { agentId: number }) {
             <ul className="mt-2 space-y-1">
               {servers.map((server) => (
                 <li key={server.name} className="flex items-center justify-between gap-2 text-v5-sm">
-                  <span className="truncate font-mono text-admin">{server.name}</span>
+                  <span className="min-w-0 truncate font-mono text-admin" title={server.name}>
+                    {server.name}
+                  </span>
                   <span className="shrink-0 text-admin-muted">
                     {t(server.enabled ? 'aiWorkspace.preview.mcp.enabled' : 'aiWorkspace.preview.mcp.disabled')}
                   </span>
@@ -251,9 +257,10 @@ export function AgentAiDebugInspector({
   embedded = false,
 }: AgentAiDebugInspectorProps) {
   const { t } = useTranslation('sites')
-  // embedded（Playground「本轮执行」）：本轮摘要展开；调试参数 / Skills 默认可收起，避免冲淡 Langfuse 心智。
-  const [traceOpen, setTraceOpen] = useState(true)
-  const [skillsOpen, setSkillsOpen] = useState(!embedded)
+  // 右側面板（非 embedded）：接入與參數默認展開，本輪執行 / Skills 默認收合，窄欄先給可操作項。
+  // embedded（Playground「本轮执行」相容路徑）：本輪摘要展開，參數 / Skills 收合，避免冲淡 Langfuse 心智。
+  const [traceOpen, setTraceOpen] = useState(embedded)
+  const [skillsOpen, setSkillsOpen] = useState(false)
   const [paramsOpen, setParamsOpen] = useState(!embedded)
   /** <1440：遮罩抽屜 overlay（模態，G3-A 1280/1024 單主工作面）；≥1440：停靠旁欄。embedded 恆非模態。 */
   const [viewportModal, setIsModal] = useState(() =>
@@ -356,12 +363,18 @@ export function AgentAiDebugInspector({
             <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.preview.inspector.scopeHint')}</p>
           </header>
         ) : (
-          <header className="flex h-[52px] items-center justify-between gap-2 border-b border-admin-subtle px-4">
+          <header className="flex min-h-[52px] items-center justify-between gap-2 border-b border-admin-subtle px-3.5 py-2">
             <div className="min-w-0">
-              <h3 id={titleId} className="text-v5-base font-semibold text-admin">
+              <h3 id={titleId} className="truncate text-v5-base font-semibold text-admin">
                 {t('aiWorkspace.preview.inspector.title')}
               </h3>
-              <p className="truncate text-v5-sm text-admin-muted">{t('aiWorkspace.preview.inspector.scopeHint')}</p>
+              {/* 窄欄 scopeHint 單行截斷會丟後半句；兩行 clamp 保留要點，完整文案走 title。 */}
+              <p
+                className="line-clamp-2 text-v5-sm leading-4 text-admin-muted"
+                title={t('aiWorkspace.preview.inspector.scopeHint')}
+              >
+                {t('aiWorkspace.preview.inspector.scopeHint')}
+              </p>
             </div>
             <button
               ref={closeButtonRef}
@@ -376,15 +389,19 @@ export function AgentAiDebugInspector({
           </header>
         )}
         <div className={cn('min-h-0 flex-1 overflow-y-auto text-v5-base', embedded && 'text-v5-base')}>
-          {/* 分区：本轮执行优先；调试参数 / Skills / MCP·Todo·定位在 embedded 时更紧凑、默认可收起 */}
-          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
+          {/* 分區：面板默認只展開接入與參數；本輪執行 / Skills 收合（embedded 反之，見上方 state 註）。 */}
+          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'px-3.5 py-3')}>
             <button
               type="button"
               aria-expanded={traceOpen}
-              className="mb-3 flex w-full items-center justify-between gap-2 text-left"
+              className={cn('flex w-full items-center justify-between gap-2 text-left', traceOpen && 'mb-3')}
               onClick={() => setTraceOpen((value) => !value)}
             >
-              <h4 className="text-v5-sm font-semibold text-admin">{t('aiWorkspace.preview.run.title')}</h4>
+              <h4 className="flex min-w-0 items-center gap-1.5 text-v5-sm font-semibold text-admin">
+                <span className="truncate">{t('aiWorkspace.preview.run.title')}</span>
+                {/* 收合時仍能看到本輪在跑，不必展開才知道。 */}
+                {trace.status === 'running' ? <RunLivePulse /> : null}
+              </h4>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-admin-muted transition-transform duration-150 ${
                   traceOpen ? 'rotate-180' : ''
@@ -419,7 +436,7 @@ export function AgentAiDebugInspector({
                   </p>
                 ) : null}
                 <p className="text-v5-sm text-admin-muted">{t('aiWorkspace.preview.run.skillsApplied')}</p>
-                <p className="mb-2 font-mono text-v5-sm text-admin">
+                <p className="mb-2 break-all font-mono text-v5-sm text-admin">
                   {trace.skillsApplied.length
                     ? trace.skillsApplied.join(', ')
                     : t('aiWorkspace.preview.run.notProvided')}
@@ -495,7 +512,11 @@ export function AgentAiDebugInspector({
                 ) : (
                   <ul className="space-y-0.5">
                     {trace.citations.map((citation, index) => (
-                      <li key={`${citation.sourceId}-${citation.chunkIndex}-${index}`} className="truncate text-v5-sm text-admin-muted">
+                      <li
+                        key={`${citation.sourceId}-${citation.chunkIndex}-${index}`}
+                        className="truncate text-v5-sm text-admin-muted"
+                        title={citation.title || citation.sourceId}
+                      >
                         <span className="font-mono text-admin">[{citation.cite ?? index + 1}]</span>{' '}
                         {citation.title || citation.sourceId}
                       </li>
@@ -514,14 +535,14 @@ export function AgentAiDebugInspector({
             ) : null}
           </section>
 
-          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
+          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'px-3.5 py-3')}>
             <button
               type="button"
               aria-expanded={paramsOpen}
-              className="mb-3 flex w-full items-center justify-between gap-2 text-left"
+              className={cn('flex w-full items-center justify-between gap-2 text-left', paramsOpen && 'mb-3')}
               onClick={() => setParamsOpen((value) => !value)}
             >
-              <h4 className="text-v5-sm font-semibold text-admin">
+              <h4 className="min-w-0 truncate text-v5-sm font-semibold text-admin">
                 {t('aiWorkspace.preview.inspector.debugParams')}
               </h4>
               <ChevronDown
@@ -571,7 +592,7 @@ export function AgentAiDebugInspector({
                     </Select>
                   </label>
                 ) : null}
-                <p className="mt-3 text-v5-sm text-admin-muted">
+                <p className="mt-3 break-all text-v5-sm text-admin-muted">
                   {modelPending
                     ? t('aiWorkspace.loading')
                     : namedMissing
@@ -584,16 +605,20 @@ export function AgentAiDebugInspector({
             ) : null}
           </section>
 
-          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'p-4')}>
+          <section className={cn('border-b border-admin-subtle', embedded ? 'p-3' : 'px-3.5 py-3')}>
             <button
               type="button"
               aria-expanded={skillsOpen}
-              className="mb-3 flex w-full items-center justify-between gap-2 text-left"
+              className={cn('flex w-full items-center justify-between gap-2 text-left', skillsOpen && 'mb-3')}
               onClick={() => setSkillsOpen((value) => !value)}
             >
-              <h4 className="text-v5-sm font-semibold text-admin">
+              <h4 className="min-w-0 truncate text-v5-sm font-semibold text-admin">
                 {t('aiWorkspace.preview.skills.title')}
                 <span className="ml-1 font-normal text-admin-muted">· {t('aiWorkspace.preview.skills.roundOnly')}</span>
+                {/* 收合時仍看得到本輪已勾數量。 */}
+                {selectedSkills.length ? (
+                  <span className="ml-1 font-normal text-admin-muted">· {selectedSkills.length}</span>
+                ) : null}
               </h4>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-admin-muted transition-transform duration-150 ${
@@ -617,7 +642,7 @@ export function AgentAiDebugInspector({
                 ) : skillsQuery.data.length === 0 ? (
                   <p className="text-admin-muted">{t('aiWorkspace.preview.skills.empty')}</p>
                 ) : (
-                  <ul className="space-y-1.5">
+                  <ul className="max-h-64 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
                     {skillsQuery.data.map((skill) => (
                       <PreviewSkillRow
                         key={skill.id}
@@ -635,8 +660,8 @@ export function AgentAiDebugInspector({
 
           <PreviewMcpSection agentId={agentId} />
 
-          <section className="border-b border-admin-subtle p-4">
-            <div className="mb-3 flex items-center justify-between">
+          <section className="border-b border-admin-subtle px-3.5 py-3">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h4 className="text-v5-sm font-semibold text-admin">{t('aiWorkspace.preview.todos.title')}</h4>
               {todos.length ? (
                 <button type="button" className="text-v5-sm underline" onClick={onClearTodos}>
@@ -650,7 +675,7 @@ export function AgentAiDebugInspector({
               <ul className="space-y-1">
                 {todos.map((todo) => (
                   <li key={todo.id} className="flex items-start justify-between gap-2 text-v5-sm">
-                    <span className="text-admin">{todo.title}</span>
+                    <span className="min-w-0 break-words text-admin">{todo.title}</span>
                     <span className={`shrink-0 rounded px-1.5 py-0.5 ${TODO_STATUS_CLASS[todo.status]}`}>
                       {t(`aiWorkspace.preview.todos.status.${todo.status}`)}
                     </span>
@@ -661,7 +686,7 @@ export function AgentAiDebugInspector({
             <p className="mt-2 text-v5-sm text-admin-muted">{t('aiWorkspace.preview.todos.hint')}</p>
           </section>
 
-          <section className="border-b border-admin-subtle p-4">
+          <section className="border-b border-admin-subtle px-3.5 py-3">
             <h4 className="mb-3 text-v5-sm font-semibold text-admin">{t('aiWorkspace.preview.run.usageTitle')}</h4>
             {trace.usage ? (
               <AiRunUsageLine usage={trace.usage} />
@@ -670,7 +695,7 @@ export function AgentAiDebugInspector({
             )}
           </section>
 
-          <section className="p-4">
+          <section className="px-3.5 py-3">
             <h4 className="mb-3 text-v5-sm font-semibold text-admin">
               {t('aiWorkspace.preview.inspector.mcpTodoLocation', { defaultValue: 'MCP / Todo / 定位' })}
             </h4>

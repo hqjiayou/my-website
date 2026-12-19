@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Brain, ChevronRight, FileText, Plug, Wrench } from 'lucide-react'
-import { lazy, Suspense, useLayoutEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -153,21 +153,26 @@ function parseStudioCapability(value: string | null): StudioCapability | null {
   return null
 }
 
+type BuildSectionId = 'model' | 'instructions' | 'parameters' | 'capabilities'
+
 function BuildSection({
   title,
   description,
   action,
   testId,
+  sectionId,
   children,
 }: {
   title: string
   description?: string
   action?: ReactNode
   testId?: string
+  sectionId: BuildSectionId
   children: ReactNode
 }) {
   return (
-    <section className="space-y-2" data-testid={testId}>
+    // scroll-mt：錨點滾動時避開 <lg 的 sticky 分區條（桌面僅留小間距）。
+    <section className="scroll-mt-16 space-y-2 lg:scroll-mt-4" data-testid={testId} data-build-section={sectionId}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-v5-section font-semibold text-admin">{title}</h2>
@@ -190,6 +195,56 @@ function mcpTrailLabel(
     return t('studio.build.capabilities.toolsTrailMcpCustom', { count: serverNames?.length ?? 0 })
   }
   return t('studio.build.capabilities.toolsTrailMcpInherit')
+}
+
+/**
+ * Build 左側分區導航（<lg 退為頂部橫向 sticky 分區條）：點擊錨點滾動到對應節，
+ * 全部節保持掛載（不切換卸載），指令草稿 dirty 不因導航丟失。高亮由
+ * IntersectionObserver 驅動，見 AgentStudioBuildPane。
+ */
+function BuildSectionNav({
+  sections,
+  activeId,
+  ariaLabel,
+  onSelect,
+}: {
+  sections: Array<{ id: BuildSectionId; label: string }>
+  activeId: BuildSectionId
+  ariaLabel: string
+  onSelect: (id: BuildSectionId) => void
+}) {
+  return (
+    <nav
+      aria-label={ariaLabel}
+      data-testid="studio-build-nav"
+      className="sticky top-0 z-10 min-w-0 border-b border-admin-subtle bg-admin-workspace py-1 lg:top-3 lg:self-start lg:border-b-0 lg:py-0"
+    >
+      <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+        {sections.map((section) => {
+          const active = activeId === section.id
+          return (
+            <li key={section.id} className="shrink-0 lg:shrink">
+              <button
+                type="button"
+                data-build-nav={section.id}
+                data-active={active || undefined}
+                aria-current={active ? 'true' : undefined}
+                className={cn(
+                  'admin-focus-ring flex min-h-11 w-full items-center whitespace-nowrap rounded-v5-sm px-2.5 text-left text-v5-sm transition lg:min-h-0 lg:h-v5-sm',
+                  active
+                    ? 'bg-admin-surface-muted font-medium text-admin'
+                    : 'text-admin-muted hover:bg-admin-surface-muted/60 hover:text-admin',
+                )}
+                onClick={() => onSelect(section.id)}
+              >
+                {section.label}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
 }
 
 /** Build 中栏：Model / Instructions / Capabilities；配置用右侧抽屉，Build 主面不卸、不「返回」。 */
@@ -415,6 +470,45 @@ export function AgentStudioBuildPane() {
     ...(canPrompt ? [{ id: 'memory' as const, label: t('studio.build.capabilities.memory') }] : []),
   ]
 
+  // 分區導航：錨點滾動 + IntersectionObserver 高亮；節全掛載，dirty 不丟。
+  const buildSections: Array<{ id: BuildSectionId; label: string }> = [
+    { id: 'model', label: t('studio.build.model.title') },
+    { id: 'instructions', label: t('studio.build.instructions.title') },
+    { id: 'parameters', label: t('studio.build.parameters.title') },
+    { id: 'capabilities', label: t('studio.build.capabilities.title') },
+  ]
+  const [activeBuildSection, setActiveBuildSection] = useState<BuildSectionId>('model')
+  const buildDocRef = useRef<HTMLDivElement | null>(null)
+  // 點擊後平滑滾動途中會經過中間節：短暫鎖定高亮，避免閃爍改判。
+  const buildNavLockUntilRef = useRef(0)
+
+  useEffect(() => {
+    const root = buildDocRef.current
+    if (!root || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < buildNavLockUntilRef.current) return
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          const id = (entry.target as HTMLElement).dataset.buildSection as BuildSectionId | undefined
+          if (id) setActiveBuildSection(id)
+        }
+      },
+      // 判定帶：視口頂部（避開 sticky 條）到 45% 高度，節進入即為當前節。
+      { rootMargin: '-96px 0px -55% 0px' },
+    )
+    root.querySelectorAll('[data-build-section]').forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [])
+
+  const scrollToBuildSection = (id: BuildSectionId) => {
+    setActiveBuildSection(id)
+    buildNavLockUntilRef.current = Date.now() + 800
+    const target = buildDocRef.current?.querySelector(`[data-build-section="${id}"]`)
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    target?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  }
+
   let modelNode: ReactNode
   if (!canChain) {
     modelNode = <p className="text-v5-base text-admin-muted">{t('studio.build.model.noPermission')}</p>
@@ -487,168 +581,183 @@ export function AgentStudioBuildPane() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Build 主面始终保留：抽屉叠在上面，不必「返回」、也不卸 Prompt。
-          G3-C 文檔流：內容上限 880（55rem），余寬留白不拉長行寬。 */}
-      <div className="@container w-full max-w-[55rem] space-y-5" data-testid="studio-build-doc">
-        <BuildSection
-          title={t('studio.build.model.title')}
-          action={
-            canModel && modelEntriesQuery.data && modelEntriesQuery.data.length > 0 ? (
-              <ModelPicker
-                entries={modelEntriesQuery.data}
-                activeEntryIds={[
-                  ...(chainQuery.data?.cliEntryIds.slice(0, 1) ?? []),
-                  ...(chainQuery.data?.keyEntryIds.slice(0, 1) ?? []),
-                ]}
-                disabled={!canUpdateModel || switchPrimaryMutation.isPending || chainQuery.isPending}
-                onSelect={(entry) => switchPrimaryMutation.mutate(entry)}
-                triggerLabel={t('studio.build.model.quickSwitch')}
-                searchPlaceholder={t('studio.build.model.searchPlaceholder')}
-                emptyLabel={t('studio.build.model.emptyEntries')}
-                manageLabel={t('studio.build.model.manageChain')}
-                manageHint={t('studio.build.model.manageHint')}
-                onManage={() => openCapability('models')}
-              />
-            ) : undefined
-          }
-        >
-          {modelNode}
-        </BuildSection>
+          左右佈局：左 20% 分區導航 + 右 80% 內容全寬（不再限 55rem）；
+          <lg 退縱向，導航變頂部橫向 sticky 分區條。 */}
+      <div
+        ref={buildDocRef}
+        className="@container flex w-full flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,4fr)] lg:gap-6"
+        data-testid="studio-build-doc"
+      >
+        <BuildSectionNav
+          sections={buildSections}
+          activeId={activeBuildSection}
+          ariaLabel={t('studio.tabs.build')}
+          onSelect={scrollToBuildSection}
+        />
+        <div className="min-w-0 space-y-5">
+          {/* Capabilities 摘要保留在右內容頂（首屏可見）：編輯器自適應高度可能把完整
+              Capabilities 節推到首屏外，先給一行摘要，完整節在下方。 */}
+          {canPrompt || canKnowledge ? (
+            <div
+              data-testid="build-capabilities-summary"
+              className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-v5-md border border-admin bg-admin-surface px-3 py-2"
+            >
+              <span className="shrink-0 text-v5-base font-semibold text-admin">
+                {t('studio.build.capabilities.summaryLabel')}
+              </span>
+              {canPrompt ? (
+                <span className="min-w-0 truncate text-v5-sm text-admin-muted">
+                  {t('studio.build.capabilities.tools')}：{toolsTrail}
+                </span>
+              ) : null}
+              {canKnowledge ? (
+                <span className="min-w-0 truncate text-v5-sm text-admin-muted">
+                  {t('studio.build.capabilities.knowledge')}：{knowledgeTrail}
+                </span>
+              ) : null}
+              {canPrompt ? (
+                <span className="min-w-0 truncate text-v5-sm text-admin-muted">
+                  {t('studio.build.capabilities.memory')}：{memoryTrail}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
-        {/* Capabilities 摘要進首屏（#299 G3-C）：編輯器自適應高度可能把完整
-            Capabilities 節推到首屏外，先在模型節後給一行摘要，完整節在下方。 */}
-        {canPrompt || canKnowledge ? (
-          <div
-            data-testid="build-capabilities-summary"
-            className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-v5-md border border-admin bg-admin-surface px-3 py-2"
+          <BuildSection
+            sectionId="model"
+            title={t('studio.build.model.title')}
+            action={
+              canModel && modelEntriesQuery.data && modelEntriesQuery.data.length > 0 ? (
+                <ModelPicker
+                  entries={modelEntriesQuery.data}
+                  activeEntryIds={[
+                    ...(chainQuery.data?.cliEntryIds.slice(0, 1) ?? []),
+                    ...(chainQuery.data?.keyEntryIds.slice(0, 1) ?? []),
+                  ]}
+                  disabled={!canUpdateModel || switchPrimaryMutation.isPending || chainQuery.isPending}
+                  onSelect={(entry) => switchPrimaryMutation.mutate(entry)}
+                  triggerLabel={t('studio.build.model.quickSwitch')}
+                  searchPlaceholder={t('studio.build.model.searchPlaceholder')}
+                  emptyLabel={t('studio.build.model.emptyEntries')}
+                  manageLabel={t('studio.build.model.manageChain')}
+                  manageHint={t('studio.build.model.manageHint')}
+                  onManage={() => openCapability('models')}
+                />
+              ) : undefined
+            }
           >
-            <span className="shrink-0 text-v5-base font-semibold text-admin">
-              {t('studio.build.capabilities.summaryLabel')}
-            </span>
-            {canPrompt ? (
-              <span className="min-w-0 truncate text-v5-sm text-admin-muted">
-                {t('studio.build.capabilities.tools')}：{toolsTrail}
-              </span>
-            ) : null}
-            {canKnowledge ? (
-              <span className="min-w-0 truncate text-v5-sm text-admin-muted">
-                {t('studio.build.capabilities.knowledge')}：{knowledgeTrail}
-              </span>
-            ) : null}
-            {canPrompt ? (
-              <span className="min-w-0 truncate text-v5-sm text-admin-muted">
-                {t('studio.build.capabilities.memory')}：{memoryTrail}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+            {modelNode}
+          </BuildSection>
 
-        <BuildSection
-          title={t('studio.build.instructions.title')}
-          description={t('studio.build.instructions.saveNotPublish')}
-        >
-          {canPrompt ? (
-            <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink variant="studio" onOpenCapability={(cap) => openCapability(cap)} />
-          ) : (
-            <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
-          )}
-        </BuildSection>
-
-        <BuildSection title={t('studio.build.parameters.title')} testId="build-parameters">
-          <div className={cn(capsShellClass, 'px-3 py-2.5')}>
-            <dl className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-base">
-              <dt className="text-admin-muted">{t('studio.build.parameters.temperatureSaved')}</dt>
-              <dd className="min-w-0 text-admin" data-testid="build-temperature-saved">
-                {!canPrompt || promptConfigQuery.isError
-                  ? t('studio.build.parameters.unknown')
-                  : promptConfigQuery.isPending
-                    ? t('aiWorkspace.loading')
-                    : promptConfigQuery.data?.temperature == null
-                      ? t('studio.build.parameters.temperatureDefault')
-                      : String(promptConfigQuery.data.temperature)}
-              </dd>
-            </dl>
-            <p className="mt-1.5 text-v5-sm text-admin-muted">{t('studio.build.parameters.temperatureHint')}</p>
-          </div>
-        </BuildSection>
-
-        <BuildSection title={t('studio.build.capabilities.title')} testId="build-capabilities">
-          <div className={capsShellClass}>
+          <BuildSection
+            sectionId="instructions"
+            title={t('studio.build.instructions.title')}
+            description={t('studio.build.instructions.saveNotPublish')}
+          >
             {canPrompt ? (
-              <button
-                type="button"
-                className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
-                onClick={() => openCapability('tools')}
-              >
-                <span className="flex w-full items-center gap-2">
-                  <Plug className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                  <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                    <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.tools')}</span>
-                    <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-tools-trail">
-                      {toolsTrail}
+              <AgentAiPromptPanel key={site.id} agentId={site.id} hideDebugLink variant="studio" onOpenCapability={(cap) => openCapability(cap)} />
+            ) : (
+              <p className="text-v5-base text-admin-muted">{t('aiWorkspace.noPermission')}</p>
+            )}
+          </BuildSection>
+
+          <BuildSection sectionId="parameters" title={t('studio.build.parameters.title')} testId="build-parameters">
+            <div className={cn(capsShellClass, 'px-3 py-2.5')}>
+              <dl className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-v5-base">
+                <dt className="text-admin-muted">{t('studio.build.parameters.temperatureSaved')}</dt>
+                <dd className="min-w-0 text-admin" data-testid="build-temperature-saved">
+                  {!canPrompt || promptConfigQuery.isError
+                    ? t('studio.build.parameters.unknown')
+                    : promptConfigQuery.isPending
+                      ? t('aiWorkspace.loading')
+                      : promptConfigQuery.data?.temperature == null
+                        ? t('studio.build.parameters.temperatureDefault')
+                        : String(promptConfigQuery.data.temperature)}
+                </dd>
+              </dl>
+              <p className="mt-1.5 text-v5-sm text-admin-muted">{t('studio.build.parameters.temperatureHint')}</p>
+            </div>
+          </BuildSection>
+
+          <BuildSection sectionId="capabilities" title={t('studio.build.capabilities.title')} testId="build-capabilities">
+            <div className={capsShellClass}>
+              {canPrompt ? (
+                <button
+                  type="button"
+                  className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
+                  onClick={() => openCapability('tools')}
+                >
+                  <span className="flex w-full items-center gap-2">
+                    <Plug className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                    <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                      <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.tools')}</span>
+                      <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-tools-trail">
+                        {toolsTrail}
+                      </span>
                     </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                </span>
-                <CapabilityChipGroup
-                  className="pl-6"
-                  items={toolChips}
-                  moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
-                  testId="studio-cap-tools-chips"
-                />
-              </button>
-            ) : null}
-            {canKnowledge ? (
-              <button
-                type="button"
-                className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
-                onClick={() => openCapability('knowledge')}
-              >
-                <span className="flex w-full items-center gap-2">
-                  <BookOpen className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                  <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                    <span className="shrink-0 text-v5-base font-medium text-admin">
-                      {t('studio.build.capabilities.knowledge')}
+                  <CapabilityChipGroup
+                    className="pl-6"
+                    items={toolChips}
+                    moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
+                    testId="studio-cap-tools-chips"
+                  />
+                </button>
+              ) : null}
+              {canKnowledge ? (
+                <button
+                  type="button"
+                  className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
+                  onClick={() => openCapability('knowledge')}
+                >
+                  <span className="flex w-full items-center gap-2">
+                    <BookOpen className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                    <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                      <span className="shrink-0 text-v5-base font-medium text-admin">
+                        {t('studio.build.capabilities.knowledge')}
+                      </span>
+                      <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-knowledge-trail">
+                        {knowledgeTrail}
+                      </span>
                     </span>
-                    <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-knowledge-trail">
-                      {knowledgeTrail}
-                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                </span>
-                <CapabilityChipGroup
-                  className="pl-6"
-                  items={knowledgeChips}
-                  moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
-                  testId="studio-cap-knowledge-chips"
-                />
-              </button>
-            ) : null}
-            {canPrompt ? (
-              <button
-                type="button"
-                className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
-                onClick={() => openCapability('memory')}
-              >
-                <span className="flex w-full items-center gap-2">
-                  <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                  <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                    <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
-                    <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-memory-trail">
-                      {memoryTrail}
+                  <CapabilityChipGroup
+                    className="pl-6"
+                    items={knowledgeChips}
+                    moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
+                    testId="studio-cap-knowledge-chips"
+                  />
+                </button>
+              ) : null}
+              {canPrompt ? (
+                <button
+                  type="button"
+                  className={cn(capRowClass, 'admin-focus-ring transition hover:bg-admin-surface-muted')}
+                  onClick={() => openCapability('memory')}
+                >
+                  <span className="flex w-full items-center gap-2">
+                    <Brain className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
+                    <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+                      <span className="shrink-0 text-v5-base font-medium text-admin">{t('studio.build.capabilities.memory')}</span>
+                      <span className="min-w-0 truncate text-v5-sm text-admin-muted" data-testid="studio-cap-memory-trail">
+                        {memoryTrail}
+                      </span>
                     </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-admin-muted" aria-hidden />
-                </span>
-                <CapabilityChipGroup
-                  className="pl-6"
-                  items={memoryChips}
-                  moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
-                  testId="studio-cap-memory-chips"
-                />
-              </button>
-            ) : null}
-          </div>
-        </BuildSection>
+                  <CapabilityChipGroup
+                    className="pl-6"
+                    items={memoryChips}
+                    moreLabel={(count) => t('studio.build.capabilities.moreChips', { count })}
+                    testId="studio-cap-memory-chips"
+                  />
+                </button>
+              ) : null}
+            </div>
+          </BuildSection>
+        </div>
       </div>
 
       {capability != null && capabilityTitle != null ? (

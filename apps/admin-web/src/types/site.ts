@@ -13,10 +13,31 @@ export const AGENT_KIND_VALUES: AgentKind[] = ['SITE', 'AI_ONLY']
 
 export type AgentStatus = 'ACTIVE' | 'DISABLED'
 
-export const SITE_TYPE_PRESETS: string[] = ['PERSONAL', 'PORTFOLIO', 'BLOG', 'KNOWLEDGE', 'TOOL', 'OTHER']
+/** 用途预设（通用 Agent 口径，取代站点时代的 PERSONAL/PORTFOLIO/BLOG 分类）。 */
+export const AGENT_PURPOSE_PRESETS: string[] = ['GENERAL', 'CUSTOMER', 'WRITING', 'KNOWLEDGE', 'TOOL', 'OTHER']
+
+/** @deprecated 旧名兼容：现语义为用途预设。 */
+export const SITE_TYPE_PRESETS: string[] = AGENT_PURPOSE_PRESETS
 
 /** @deprecated 旧名兼容：现语义为预设用途标签。 */
-export const SITE_TYPE_VALUES: string[] = SITE_TYPE_PRESETS
+export const SITE_TYPE_VALUES: string[] = AGENT_PURPOSE_PRESETS
+
+/**
+ * 站点时代旧值的显示/筛选归组映射（数据不迁移）：存量行仍是旧值，
+ * 显示时按新用途呈现，筛选时后端以 IN（新值＋旧值）同查（见 AdminAgentConstants）。
+ */
+export const AGENT_PURPOSE_LEGACY_ALIASES: Record<string, string> = {
+  PERSONAL: 'GENERAL',
+  PORTFOLIO: 'OTHER',
+  BLOG: 'WRITING',
+}
+
+/** 旧值/大小写变体归一到用途预设值；自订标签原样返回。 */
+export function normalizeAgentPurpose(value: string): string {
+  const upper = value.trim().toUpperCase()
+  if (AGENT_PURPOSE_PRESETS.includes(upper)) return upper
+  return AGENT_PURPOSE_LEGACY_ALIASES[upper] ?? value
+}
 
 /** 与后端 SITE_TAG_PATTERN 对齐：1–32 字符，字母/数字开头。 */
 export const SITE_TAG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_\- ]{0,31}$/

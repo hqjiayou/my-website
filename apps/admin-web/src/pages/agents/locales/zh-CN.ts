@@ -11,7 +11,7 @@ export default {
       agentName: '名称',
       agentNameCode: '名称 / Code',
       agentCode: '编码',
-      agentType: '站点类型',
+      agentType: '用途',
       agentKind: 'Agent 类型',
       status: '状态',
       chain: '主用模型',
@@ -67,8 +67,8 @@ export default {
     filters: {
       searchPlaceholder: '搜索名称或编码',
       allStatus: '全部状态',
-      allAgentType: '全部站点类型',
-      agentType: '站点类型',
+      allAgentType: '全部用途',
+      agentType: '用途',
       search: '查询',
       reset: '重置',
     },
@@ -103,7 +103,7 @@ export default {
     fields: {
       agentName: '名称',
       agentCode: '编码',
-      agentType: '类型',
+      agentType: '用途',
       customAgentType: '自定义标签',
       defaultDomain: '默认域名',
       agentDescription: '说明',
@@ -638,12 +638,16 @@ export default {
     inactive: '停用',
   },
   agentType: {
-    PERSONAL: '个人',
-    PORTFOLIO: '作品',
-    BLOG: '写作',
+    GENERAL: '通用',
+    CUSTOMER: '客服',
+    WRITING: '写作',
     KNOWLEDGE: '知识',
     TOOL: '工具',
     OTHER: '其他',
+    // 站点时代旧值：显示映射到新用途（数据不迁移）
+    PERSONAL: '通用',
+    PORTFOLIO: '其他',
+    BLOG: '写作',
   },
   aiWorkspace: {
     loading: '加载中…',
@@ -937,7 +941,7 @@ export default {
         open: '打开调试参数',
         close: '关闭调试参数',
         title: '调试参数',
-        debugParams: '调试参数',
+        debugParams: '接入与参数',
         scopeHint: '只影响本页预览的当前轮次，不会写入 Agent 的 提示词、技能或 MCP 默认配置。',
         location: {
           title: '附带浏览器定位',

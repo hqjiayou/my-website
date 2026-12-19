@@ -234,6 +234,26 @@ test.describe('V5 list template (agents)', () => {
   })
 })
 
+test.describe('Agent purpose filter (用途口径)', () => {
+  test('purpose presets replace site types; legacy ?type=PERSONAL normalizes to GENERAL', async ({ page }) => {
+    await loginWithMocks(page)
+    await page.goto('/agent')
+    const purpose = page.getByRole('combobox', { name: 'Purpose' })
+    await expect(purpose).toBeVisible()
+    await purpose.click()
+    for (const label of ['All purposes', 'General', 'Support', 'Writing', 'Knowledge', 'Tool', 'Other']) {
+      await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible()
+    }
+    await expect(page.getByRole('option', { name: 'Personal', exact: true })).toHaveCount(0)
+    await page.getByRole('option', { name: 'Support', exact: true }).click()
+    await expect(page).toHaveURL(/[?&]type=CUSTOMER/)
+
+    // 旧链接旧值：筛选框归一显示新用途（后端 IN 归组同查存量，mock 不过滤）
+    await page.goto('/agent?type=PERSONAL')
+    await expect(page.getByRole('combobox', { name: 'Purpose' })).toContainText('General')
+  })
+})
+
 test.describe('V5 list template (knowledge spaces)', () => {
   test('space search syncs to the URL with the selected space and survives reload; actions live in the page header', async ({ page }) => {
     await loginWithMocks(page)

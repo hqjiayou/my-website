@@ -40,6 +40,7 @@ export default defineConfig({
     '**/32-hq-shell.mock.spec.ts',
     '**/33-hq-platform-pages.mock.spec.ts',
     '**/34-hq-g4-pages.mock.spec.ts',
+    '**/35-settings-layout.mock.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 15_000 },

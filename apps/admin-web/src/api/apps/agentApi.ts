@@ -114,6 +114,9 @@ export type { Site } from '@/types/site'
 
 export {
   AGENT_KIND_VALUES,
+  AGENT_PURPOSE_LEGACY_ALIASES,
+  AGENT_PURPOSE_PRESETS,
+  normalizeAgentPurpose,
   SITE_STATUS,
   SITE_STATUS_VALUES,
   SITE_TYPE_VALUES,

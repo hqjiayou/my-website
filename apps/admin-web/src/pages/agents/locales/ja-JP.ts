@@ -11,7 +11,7 @@ export default {
       agentName: '名前',
       agentNameCode: '名前 / Code',
       agentCode: 'コード',
-      agentType: 'サイト種別',
+      agentType: '用途',
       agentKind: 'Agent タイプ',
       status: 'ステータス',
       chain: '主用モデル',
@@ -67,8 +67,8 @@ export default {
     filters: {
       searchPlaceholder: '名前・コードで検索',
       allStatus: 'すべてのステータス',
-      allAgentType: 'すべてのサイト種別',
-      agentType: 'サイト種別',
+      allAgentType: 'すべての用途',
+      agentType: '用途',
       search: '検索',
       reset: 'リセット',
     },
@@ -103,7 +103,7 @@ export default {
     fields: {
       agentName: '名前',
       agentCode: 'コード',
-      agentType: '種類',
+      agentType: '用途',
       customAgentType: 'カスタムタグ',
       defaultDomain: 'デフォルトドメイン',
       agentDescription: '説明',
@@ -642,12 +642,16 @@ export default {
     inactive: '無効',
   },
   agentType: {
-    PERSONAL: '個人',
-    PORTFOLIO: '作品',
-    BLOG: '執筆',
+    GENERAL: '汎用',
+    CUSTOMER: 'サポート',
+    WRITING: '執筆',
     KNOWLEDGE: 'ナレッジ',
     TOOL: 'ツール',
     OTHER: 'その他',
+    // サイト時代の旧値は新しい用途として表示（データ移行なし）
+    PERSONAL: '汎用',
+    PORTFOLIO: 'その他',
+    BLOG: '執筆',
   },
   aiWorkspace: {
     loading: '読み込み中…',
@@ -943,7 +947,7 @@ export default {
         open: 'デバッグ設定を開く',
         close: 'デバッグ設定を閉じる',
         title: 'デバッグ設定',
-        debugParams: 'デバッグ設定',
+        debugParams: '接続とパラメータ',
         scopeHint: 'このプレビューの現在のターンにのみ影響します。エージェントのプロンプト・スキル・MCP の既定値には書き込まれません。',
         location: {
           title: 'ブラウザの位置情報を送る',

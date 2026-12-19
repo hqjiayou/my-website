@@ -21,7 +21,14 @@ import { useListUrlState } from '@/hooks/useListUrlState'
 import { ROUTES } from '@/router/config/routePaths'
 import { PermissionGate, useHasPermission } from '@/router/permission'
 import { PERMISSION_CODES } from '@/types/rbac'
-import { AGENT_KIND_VALUES, SITE_STATUS_VALUES, SITE_TYPE_PRESETS, type AgentKind, type AgentListItem } from '@/types/site'
+import {
+  AGENT_KIND_VALUES,
+  AGENT_PURPOSE_PRESETS,
+  SITE_STATUS_VALUES,
+  normalizeAgentPurpose,
+  type AgentKind,
+  type AgentListItem,
+} from '@/types/site'
 
 import { AgentPulse, AgentSpine } from '@/components/ai/agentIdentity'
 import { agentHue } from '@/lib/agentHue'
@@ -53,7 +60,9 @@ export function AgentsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   // V5 列表模板（§11.7）：状态 / 类型 / 页码 / 每页同步 URL（服务端分页）
   const list = useListUrlState(AGENT_LIST_KEYS)
-  const { q, status: statusFilter, type: agentTypeFilter } = list.values
+  const { q, status: statusFilter, type: rawTypeFilter } = list.values
+  // 旧链接 ?type=PERSONAL 等归一到新用途；后端筛选再以 IN（新值＋旧值）归组同查。
+  const agentTypeFilter = rawTypeFilter ? normalizeAgentPurpose(rawTypeFilter) : rawTypeFilter
   const pageNum = list.page
   const pageSize = list.pageSize
 
@@ -396,6 +405,18 @@ export function AgentsPage() {
         cell: (row) => <span className="text-v5-base text-admin">{t(`list.kind.${row.agentKind}`)}</span>,
       },
       {
+        id: 'agentType',
+        header: t('list.columns.agentType'),
+        className: 'w-[10%]',
+        headerClassName: 'w-[10%]',
+        // 存量旧值（PERSONAL 等）按新用途显示；自订标签原样。
+        cell: (row) => (
+          <span className="text-v5-base text-admin">
+            {t(`agentType.${normalizeAgentPurpose(row.agentType)}`, { defaultValue: row.agentType })}
+          </span>
+        ),
+      },
+      {
         id: 'prompt',
         header: t('list.columns.prompt'),
         className: 'w-[14%] min-w-0',
@@ -492,7 +513,7 @@ export function AgentsPage() {
 
   const columnVisibility = useColumnVisibility(allColumns, {
     storageKey: 'admin-web.agents-table.columns.v5',
-    defaultHiddenIds: ['code', 'kind', 'prompt', 'skillsKnowledge', 'updatedAt'],
+    defaultHiddenIds: ['code', 'kind', 'agentType', 'prompt', 'skillsKnowledge', 'updatedAt'],
   })
   const visibleColumns = columnVisibility.visibleColumns as DataTableColumn<AgentListItem>[]
 
@@ -547,7 +568,10 @@ export function AgentsPage() {
                 onChange={(event) => list.setValue('type', event.target.value)}
               >
                 <option value="">{t('list.filters.allAgentType')}</option>
-                {SITE_TYPE_PRESETS.map((preset) => (
+                {agentTypeFilter && !AGENT_PURPOSE_PRESETS.includes(agentTypeFilter) ? (
+                  <option value={agentTypeFilter}>{agentTypeFilter}</option>
+                ) : null}
+                {AGENT_PURPOSE_PRESETS.map((preset) => (
                   <option key={preset} value={preset}>
                     {t(`agentType.${preset}`, { defaultValue: preset })}
                   </option>

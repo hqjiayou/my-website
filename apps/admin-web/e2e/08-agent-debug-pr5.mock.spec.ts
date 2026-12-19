@@ -39,7 +39,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(playground.getByRole('tab', { name: 'Chat', exact: true })).toHaveAttribute('aria-selected', 'true')
     await playground.getByRole('button', { name: 'Open debug parameters' }).click()
     await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true }).first()).toBeVisible()
-    const debugParams = playground.getByRole('button', { name: /Debug parameters|调试参数/ }).last()
+    const debugParams = playground.getByRole('button', { name: /Access & parameters|接入与参数|接続とパラメータ/ }).last()
     await expect(debugParams).toBeVisible()
     if ((await debugParams.getAttribute('aria-expanded')) !== 'true') {
       await debugParams.click()
@@ -47,6 +47,9 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(
       playground.getByText(/Applies only to the current turns|仅作用于本预览|测试已保存配置|saved config/i).filter({ visible: true }).first(),
     ).toBeVisible()
+    // 本輪執行分區默認收合：斷言其內容前先展開（分段 This run 鈕無 aria-expanded，不會誤點）。
+    const traceToggle = playground.locator('button[aria-expanded]').filter({ hasText: /This run|本轮执行|今回の実行/ }).first()
+    if ((await traceToggle.getAttribute('aria-expanded')) !== 'true') await traceToggle.click()
     // 本轮执行视图须声明非完整 Trace
     await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
 

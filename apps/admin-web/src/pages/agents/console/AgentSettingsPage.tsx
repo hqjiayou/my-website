@@ -70,7 +70,10 @@ export function AgentSettingsPage() {
   ] as const
 
   return (
-    <div className="admin-content-form grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div
+      className="admin-content-data grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6"
+      data-testid="agent-settings"
+    >
       <div className="min-w-0 space-y-4">
         {/* key：切换 Agent 时重挂载，避免表单草稿串 Agent */}
         <AgentBasicPage key={site.id} />
@@ -84,7 +87,7 @@ export function AgentSettingsPage() {
         </section>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 lg:sticky lg:top-0">
         <section className="rounded-xl border border-admin bg-admin-surface px-4 py-3">
           <h2 className="text-v5-base font-semibold text-admin">{t('workspace.settings.advancedSection')}</h2>
           <ul className="mt-1 divide-y divide-border">

@@ -15,6 +15,9 @@ export { rbacApi } from './rbacApi'
 export {
   agentApi,
   AGENT_KIND_VALUES,
+  AGENT_PURPOSE_LEGACY_ALIASES,
+  AGENT_PURPOSE_PRESETS,
+  normalizeAgentPurpose,
   SITE_CODE_PATTERN,
   SITE_INDUSTRY_VALUES,
   SITE_STATUS,

@@ -41,16 +41,41 @@ test.describe('HQ agents / build / versions (G3-C)', () => {
     expect(rowHeight).toBeLessThanOrEqual(64)
   })
 
-  test('build: 880 document flow, capabilities summary above the fold, parameters section', async ({ page }) => {
+  test('build: left section nav + full-width content, capabilities summary above the fold, parameters section', async ({ page }) => {
     await loginWithMocks(page)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/agent/42/agent')
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
 
+    // 左右佈局：內容不再限 880（55rem），左導航約占 20%、右內容在其右側全寬。
     const doc = page.getByTestId('studio-build-doc')
     const docBox = await doc.boundingBox()
     expect(docBox).not.toBeNull()
-    expect(docBox!.width).toBeLessThanOrEqual(880)
+    expect(docBox!.width).toBeGreaterThan(880)
+    expect(await doc.evaluate((el) => getComputedStyle(el).maxWidth)).toBe('none')
+
+    const nav = page.getByTestId('studio-build-nav')
+    await expect(nav).toBeVisible()
+    const navBox = await nav.boundingBox()
+    expect(navBox).not.toBeNull()
+    expect(navBox!.width / docBox!.width).toBeGreaterThan(0.15)
+    expect(navBox!.width / docBox!.width).toBeLessThan(0.25)
+    for (const label of ['Model', 'Instructions', 'Parameters', 'Capabilities']) {
+      await expect(nav.getByRole('button', { name: label, exact: true })).toBeVisible()
+    }
+
+    // 點擊導航錨點滾動到對應節並高亮；節全掛載（指令編輯器不卸）。
+    await nav.getByRole('button', { name: 'Parameters', exact: true }).click()
+    await expect(nav.locator('[data-build-nav="parameters"]')).toHaveAttribute('aria-current', 'true')
+    await expect
+      .poll(async () => (await page.getByTestId('build-parameters').boundingBox())?.y ?? 9999)
+      .toBeLessThan(900)
+    await expect(page.locator('.cm-content').first()).toBeAttached()
+    await nav.getByRole('button', { name: 'Model', exact: true }).click()
+    await expect(nav.locator('[data-build-nav="model"]')).toHaveAttribute('aria-current', 'true')
+    await expect
+      .poll(async () => (await page.getByTestId('build-capabilities-summary').boundingBox())?.y ?? 9999)
+      .toBeLessThan(900)
 
     const summary = page.getByTestId('build-capabilities-summary')
     await expect(summary).toBeVisible()
@@ -63,6 +88,26 @@ test.describe('HQ agents / build / versions (G3-C)', () => {
     await expect(page.getByRole('heading', { name: 'Parameters' })).toBeVisible()
     await expect(page.getByTestId('build-temperature-saved')).toBeVisible()
     await expect(page.getByTestId('build-capabilities')).toBeVisible()
+
+    // <1024：退縱向，導航變頂部橫向分區條（按鈕同列、位於內容上方）。
+    await page.setViewportSize({ width: 900, height: 900 })
+    await page.goto('/agent/42/agent')
+    await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible({ timeout: 20_000 })
+    const narrowNav = page.getByTestId('studio-build-nav')
+    const narrowNavBox = await narrowNav.boundingBox()
+    const narrowSummaryBox = await page.getByTestId('build-capabilities-summary').boundingBox()
+    expect(narrowNavBox).not.toBeNull()
+    expect(narrowSummaryBox).not.toBeNull()
+    expect(narrowNavBox!.y + narrowNavBox!.height).toBeLessThanOrEqual(narrowSummaryBox!.y + 1)
+    const modelBtnBox = await narrowNav.locator('[data-build-nav="model"]').boundingBox()
+    const capBtnBox = await narrowNav.locator('[data-build-nav="capabilities"]').boundingBox()
+    expect(modelBtnBox).not.toBeNull()
+    expect(capBtnBox).not.toBeNull()
+    expect(Math.abs(modelBtnBox!.y - capBtnBox!.y)).toBeLessThanOrEqual(2)
+    expect(capBtnBox!.x).toBeGreaterThan(modelBtnBox!.x)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    ).toBe(true)
   })
 
   test('versions: diff is side-by-side and pane has no 704 cap', async ({ page }) => {

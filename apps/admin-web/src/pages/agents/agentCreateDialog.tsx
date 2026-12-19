@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { SITE_CODE_PATTERN, SITE_TAG_PATTERN, SITE_TYPE_PRESETS, agentApi } from '@/api'
+import { AGENT_PURPOSE_PRESETS, SITE_CODE_PATTERN, SITE_TAG_PATTERN, agentApi } from '@/api'
 import { useDraftDirty } from '@/hooks/useDraftDirty'
 import { FormDialog, Spinner } from '@/components/admin'
 import {
@@ -26,7 +26,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
   const [customType, setCustomType] = useState(false)
   const [agentName, setAgentName] = useState('')
   const [agentCode, setAgentCode] = useState('')
-  const [agentType, setAgentType] = useState(SITE_TYPE_PRESETS[0])
+  const [agentType, setAgentType] = useState(AGENT_PURPOSE_PRESETS[0])
   const [defaultDomain, setDefaultDomain] = useState('')
   const [description, setDescription] = useState('')
 
@@ -118,7 +118,7 @@ export function AgentCreateDialog({ onClose }: { onClose: () => void }) {
               value={customType ? '__CUSTOM__' : agentType}
               onChange={(event) => handleTypeSelect(event.target.value)}
             >
-              {SITE_TYPE_PRESETS.map((value) => (
+              {AGENT_PURPOSE_PRESETS.map((value) => (
                 <option key={value} value={value}>
                   {t(`agentType.${value}`)}
                 </option>

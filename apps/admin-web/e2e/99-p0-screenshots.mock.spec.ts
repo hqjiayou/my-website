@@ -102,6 +102,9 @@ test.describe('P0 screenshots', () => {
         'aria-pressed',
         'true',
       )
+      // 本輪執行分區默認收合：斷言其內容前先展開（分段 This run 鈕無 aria-expanded，不會誤點）。
+      const traceToggle = debugPlayground.locator('button[aria-expanded]').filter({ hasText: /This run|本轮执行|今回の実行/ }).first()
+      if ((await traceToggle.getAttribute('aria-expanded')) !== 'true') await traceToggle.click()
       await expect(debugPlayground.getByText(/not a full Trace/i)).toBeVisible()
       await shot(page, vp.name, 'debug-inspector-open', false)
 

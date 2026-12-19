@@ -4,7 +4,7 @@ import { loginWithMocks } from './mockApi'
 
 /**
  * #299 G4-A 平台頁推廣：Models/Knowledge/Skills/MCP/用量
- * 390 無整頁橫向溢出；1440 主區利用全寬（MCP 為 SettingsPage 主從編輯，上限 1040）。
+ * 390 無整頁橫向溢出；1440 主區利用全寬（MCP 為 SettingsPage 主從編輯，2026-12-19 起同為全寬）。
  * mock API；不驗證真實後端。
  */
 const PAGES = [
@@ -12,8 +12,8 @@ const PAGES = [
   { path: '/ai/knowledge-bases', root: 'platform-knowledge', minWidth1440: 1100 },
   { path: '/ai/skills', root: 'platform-skills', minWidth1440: 1100 },
   { path: '/ai/usage', root: 'usage-dashboard', minWidth1440: 1100 },
-  // MCP 走 SettingsPage（admin-content-settings-wide，max 1040）：表單閱讀寬保留，不宣稱全寬
-  { path: '/ai/mcp-servers', root: 'settings-page', minWidth1440: 1000 },
+  // MCP 走 SettingsPage（admin-content-settings-wide 兼容別名）：容器已全寬，與平台頁同一口徑
+  { path: '/ai/mcp-servers', root: 'settings-page', minWidth1440: 1100 },
 ] as const
 
 async function expectNoHorizontalOverflow(page: Page) {

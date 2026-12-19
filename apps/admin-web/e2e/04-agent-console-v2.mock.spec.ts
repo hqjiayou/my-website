@@ -468,6 +468,9 @@ test.describe('Agent Console V2 (mock API)', () => {
 
     // ≥1440 Inspector 常駐分欄：本輪執行摘要同屏可見（非完整 Trace 的誠實文案在 Inspector 內）
     await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true }).first()).toBeVisible()
+    // 本輪執行分區默認收合：斷言其內容前先展開（分段 This run 鈕無 aria-expanded，不會誤點）。
+    const traceToggle = playground.locator('button[aria-expanded]').filter({ hasText: /This run|本轮执行|今回の実行/ }).first()
+    if ((await traceToggle.getAttribute('aria-expanded')) !== 'true') await traceToggle.click()
     await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
     // 默认 mock DONE 无 spans：诚实说明 + 禁止假 Prepare / 假 Agent execution 树
     await expect(playground.getByText(/No DONE\.trace spans|无 trace\.spans|PREPARE\/MODEL/i)).toBeVisible()
@@ -541,6 +544,9 @@ test.describe('Agent Console V2 (mock API)', () => {
       timeout: 20_000,
     })
 
+    // 本輪執行分區默認收合：斷言其內容前先展開（分段 This run 鈕無 aria-expanded，不會誤點）。
+    const traceToggle = playground.locator('button[aria-expanded]').filter({ hasText: /This run|本轮执行|今回の実行/ }).first()
+    if ((await traceToggle.getAttribute('aria-expanded')) !== 'true') await traceToggle.click()
     await expect(playground.getByTestId('trace-span-tree')).toBeVisible()
     await expect(playground.getByTestId('trace-span-tool')).toHaveText('kb_search')
     await expect(playground.getByTestId('trace-span-agent')).toHaveText('Agent execution')

@@ -619,17 +619,51 @@ html[data-density='compact'] {
   margin-inline: auto;
 }
 
-/* V5 设置模板：单列 720px（§11.7） */
+/* V5 设置模板（§11.7 修訂）：與 Build/平台頁同一容器口徑——左對齊全寬，不再居中窄欄
+   （720→880 居中在寬屏左半屏全空，2026-12-19 改全寬；共用頁：AI 設置、MCP 註冊表） */
 .admin-content-settings {
   width: 100%;
-  /* 720 在寬屏下左半屏全空（2026-12-18 實機問題），放寬到 880 仍保持單列閱讀寬 */
-  max-width: 880px;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 
-/* 设置模板里的主从编辑（MCP 服务器列表 + 编辑器）：720 放不下两栏，放宽到 1040，≥ 容器 40rem 时左右并排 */
+/* 主从编辑（MCP 服务器列表 + 编辑器）曾放寬到 1040；容器全寬後此修飾類為兼容別名，不再限寬 */
 .admin-content-settings.admin-content-settings-wide {
-  max-width: 1040px;
+  max-width: none;
+}
+
+/* 設置頁分區導航：頁面以 role=tablist 分區時（AI 設置 網關Key/運行配置/經驗沉澱…），
+   ≥1024 左欄直排導航（約 20%）+ 右欄內容；<1024 回到頂部橫排頁籤堆疊。
+   純 CSS 佈局，不改頁面 DOM/頁籤語義；無 tablist 的設置頁（MCP）不受影響。 */
+@media (min-width: 1024px) {
+  .admin-content-settings [data-testid='settings-scroll'] > div:has(> [role='tablist']) {
+    display: grid;
+    grid-template-columns: minmax(10rem, 20%) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+  .admin-content-settings [data-testid='settings-scroll'] > div:has(> [role='tablist']) > [role='tablist'] {
+    grid-column: 1;
+    /* 跨滿內容行數（總覽分區有多張卡）；row-gap 為 0，空行不產生間距 */
+    grid-row: 1 / span 50;
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    border-bottom: none;
+    border-right: 1px solid var(--v5-border);
+    padding-bottom: 0;
+    padding-right: 0.75rem;
+  }
+  .admin-content-settings [data-testid='settings-scroll'] > div:has(> [role='tablist']) > [role='tablist'] > [role='tab'] {
+    text-align: left;
+  }
+  .admin-content-settings [data-testid='settings-scroll'] > div:has(> [role='tablist']) > :not([role='tablist']) {
+    grid-column: 2;
+    min-width: 0;
+    margin-block: 0 1rem;
+  }
 }
 
 /* §11.8：设置页表单左标签列 200、右控件；<768 回到上下排列（弹窗 portal 到 body，不受影响） */

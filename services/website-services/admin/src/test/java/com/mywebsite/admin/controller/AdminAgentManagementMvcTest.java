@@ -219,6 +219,47 @@ class AdminAgentManagementMvcTest extends AbstractAdminSpringBootTest {
     }
 
 
+    /** 用途口径：新预设可建；筛选新值归组同查旧值存量（GENERAL 含 PERSONAL），传旧值同理。 */
+    @Test
+    void purposeFilterGroupsLegacyValues() throws Exception {
+        String token = tokenFor(500L);
+        String suffix = Long.toHexString(System.nanoTime());
+        String generalCode = "purpose_g_" + suffix;
+        String legacyCode = "purpose_l_" + suffix;
+        String customerCode = "purpose_c_" + suffix;
+
+        for (String[] seed : new String[][] {
+            {generalCode, "GENERAL"}, {legacyCode, "PERSONAL"}, {customerCode, "CUSTOMER"}
+        }) {
+            mockMvc.perform(post("/api/admin/agents")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(APPLICATION_JSON)
+                            .content(MAPPER.writeValueAsString(
+                                    new AdminAgentCreateRequest(seed[0], "Purpose", seed[1], null, null, null))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.agentType").value(seed[1]));
+        }
+
+        for (String filter : new String[] {"GENERAL", "PERSONAL"}) {
+            mockMvc.perform(get("/api/admin/agents").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .param("pageNum", "1")
+                            .param("pageSize", "100")
+                            .param("agentType", filter))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.records[?(@.agentCode == '%s')]".formatted(generalCode)).exists())
+                    .andExpect(jsonPath("$.data.records[?(@.agentCode == '%s')]".formatted(legacyCode)).exists())
+                    .andExpect(jsonPath("$.data.records[?(@.agentCode == '%s')]".formatted(customerCode)).doesNotExist());
+        }
+
+        mockMvc.perform(get("/api/admin/agents").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("pageNum", "1")
+                        .param("pageSize", "100")
+                        .param("agentType", "CUSTOMER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[?(@.agentCode == '%s')]".formatted(customerCode)).exists())
+                .andExpect(jsonPath("$.data.records[?(@.agentCode == '%s')]".formatted(generalCode)).doesNotExist());
+    }
+
     @Test
     void createForbiddenWithoutCreatePermission() throws Exception {
         // editor 仅有 role/list/detail 等，无 agent:create

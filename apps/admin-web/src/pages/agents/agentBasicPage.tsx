@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useOutletContext } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { agentApi } from '@/api'
+import { agentApi, normalizeAgentPurpose } from '@/api'
 import { Spinner } from '@/components/admin'
 import { adminFieldClass, adminPrimaryButtonClass } from '@/components/admin/controls'
 import { useHasPermission } from '@/router/permission'
@@ -90,6 +90,16 @@ export function AgentBasicPage() {
           <label className="space-y-1.5 text-v5-base">
             <span className="text-v5-sm font-medium text-admin-muted">{t('create.fields.agentCode')}</span>
             <input value={site.agentCode} disabled className={adminFieldClass} />
+          </label>
+
+          <label className="space-y-1.5 text-v5-base">
+            <span className="text-v5-sm font-medium text-admin-muted">{t('create.fields.agentType')}</span>
+            {/* 存量旧值按新用途显示；保存仍原样回传 agentType，不做数据迁移。 */}
+            <input
+              value={t(`agentType.${normalizeAgentPurpose(site.agentType)}`, { defaultValue: site.agentType })}
+              disabled
+              className={adminFieldClass}
+            />
           </label>
 
           <label className="space-y-1.5 text-v5-base md:col-span-2">
