@@ -229,11 +229,7 @@ async function waitPromptReady(page: Page) {
 async function waitDebugReady(page: Page) {
   await page.waitForURL('**/agent/42/agent?view=playground', { timeout: 20_000 })
   const playground = await ensurePlaygroundOpen(page)
-  const viewSwitch = playground.getByRole('group', { name: 'Playground view' })
-  await expect(viewSwitch.getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(playground.locator('[data-rail-tab="chat"]')).toBeVisible()
   await expect(playground.getByPlaceholder('Preview message…')).toBeVisible()
   await expect(playground.getByRole('button', { name: 'Send' })).toBeVisible()
 }
