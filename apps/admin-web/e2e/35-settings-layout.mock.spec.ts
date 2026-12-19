@@ -28,7 +28,8 @@ test.describe('settings layout full width', () => {
     await expectNoHorizontalOverflow(page)
 
     // 分區頁籤（owner 工作區改版）存在時須為左欄直排、內容在其右側
-    const tablist = shell.getByRole('tablist')
+    // 只認頂層分區導航（settings-scroll 直系子層的 tablist），卡內嵌套 tablist 不算
+    const tablist = shell.locator('[data-testid="settings-scroll"] > div > [role="tablist"]')
     if ((await tablist.count()) > 0) {
       const navBox = await tablist.boundingBox()
       const firstTab = await tablist.getByRole('tab').first().boundingBox()
