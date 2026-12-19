@@ -488,7 +488,7 @@ export function AgentAiConversationsPanel({
       {
         id: 'title',
         header: t('aiWorkspace.conversations.columns.title'),
-        headerClassName: 'min-w-40',
+        headerClassName: 'w-[20%]',
         cell: (item) => (
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-v5-base text-v5-text">
@@ -501,9 +501,9 @@ export function AgentAiConversationsPanel({
       {
         id: 'agent',
         header: t('aiWorkspace.conversations.columns.agent'),
-        headerClassName: 'w-36',
+        headerClassName: 'w-[11%]',
         cell: (item) => (
-          <span className="block max-w-36 truncate text-v5-sm text-v5-secondary" title={item.agentName ?? undefined}>
+          <span className="block truncate text-v5-sm text-v5-secondary" title={item.agentName ?? undefined}>
             {item.agentName?.trim() || t('aiWorkspace.conversations.unknownValue')}
           </span>
         ),
@@ -511,13 +511,13 @@ export function AgentAiConversationsPanel({
       {
         id: 'status',
         header: t('aiWorkspace.conversations.columns.status'),
-        headerClassName: 'w-28',
+        headerClassName: 'w-[9%]',
         cell: (item) => <LastRunStatusBadge status={item.lastRunStatus} />,
       },
       {
         id: 'duration',
         header: t('aiWorkspace.conversations.columns.duration'),
-        headerClassName: 'w-24',
+        headerClassName: 'w-[8%]',
         cell: (item) => (
           <span className="whitespace-nowrap text-v5-sm tabular-nums text-v5-secondary">
             {formatDurationMs(item.lastDurationMs) ?? t('aiWorkspace.conversations.unknownValue')}
@@ -527,9 +527,9 @@ export function AgentAiConversationsPanel({
       {
         id: 'model',
         header: t('aiWorkspace.conversations.columns.model'),
-        headerClassName: 'w-44',
+        headerClassName: 'w-[13%]',
         cell: (item) => (
-          <span className="block max-w-44 truncate font-mono text-v5-sm text-v5-secondary" title={item.lastModel ?? undefined}>
+          <span className="block truncate font-mono text-v5-sm text-v5-secondary" title={item.lastModel ?? undefined}>
             {item.lastModel?.trim() || t('aiWorkspace.conversations.unknownValue')}
           </span>
         ),
@@ -537,15 +537,15 @@ export function AgentAiConversationsPanel({
       {
         id: 'source',
         header: t('aiWorkspace.conversations.columns.source'),
-        headerClassName: 'w-28',
+        headerClassName: 'w-[9%]',
         cell: (item) => <SourceBadge source={item.source} />,
       },
       {
         id: 'user',
         header: t('aiWorkspace.conversations.columns.user'),
-        headerClassName: 'w-56',
+        headerClassName: 'w-[13%]',
         cell: (item) => (
-          <span className="whitespace-nowrap text-v5-sm text-v5-secondary">
+          <span className="block truncate text-v5-sm text-v5-secondary">
             {item.agentUserId != null
               ? t('aiWorkspace.conversations.userLabel', { id: item.agentUserId })
               : t('aiWorkspace.conversations.previewNoUser')}
@@ -555,9 +555,9 @@ export function AgentAiConversationsPanel({
       {
         id: 'lastMessageAt',
         header: t('aiWorkspace.conversations.columns.lastMessageAt'),
-        headerClassName: 'w-36',
+        headerClassName: 'w-[9%]',
         cell: (item) => (
-          <span className="whitespace-nowrap text-v5-sm tabular-nums text-v5-secondary">
+          <span className="block truncate text-v5-sm tabular-nums text-v5-secondary">
             {formatListTime(item.lastMessageAt) ?? '—'}
           </span>
         ),
@@ -565,16 +565,16 @@ export function AgentAiConversationsPanel({
       {
         id: 'createdAt',
         header: t('aiWorkspace.conversations.columns.createdAt'),
-        headerClassName: 'w-36',
+        headerClassName: 'w-[8%]',
         cell: (item) => (
-          <span className="whitespace-nowrap text-v5-sm tabular-nums text-v5-secondary">
+          <span className="block truncate text-v5-sm tabular-nums text-v5-secondary">
             {formatListTime(item.createdAt) ?? '—'}
           </span>
         ),
       },
     ]
-    // G3 新殼全寬（拆雙左欄+常駐右欄）後 Studio 不再窄：關鍵列 Agent/狀態/耗時/模型與用戶/創建時間全保留，
-    // 窄屏由 DataTable 卡片化承載，不靠砍列。
+    // G4 全寬關鍵列全保留（含 Studio 的 Agent 列）；列寬用百分比合計 100%，
+    // fixed-layout 下標題列永遠有份額——舊固定 px 總寬超主區時標題被擠成 0（1280 實測 hidden）。
     const columns = allColumns
     return (
       <div ref={tableRef} data-testid={studio ? 'studio-runs-workbench' : 'conversations-workbench'}>

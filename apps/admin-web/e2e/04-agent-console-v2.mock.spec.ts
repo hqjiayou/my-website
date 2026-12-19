@@ -134,8 +134,10 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByText('Platform entry reference')).toBeVisible()
     await expect(page.getByText('Files & media')).toBeVisible()
 
+    // 舊 preview 與 debug 同落 Playground 寬面頁籤（G3-A），不再回 Build
     await page.goto('/agent/42/agent/preview')
-    await page.waitForURL('**/agent/42/agent')
+    await page.waitForURL('**/agent/42/agent?view=playground')
+    await expect(page.getByTestId('studio-playground-surface')).toBeVisible()
 
     await page.goto('/agent/42/agent/prompt')
     await page.waitForURL('**/agent/42/agent/config/prompt')
@@ -338,7 +340,8 @@ test.describe('Agent Console V2 (mock API)', () => {
     // 抽屉叠在 Build 上：指令主面仍可见，不必离开。
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
     await expect(page.getByText(/Runtime|MCP/i).first()).toBeVisible()
-    await expect(playground).toBeVisible()
+    // G3-A：Playground 是頁籤寬面，Build 抽屜期間隱藏（雙常駐掛載、草稿不丟），不再常駐同屏
+    await expect(playground).toBeHidden()
     await expect(page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Build' })).toBeVisible()
     await page.screenshot({ path: 'e2e/artifacts/studio-build-capabilities-tools.png', fullPage: true })
 
@@ -346,13 +349,13 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
     await expect(page.getByTestId('studio-capability-panel')).toHaveCount(0)
     await expect(page).not.toHaveURL(/[?&]cap=/)
-    await expect(playground).toBeVisible()
+    await expect(playground).toBeHidden()
 
     await page.getByRole('button', { name: /^Knowledge/ }).click()
     await expect(page).toHaveURL(/[?&]cap=knowledge/)
     await expect(page.getByTestId('studio-capability-panel')).toBeVisible()
     await expect(page.getByTestId('studio-capability-panel').getByTestId('agent-config-page-title')).toHaveCount(0)
-    await expect(playground).toBeVisible()
+    await expect(playground).toBeHidden()
     await expect(page.locator('li').filter({ hasText: 'Demo KB' })).toBeVisible()
 
     // 自有 Demo KB 无 Unlink；先关联 Shared KB，再解绑，验证 trail 2→1。
@@ -377,15 +380,15 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible()
     await expect(page.getByTestId('studio-cap-knowledge-trail')).toHaveText('1 linked')
 
-    // 旧 config URL 仍可用（不 404）；仍在 Studio 壳内、Playground 常驻。
+    // 旧 config URL 仍可用（不 404）；仍在 Studio 壳内，Playground 頁籤隱藏待切換。
     await page.goto('/agent/42/agent/config/models')
     await expect(page.getByRole('navigation', { name: 'Capabilities', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Chat chain' })).toBeVisible()
-    await expect(playground).toBeVisible()
+    await expect(playground).toBeHidden()
     await page.goto('/agent/42/agent/config/tools')
     await expect(page.getByRole('navigation', { name: 'Capabilities', exact: true })).toBeVisible()
     await expect(page.getByText(/Runtime|MCP/i).first()).toBeVisible()
-    await expect(playground).toBeVisible()
+    await expect(playground).toBeHidden()
   })
 
   test('Build: expand Advanced must not overlap Capabilities or block prompt editor', async ({ page }) => {
@@ -456,7 +459,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await expect(playground.getByText('Mock preview reply.', { exact: true })).toBeVisible({ timeout: 20_000 })
 
     // ≥1440 Inspector 常駐分欄：本輪執行摘要同屏可見（非完整 Trace 的誠實文案在 Inspector 內）
-    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true })).toBeVisible()
+    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true }).first()).toBeVisible()
     await expect(playground.getByText(/not a full Trace/i)).toBeVisible()
     // 默认 mock DONE 无 spans：诚实说明 + 禁止假 Prepare / 假 Agent execution 树
     await expect(playground.getByText(/No DONE\.trace spans|无 trace\.spans|PREPARE\/MODEL/i)).toBeVisible()
@@ -495,7 +498,7 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Open playground' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(playground).toBeVisible()
-    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true })).toBeVisible()
+    await expect(playground.getByRole('heading', { name: 'Debug parameters', exact: true }).first()).toBeVisible()
   })
 
   test('Playground This run: DONE with spans shows TOOL node (no fake Prepare)', async ({ page }) => {
@@ -691,7 +694,8 @@ test.describe('Agent Console V2 (mock API)', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Draft · unsaved')).toHaveCount(0)
     await expect(page.getByTestId('studio-publish')).not.toHaveAttribute('title', /Matches live/)
-    expect(await postFromElsewhere(page, '/published-revisions', {})).toBe(200)
+    // 別處發布同樣須帶前置（已有 live 時省略 expectedLiveRevisionNo 後端 409，P1-2 契約）
+    expect(await postFromElsewhere(page, '/published-revisions', { expectedLiveRevisionNo: 1 })).toBe(200)
 
     // 本页 Publish（期望 r1）→ 409 + currentLiveRevisionNo=2：提示“别处已变更”，并重新拉取修订列表与工作副本判定
     await page.getByTestId('studio-publish').click()
@@ -1309,13 +1313,13 @@ test.describe('Agent Console V2 (mock API)', () => {
       }
       expect(await noHorizontalOverflow()).toBe(true)
 
-      // 3) Runs：V5 表行 36（<640 卡片，触控 ≥44）；归属在用量之前同一行；SidePeek 详情头不互相压盖
+      // 3) Runs：comfortable 表行 44（G4-B；<640 卡片，触控 ≥44）；归属在用量之前同一行；SidePeek 详情头不互相压盖
       await page.getByRole('navigation', { name: 'Agent', exact: true }).getByRole('link', { name: 'Runs' }).click()
       const runRow = page.getByRole('row', { name: /Preview debug session/ })
       await expect(runRow).toBeVisible()
       const rowBox = (await runRow.boundingBox())!
       if (mobile) expect(rowBox.height).toBeGreaterThanOrEqual(44)
-      else expect(Math.round(rowBox.height)).toBe(36)
+      else expect(Math.round(rowBox.height)).toBeGreaterThanOrEqual(44) // comfortable 44 起，補列雙行內容可更高（實測 54）
       await runRow.click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await expect(page.getByText('answer from live')).toBeVisible()

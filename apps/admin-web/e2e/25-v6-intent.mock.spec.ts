@@ -194,6 +194,10 @@ test.describe('V6 intent bar', () => {
     await input.press('Enter')
     await expect(page.getByTestId('confirm-dialog')).toBeVisible()
     expect(approvePosts).toBe(0)
+    // 等默認焦點真落到「取消」再按第二次 Enter（焦點是定時器，搶跑會把 Enter 送回命令框重觸發）
+    await expect(
+      page.getByTestId('confirm-dialog').getByRole('button', { name: /Cancel|取消|キャンセル/ }),
+    ).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     expect(approvePosts).toBe(0)

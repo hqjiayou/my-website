@@ -4,7 +4,7 @@ import { loginWithMocks } from "./mockApi";
 
 /**
  * V5 §10 移动端（<640）：内容内边距 16、主要可点区域 ≥ 44、页头只留主操作其余收进「⋯」、顶栏无「工作区 /」。
- * 桌面对照：侧栏项 28。
+ * 桌面对照：側欄項 32（G3-A 控件 28→32）。
  */
 test.describe("V5 mobile §10", () => {
   test("390: padding 16, 44 hit areas, header actions fold into ⋯", async ({ page }) => {
@@ -22,9 +22,9 @@ test.describe("V5 mobile §10", () => {
     await expect(more).toBeVisible();
     await expect(actions.getByTestId("mcp-add-server")).toBeVisible();
     await expect(actions.getByRole("button", { name: "Import JSON" })).toHaveCount(0);
-    // 按钮视觉高不变（28），可点区经透明 ::before 扩到 44×44：中心上下左右 21px 处仍命中按钮本身
+    // 按鈕視覺高 32（G3-A 默認控件），可點區經透明 ::before 擴到 44×44：中心上下左右 21px 處仍命中按鈕本身
     for (const el of [more, actions.getByTestId("mcp-add-server")]) {
-      expect(Math.round((await el.boundingBox())?.height ?? 0)).toBe(28);
+      expect(Math.round((await el.boundingBox())?.height ?? 0)).toBe(32);
       const hits = await el.evaluate((node) => {
         const r = node.getBoundingClientRect();
         const cx = r.left + r.width / 2;
@@ -52,7 +52,7 @@ test.describe("V5 mobile §10", () => {
     if (await search.count()) expect(Math.round((await search.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   });
 
-  test("1440: header actions inline, sidebar items 28", async ({ page }) => {
+  test("1440: header actions inline, sidebar items 32", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginWithMocks(page);
     await page.goto("/ai/mcp-servers");
@@ -60,6 +60,6 @@ test.describe("V5 mobile §10", () => {
     await expect(actions.getByRole("button", { name: "Import JSON" })).toBeVisible();
     await expect(actions.getByTestId("page-header-more")).toHaveCount(0);
     const nav = page.locator(".admin-nav-item").first();
-    expect(Math.round((await nav.boundingBox())?.height ?? 0)).toBe(28);
+    expect(Math.round((await nav.boundingBox())?.height ?? 0)).toBe(32);
   });
 });

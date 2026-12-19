@@ -88,7 +88,8 @@ test.describe('V5 list template (users)', () => {
     await page.keyboard.press('ArrowDown')
     await expect(page.locator('table.admin-data-table-v5 tbody tr', { hasText: 'bob' })).toBeFocused()
     const box = await row.boundingBox()
-    expect(Math.round(box?.height ?? 0)).toBe(36)
+    // comfortable 密度行 44（G4-B）
+    expect(Math.round(box?.height ?? 0)).toBe(44)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog')).toBeVisible()
   })
@@ -220,11 +221,11 @@ test.describe('V5 list template (agents)', () => {
 
     const row = table.locator('tbody tr', { hasText: 'Other Agent' })
     await expect(row).toBeVisible()
-    // V6 身份样张：名称列带自述第二行，行高由 36 升至约 48（deep3 D4 暂定，待 kou 样张裁决）
+    // G3 Agents 一行信息：身份雙行+模型鏈/能力雙行，行高約 56（非舊 36 單行表）
     await expect
       .poll(async () => {
         const h = Math.round((await row.boundingBox())?.height ?? 0)
-        return h >= 40 && h <= 52
+        return h >= 52 && h <= 68
       })
       .toBe(true)
     await row.focus()

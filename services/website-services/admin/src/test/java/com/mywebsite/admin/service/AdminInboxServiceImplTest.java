@@ -143,6 +143,13 @@ class AdminInboxServiceImplTest {
         actor.setId(612L);
         actor.setUsername("inbox_writer");
         when(userMapper.selectById(612L)).thenReturn(actor);
+        // AuditDto.id 是 primitive long（已落庫行必有 id）：mock insert 須仿 MyBatis-Plus AUTO 回填，
+        // 否則 toAuditDto 對 null id 拆箱 NPE——這是 mock 不忠實，不是把 DTO 改 nullable 掩蓋。
+        when(auditMapper.insert(any(AdminIntentAuditEntity.class))).thenAnswer(invocation -> {
+            AdminIntentAuditEntity row = invocation.getArgument(0);
+            row.setId(9001L);
+            return 1;
+        });
         org.mockito.ArgumentCaptor<AdminIntentAuditEntity> captor =
                 org.mockito.ArgumentCaptor.forClass(AdminIntentAuditEntity.class);
 
@@ -152,6 +159,7 @@ class AdminInboxServiceImplTest {
         assertEquals(612L, captor.getValue().getActorUserId());
         assertEquals("inbox_writer", captor.getValue().getActorUsername());
         assertEquals("CLIENT_REPORTED", captor.getValue().getContentSource());
+        assertEquals(9001L, result.id());
         assertEquals(612L, result.actorUserId());
         assertEquals("inbox_writer", result.actorUsername());
         assertEquals("CLIENT_REPORTED", result.contentSource());

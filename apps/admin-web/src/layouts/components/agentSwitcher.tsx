@@ -71,10 +71,19 @@ export function AgentSwitcher({ currentAgentId, currentName }: { currentAgentId:
     function handlePointerDown(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
+    // Esc 不依賴焦點已落入搜索框（focus 是定時器，快速 Esc 會漏）：open 期間文檔級攔截。
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
     document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [open])
 

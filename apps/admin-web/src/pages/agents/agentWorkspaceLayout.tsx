@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import { agentApi, aiApi, type Site } from '@/api'
 import { StatusTag } from '@/components/admin'
-import { adminSecondaryButtonSmClass } from '@/components/admin/controls'
+import { adminSecondaryButtonClass } from '@/components/admin/controls'
 import { RouteFallback } from '@/components/page'
 import { usePageCrumb } from '@/hooks/pageCrumbStore'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
@@ -257,7 +257,7 @@ export function AgentWorkspaceLayout() {
               aria-label={publishTitle}
               data-testid="studio-publish"
               className={cn(
-                adminSecondaryButtonSmClass,
+                adminSecondaryButtonClass,
                 STUDIO_TOUCH_TARGET_CLASS,
                 STUDIO_TOUCH_TARGET_X_CLASS,
                 !publishDisabled &&

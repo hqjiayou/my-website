@@ -54,7 +54,7 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await expect(playground.locator('button[data-select]').first()).toBeVisible()
 
     await playground.getByRole('button', { name: 'CLI proxy', exact: true }).click()
-    await playground.getByRole('button', { name: 'Close debug parameters' }).click()
+    await playground.getByRole('dialog', { name: 'Debug parameters' }).getByRole('button', { name: 'Close debug parameters' }).click()
 
     // 未开启定位：发送也不会触发 geolocation（mock 流可能失败，只断言未调定位）
     const callsBefore = await page.evaluate(() => (window as unknown as { __geoCalls?: number }).__geoCalls ?? 0)
@@ -82,10 +82,11 @@ test.describe('Agent Debug PR-5 (mock API)', () => {
     await loginWithMocks(page)
     await page.goto('/agent/42/agent/runs')
     await expect(page.getByTestId('studio-runs-workbench').getByRole('row').nth(1)).toBeVisible()
-    await expect(page.getByText('Preview debug session')).toBeVisible()
-    await expect(page.getByText('Portal user chat')).toBeVisible()
-    await expect(page.getByText('Preview', { exact: true }).first()).toBeVisible()
-    await expect(page.getByText('Portal', { exact: true }).first()).toBeVisible()
+    // 標題以行定位（G4 補列後裸 getByText 會命中被擠壓/重複節點）；來源徽標取可見者
+    await expect(page.getByRole('row', { name: /Preview debug session/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /Portal user chat/ })).toBeVisible()
+    await expect(page.getByText('Preview', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByText('Portal', { exact: true }).filter({ visible: true }).first()).toBeVisible()
     await expect(page.getByText(/conversation list. Open one and switch to Trace/i)).toBeVisible()
 
     await page.getByRole('row', { name: /Preview debug session/ }).click()

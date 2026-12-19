@@ -502,13 +502,14 @@ export function AgentAiDebugInspector({
                     ))}
                   </ul>
                 )}
-                {embedded ? (
-                  <p role="note" className="mt-3 rounded-md border border-dashed border-admin px-2.5 py-2 text-v5-sm text-admin-muted">
-                    {hasSpanTree
-                      ? t('studio.playground.traceTreeNote')
-                      : t('studio.playground.traceFuture')}
-                  </p>
-                ) : null}
+                {/* 誠實 Trace 說明兩種掛載都要有：embedded 的 traceNote 在 Playground 頭欄，
+                    page variant（G3 寬面復用）沒有頭欄，須在 Inspector 內補齊，不能只剩摘要冒充完整 Trace。 */}
+                <p role="note" className="mt-3 rounded-md border border-dashed border-admin px-2.5 py-2 text-v5-sm text-admin-muted">
+                  {embedded ? null : <span className="mb-1 block">{t('studio.playground.traceNote')}</span>}
+                  {hasSpanTree
+                    ? t('studio.playground.traceTreeNote')
+                    : t('studio.playground.traceFuture')}
+                </p>
               </>
             ) : null}
           </section>

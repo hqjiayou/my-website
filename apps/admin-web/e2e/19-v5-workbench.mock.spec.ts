@@ -4,12 +4,12 @@ import { loginWithMocks } from "./mockApi";
 
 /** 阶段 2 工作台（Langfuse）：对话记录表格 + 560 SidePeek + URL 同步 + J / K 翻条。 */
 test.describe("workbench: conversations", () => {
-  test("table rows are 36, breadcrumb matches the page title", async ({ page }) => {
+  test("table rows are 44 (comfortable), breadcrumb matches the page title", async ({ page }) => {
     await loginWithMocks(page);
     await page.goto("/ai/conversations");
     const rows = page.getByTestId("conversations-workbench").locator("tbody tr");
     await expect(rows).toHaveCount(2);
-    expect(Math.round((await rows.first().boundingBox())?.height ?? 0)).toBe(36);
+    expect(Math.round((await rows.first().boundingBox())?.height ?? 0)).toBe(44);
     await expect(page.locator("header.admin-header")).toContainText("Conversations");
     await expect(page.locator("header.admin-header")).not.toContainText("Workspace /");
   });
@@ -127,12 +127,12 @@ test.describe("workbench: conversations", () => {
 
 
 test.describe("workbench: Studio Runs", () => {
-  test("same V5 table + SidePeek: 36 rows, Esc returns focus, J / K steps, trace waterfall + JSON", async ({ page }) => {
+  test("same V5 table + SidePeek: 44 rows, Esc returns focus, J / K steps, trace waterfall + JSON", async ({ page }) => {
     await loginWithMocks(page);
     await page.goto("/agent/42/agent/runs");
     const row = page.getByRole("row", { name: /Preview debug session/ });
     await expect(row).toBeVisible();
-    expect(Math.round((await row.boundingBox())?.height ?? 0)).toBe(36);
+    expect(Math.round((await row.boundingBox())?.height ?? 0)).toBe(44);
     await row.focus();
     await page.keyboard.press("Enter");
     const peek = page.getByRole("dialog");
