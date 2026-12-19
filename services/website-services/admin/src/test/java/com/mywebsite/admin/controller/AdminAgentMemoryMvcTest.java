@@ -153,7 +153,10 @@ class AdminAgentMemoryMvcTest extends AbstractAdminSpringBootTest {
         org.assertj.core.api.Assertions.assertThat(r1Json).doesNotContain("memoryMode");
 
         // Restore r1 把 ON 写回工作副本
-        mockMvc.perform(post(ai + "/published-revisions/1/restore").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(post(ai + "/published-revisions/1/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"expectedLiveRevisionNo\":2}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.workingCopy.memoryMode").value("ON"));
         mockMvc.perform(get(ai + "/memory-policy").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
