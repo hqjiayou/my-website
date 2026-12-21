@@ -72,7 +72,7 @@ jobs:
       - name: check design token ratchet
         run: pnpm test:design
       - name: cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('apps/admin-web/pnpm-lock.yaml') }}
